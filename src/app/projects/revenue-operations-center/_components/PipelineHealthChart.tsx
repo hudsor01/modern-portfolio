@@ -60,9 +60,8 @@ const data = [
 ]
 
 const seriesColors = {
-  count: chartCssVars.primary,
-  value: chartCssVars.success,
-  health: chartCssVars.secondary,
+  count: chartCssVars.chart1,
+  health: chartCssVars.chart2,
 }
 
 const PipelineHealthChart = memo(function PipelineHealthChart() {

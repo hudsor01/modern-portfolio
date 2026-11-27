@@ -1,3 +1,5 @@
+import { segmentColors } from '@/lib/charts'
+
 export const clvMetrics = {
   averageCLV: 2847,
   predictionAccuracy: 94.3,
@@ -16,7 +18,7 @@ export const customerSegments = [
     clv: 4850,
     probability: 0.92,
     characteristics: 'High frequency, recent purchases, high value',
-    color: 'var(--color-success)',
+    color: segmentColors.Champions,
   },
   {
     segment: 'Loyal Customers',
@@ -24,7 +26,7 @@ export const customerSegments = [
     clv: 3420,
     probability: 0.87,
     characteristics: 'Regular buyers, consistent engagement',
-    color: 'var(--color-primary)',
+    color: segmentColors.Loyal,
   },
   {
     segment: 'Potential Loyalists',
@@ -32,7 +34,7 @@ export const customerSegments = [
     clv: 2640,
     probability: 0.74,
     characteristics: 'Recent customers with growth potential',
-    color: 'var(--color-secondary)',
+    color: segmentColors.Potential,
   },
   {
     segment: 'At Risk',
@@ -40,7 +42,7 @@ export const customerSegments = [
     clv: 1890,
     probability: 0.45,
     characteristics: 'Declining engagement, need intervention',
-    color: 'var(--color-warning)',
+    color: segmentColors['At Risk'],
   },
   {
     segment: "Can't Lose Them",
@@ -48,7 +50,7 @@ export const customerSegments = [
     clv: 3850,
     probability: 0.68,
     characteristics: 'High value but decreased activity',
-    color: 'var(--color-destructive)',
+    color: segmentColors["Can't Lose"],
   },
 ]
 
@@ -192,7 +194,6 @@ export const customerSegmentChartData = [
     clv: 4850,
     probability: 92,
     revenue: 3045800,
-    color: 'var(--color-success)',
   },
   {
     segment: 'Loyal',
@@ -200,7 +201,6 @@ export const customerSegmentChartData = [
     clv: 3420,
     probability: 87,
     revenue: 2876220,
-    color: 'var(--color-primary)',
   },
   {
     segment: 'Potential',
@@ -208,7 +208,6 @@ export const customerSegmentChartData = [
     clv: 2640,
     probability: 74,
     revenue: 3051840,
-    color: 'var(--color-secondary)',
   },
   {
     segment: 'At Risk',
@@ -216,7 +215,6 @@ export const customerSegmentChartData = [
     clv: 1890,
     probability: 45,
     revenue: 1686480,
-    color: 'var(--color-warning)',
   },
   {
     segment: "Can't Lose",
@@ -224,6 +222,5 @@ export const customerSegmentChartData = [
     clv: 3850,
     probability: 68,
     revenue: 2964500,
-    color: 'var(--color-destructive)',
   },
 ]
