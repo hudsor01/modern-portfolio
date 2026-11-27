@@ -43,16 +43,6 @@ const RetentionHeatmap = memo(function RetentionHeatmap({ data }: RetentionHeatm
     <div className="h-full w-full">
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={chartData} margin={{ top: 10, right: 30, left: 0, bottom: 0 }}>
-          <defs>
-            <linearGradient id="retentionBarGradient" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor={chartCssVars.success} stopOpacity={1} />
-              <stop offset="100%" stopColor={chartCssVars.success} stopOpacity={1} />
-            </linearGradient>
-            <linearGradient id="churnBarGradient" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor={chartCssVars.destructive} stopOpacity={1} />
-              <stop offset="100%" stopColor={chartCssVars.destructive} stopOpacity={1} />
-            </linearGradient>
-          </defs>
           <CartesianGrid strokeDasharray="3 3" stroke={chartCssVars.grid} vertical={false} />
           <XAxis
             dataKey="month"
@@ -76,7 +66,7 @@ const RetentionHeatmap = memo(function RetentionHeatmap({ data }: RetentionHeatm
             dataKey="retained"
             name="Retained"
             stackId="a"
-            fill="url(#retentionBarGradient)"
+            fill={chartCssVars.success}
             radius={[0, 0, 0, 0]}
             animationDuration={1500}
           />
@@ -84,7 +74,7 @@ const RetentionHeatmap = memo(function RetentionHeatmap({ data }: RetentionHeatm
             dataKey="churned"
             name="Churned"
             stackId="a"
-            fill="url(#churnBarGradient)"
+            fill={chartCssVars.destructive}
             radius={[8, 8, 0, 0]}
             animationDuration={1500}
           />
