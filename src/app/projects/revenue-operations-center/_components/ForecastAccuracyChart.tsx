@@ -117,6 +117,10 @@ const data = [
   },
 ]
 
+// Range dataKey: Recharts draws an Area between the two values. Module-level so the
+// tooltip formatter can identify the band by reference.
+const confidenceRange = (d: (typeof data)[number]) => [d.confidence_low, d.confidence_high]
+
 const seriesColors = {
   forecast: chartCssVars.primary,
   actual: chartCssVars.success,
@@ -166,42 +170,32 @@ const ForecastAccuracyChart = memo(function ForecastAccuracyChart() {
               if (safeName === 'actual')
                 return [formatCompactCurrency(Number(value)), 'Actual Revenue']
               if (safeName === 'accuracy') return [`${Number(value)}%`, 'Accuracy']
-              if (safeName === 'Confidence Interval') {
-                const low = item?.payload?.confidence_low
-                const high = item?.payload?.confidence_high
-                if (typeof low === 'number' && typeof high === 'number')
-                  return [
-                    `${formatCompactCurrency(low)} – ${formatCompactCurrency(high)}`,
-                    'Confidence Interval',
-                  ]
-                return [formatCompactCurrency(Number(value)), 'Confidence Interval']
+              if (item?.dataKey === confidenceRange) {
+                // A range Area's value is the [low, high] pair.
+                const [low, high] = Array.isArray(value) ? value : []
+                return typeof low === 'number' && typeof high === 'number'
+                  ? [
+                      `${formatCompactCurrency(low)} – ${formatCompactCurrency(high)}`,
+                      'Confidence Interval',
+                    ]
+                  : ['N/A', 'Confidence Interval']
               }
               return [String(value), safeName]
             }}
           />
           <Legend {...legendProps} />
 
-          {/* Confidence interval area */}
+          {/* Confidence interval: one range Area from low to high, so nothing paints
+              over the gridlines below the band */}
           <Area
             yAxisId="revenue"
             type="monotone"
-            dataKey="confidence_high"
+            dataKey={confidenceRange}
             stroke="none"
             fill={chartCssVars.chart1}
             fillOpacity={0.12}
             name="Confidence Interval"
             legendType="rect"
-          />
-          <Area
-            yAxisId="revenue"
-            type="monotone"
-            dataKey="confidence_low"
-            stroke="none"
-            fill={chartCssVars.card}
-            fillOpacity={1}
-            name="Confidence lower bound mask"
-            legendType="none"
-            tooltipType="none"
           />
 
           {/* Forecast line */}

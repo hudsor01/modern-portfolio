@@ -16,6 +16,12 @@ import {
 import { chartCssVars, legendProps, tooltipProps } from '@/lib/charts'
 import { clvTrendData } from '../data/constants'
 
+type CLVTrendPoint = (typeof clvTrendData)[number]
+
+// Range dataKey: Recharts draws an Area between the two values. Module-level so the
+// tooltip formatter can identify the band by reference.
+const confidenceRange = (d: CLVTrendPoint) => [d.confidence_low, d.confidence_high]
+
 const seriesColors = {
   actual: chartCssVars.success,
   predicted: chartCssVars.primary,
@@ -52,15 +58,15 @@ const CLVTrendChart = memo(function CLVTrendChart() {
               if (safeName === 'actual') return [formatCompactCurrency(Number(value)), 'Actual CLV']
               if (safeName === 'predicted')
                 return [formatCompactCurrency(Number(value)), 'Predicted CLV']
-              if (safeName === 'Confidence Interval') {
-                const low = item?.payload?.confidence_low
-                const high = item?.payload?.confidence_high
-                if (typeof low === 'number' && typeof high === 'number')
-                  return [
-                    `${formatCompactCurrency(low)} – ${formatCompactCurrency(high)}`,
-                    'Confidence Interval',
-                  ]
-                return [formatCompactCurrency(Number(value)), 'Confidence Interval']
+              if (item?.dataKey === confidenceRange) {
+                // A range Area's value is the [low, high] pair.
+                const [low, high] = Array.isArray(value) ? value : []
+                return typeof low === 'number' && typeof high === 'number'
+                  ? [
+                      `${formatCompactCurrency(low)} – ${formatCompactCurrency(high)}`,
+                      'Confidence Interval',
+                    ]
+                  : ['N/A', 'Confidence Interval']
               }
               if (safeName === 'customers')
                 return [Number(value).toLocaleString(), 'Customer Count']
@@ -69,25 +75,16 @@ const CLVTrendChart = memo(function CLVTrendChart() {
           />
           <Legend {...legendProps} />
 
-          {/* Confidence interval area */}
+          {/* Confidence interval: one range Area from low to high, so nothing paints
+              over the gridlines below the band */}
           <Area
             type="monotone"
-            dataKey="confidence_high"
+            dataKey={confidenceRange}
             stroke="none"
             fill={chartCssVars.chart1}
             fillOpacity={0.12}
             name="Confidence Interval"
             legendType="rect"
-          />
-          <Area
-            type="monotone"
-            dataKey="confidence_low"
-            stroke="none"
-            fill={chartCssVars.card}
-            fillOpacity={1}
-            name="Confidence lower bound mask"
-            legendType="none"
-            tooltipType="none"
           />
 
           {/* Actual CLV line */}
