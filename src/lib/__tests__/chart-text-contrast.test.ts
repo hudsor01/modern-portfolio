@@ -291,8 +291,8 @@ function closingCurly(expr: string, start: number): number {
 
 /** Components Recharts or chart.tsx render with neutral text; an inline use need not resolve. */
 const NEUTRAL_CONTENT = new Set(['ChartTooltipContent', 'DefaultTooltipContent'])
-/** Words and built-ins that are not components or render helpers when called. */
-const NOT_A_RENDERER = new Set([
+/** Keywords that a `(` can follow; they are not calls. */
+const KEYWORDS = new Set([
   'if',
   'for',
   'while',
@@ -311,19 +311,96 @@ const NOT_A_RENDERER = new Set([
   'case',
   'super',
   'import',
-  'String',
-  'Number',
-  'Boolean',
-  'Array',
-  'Object',
-  'Date',
-  'JSON',
-  'Math',
-  'parseInt',
-  'parseFloat',
-  'isNaN',
-  'isFinite',
 ])
+
+/** The module `name` is imported from in `src` (default, namespace or named), else null. */
+function importSpecifier(src: string, name: string): string | null {
+  for (const m of src.matchAll(/\bimport\s+(?:type\s+)?([^'";]+?)\s+from\s*['"]([^'"]+)['"]/g)) {
+    const clause = m[1]!
+    const named = /\{([^}]*)\}/.exec(clause)?.[1] ?? ''
+    const outside = clause.replace(/\{[^}]*\}/, '')
+    const bare = outside.split(',').map((part) => part.trim().replace(/^\*\s*as\s+/, ''))
+    const renamed = named.split(',').map((part) => {
+      const [imported, local] = part
+        .trim()
+        .replace(/^type\s+/, '')
+        .split(/\s+as\s+/)
+      return (local ?? imported ?? '').trim()
+    })
+    if ([...bare, ...renamed].includes(name)) return m[2]!
+  }
+  return null
+}
+
+/**
+ * True when `name` is imported from an installed package (`react`, `lucide-react`): its
+ * markup is not chart code and cannot carry a series colour into tooltip text. A package
+ * that is not installed does not count, so the reference stays unresolved.
+ */
+function fromPackage(src: string, name: string): boolean {
+  const spec = importSpecifier(src, name)
+  if (!spec || spec.startsWith('.') || spec.startsWith('@/')) return false
+  const pkg = spec.startsWith('@') ? spec.split('/').slice(0, 2).join('/') : spec.split('/')[0]!
+  return existsSync(join(process.cwd(), 'node_modules', pkg, 'package.json'))
+}
+
+/**
+ * Names `code` binds itself: parameters of every arrow and function in it (destructured
+ * ones included), function names, and `const`/`let`/`var` declarations (destructuring
+ * included). Over-collects type names in annotations, which are never renderers.
+ */
+function boundNames(code: string): Set<string> {
+  const out = new Set<string>()
+  const addAll = (text: string) => {
+    for (const m of text.matchAll(/(?<![\w$.])([A-Za-z_$][\w$]*)/g)) out.add(m[1]!)
+  }
+  for (const m of code.matchAll(/(?<![\w$.])([A-Za-z_$][\w$]*)\s*=>/g)) out.add(m[1]!)
+  for (const m of code.matchAll(/\)\s*(?::[^=;{}()]+)?=>/g)) {
+    let depth = 0
+    for (let j = m.index; j >= 0; j--) {
+      if (code[j] === ')') depth++
+      else if (code[j] === '(' && --depth === 0) {
+        addAll(code.slice(j, m.index + 1))
+        break
+      }
+    }
+  }
+  for (const m of code.matchAll(/\bfunction\b\s*([\w$]*)\s*\(/g)) {
+    if (m[1]) out.add(m[1])
+    const open = m.index + m[0].length - 1
+    addAll(code.slice(open, closingBracket(code, open) + 1))
+  }
+  for (const m of code.matchAll(/\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)/g)) out.add(m[1]!)
+  for (const m of code.matchAll(/\b(?:const|let|var)\s*([{[])/g)) {
+    const open = m.index + m[0].length - 1
+    addAll(code.slice(open, closingBracket(code, open) + 1))
+  }
+  for (const m of code.matchAll(/\bcatch\s*\(\s*([A-Za-z_$][\w$]*)/g)) out.add(m[1]!)
+  return out
+}
+
+/** Index of the bracket closing the `(`, `[` or `{` at `start` (strings skipped). */
+function closingBracket(code: string, start: number): number {
+  const open = code[start]!
+  const close = open === '(' ? ')' : open === '[' ? ']' : '}'
+  let depth = 0
+  let quote: string | null = null
+  for (let i = start; i < code.length; i++) {
+    const ch = code[i]!
+    if (quote) {
+      if (ch === '\\') i++
+      else if (ch === quote) quote = null
+      continue
+    }
+    if (ch === '"' || ch === "'" || ch === '`') quote = ch
+    else if (ch === open) depth++
+    else if (ch === close && --depth === 0) return i
+  }
+  return code.length - 1
+}
+
+/** An empty tooltip: `null`, `undefined`, `false` or nothing renders no markup at all. */
+const EMPTY_CONTENT = /^(?:null|undefined|false|)$/
 
 /** Index just past the `>` that ends the JSX tag opening at `start` (braces and strings skipped). */
 function tagEnd(expr: string, start: number): number {
@@ -394,34 +471,68 @@ function ternaryBranches(expr: string): [string, string] | null {
  * `{tips.revenue}`, `{ui.Tip}`) must resolve through `referenceSource`; each branch of a
  * top-level ternary is read the same way; anything else (an element, an inline function,
  * intrinsic markup) is its own source plus the source of every component it renders
- * (`<Name …/>`) and every function it calls, each of which must resolve (built-ins
- * aside, and ChartTooltipContent / DefaultTooltipContent, whose markup is neutral). null
- * when anything it renders cannot be found.
+ * (`<Name …/>`) and every function it calls, each of which must resolve, except: the
+ * function's own parameters and locals (their code is part of it), components and
+ * functions from an installed package (`Fragment` from react, a lucide-react icon),
+ * JS globals called as functions (`encodeURIComponent`, `new Map()`), and
+ * ChartTooltipContent / DefaultTooltipContent, whose markup is neutral. `null`,
+ * `undefined` and `false` (a ternary branch with no tooltip) render nothing. null when
+ * anything it renders cannot be found.
  */
-function contentSource(value: string, src: string, file: string): string | null {
-  return expressionSource(value.replace(/^\{\s*|\s*\}$/g, ''), src, file)
+function contentSource(
+  value: string,
+  src: string,
+  file: string,
+  missing: string[] = []
+): string | null {
+  return expressionSource(value.replace(/^\{\s*|\s*\}$/g, ''), src, file, missing)
 }
 
-function expressionSource(expr: string, src: string, file: string): string | null {
-  const e = expr.trim().replace(/^\(\s*([\s\S]*?)\s*\)$/, '$1')
+/** As contentSource; every name it could not resolve is pushed onto `missing`. */
+function expressionSource(
+  expr: string,
+  src: string,
+  file: string,
+  missing: string[]
+): string | null {
+  let e = expr.trim()
+  while (e.startsWith('(') && closingBracket(e, 0) === e.length - 1) e = e.slice(1, -1).trim()
+  if (EMPTY_CONTENT.test(e)) return ''
   const branches = ternaryBranches(e)
   if (branches) {
-    const sides = branches.map((b) => expressionSource(b, src, file))
+    const sides = branches.map((b) => expressionSource(b, src, file, missing))
     return sides.some((b) => b === null) ? null : sides.join('\n')
   }
-  if (/^[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*$/.test(e)) return referenceSource(e, src, file)
+  if (/^[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*$/.test(e)) {
+    const body = referenceSource(e, src, file)
+    if (body === null) missing.push(e)
+    return body
+  }
   const code = e.replace(/'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"/g, '""')
-  const names = new Set([
-    ...[...code.matchAll(/<([A-Z][\w$]*(?:\.[A-Za-z_$][\w$]*)?)(?=[\s/>])/g)].map((m) => m[1]!),
-    ...[...code.matchAll(/(?<![\w$.])([A-Za-z_$][\w$]*)\s*\(/g)]
-      .map((m) => m[1]!)
-      .filter((n) => !NOT_A_RENDERER.has(n)),
-  ])
+  const bound = boundNames(code)
+  const tags = [...code.matchAll(/<([A-Z][\w$]*(?:\.[A-Za-z_$][\w$]*)?)(?=[\s/>])/g)].map(
+    (m) => m[1]!
+  )
+  const calls = [...code.matchAll(/(?<![\w$.])([A-Za-z_$][\w$]*)\s*\(/g)]
+    .map((m) => m[1]!)
+    .filter((n) => !KEYWORDS.has(n))
   const bodies = [e]
-  for (const name of names) {
+  for (const name of new Set([...tags, ...calls])) {
+    const root = name.split('.')[0]!
+    // A parameter or local of the inline function is part of `e`, already scanned.
+    if (bound.has(root)) continue
     const body = referenceSource(name, src, file)
-    if (body !== null) bodies.push(body)
-    else if (!NEUTRAL_CONTENT.has(name.split('.').pop()!)) return null
+    if (body !== null) {
+      bodies.push(body)
+      continue
+    }
+    if (NEUTRAL_CONTENT.has(name.split('.').pop()!)) continue
+    // Installed packages (react's Fragment, lucide-react icons); `React.*` is react's.
+    if (fromPackage(src, root) || (root === 'React' && name !== root)) continue
+    // A JS global called as a function (`encodeURIComponent`, `new Map(…)`, `Intl.…`).
+    if (!tags.includes(name) && root in globalThis) continue
+    missing.push(name)
+    return null
   }
   return bodies.join('\n')
 }
@@ -449,9 +560,15 @@ function textScan(raw: string, file = 'src/seeded.tsx'): string[] {
     for (const tag of openingTags(src, name)) {
       const value = jsxAttributes(withoutCursor(tag)).get('content')
       if (value === undefined) continue
-      const body = contentSource(value, src, file)
+      const missing: string[] = []
+      const body = contentSource(value, src, file, missing)
       if (body === null) {
-        hit('tooltip-content-unresolved', tag)
+        // Name what could not be read, and how to make it readable.
+        const names = [...new Set(missing)].join(', ')
+        hit(
+          `tooltip-content-unresolved(${names}: declare it in this file or import it from @/, a relative module or an installed package)`,
+          tag
+        )
         continue
       }
       for (const part of [value, body]) {
@@ -622,6 +739,15 @@ describe('series colours stay out of chart text positions', () => {
     ['series-label', '<ReferenceLine y={5} label="Target" />'],
     ['series-label', '<Scatter label={<CustomLabel />} />'],
     ['labellist-fill', '<LabelList dataKey="v" position="top" />'],
+    // WR-04: what stays unresolved: a package that is not installed, an undeclared call,
+    // and a JS global used as a component.
+    [
+      'tooltip-content-unresolved',
+      "import { Sparkle } from 'not-an-installed-package'\n<Tooltip content={(p) => <div><Sparkle />{p.label}</div>} />",
+    ],
+    ['tooltip-content-unresolved', '<Tooltip content={(p) => <p>{formatRow(p)}</p>} />'],
+    ['tooltip-content-unresolved', '<Tooltip content={(p) => <Map {...p} />} />'],
+    ['tooltip-content-unresolved', '<Tooltip content={on ? <Missing /> : null} />'],
   ])('flags %s', (rule, seeded) => {
     expect(textScan(seeded).some((h) => h.startsWith(rule))).toBe(true)
   })
@@ -654,8 +780,33 @@ describe('series colours stay out of chart text positions', () => {
     '<Tooltip content={(p) => <DefaultTooltipContent {...p} {...tooltipProps} />} />',
     'const Base = () => <span style={{ color: chartCssVars.textStrong }}>x</span>\nconst Tip = Base\n<Tooltip content={Tip} />',
     '<Tooltip content={({ label }) => <p>{String(label)}: is it? yes</p>} />',
+    // WR-04: neutral inline content: react / package components, parameters and locals,
+    // JS globals, and ternary branches that render nothing.
+    "import { Fragment } from 'react'\n<Tooltip content={(p) => <Fragment><p>x</p></Fragment>} />",
+    '<Tooltip content={(p) => <React.Fragment><p>{p.label}</p></React.Fragment>} />',
+    "import * as React from 'react'\n<Tooltip content={(p) => <React.Fragment><p>x</p></React.Fragment>} />",
+    'import { TrendingUp } from \'lucide-react\'\n<Tooltip content={(p) => <div><TrendingUp className="size-3" />{p.label}</div>} />',
+    "import { TrendingUp } from 'lucide-react'\nfunction Tip(p) { return <div><TrendingUp />{p.label}</div> }\n<Tooltip content={<Tip />} />",
+    "import { clsx } from 'clsx'\n<Tooltip content={({ label }) => <p className={clsx('a', label && 'b')}>{label}</p>} />",
+    '<Tooltip content={({ payload, formatter }) => <p>{formatter(payload)}</p>} />',
+    '<Tooltip content={(p: TipProps) => <p>{p.render(p.value)}</p>} />',
+    '<Tooltip content={(p) => { const fmt = (v) => v.toFixed(1); return <p>{fmt(p.value)}</p> }} />',
+    '<Tooltip content={(p) => { const [first] = p.payload; const { label: l } = p; return <p>{String(first.value)} {l}</p> }} />',
+    '<Tooltip content={(p) => <p>{encodeURIComponent(p.label)}</p>} />',
+    '<Tooltip content={(p) => <p>{new Map(p.payload).size}</p>} />',
+    "<Tooltip content={(p) => <p>{new Intl.NumberFormat('en-US').format(Number(p.value))}</p>} />",
+    '<Tooltip content={(p) => <p>{Math.round(p.value)} {Date.now()} {parseFloat(p.label)}</p>} />',
+    'function Tip() { return <p>x</p> }\n<Tooltip content={on ? <Tip /> : null} />',
+    "import { ChartTooltipContent } from '@/components/ui/chart'\n<Tooltip content={on ? <ChartTooltipContent /> : undefined} />",
+    '<Tooltip content={(on ? null : <p>x</p>)} />',
   ])('passes %s', (clean) => {
     expect(textScan(clean)).toEqual([])
+  })
+
+  it('names what it could not resolve', () => {
+    expect(textScan('<Tooltip content={(p) => <p>{formatRow(p)}</p>} />')).toEqual([
+      expect.stringMatching(/^tooltip-content-unresolved\(formatRow: declare it in this file/),
+    ])
   })
 
   it('follows a content component through its import', () => {
