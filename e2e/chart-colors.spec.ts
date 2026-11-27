@@ -141,7 +141,9 @@ test('chart tokens are emitted', async ({ page }) => {
   const first = CHART_PAGES[0]?.urls[0]
   expect(first, 'a chart page exists').toBeTruthy()
   await page.goto(first as string)
-  await page.waitForLoadState('networkidle')
+  // Custom properties are on :root once the stylesheet has loaded; networkidle is not
+  // needed and some chart URLs never reach it (prefetch traffic).
+  await page.waitForLoadState('load')
   expect(CHART_TOKEN_VARS.length).toBeGreaterThan(0)
   const values = await page.evaluate(
     (names) =>
