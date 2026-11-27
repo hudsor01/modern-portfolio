@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect, type Locator, type Page } from '@playwright/test'
 import {
   CHART_PAGES,
   CHART_SKELETON,
@@ -9,8 +9,9 @@ import { foregroundContrasts, paintSwatches, resolveVars } from './_helpers/cont
 
 /**
  * Rendered chart colour contract (Phase 22): chart text >= 4.5:1, legends with no blank,
- * duplicate or invisible entries whose swatches resolve to brand tokens (var() inside SVG),
- * default tooltips with no blank, duplicate or raw-number rows, and token custom
+ * duplicate or invisible entries whose swatches resolve to brand tokens (var() inside SVG)
+ * and are pairwise distinct, a tooltip on every chart (default or custom content) with no
+ * blank, duplicate, raw-number or raw-dataKey rows and legible text, and token custom
  * properties present in the shipped CSS. Every URL is measured only after it renders
  * the charts its source declares (chart-pages.ts). Runs on every Playwright project.
  */
@@ -88,6 +89,108 @@ async function settle(page: Page, { url, charts, labelledPies }: ChartUrl): Prom
   expect(await wrappers.count(), `${url}: chart count changed while settling`).toBe(charts)
 }
 
+/**
+ * Legend entries whose swatch may repeat another entry's colour: `chart title|label`.
+ * Recharts' legend icon ignores fillOpacity, so a tinted range band shows its line's
+ * colour; the label tells them apart.
+ */
+const SAME_SWATCH = new Map<string, { slug: string; reason: string }>([
+  [
+    'CLV Trend Analysis & Forecasting|Confidence Interval',
+    {
+      slug: 'customer-lifetime-value',
+      reason: 'owner-accepted IN-05: band swatch is the predicted-CLV colour without its fillOpacity',
+    },
+  ],
+  [
+    'Revenue Forecasting & Accuracy Analysis|Confidence Interval',
+    {
+      slug: 'revenue-operations-center',
+      reason: 'owner-accepted IN-05: band swatch is the forecast colour without its fillOpacity',
+    },
+  ],
+])
+
+/** Charts that render no tooltip, by chart title, each with the reason. None today. */
+const NO_TOOLTIP = new Map<string, string>()
+
+/** A camelCase / lowercase identifier: a dataKey shown where a human name belongs. */
+const RAW_KEY = /^[a-z][a-z0-9]*(?:[A-Z][a-z0-9]*)*$/
+const RAW_KEY_ROW = /^[a-z][a-z0-9]*(?:[A-Z][a-z0-9]*)*\s*:/
+
+/** Title of the chart card holding `el` (ChartHeader's `data-slot="chart-title"`). */
+async function chartTitle(el: Locator): Promise<string> {
+  return el.evaluate((node) => {
+    for (let n: Element | null = node; n; n = n.parentElement) {
+      const title = n.querySelector('[data-slot="chart-title"]')
+      if (title) return (title.textContent ?? '').trim()
+    }
+    return '(untitled chart)'
+  })
+}
+
+/** Recharts shows a tooltip by making its wrapper visible with content in it. */
+async function tooltipVisible(wrapper: Locator): Promise<boolean> {
+  return wrapper.evaluate((node) => {
+    const tip = node.querySelector<HTMLElement>('.recharts-tooltip-wrapper')
+    return !!tip && getComputedStyle(tip).visibility === 'visible' && tip.innerText.trim() !== ''
+  })
+}
+
+/**
+ * Viewport points to hover, best first: inside a pie sector or scatter symbol (item
+ * tooltips), then across the plot area (axis tooltips, radar). A point counts only if it
+ * is inside the shape's fill and the shape is what the pointer would hit there.
+ */
+async function hoverPoints(wrapper: Locator): Promise<Array<{ x: number; y: number }>> {
+  return wrapper.evaluate((root) => {
+    const points: Array<{ x: number; y: number }> = []
+    const shapes = [
+      ...root.querySelectorAll<SVGGeometryElement>('.recharts-pie-sector path'),
+      ...root.querySelectorAll<SVGGeometryElement>('.recharts-scatter-symbol path'),
+    ].slice(0, 6)
+    for (const shape of shapes) {
+      const box = shape.getBBox()
+      const ctm = shape.getScreenCTM()
+      if (!ctm) continue
+      const steps = [0.5, 0.35, 0.65, 0.2, 0.8]
+      found: for (const fy of steps) {
+        for (const fx of steps) {
+          const local = new DOMPoint(box.x + box.width * fx, box.y + box.height * fy)
+          if (!shape.isPointInFill(local)) continue
+          const screen = local.matrixTransform(ctm)
+          const hit = document.elementFromPoint(screen.x, screen.y)
+          if (hit && (hit === shape || shape.parentElement?.contains(hit))) {
+            points.push({ x: screen.x, y: screen.y })
+            break found
+          }
+        }
+      }
+    }
+    const area =
+      root.querySelector('.recharts-cartesian-grid') ??
+      root.querySelector('.recharts-polar-grid') ??
+      root.querySelector('svg.recharts-surface')
+    if (area) {
+      const r = area.getBoundingClientRect()
+      for (const [fx, fy] of [
+        [0.5, 0.5],
+        [0.5, 0.3],
+        [0.3, 0.5],
+        [0.7, 0.6],
+      ] as const) {
+        points.push({ x: r.left + r.width * fx, y: r.top + r.height * fy })
+      }
+    }
+    return points
+  })
+}
+
+/** Two swatch paints within the channel tolerance and alpha 0.05 of each other. */
+function samePaint(a: number[], b: number[]): boolean {
+  return near(a, b) && Math.abs((a[3] ?? 1) - (b[3] ?? 1)) < 0.05
+}
+
 function near(a: number[], b: number[]): boolean {
   return [0, 1, 2].every((i) => Math.abs((a[i] ?? 0) - (b[i] ?? 0)) <= CHANNEL_TOLERANCE)
 }
@@ -96,6 +199,7 @@ for (const { slug, urls } of CHART_PAGES) {
   test.describe(`chart colours /projects/${slug}`, () => {
     test('text, legends and tooltips meet the contract', async ({ page }) => {
       test.setTimeout(PER_URL_TIMEOUT_MS * urls.length)
+      const usedSameSwatch = new Set<string>()
       for (const target of urls) {
         const { url, charts } = target
         expect(
@@ -124,19 +228,20 @@ for (const { slug, urls } of CHART_PAGES) {
           ).toBeGreaterThanOrEqual(TEXT_FLOOR)
         }
 
-        // (b) legends
+        // (b) legends: labelled, visible, token swatches, one distinct swatch per entry
         const tokens = Object.values(await resolveVars(page, CHART_TOKEN_VARS)).filter(
           (c): c is [number, number, number, number] => c !== null,
         )
         const legends = page.locator('.recharts-legend-wrapper')
         for (let i = 0; i < (await legends.count()); i++) {
-          const items = legends.nth(i).locator('li.recharts-legend-item')
-          const labels: string[] = []
+          const legend = legends.nth(i)
+          const title = await chartTitle(legend)
+          const items = legend.locator('li.recharts-legend-item')
+          const entries: Array<{ label: string; paint: number[] }> = []
           for (let j = 0; j < (await items.count()); j++) {
             const item = items.nth(j)
             const label = ((await item.locator('.recharts-legend-item-text').textContent()) ?? '').trim()
             expect(label, `${slug} ${url}: legend ${i} item ${j} has a blank label`).not.toBe('')
-            labels.push(label)
             const swatches = await paintSwatches(item.locator('svg path, svg line, svg rect'))
             expect(swatches.length, `${slug} ${url}: legend "${label}" has no swatch shape`).toBeGreaterThan(0)
             const painted = swatches.filter((s) => s.ratio >= SWATCH_FLOOR)
@@ -144,56 +249,123 @@ for (const { slug, urls } of CHART_PAGES) {
               painted.length,
               `${slug} ${url}: legend "${label}" swatch is invisible (best ratio ${Math.max(...swatches.map((s) => s.ratio)).toFixed(2)})`,
             ).toBeGreaterThan(0)
-            const onToken = painted.some((s) =>
-              [s.fill, s.stroke].some(
-                (c) => c[3] > 0 && tokens.some((tok) => near(c, tok)),
-              ),
-            )
+            const paint = painted
+              .flatMap((s) => [s.fill, s.stroke])
+              .find((c) => c[3] > 0 && tokens.some((tok) => near(c, tok)))
             expect(
-              onToken,
+              paint,
               `${slug} ${url}: legend "${label}" swatch ${JSON.stringify(painted[0])} matches no chart token`,
-            ).toBe(true)
+            ).toBeDefined()
+            entries.push({ label, paint: paint as number[] })
           }
+          const labels = entries.map((e) => e.label)
           expect(new Set(labels).size, `${slug} ${url}: legend ${i} has duplicate labels ${labels.join(' | ')}`).toBe(labels.length)
+          const compared = entries.filter((e) => {
+            const key = `${title}|${e.label}`
+            if (!SAME_SWATCH.has(key)) return true
+            usedSameSwatch.add(key)
+            expect(
+              entries.some((o) => o !== e && samePaint(o.paint, e.paint)),
+              `${slug} ${url}: SAME_SWATCH "${key}" no longer repeats a colour; drop the exemption`,
+            ).toBe(true)
+            return false
+          })
+          for (let a = 0; a < compared.length; a++) {
+            for (let b = a + 1; b < compared.length; b++) {
+              const [x, y] = [compared[a]!, compared[b]!]
+              expect(
+                samePaint(x.paint, y.paint),
+                `${slug} ${url}: "${title}" legend swatches "${x.label}" and "${y.label}" are the same colour ${x.paint.join(',')}`,
+              ).toBe(false)
+            }
+          }
         }
 
-        // (c) default tooltips on cartesian charts
-        const cartesian = page.locator('.recharts-wrapper:has(.recharts-cartesian-grid)')
-        for (let k = 0; k < (await cartesian.count()); k++) {
-          const wrapper = cartesian.nth(k)
-          const surface = wrapper.locator('> svg.recharts-surface').first()
-          await surface.scrollIntoViewIfNeeded()
-          const box = await surface.boundingBox()
-          if (!box) continue
-          await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
-          const tooltip = wrapper.locator('.recharts-default-tooltip')
-          const shown = await tooltip
-            .first()
-            .waitFor({ state: 'visible', timeout: 2000 })
-            .then(() => true)
-            .catch(() => false)
-          if (!shown) continue
-          const names = (await tooltip.locator('.recharts-tooltip-item-name').allTextContents()).map((n) => n.trim())
-          for (const n of names) expect(n, `${slug} ${url}: chart ${k} tooltip has a blank row name`).not.toBe('')
-          expect(new Set(names).size, `${slug} ${url}: chart ${k} tooltip has duplicate rows ${names.join(' | ')}`).toBe(names.length)
-          const values = await tooltip.locator('.recharts-tooltip-item-value').allTextContents()
-          for (const v of values) {
-            expect(v.trim(), `${slug} ${url}: chart ${k} tooltip shows raw number "${v}"`).not.toMatch(RAW_NUMBER)
+        // (c) tooltips: every chart shows one on hover (pie sectors, scatter points and
+        // radar/cartesian plot areas), default or custom content
+        const wrappers = page.locator('.recharts-wrapper')
+        let checked = 0
+        let exempted = 0
+        for (let k = 0; k < (await wrappers.count()); k++) {
+          const wrapper = wrappers.nth(k)
+          const title = await chartTitle(wrapper)
+          const where = `${slug} ${url}: chart "${title}"`
+          const tipBox = wrapper.locator('.recharts-tooltip-wrapper')
+          if (NO_TOOLTIP.has(title)) {
+            await expect(tipBox, `${where} is listed in NO_TOOLTIP but renders one`).toHaveCount(0)
+            exempted++
+            continue
           }
-          const tipText = await foregroundContrasts(
-            tooltip.locator('.recharts-tooltip-item, .recharts-tooltip-label'),
-          )
+          await wrapper.scrollIntoViewIfNeeded()
+          let shown = false
+          for (const point of await hoverPoints(wrapper)) {
+            await page.mouse.move(point.x, point.y)
+            shown = await expect
+              .poll(() => tooltipVisible(wrapper), { timeout: 1_500 })
+              .toBe(true)
+              .then(() => true)
+              .catch(() => false)
+            if (shown) break
+          }
+          expect(shown, `${where} showed no tooltip on hover`).toBe(true)
+          checked++
+
+          const defaults = tipBox.locator('.recharts-default-tooltip')
+          let rows: string[]
+          let names: string[]
+          if ((await defaults.count()) > 0) {
+            rows = (await defaults.locator('.recharts-tooltip-item').allInnerTexts()).map((r) => r.trim())
+            names = (await defaults.locator('.recharts-tooltip-item-name').allTextContents()).map((n) => n.trim())
+            const values = await defaults.locator('.recharts-tooltip-item-value').allTextContents()
+            for (const v of values) {
+              expect(v.trim(), `${where} tooltip shows raw number "${v}"`).not.toMatch(RAW_NUMBER)
+            }
+            for (const n of names) {
+              expect(n, `${where} tooltip row is named by a raw dataKey`).not.toMatch(RAW_KEY)
+            }
+          } else {
+            // Custom content (ChartTooltipContent, LeadSourceTooltip): one row per rendered line.
+            rows = (await tipBox.innerText()).split('\n').map((r) => r.trim()).filter(Boolean)
+            names = rows
+            for (const r of rows) {
+              expect(r, `${where} tooltip shows raw number "${r}"`).not.toMatch(RAW_NUMBER)
+              expect(r, `${where} tooltip row "${r}" is named by a raw dataKey`).not.toMatch(RAW_KEY_ROW)
+            }
+          }
+          expect(rows.length, `${where} tooltip has no rows`).toBeGreaterThan(0)
+          for (const n of names) expect(n, `${where} tooltip has a blank row`).not.toBe('')
+          expect(new Set(rows).size, `${where} tooltip has duplicate rows ${rows.join(' | ')}`).toBe(rows.length)
+          expect(new Set(names).size, `${where} tooltip has duplicate row names ${names.join(' | ')}`).toBe(names.length)
+          const tipText = await foregroundContrasts(tipBox.locator('*'), { ownTextOnly: true })
+          expect(tipText.length, `${where} tooltip text was not measured`).toBeGreaterThan(0)
           for (const t of tipText) {
             expect(
               t.ratio,
-              `${slug} ${url}: chart ${k} tooltip "${t.text}" ${t.color} on ${t.backdrop} is ${t.ratio.toFixed(2)}:1`,
+              `${where} tooltip "${t.text}" ${t.color} on ${t.backdrop} is ${t.ratio.toFixed(2)}:1`,
             ).toBeGreaterThanOrEqual(TEXT_FLOOR)
           }
+          await page.mouse.move(0, 0)
+        }
+        expect(checked, `${slug} ${url}: no tooltip was checked`).toBeGreaterThan(0)
+        expect(checked + exempted, `${slug} ${url}: every chart is tooltip-checked or listed`).toBe(charts)
+      }
+      for (const [key, { slug: owner }] of SAME_SWATCH) {
+        if (owner === slug) {
+          expect(usedSameSwatch.has(key), `SAME_SWATCH entry "${key}" matched no legend`).toBe(true)
         }
       }
     })
   })
 }
+
+test('tooltip and swatch exemptions carry reasons', () => {
+  for (const reason of NO_TOOLTIP.values()) expect(reason.length).toBeGreaterThan(10)
+  const slugs = new Set(CHART_PAGES.map((p) => p.slug))
+  for (const [key, { slug, reason }] of SAME_SWATCH) {
+    expect(slugs.has(slug), `${key}: ${slug} is not a chart page`).toBe(true)
+    expect(reason.length, key).toBeGreaterThan(10)
+  }
+})
 
 test('every CHARTLESS entry is a discovered chart-page URL, with a reason', () => {
   const discovered = new Set(CHART_PAGES.flatMap(({ urls }) => urls.map((u) => u.url)))

@@ -94,8 +94,18 @@ export interface ForegroundContrast {
  * (stop-opacity applied). A paint the canvas cannot parse, or a `url(#id)` with no gradient
  * stop behind it, throws rather than measuring as black.
  */
-export async function foregroundContrasts(locator: Locator): Promise<ForegroundContrast[]> {
-  return locator.evaluateAll((nodes) => {
+export async function foregroundContrasts(
+  locator: Locator,
+  { ownTextOnly = false }: { ownTextOnly?: boolean } = {},
+): Promise<ForegroundContrast[]> {
+  return locator.evaluateAll((all, ownOnly) => {
+    // ownTextOnly: measure only elements that hold a non-blank text node themselves, so a
+    // container's inherited colour is not measured in place of its children's.
+    const nodes = ownOnly
+      ? all.filter((n) =>
+          [...n.childNodes].some((c) => c.nodeType === Node.TEXT_NODE && (c.textContent ?? '').trim() !== ''),
+        )
+      : all
     const canvas = document.createElement('canvas')
     canvas.width = canvas.height = 1
     const ctx = canvas.getContext('2d', { willReadFrequently: true })
@@ -161,7 +171,7 @@ export async function foregroundContrasts(locator: Locator): Promise<ForegroundC
         backdrop: stack.map((v) => Math.round(v)).join(','),
       }
     })
-  })
+  }, ownTextOnly)
 }
 
 export interface PaintSwatch {
