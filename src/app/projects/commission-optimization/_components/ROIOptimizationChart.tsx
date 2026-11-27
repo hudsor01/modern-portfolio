@@ -4,7 +4,7 @@ import { formatCompactCurrency } from '@/lib/data-formatters'
 
 import { LazyLineChart as LineChart } from '@/components/charts/lazy-charts'
 import { Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Legend } from 'recharts'
-import { chartColors as baseChartColors, chartCssVars } from '@/lib/charts'
+import { chartCssVars, legendProps, tooltipProps } from '@/lib/charts'
 
 // ROI optimization data showing commission investment efficiency
 const data = [
@@ -46,13 +46,10 @@ const data = [
   },
 ]
 
-const chartColors = {
-  roi: baseChartColors.success,
-  avgROI: baseChartColors.primary,
-  topTierROI: baseChartColors.warning,
-  investment: baseChartColors.secondary,
-  grid: baseChartColors.grid,
-  axis: baseChartColors.axis,
+const seriesColors = {
+  roi: chartCssVars.success,
+  avgROI: chartCssVars.primary,
+  topTierROI: chartCssVars.warning,
 }
 
 const ROIOptimizationChart = memo(function ROIOptimizationChart() {
@@ -60,40 +57,34 @@ const ROIOptimizationChart = memo(function ROIOptimizationChart() {
     <div className="h-full w-full">
       <ResponsiveContainer width="100%" height="100%">
         <LineChart data={data} margin={{ top: 20, right: 30, left: 20, bottom: 20 }}>
-          <CartesianGrid strokeDasharray="3 3" stroke={chartColors.grid} vertical={false} />
+          <CartesianGrid strokeDasharray="3 3" stroke={chartCssVars.grid} vertical={false} />
           <XAxis
             dataKey="quarter"
-            stroke={chartColors.axis}
+            stroke={chartCssVars.axis}
             fontSize={12}
             tickLine={false}
-            axisLine={{ stroke: chartColors.axis, strokeOpacity: 0.5 }}
+            axisLine={{ stroke: chartCssVars.axisLine }}
           />
           <YAxis
             yAxisId="roi"
-            stroke={chartColors.axis}
+            stroke={chartCssVars.axis}
             fontSize={12}
             tickLine={false}
-            axisLine={{ stroke: chartColors.axis, strokeOpacity: 0.5 }}
+            axisLine={{ stroke: chartCssVars.axisLine }}
             tickFormatter={(value) => `${value}x`}
             domain={[0, 'dataMax + 1']}
           />
           <YAxis
             yAxisId="investment"
             orientation="right"
-            stroke={chartColors.axis}
+            stroke={chartCssVars.axis}
             fontSize={12}
             tickLine={false}
-            axisLine={{ stroke: chartColors.axis, strokeOpacity: 0.5 }}
+            axisLine={{ stroke: chartCssVars.axisLine }}
             tickFormatter={(value) => formatCompactCurrency(Number(value))}
           />
           <Tooltip
-            contentStyle={{
-              backgroundColor: chartCssVars.popover,
-              borderRadius: '12px',
-              border: `1px solid ${chartCssVars.border}`,
-              backdropFilter: 'blur(10px)',
-              color: chartCssVars.cardForeground,
-            }}
+            {...tooltipProps}
             formatter={(value, name) => {
               const safeValue = Number(value ?? 0)
               const safeName = String(name ?? '')
@@ -110,6 +101,7 @@ const ROIOptimizationChart = memo(function ROIOptimizationChart() {
             labelFormatter={(label) => `${label} Performance`}
           />
           <Legend
+            {...legendProps}
             wrapperStyle={{
               paddingTop: '20px',
               fontSize: '12px',
@@ -119,30 +111,30 @@ const ROIOptimizationChart = memo(function ROIOptimizationChart() {
             yAxisId="roi"
             type="monotone"
             dataKey="roi"
-            stroke={chartColors.roi}
+            stroke={seriesColors.roi}
             strokeWidth={3}
-            dot={{ fill: chartColors.roi, strokeWidth: 2, r: 6 }}
-            activeDot={{ r: 8, stroke: chartColors.roi, strokeWidth: 2 }}
+            dot={{ fill: seriesColors.roi, strokeWidth: 2, r: 6 }}
+            activeDot={{ r: 8, stroke: seriesColors.roi, strokeWidth: 2 }}
             name="roi"
           />
           <Line
             yAxisId="roi"
             type="monotone"
             dataKey="avgROI"
-            stroke={chartColors.avgROI}
+            stroke={seriesColors.avgROI}
             strokeWidth={2}
             strokeDasharray="5 5"
-            dot={{ fill: chartColors.avgROI, strokeWidth: 2, r: 4 }}
+            dot={{ fill: seriesColors.avgROI, strokeWidth: 2, r: 4 }}
             name="avgROI"
           />
           <Line
             yAxisId="roi"
             type="monotone"
             dataKey="topTierROI"
-            stroke={chartColors.topTierROI}
+            stroke={seriesColors.topTierROI}
             strokeWidth={2}
             strokeDasharray="8 3"
-            dot={{ fill: chartColors.topTierROI, strokeWidth: 2, r: 4 }}
+            dot={{ fill: seriesColors.topTierROI, strokeWidth: 2, r: 4 }}
             name="topTierROI"
           />
         </LineChart>

@@ -3,7 +3,7 @@ import { memo } from 'react'
 
 import { LazyBarChart as BarChart } from '@/components/charts/lazy-charts'
 import { Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Legend } from 'recharts'
-import { chartColors as baseChartColors, chartCssVars } from '@/lib/charts'
+import { chartCssVars, legendProps, tooltipProps } from '@/lib/charts'
 import { formatCompactCurrency } from '@/lib/data-formatters'
 
 // Performance incentive program data
@@ -46,13 +46,10 @@ const data = [
   },
 ]
 
-const chartColors = {
-  payout: baseChartColors.success,
-  budget: baseChartColors.primary,
-  effectiveness: baseChartColors.warning,
-  participants: baseChartColors.secondary,
-  grid: baseChartColors.grid,
-  axis: baseChartColors.axis,
+const seriesColors = {
+  payout: chartCssVars.success,
+  budget: chartCssVars.primary,
+  effectiveness: chartCssVars.warning,
 }
 
 const PerformanceIncentiveChart = memo(function PerformanceIncentiveChart() {
@@ -60,42 +57,36 @@ const PerformanceIncentiveChart = memo(function PerformanceIncentiveChart() {
     <div className="h-full w-full">
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={data} margin={{ top: 20, right: 30, left: 20, bottom: 20 }}>
-          <CartesianGrid strokeDasharray="3 3" stroke={chartColors.grid} vertical={false} />
+          <CartesianGrid strokeDasharray="3 3" stroke={chartCssVars.grid} vertical={false} />
           <XAxis
             dataKey="program"
-            stroke={chartColors.axis}
+            stroke={chartCssVars.axis}
             fontSize={12}
             tickLine={false}
-            axisLine={{ stroke: chartColors.axis, strokeOpacity: 0.5 }}
+            axisLine={{ stroke: chartCssVars.axisLine }}
             angle={-45}
             textAnchor="end"
             height={80}
           />
           <YAxis
             yAxisId="budget"
-            stroke={chartColors.axis}
+            stroke={chartCssVars.axis}
             fontSize={12}
             tickLine={false}
-            axisLine={{ stroke: chartColors.axis, strokeOpacity: 0.5 }}
+            axisLine={{ stroke: chartCssVars.axisLine }}
             tickFormatter={(value) => formatCompactCurrency(Number(value))}
           />
           <YAxis
             yAxisId="effectiveness"
             orientation="right"
-            stroke={chartColors.axis}
+            stroke={chartCssVars.axis}
             fontSize={12}
             tickLine={false}
-            axisLine={{ stroke: chartColors.axis, strokeOpacity: 0.5 }}
+            axisLine={{ stroke: chartCssVars.axisLine }}
             tickFormatter={(value) => `${value}%`}
           />
           <Tooltip
-            contentStyle={{
-              backgroundColor: chartCssVars.popover,
-              borderRadius: '12px',
-              border: `1px solid ${chartCssVars.border}`,
-              backdropFilter: 'blur(10px)',
-              color: chartCssVars.cardForeground,
-            }}
+            {...tooltipProps}
             formatter={(value, name) => {
               const safeName = String(name ?? '')
               const safeValue = Number(value ?? 0)
@@ -110,6 +101,7 @@ const PerformanceIncentiveChart = memo(function PerformanceIncentiveChart() {
             labelFormatter={(label) => `${label} Program`}
           />
           <Legend
+            {...legendProps}
             wrapperStyle={{
               paddingTop: '20px',
               fontSize: '12px',
@@ -118,21 +110,21 @@ const PerformanceIncentiveChart = memo(function PerformanceIncentiveChart() {
           <Bar
             yAxisId="budget"
             dataKey="budget"
-            fill={chartColors.budget}
+            fill={seriesColors.budget}
             radius={[4, 4, 0, 0]}
             name="budget"
           />
           <Bar
             yAxisId="budget"
             dataKey="payout"
-            fill={chartColors.payout}
+            fill={seriesColors.payout}
             radius={[4, 4, 0, 0]}
             name="payout"
           />
           <Bar
             yAxisId="effectiveness"
             dataKey="effectiveness"
-            fill={chartColors.effectiveness}
+            fill={seriesColors.effectiveness}
             radius={[4, 4, 0, 0]}
             name="effectiveness"
           />
