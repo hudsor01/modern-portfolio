@@ -12,6 +12,7 @@ import {
   Section,
   Text,
 } from 'react-email'
+import { palette } from '@/lib/palette'
 import type { ContactFormData } from '@/types/api'
 
 type ContactNotificationProps = {
@@ -21,7 +22,7 @@ type ContactNotificationProps = {
 
 const styles = {
   body: {
-    backgroundColor: '#ffffff',
+    backgroundColor: palette.card,
     fontFamily:
       '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen-Sans, Ubuntu, sans-serif',
   },
@@ -31,12 +32,12 @@ const styles = {
     padding: '20px',
   },
   heading: {
-    color: '#1f2937',
-    borderBottom: '2px solid #3b82f6',
+    color: palette.foreground,
+    borderBottom: `2px solid ${palette.primary}`,
     paddingBottom: '10px',
   },
   card: {
-    background: '#f8fafc',
+    background: palette.background,
     padding: '20px',
     borderRadius: '8px',
     margin: '20px 0',
@@ -44,20 +45,20 @@ const styles = {
   fieldRow: { paddingBottom: '8px' },
   fieldLabelCol: {
     fontWeight: 600,
-    color: '#374151',
+    color: palette.mutedForeground,
     width: '92px',
     verticalAlign: 'top' as const,
     paddingRight: '12px',
   },
-  fieldValueCol: { color: '#1f2937', verticalAlign: 'top' as const },
-  link: { color: '#3b82f6', textDecoration: 'none' },
+  fieldValueCol: { color: palette.foreground, verticalAlign: 'top' as const },
+  link: { color: palette.primary, textDecoration: 'none' },
   messageBox: {
-    background: '#ffffff',
+    background: palette.card,
     padding: '20px',
-    borderLeft: '4px solid #3b82f6',
+    borderLeft: `4px solid ${palette.primary}`,
     borderRadius: '4px',
   },
-  footer: { fontSize: '14px', color: '#6b7280' },
+  footer: { fontSize: '14px', color: palette.mutedForeground },
 } as const
 
 export function ContactNotificationEmail({ data, submittedAt }: ContactNotificationProps) {
@@ -99,7 +100,7 @@ export function ContactNotificationEmail({ data, submittedAt }: ContactNotificat
           </Section>
 
           <Section>
-            <Heading as="h3" style={{ color: '#374151', marginBottom: '10px' }}>
+            <Heading as="h3" style={{ color: palette.mutedForeground, marginBottom: '10px' }}>
               Message:
             </Heading>
             <Section style={styles.messageBox}>
