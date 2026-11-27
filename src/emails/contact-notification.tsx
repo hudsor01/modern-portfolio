@@ -51,7 +51,7 @@ const styles = {
     paddingRight: '12px',
   },
   fieldValueCol: { color: palette.foreground, verticalAlign: 'top' as const },
-  link: { color: palette.primary, textDecoration: 'none' },
+  link: { color: palette.primary, textDecoration: 'underline' },
   messageBox: {
     background: palette.card,
     padding: '20px',
