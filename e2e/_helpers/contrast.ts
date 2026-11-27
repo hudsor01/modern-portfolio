@@ -15,10 +15,15 @@ export async function borderContrast(
     canvas.width = canvas.height = 1
     const ctx = canvas.getContext('2d', { willReadFrequently: true })
     if (!ctx) throw new Error('2d canvas unavailable')
+    const SENTINEL = '#010203'
+    const SENTINEL_FORMS = new Set(['#010203', 'rgb(1, 2, 3)', 'rgb(1 2 3)'])
     const rgba = (css: string): [number, number, number, number] => {
       ctx.clearRect(0, 0, 1, 1)
-      ctx.fillStyle = '#000'
+      ctx.fillStyle = SENTINEL
       ctx.fillStyle = css
+      if (ctx.fillStyle === SENTINEL && !SENTINEL_FORMS.has(css.trim().toLowerCase())) {
+        throw new Error(`unparseable paint "${css}"`)
+      }
       ctx.fillRect(0, 0, 1, 1)
       const d = ctx.getImageData(0, 0, 1, 1).data
       return [d[0] ?? 0, d[1] ?? 0, d[2] ?? 0, (d[3] ?? 0) / 255]
@@ -64,8 +69,13 @@ export async function backgroundAlpha(el: Locator): Promise<number> {
     canvas.width = canvas.height = 1
     const ctx = canvas.getContext('2d', { willReadFrequently: true })
     if (!ctx) throw new Error('2d canvas unavailable')
+    const css = getComputedStyle(node).backgroundColor
     ctx.clearRect(0, 0, 1, 1)
-    ctx.fillStyle = getComputedStyle(node).backgroundColor
+    ctx.fillStyle = '#010203'
+    ctx.fillStyle = css
+    if (ctx.fillStyle === '#010203' && css.trim().toLowerCase() !== '#010203') {
+      throw new Error(`unparseable background "${css}"`)
+    }
     ctx.fillRect(0, 0, 1, 1)
     return (ctx.getImageData(0, 0, 1, 1).data[3] ?? 0) / 255
   })
@@ -80,7 +90,9 @@ export interface ForegroundContrast {
 
 /**
  * Contrast of each matched element's text paint (SVG `fill`, HTML `color`) against the
- * background stack behind it. `url(#id)` paints resolve through the gradient's first stop.
+ * background stack behind it. `url(#id)` paints resolve through the gradient's first stop
+ * (stop-opacity applied). A paint the canvas cannot parse, or a `url(#id)` with no gradient
+ * stop behind it, throws rather than measuring as black.
  */
 export async function foregroundContrasts(locator: Locator): Promise<ForegroundContrast[]> {
   return locator.evaluateAll((nodes) => {
@@ -89,10 +101,17 @@ export async function foregroundContrasts(locator: Locator): Promise<ForegroundC
     const ctx = canvas.getContext('2d', { willReadFrequently: true })
     if (!ctx) throw new Error('2d canvas unavailable')
     type RGBA = [number, number, number, number]
+    const SENTINEL = '#010203'
+    const SENTINEL_FORMS = new Set(['#010203', 'rgb(1, 2, 3)', 'rgb(1 2 3)'])
+    // A paint the canvas rejects keeps the previous fillStyle. Starting from a sentinel
+    // (not black, which passes on light surfaces) turns a parse miss into a failure.
     const rgba = (css: string): RGBA => {
       ctx.clearRect(0, 0, 1, 1)
-      ctx.fillStyle = '#000'
+      ctx.fillStyle = SENTINEL
       ctx.fillStyle = css
+      if (ctx.fillStyle === SENTINEL && !SENTINEL_FORMS.has(css.trim().toLowerCase())) {
+        throw new Error(`unparseable paint "${css}"`)
+      }
       ctx.fillRect(0, 0, 1, 1)
       const d = ctx.getImageData(0, 0, 1, 1).data
       return [d[0] ?? 0, d[1] ?? 0, d[2] ?? 0, (d[3] ?? 0) / 255]
@@ -110,15 +129,22 @@ export async function foregroundContrasts(locator: Locator): Promise<ForegroundC
     }
     const lum = (c: number[]) =>
       0.2126 * lin(c[0] ?? 0) + 0.7152 * lin(c[1] ?? 0) + 0.0722 * lin(c[2] ?? 0)
+    // `url(#id)` paints resolve through the gradient's first stop, with its stop-opacity.
+    // A reference that resolves to nothing throws instead of reading as black.
+    const firstStop = (paint: string): RGBA | null => {
+      const ref = /url\(["']?[^"'#)]*#([^"')]+)["']?\)/.exec(paint)
+      if (!ref) return null
+      const stop = document.getElementById(ref[1] ?? '')?.querySelector('stop')
+      if (!stop) throw new Error(`paint ${paint} references no gradient stop`)
+      const scs = getComputedStyle(stop)
+      const c = rgba(scs.stopColor)
+      const opacity = Number.parseFloat(scs.stopOpacity)
+      return [c[0], c[1], c[2], c[3] * (Number.isFinite(opacity) ? opacity : 1)]
+    }
     return nodes.map((node) => {
       const isSvg = node instanceof SVGElement
       const cs = getComputedStyle(node)
-      let paint = isSvg ? cs.fill : cs.color
-      const ref = /url\(["']?#([^"')]+)["']?\)/.exec(paint)
-      if (ref) {
-        const stop = document.getElementById(ref[1] ?? '')?.querySelector('stop')
-        paint = stop ? getComputedStyle(stop).stopColor : '#000'
-      }
+      const paint = isSvg ? cs.fill : cs.color
       let stack: RGBA = [255, 255, 255, 1]
       const chain: Element[] = []
       for (let n: Element | null = node; n; n = n.parentElement) chain.push(n)
@@ -126,7 +152,7 @@ export async function foregroundContrasts(locator: Locator): Promise<ForegroundC
         const bg = rgba(getComputedStyle(n).backgroundColor)
         if (bg[3] > 0) stack = over(bg, stack)
       }
-      const fg = over(rgba(paint), stack)
+      const fg = over(firstStop(paint) ?? rgba(paint), stack)
       const [hi, lo] = [lum(fg), lum(stack)].sort((a, b) => b - a) as [number, number]
       return {
         text: (node.textContent ?? '').trim(),
@@ -152,10 +178,17 @@ export async function paintSwatches(locator: Locator): Promise<PaintSwatch[]> {
     const ctx = canvas.getContext('2d', { willReadFrequently: true })
     if (!ctx) throw new Error('2d canvas unavailable')
     type RGBA = [number, number, number, number]
+    const SENTINEL = '#010203'
+    const SENTINEL_FORMS = new Set(['#010203', 'rgb(1, 2, 3)', 'rgb(1 2 3)'])
+    // A paint the canvas rejects keeps the previous fillStyle. Starting from a sentinel
+    // (not black, which passes on light surfaces) turns a parse miss into a failure.
     const rgba = (css: string): RGBA => {
       ctx.clearRect(0, 0, 1, 1)
-      ctx.fillStyle = '#000'
+      ctx.fillStyle = SENTINEL
       ctx.fillStyle = css
+      if (ctx.fillStyle === SENTINEL && !SENTINEL_FORMS.has(css.trim().toLowerCase())) {
+        throw new Error(`unparseable paint "${css}"`)
+      }
       ctx.fillRect(0, 0, 1, 1)
       const d = ctx.getImageData(0, 0, 1, 1).data
       return [d[0] ?? 0, d[1] ?? 0, d[2] ?? 0, (d[3] ?? 0) / 255]
@@ -173,15 +206,22 @@ export async function paintSwatches(locator: Locator): Promise<PaintSwatch[]> {
     }
     const lum = (c: number[]) =>
       0.2126 * lin(c[0] ?? 0) + 0.7152 * lin(c[1] ?? 0) + 0.0722 * lin(c[2] ?? 0)
+    // `url(#id)` paints resolve through the gradient's first stop, with its stop-opacity.
+    // A reference that resolves to nothing throws instead of reading as black.
+    const firstStop = (paint: string): RGBA | null => {
+      const ref = /url\(["']?[^"'#)]*#([^"')]+)["']?\)/.exec(paint)
+      if (!ref) return null
+      const stop = document.getElementById(ref[1] ?? '')?.querySelector('stop')
+      if (!stop) throw new Error(`paint ${paint} references no gradient stop`)
+      const scs = getComputedStyle(stop)
+      const c = rgba(scs.stopColor)
+      const opacity = Number.parseFloat(scs.stopOpacity)
+      return [c[0], c[1], c[2], c[3] * (Number.isFinite(opacity) ? opacity : 1)]
+    }
     const absent: RGBA = [0, 0, 0, 0]
     const resolve = (paint: string): RGBA => {
       if (!paint || paint === 'none') return absent
-      const ref = /url\(["']?#([^"')]+)["']?\)/.exec(paint)
-      if (ref) {
-        const stop = document.getElementById(ref[1] ?? '')?.querySelector('stop')
-        return stop ? rgba(getComputedStyle(stop).stopColor) : absent
-      }
-      return rgba(paint)
+      return firstStop(paint) ?? rgba(paint)
     }
     return nodes.map((node) => {
       const cs = getComputedStyle(node)
@@ -225,9 +265,13 @@ export async function resolveVars(
         continue
       }
       probe.style.color = `var(${name})`
+      const css = getComputedStyle(probe).color
       ctx.clearRect(0, 0, 1, 1)
-      ctx.fillStyle = '#000'
-      ctx.fillStyle = getComputedStyle(probe).color
+      ctx.fillStyle = '#010203'
+      ctx.fillStyle = css
+      if (ctx.fillStyle === '#010203' && css.trim().toLowerCase() !== '#010203') {
+        throw new Error(`${name} resolves to unparseable "${css}"`)
+      }
       ctx.fillRect(0, 0, 1, 1)
       const d = ctx.getImageData(0, 0, 1, 1).data
       out[name] = [d[0] ?? 0, d[1] ?? 0, d[2] ?? 0, (d[3] ?? 0) / 255]

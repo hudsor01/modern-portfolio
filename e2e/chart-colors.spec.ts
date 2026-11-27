@@ -152,3 +152,20 @@ test('chart tokens are emitted', async ({ page }) => {
     expect(value, `${name} is not emitted in the shipped CSS`).not.toBe('')
   }
 })
+
+test('contrast helpers fail on a paint they cannot resolve', async ({ page }) => {
+  await page.setContent(`
+    <svg width="40" height="40">
+      <defs>
+        <linearGradient id="g"><stop offset="0" stop-color="rgb(0, 0, 255)" stop-opacity="0.3" /></linearGradient>
+      </defs>
+      <text id="missing" x="0" y="10" fill="url(#nope)">a</text>
+      <text id="unpainted" x="0" y="20" fill="none">b</text>
+      <rect id="tinted" width="10" height="10" fill="url(#g)" />
+    </svg>`)
+  await expect(foregroundContrasts(page.locator('#missing'))).rejects.toThrow(/no gradient stop/)
+  await expect(foregroundContrasts(page.locator('#unpainted'))).rejects.toThrow(/unparseable paint/)
+  const [tinted] = await paintSwatches(page.locator('#tinted'))
+  expect(tinted?.fill.slice(0, 3)).toEqual([0, 0, 255])
+  expect(tinted?.fill[3]).toBeCloseTo(0.3, 1)
+})
