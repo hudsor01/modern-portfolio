@@ -19,24 +19,22 @@ import { formatCurrency, formatPercentage, formatCompactNumber } from '@/lib/dat
 //   primary = neutral = chart1 = revenue                     (navy, oklch 0.35 0.12 250)
 //   success = positive = secondary = chart2 = transactions   (green, oklch 0.45 0.10 145)
 //   warning = copper = chart3 = commissions                  (copper, oklch 0.55 0.12 55)
-//   chart4 = cac (slate), chart5 = ltv (dark navy), destructive = negative (red)
-// chart1 and chart5 are both navy and too close to tell apart side by side, so one
-// chart never uses both. Categorical series, slices and bars in one chart use
-// chart1..chart4, then tints (chartTints, or a fillOpacity tint on a Cell), and
-// destructive only for a loss/negative/target-miss series; keep the semantic aliases
-// for single-meaning uses.
+//   chart4 = cac (slate), destructive = negative (red)
+// --color-chart-5 (dark navy) is deliberately not a key: it is too close to chart-1 to
+// tell apart in one chart, so it stays in globals.css and palette.ts (palette parity)
+// only. Categorical series, slices and bars in one chart use chart1..chart4, then tints
+// (chartTints, or a fillOpacity tint on a Cell), and destructive only for a
+// loss/negative/target-miss series; keep the semantic aliases for single-meaning uses.
 export const chartCssVars = {
   // Series
   revenue: 'var(--color-chart-1)',
   transactions: 'var(--color-chart-2)',
   commissions: 'var(--color-chart-3)',
   cac: 'var(--color-chart-4)',
-  ltv: 'var(--color-chart-5)',
   chart1: 'var(--color-chart-1)',
   chart2: 'var(--color-chart-2)',
   chart3: 'var(--color-chart-3)',
   chart4: 'var(--color-chart-4)',
-  chart5: 'var(--color-chart-5)',
 
   // Semantic
   positive: 'var(--color-success)',

@@ -569,19 +569,19 @@ describe('the series-paint guard catches what it is meant to', () => {
     ],
     [
       'chart-1 next to chart-5',
-      'const C = [chartCssVars.chart2, chartCssVars.chart1, chartCssVars.chart5]',
+      "const C = [chartCssVars.chart2, chartCssVars.chart1, 'var(--color-chart-5)']",
     ],
     [
       'chart-1 and chart-5 at opposite ends',
-      'const C = [chartCssVars.chart1, chartCssVars.chart2, chartCssVars.chart5]',
+      "const C = [chartCssVars.chart1, chartCssVars.chart2, 'var(--color-chart-5)']",
     ],
     [
-      'chart-1 and chart-5 in one map, via aliases',
-      'const seriesColors = { a: chartCssVars.revenue, b: chartCssVars.chart3, c: chartCssVars.ltv }',
+      'chart-1 and chart-5 in one map, via a chart-1 alias',
+      "const seriesColors = { a: chartCssVars.revenue, b: chartCssVars.chart3, c: 'var(--color-chart-5)' }",
     ],
     [
       'chart-1 and chart-5 as series of one plot',
-      "import { LineChart } from 'recharts'\n<LineChart><Line stroke={chartCssVars.primary} /><Line stroke={chartCssVars.chart2} /><Line stroke={chartCssVars.chart5} /></LineChart>",
+      'import { LineChart } from \'recharts\'\n<LineChart><Line stroke={chartCssVars.primary} /><Line stroke={chartCssVars.chart2} /><Line stroke="var(--color-chart-5)" /></LineChart>',
     ],
     [
       'a tint too close to its token',

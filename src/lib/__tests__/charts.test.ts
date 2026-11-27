@@ -62,7 +62,6 @@ describe('chartCssVars / segmentColors token surface', () => {
       ['success', 'positive', 'secondary', 'chart2', 'transactions'],
       ['warning', 'copper', 'chart3', 'commissions'],
       ['chart4', 'cac'],
-      ['chart5', 'ltv'],
       ['destructive', 'negative'],
     ]
     for (const group of groups) {
@@ -71,6 +70,12 @@ describe('chartCssVars / segmentColors token surface', () => {
     expect(new Set(groups.map((g) => spec(g[0] as keyof typeof chartCssVars))).size).toBe(
       groups.length
     )
+  })
+
+  it('--color-chart-5 is a palette token, not a chart key', () => {
+    // Too close to chart-1 to tell apart in one chart (see charts.ts).
+    expect(globalsCss).toContain('--color-chart-5:')
+    expect(Object.values(chartCssVars)).not.toContain('var(--color-chart-5)')
   })
 
   it('segments drawn in one chart resolve to pairwise distinct colours', () => {
