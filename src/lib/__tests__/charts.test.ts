@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import {
   chartCssVars,
+  chartTints,
   segmentColors,
   chartConfig,
   legendProps,
@@ -31,6 +32,17 @@ describe('chartCssVars / segmentColors token surface', () => {
     )
     for (const name of names) {
       expect(globalsCss).toContain(`${name}:`)
+    }
+  })
+
+  it('every chartTints value mixes a chart token with the card in sRGB', () => {
+    const mix = /^color-mix\(in srgb, var\((--color-chart-[1-5])\) (\d+)%, var\(--color-card\)\)$/
+    for (const [key, value] of Object.entries(chartTints)) {
+      const m = mix.exec(value)
+      expect(m, key).not.toBeNull()
+      expect(m?.[1], key).toBe(`--color-chart-${key.replace('chart', '')}`)
+      expect(Number(m?.[2]), key).toBeGreaterThan(0)
+      expect(Number(m?.[2]), key).toBeLessThan(100)
     }
   })
 

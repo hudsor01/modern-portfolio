@@ -22,7 +22,15 @@ vi.mock('@/components/charts/lazy-charts', () => ({
 }))
 
 import LeadSourcePieChart, { SLICE_PAINTS } from '../LeadSourcePieChart'
-import { contrast, oklchToSrgb, over, readGlobalsCss, tokenSpec } from '@/lib/__tests__/color-math'
+import {
+  contrast,
+  deltaEOk,
+  MIN_DELTA_E,
+  oklchToSrgb,
+  over,
+  readGlobalsCss,
+  tokenSpec,
+} from '@/lib/__tests__/color-math'
 
 beforeEach(() => {
   cleanup()
@@ -68,20 +76,28 @@ describe('LeadSourcePieChart slice paints', () => {
     expect(new Set(SLICE_PAINTS.map(key)).size).toBe(7)
   })
 
-  it('never puts chart-1 next to chart-5, including the wraparound', () => {
-    const navy = new Set(['--color-chart-1', '--color-chart-5'])
-    SLICE_PAINTS.forEach((paint, i) => {
-      const next = SLICE_PAINTS[(i + 1) % SLICE_PAINTS.length] as (typeof SLICE_PAINTS)[number]
-      const pair = new Set([prop(paint.fill), prop(next.fill)])
-      expect(pair.size === 2 && [...pair].every((p) => navy.has(p)), `${i}`).toBe(false)
+  const card = oklchToSrgb(tokenSpec(css, '--color-card'))
+  const shown = (p: (typeof SLICE_PAINTS)[number]) =>
+    over(oklchToSrgb(tokenSpec(css, prop(p.fill))), card, p.fillOpacity)
+
+  it('never uses chart-5, which is too close to chart-1 to share a pie', () => {
+    const chart5 = tokenSpec(css, '--color-chart-5')
+    for (const paint of SLICE_PAINTS) expect(tokenSpec(css, prop(paint.fill))).not.toBe(chart5)
+  })
+
+  it('every pair of slices is visibly distinct over the card', () => {
+    SLICE_PAINTS.forEach((a, i) => {
+      for (const b of SLICE_PAINTS.slice(i + 1)) {
+        expect(deltaEOk(shown(a), shown(b)), `${key(a)} vs ${key(b)}`).toBeGreaterThanOrEqual(
+          MIN_DELTA_E
+        )
+      }
     })
   })
 
   it('every paint, tints included, reaches 3:1 against the card', () => {
-    const card = oklchToSrgb(tokenSpec(css, '--color-card'))
     for (const paint of SLICE_PAINTS) {
-      const rgb = over(oklchToSrgb(tokenSpec(css, prop(paint.fill))), card, paint.fillOpacity)
-      expect(contrast(rgb, card), key(paint)).toBeGreaterThanOrEqual(3)
+      expect(contrast(shown(paint), card), key(paint)).toBeGreaterThanOrEqual(3)
     }
   })
 })

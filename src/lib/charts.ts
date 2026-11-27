@@ -20,10 +20,11 @@ import { formatCurrency, formatPercentage, formatCompactNumber } from '@/lib/dat
 //   success = positive = secondary = chart2 = transactions   (green, oklch 0.45 0.10 145)
 //   warning = copper = chart3 = commissions                  (copper, oklch 0.55 0.12 55)
 //   chart4 = cac (slate), chart5 = ltv (dark navy), destructive = negative (red)
-// chart1 and chart5 are both navy and too close to tell apart side by side.
-// Categorical series, slices and bars in one chart use chart1..chart5 (chart1 never
-// adjacent to chart5) and destructive only for a loss/negative/target-miss series;
-// keep the semantic aliases for single-meaning uses.
+// chart1 and chart5 are both navy and too close to tell apart side by side, so one
+// chart never uses both. Categorical series, slices and bars in one chart use
+// chart1..chart4, then tints (chartTints, or a fillOpacity tint on a Cell), and
+// destructive only for a loss/negative/target-miss series; keep the semantic aliases
+// for single-meaning uses.
 export const chartCssVars = {
   // Series
   revenue: 'var(--color-chart-1)',
@@ -66,6 +67,14 @@ export const chartCssVars = {
   popover: 'var(--color-popover)',
   popoverForeground: 'var(--color-popover-foreground)',
   mutedForeground: 'var(--color-muted-foreground)',
+} as const
+
+// Opaque tints: a chart token mixed with --color-card in sRGB, which is exactly the
+// colour the token shows at that opacity over the card. A tint is a colour, not an
+// opacity, so it also reaches Recharts' legend icon (which ignores fill/strokeOpacity).
+// chart1 at 60% is 3.63:1 against the card.
+export const chartTints = {
+  chart1: 'color-mix(in srgb, var(--color-chart-1) 60%, var(--color-card))',
 } as const
 
 // Segment color mapping for categorical data. Segments drawn together get pairwise

@@ -62,15 +62,16 @@ const normalizedData = data.map((d) => ({
 
 type ChannelPaint = { fill: string; fillOpacity: number }
 
-// Six channels, five chart tokens: Display Ads is a chart-2 tint (fillOpacity 0.7,
-// 3.49:1 against --color-card) so every channel keeps its own paint. None of these
-// channels is a loss, so destructive is not used.
+// Six channels on one plot. chart-5 is too close to chart-1 to tell apart here, so
+// Direct Traffic and Display Ads are tints (fillOpacity over --color-card): chart-1 at
+// 0.6 = 3.63:1, chart-2 at 0.7 = 3.49:1. None of these channels is a loss, so
+// destructive is not used.
 const CHANNEL_PAINTS: Record<string, ChannelPaint> = {
   'Email Marketing': { fill: chartCssVars.chart2, fillOpacity: 1 },
   'Organic Search': { fill: chartCssVars.chart1, fillOpacity: 1 },
   'Paid Search': { fill: chartCssVars.chart3, fillOpacity: 1 },
   'Social Media': { fill: chartCssVars.chart4, fillOpacity: 1 },
-  'Direct Traffic': { fill: chartCssVars.chart5, fillOpacity: 1 },
+  'Direct Traffic': { fill: chartCssVars.chart1, fillOpacity: 0.6 },
   'Display Ads': { fill: chartCssVars.chart2, fillOpacity: 0.7 },
 }
 

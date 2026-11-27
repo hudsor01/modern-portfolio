@@ -1,16 +1,23 @@
 import { test, expect, type Locator, type Page } from '@playwright/test'
+import { hexToRgb, MIN_DELTA_E, srgbToOklab } from '../src/lib/__tests__/color-math'
 import {
   CHART_PAGES,
   CHART_SKELETON,
+  CHART_TINTS,
   CHART_TOKEN_VARS,
   type ChartUrl,
 } from './_helpers/chart-pages'
-import { foregroundContrasts, paintSwatches, resolveVars } from './_helpers/contrast'
+import {
+  foregroundContrasts,
+  paintSwatches,
+  resolveColors,
+  resolveVars,
+} from './_helpers/contrast'
 
 /**
  * Rendered chart colour contract (Phase 22): chart text >= 4.5:1, legends with no blank,
- * duplicate or invisible entries whose swatches resolve to brand tokens (var() inside SVG)
- * and are pairwise distinct, a tooltip on every chart (default or custom content) with no
+ * duplicate or invisible entries whose swatches resolve to brand tokens or chartTints
+ * (var() inside SVG) and are at least MIN_DELTA_E apart in OKLab as shown, a tooltip on every chart (default or custom content) with no
  * blank, duplicate, raw-number or raw-dataKey rows and legible text, and token custom
  * properties present in the shipped CSS. Every URL is measured only after it renders
  * the charts its source declares (chart-pages.ts). Runs on every Playwright project.
@@ -191,6 +198,11 @@ function samePaint(a: number[], b: number[]): boolean {
   return near(a, b) && Math.abs((a[3] ?? 1) - (b[3] ?? 1)) < 0.05
 }
 
+/** OKLab distance between two browser-computed OKLab colours. */
+function deltaE(a: readonly number[], b: readonly number[]): number {
+  return Math.hypot((a[0] ?? 0) - (b[0] ?? 0), (a[1] ?? 0) - (b[1] ?? 0), (a[2] ?? 0) - (b[2] ?? 0))
+}
+
 function near(a: number[], b: number[]): boolean {
   return [0, 1, 2].every((i) => Math.abs((a[i] ?? 0) - (b[i] ?? 0)) <= CHANNEL_TOLERANCE)
 }
@@ -229,15 +241,18 @@ for (const { slug, urls } of CHART_PAGES) {
         }
 
         // (b) legends: labelled, visible, token swatches, one distinct swatch per entry
-        const tokens = Object.values(await resolveVars(page, CHART_TOKEN_VARS)).filter(
-          (c): c is [number, number, number, number] => c !== null,
-        )
+        const tokens = [
+          ...Object.values(await resolveVars(page, CHART_TOKEN_VARS)).filter(
+            (c): c is [number, number, number, number] => c !== null,
+          ),
+          ...Object.values(await resolveColors(page, CHART_TINTS)),
+        ]
         const legends = page.locator('.recharts-legend-wrapper')
         for (let i = 0; i < (await legends.count()); i++) {
           const legend = legends.nth(i)
           const title = await chartTitle(legend)
           const items = legend.locator('li.recharts-legend-item')
-          const entries: Array<{ label: string; paint: number[] }> = []
+          const entries: Array<{ label: string; paint: number[]; lab: number[] }> = []
           for (let j = 0; j < (await items.count()); j++) {
             const item = items.nth(j)
             const label = ((await item.locator('.recharts-legend-item-text').textContent()) ?? '').trim()
@@ -249,14 +264,17 @@ for (const { slug, urls } of CHART_PAGES) {
               painted.length,
               `${slug} ${url}: legend "${label}" swatch is invisible (best ratio ${Math.max(...swatches.map((s) => s.ratio)).toFixed(2)})`,
             ).toBeGreaterThan(0)
-            const paint = painted
-              .flatMap((s) => [s.fill, s.stroke])
-              .find((c) => c[3] > 0 && tokens.some((tok) => near(c, tok)))
+            const match = painted
+              .flatMap((s) => [
+                { paint: s.fill, lab: s.fillLab },
+                { paint: s.stroke, lab: s.strokeLab },
+              ])
+              .find((c) => c.paint[3] > 0 && c.lab && tokens.some((tok) => near(c.paint, tok)))
             expect(
-              paint,
+              match,
               `${slug} ${url}: legend "${label}" swatch ${JSON.stringify(painted[0])} matches no chart token`,
             ).toBeDefined()
-            entries.push({ label, paint: paint as number[] })
+            entries.push({ label, paint: match?.paint as number[], lab: match?.lab as number[] })
           }
           const labels = entries.map((e) => e.label)
           expect(new Set(labels).size, `${slug} ${url}: legend ${i} has duplicate labels ${labels.join(' | ')}`).toBe(labels.length)
@@ -273,10 +291,11 @@ for (const { slug, urls } of CHART_PAGES) {
           for (let a = 0; a < compared.length; a++) {
             for (let b = a + 1; b < compared.length; b++) {
               const [x, y] = [compared[a]!, compared[b]!]
+              const distance = deltaE(x.lab, y.lab)
               expect(
-                samePaint(x.paint, y.paint),
-                `${slug} ${url}: "${title}" legend swatches "${x.label}" and "${y.label}" are the same colour ${x.paint.join(',')}`,
-              ).toBe(false)
+                distance,
+                `${slug} ${url}: "${title}" legend swatches "${x.label}" (${x.paint.join(',')}) and "${y.label}" (${y.paint.join(',')}) are OKLab ΔE ${distance.toFixed(3)} apart`,
+              ).toBeGreaterThanOrEqual(MIN_DELTA_E)
             }
           }
         }
@@ -408,4 +427,24 @@ test('contrast helpers fail on a paint they cannot resolve', async ({ page }) =>
   const [tinted] = await paintSwatches(page.locator('#tinted'))
   expect(tinted?.fill.slice(0, 3)).toEqual([0, 0, 255])
   expect(tinted?.fill[3]).toBeCloseTo(0.3, 1)
+})
+
+test('legend swatch OKLab matches the unit colour maths and separates near colours', async ({ page }) => {
+  // #003b75 / #042f54 are chart-1 / chart-5 as rendered: the pair the floor exists for.
+  await page.setContent(`
+    <div style="background: #ffffff">
+      <svg width="40" height="20">
+        <rect id="navy" width="10" height="10" fill="#003b75" />
+        <rect id="dark" x="10" width="10" height="10" fill="#042f54" />
+        <rect id="tint" x="20" width="10" height="10" fill="#003b75" fill-opacity="0.6" />
+      </svg>
+    </div>`)
+  const [navy] = await paintSwatches(page.locator('#navy'))
+  const [dark] = await paintSwatches(page.locator('#dark'))
+  const [tint] = await paintSwatches(page.locator('#tint'))
+  const expected = srgbToOklab(hexToRgb('#003b75'))
+  navy?.fillLab?.forEach((v, i) => expect(v).toBeCloseTo(expected[i] as number, 3))
+  expect(deltaE(navy?.fillLab ?? [], dark?.fillLab ?? [])).toBeLessThan(MIN_DELTA_E)
+  expect(deltaE(navy?.fillLab ?? [], tint?.fillLab ?? [])).toBeGreaterThanOrEqual(MIN_DELTA_E)
+  expect(navy?.strokeLab).toBeNull()
 })

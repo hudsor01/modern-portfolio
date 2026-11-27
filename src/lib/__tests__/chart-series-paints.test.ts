@@ -1,31 +1,63 @@
 // @vitest-environment node
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { chartCssVars, segmentColors } from '@/lib/charts'
-import { readGlobalsCss, tokenSpec } from './color-math'
+import { chartCssVars, chartTints, segmentColors } from '@/lib/charts'
+import {
+  deltaEOk,
+  MIN_DELTA_E,
+  oklchToSrgb,
+  over,
+  readGlobalsCss,
+  type RGB,
+  tokenSpec,
+} from './color-math'
 import { jsxAttributes, openingTags, rel, stripComments, walk } from './source-scan'
 
 /**
  * Series paints are told apart by colour. Several chartCssVars keys are aliases of one
  * colour (success = secondary = chart2, …), so two different key names can still draw
  * two series in the same colour. This guard resolves every series paint to its token's
- * oklch value, with its opacity as part of the paint, and requires the paints that are
- * drawn together to be pairwise distinct:
+ * oklch value plus its opacity (a fillOpacity/strokeOpacity, or a chartTints mix),
+ * composites it over --color-card, and requires the paints drawn together to be at
+ * least MIN_DELTA_E apart in OKLab:
  * - colour maps (`seriesColors`, `CHANNEL_PAINTS`, …) and colour arrays (`BAR_COLORS`,
  *   `SLICE_PAINTS`, data rows carrying `color`/`fill`);
- * - the series of one chart (Line/Radar stroke, Bar/Scatter fill, Area stroke or fill);
+ * - the series of one chart (Line/Radar stroke, Bar/Scatter fill, Area stroke or fill),
+ *   and, when the chart has a Recharts Legend, their legend icons too: the icon takes
+ *   the series colour without its fill/strokeOpacity, so an opacity-only tint repeats
+ *   its token there (a chartTints mix does not);
  * - literal Cell fills inside one Pie/Bar/Scatter;
  * - the segmentColors groups that are drawn together.
- * chart-1 and chart-5 (both navy) are never neighbours in an ordered array, and for a
- * pie the last slice is also the first slice's neighbour.
+ * No set may hold both chart-1 and chart-5 (aliases included): both are navy and too
+ * close to tell apart in one chart.
  */
 
 const css = readGlobalsCss()
 const ROOTS = ['src/app/projects', 'src/components/charts']
 
 const VAR = /^var\((--color-[a-z0-9-]+)\)$/
-const NAVY = new Set([tokenSpec(css, '--color-chart-1'), tokenSpec(css, '--color-chart-5')])
+const TINT =
+  /^color-mix\(in srgb, var\((--color-[a-z0-9-]+)\) (\d+(?:\.\d+)?)%, var\(--color-card\)\)$/
+const CHART_1 = tokenSpec(css, '--color-chart-1')
+const CHART_5 = tokenSpec(css, '--color-chart-5')
+const CARD: RGB = oklchToSrgb(tokenSpec(css, '--color-card'))
 const PAINT_KEYS = new Set(['color', 'fill'])
+
+/**
+ * Legend entries whose icon may repeat another series' colour, by file and series name.
+ * Owner-accepted (IN-05): the confidence band is chart-1 at fillOpacity 0.12 behind its
+ * chart-1 line; the legend icon drops the opacity, and the label tells them apart.
+ */
+const LEGEND_SAME_SWATCH = new Map<string, { name: string; paint: string }>([
+  [
+    'src/app/projects/customer-lifetime-value/_components/CLVTrendChart.tsx',
+    { name: 'Confidence Interval', paint: `${CHART_1}@0.12` },
+  ],
+  [
+    'src/app/projects/revenue-operations-center/_components/ForecastAccuracyChart.tsx',
+    { name: 'Confidence Interval', paint: `${CHART_1}@0.12` },
+  ],
+])
 
 /** segmentColors keys by the chart that draws them together. */
 const SEGMENT_GROUPS: Record<string, readonly (keyof typeof segmentColors)[]> = {
@@ -120,36 +152,54 @@ function constLiterals(src: string): Map<string, string> {
 }
 
 interface Paint {
-  /** oklch spec of the token, or the raw expression when it is not a token. */
+  /** oklch spec of the token. */
   spec: string
+  /** Opacity it is drawn at over the card: a tint's mix times any fill/strokeOpacity. */
   opacity: number
+  /** Opacity its Recharts legend icon shows: a tint's mix only (attributes are dropped). */
+  legendOpacity: number
   label: string
+}
+
+/** A resolved colour: a token, or a chartTints mix of one with the card (`mix` < 1). */
+interface Colour {
+  spec: string
+  mix: number
 }
 
 type Lookup = (name: string) => string | undefined
 
-/** Resolves a paint expression to its token spec (null when it is not a static token). */
-function resolveSpec(expr: string, local: Lookup, depth = 0): string | null {
+function fromCss(value: string | undefined): Colour | null {
+  if (!value) return null
+  const token = VAR.exec(value)?.[1]
+  if (token) return { spec: tokenSpec(css, token), mix: 1 }
+  const tint = TINT.exec(value)
+  return tint ? { spec: tokenSpec(css, tint[1]!), mix: Number(tint[2]) / 100 } : null
+}
+
+/** Resolves a paint expression to its token colour (null when it is not a static token). */
+function resolveColour(expr: string, local: Lookup, depth = 0): Colour | null {
   const e = expr
     .trim()
     .replace(/^\{\s*|\s*\}$/g, '')
     .replace(/\s+as\s+[\w.[\]]+$/, '')
-  const literal = /^['"`](var\(--color-[a-z0-9-]+\))['"`]$/.exec(e)?.[1]
-  const fromVar = (v: string | undefined) => {
-    const name = v ? VAR.exec(v)?.[1] : undefined
-    return name ? tokenSpec(css, name) : null
-  }
-  if (literal) return fromVar(literal)
+  const literal = /^['"`]((?:var|color-mix)\(.*\))['"`]$/.exec(e)?.[1]
+  if (literal) return fromCss(literal)
   const member = /^([\w$]+)(?:\.([\w$]+)|\[\s*(?:'([^']*)'|"([^"]*)")\s*\])$/.exec(e)
   if (!member) return null
   const [, obj, dotKey, singleKey, doubleKey] = member
   const key = (dotKey ?? singleKey ?? doubleKey)!
-  if (obj === 'chartCssVars') return fromVar(chartCssVars[key as keyof typeof chartCssVars])
-  if (obj === 'segmentColors') return fromVar(segmentColors[key as keyof typeof segmentColors])
+  if (obj === 'chartCssVars') return fromCss(chartCssVars[key as keyof typeof chartCssVars])
+  if (obj === 'chartTints') return fromCss(chartTints[key as keyof typeof chartTints])
+  if (obj === 'segmentColors') return fromCss(segmentColors[key as keyof typeof segmentColors])
   const target = local(obj!)
   if (!target || depth > 4 || !target.startsWith('{')) return null
   const value = properties(target).get(key)
-  return value ? resolveSpec(value, local, depth + 1) : null
+  return value ? resolveColour(value, local, depth + 1) : null
+}
+
+function paintOf(colour: Colour, opacity: number, label: string): Paint {
+  return { spec: colour.spec, opacity: colour.mix * opacity, legendOpacity: colour.mix, label }
 }
 
 /** A collection entry: a bare paint, or an object whose `color`/`fill` is one. */
@@ -158,22 +208,20 @@ function entryPaint(entry: string, local: Lookup, label: string): Paint | null {
     const props = properties(entry)
     const key = [...props.keys()].find((k) => PAINT_KEYS.has(k))
     if (!key) return null
-    const spec = resolveSpec(props.get(key)!, local)
-    if (!spec) return null
+    const colour = resolveColour(props.get(key)!, local)
+    if (!colour) return null
     const opacity = Number(props.get('fillOpacity') ?? props.get('opacity') ?? 1)
-    return { spec, opacity, label }
+    return paintOf(colour, opacity, label)
   }
-  const spec = resolveSpec(entry, local)
-  return spec ? { spec, opacity: 1, label } : null
+  const colour = resolveColour(entry, local)
+  return colour ? paintOf(colour, 1, label) : null
 }
 
 interface Collection {
   name: string
   paints: Paint[]
-  /** Ordered (array) collections are also checked for chart-1 / chart-5 neighbours. */
-  ordered: boolean
-  /** Pie collections: the last entry also touches the first. */
-  circular: boolean
+  /** The series of a chart with a Recharts Legend: legend icons are compared too. */
+  legend?: boolean
 }
 
 /** Colour maps and colour arrays: literals whose every entry resolves to a paint. */
@@ -181,16 +229,14 @@ function collections(src: string): Collection[] {
   const literals = constLiterals(src)
   const local: Lookup = (name) => literals.get(name)
   const out: Collection[] = []
-  const isPie = /<Pie\b/.test(src)
   for (const [name, literal] of literals) {
-    const ordered = literal.startsWith('[')
-    const entries = ordered
+    const entries = literal.startsWith('[')
       ? parts(literal.slice(1, -1)).map((e, i) => [String(i), e] as const)
       : [...properties(literal)]
     if (entries.length < 2) continue
     const paints = entries.map(([key, e]) => entryPaint(e, local, `${name}.${key}`))
     if (paints.some((p) => p === null)) continue
-    out.push({ name, paints: paints as Paint[], ordered, circular: ordered && isPie })
+    out.push({ name, paints: paints as Paint[] })
   }
   return out
 }
@@ -220,13 +266,13 @@ function drawnTogether(src: string): Collection[] {
   for (const root of roots) {
     for (const [i, scope] of scopes(root).entries()) {
       const paints: Paint[] = []
-      for (const [tag, paintOf] of Object.entries(SERIES_PAINT)) {
+      for (const [tag, seriesPaint] of Object.entries(SERIES_PAINT)) {
         for (const t of openingTags(scope, tag)) {
           const attrs = jsxAttributes(t)
           if (attrs.get('legendType') === '"none"') continue
-          const expr = paintOf(attrs)
-          const spec = expr ? resolveSpec(expr, local) : null
-          if (!spec) continue
+          const expr = seriesPaint(attrs)
+          const colour = expr ? resolveColour(expr, local) : null
+          if (!colour) continue
           const opacity = Number(
             /^\{([\d.]+)\}$/.exec(
               attrs.get(
@@ -236,15 +282,16 @@ function drawnTogether(src: string): Collection[] {
               ) ?? ''
             )?.[1] ?? 1
           )
-          paints.push({
-            spec,
-            opacity,
-            label: `${tag} ${attrs.get('name') ?? attrs.get('dataKey') ?? ''}`,
-          })
+          const name = (attrs.get('name') ?? attrs.get('dataKey') ?? '').replace(/^["{]|["}]$/g, '')
+          paints.push(paintOf(colour, opacity, `${tag} ${name}`))
         }
       }
       if (paints.length > 1) {
-        out.push({ name: `<${root}> #${i + 1} series`, paints, ordered: false, circular: false })
+        out.push({
+          name: `<${root}> #${i + 1} series`,
+          paints,
+          legend: openingTags(scope, 'Legend').length > 0,
+        })
       }
     }
   }
@@ -253,51 +300,61 @@ function drawnTogether(src: string): Collection[] {
       const paints = openingTags(scope, 'Cell')
         .map((t) => {
           const attrs = jsxAttributes(t)
-          const spec = resolveSpec(attrs.get('fill') ?? '', local)
+          const colour = resolveColour(attrs.get('fill') ?? '', local)
           const opacity = Number(/^\{([\d.]+)\}$/.exec(attrs.get('fillOpacity') ?? '')?.[1] ?? 1)
-          return spec ? { spec, opacity, label: `Cell ${attrs.get('fill')}` } : null
+          return colour ? paintOf(colour, opacity, `Cell ${attrs.get('fill')}`) : null
         })
         .filter((p): p is Paint => p !== null)
-      if (paints.length > 1) {
-        out.push({
-          name: `<${parent}> #${i + 1} cells`,
-          paints,
-          ordered: true,
-          circular: parent === 'Pie',
-        })
-      }
+      if (paints.length > 1) out.push({ name: `<${parent}> #${i + 1} cells`, paints })
     }
   }
   return out
 }
 
-const key = (p: Paint) => `${p.spec}@${p.opacity}`
+/** The colour a paint shows at `opacity` over the card. */
+const composite = (p: Paint, opacity: number): RGB =>
+  over(oklchToSrgb(p.spec), CARD, Math.min(1, Math.max(0, opacity)))
 
-/** `name: a = b` for every repeated paint and every chart-1/chart-5 neighbour pair. */
-function violations(c: Collection): string[] {
+/** True when `p` is the file's listed legend exemption (series name and exact paint). */
+function legendExempt(file: string, p: Paint): boolean {
+  const entry = LEGEND_SAME_SWATCH.get(file)
+  return !!entry && p.label.endsWith(` ${entry.name}`) && `${p.spec}@${p.opacity}` === entry.paint
+}
+
+/**
+ * `name: …` for chart-1 drawn with chart-5, and for every pair of paints (and, for a
+ * chart with a Legend, legend icons) closer than MIN_DELTA_E over the card.
+ */
+function violations(c: Collection, file = 'src/seeded.tsx'): string[] {
   const out: string[] = []
-  const seen = new Map<string, string>()
-  for (const p of c.paints) {
-    const prior = seen.get(key(p))
-    if (prior) out.push(`${c.name}: ${prior} = ${p.label} (${key(p)})`)
-    else seen.set(key(p), p.label)
-  }
-  if (c.ordered) {
-    const n = c.paints.length
-    const pairs = n > 2 && c.circular ? n : n - 1
-    for (let i = 0; i < pairs; i++) {
-      const [a, b] = [c.paints[i]!, c.paints[(i + 1) % n]!]
-      if (a.spec !== b.spec && NAVY.has(a.spec) && NAVY.has(b.spec)) {
-        out.push(`${c.name}: chart-1/chart-5 neighbours ${a.label} | ${b.label}`)
+  const navy1 = c.paints.find((p) => p.spec === CHART_1)
+  const navy5 = c.paints.find((p) => p.spec === CHART_5)
+  if (navy1 && navy5) out.push(`${c.name}: chart-1 with chart-5 ${navy1.label} | ${navy5.label}`)
+  const close = (a: Paint, b: Paint, legend: boolean) =>
+    deltaEOk(
+      composite(a, legend ? a.legendOpacity : a.opacity),
+      composite(b, legend ? b.legendOpacity : b.opacity)
+    )
+  for (let i = 0; i < c.paints.length; i++) {
+    for (let j = i + 1; j < c.paints.length; j++) {
+      const [a, b] = [c.paints[i]!, c.paints[j]!]
+      const plot = close(a, b, false)
+      if (plot < MIN_DELTA_E) {
+        out.push(`${c.name}: ${a.label} ~ ${b.label} (OKLab ΔE ${plot.toFixed(3)})`)
+      }
+      if (!c.legend || legendExempt(file, a) || legendExempt(file, b)) continue
+      const icon = close(a, b, true)
+      if (icon < MIN_DELTA_E) {
+        out.push(`${c.name}: legend ${a.label} ~ ${b.label} (OKLab ΔE ${icon.toFixed(3)})`)
       }
     }
   }
   return out
 }
 
-function scan(src: string): string[] {
+function scan(src: string, file?: string): string[] {
   const clean = stripComments(src)
-  return [...collections(clean), ...drawnTogether(clean)].flatMap(violations)
+  return [...collections(clean), ...drawnTogether(clean)].flatMap((c) => violations(c, file))
 }
 
 describe('series paints drawn together are distinct', () => {
@@ -308,11 +365,23 @@ describe('series paints drawn together are distinct', () => {
       for (const file of walk(root)) {
         const src = stripComments(readFileSync(file, 'utf8'))
         checked += collections(src).length + drawnTogether(src).length
-        for (const hit of scan(src)) offenders.push(`${rel(file)}: ${hit}`)
+        for (const hit of scan(src, rel(file))) offenders.push(`${rel(file)}: ${hit}`)
       }
     }
     expect(checked).toBeGreaterThan(30)
     expect(offenders).toEqual([])
+  })
+
+  it('every legend exemption matches a series in its file', () => {
+    for (const [file, { name, paint }] of LEGEND_SAME_SWATCH) {
+      const series = drawnTogether(stripComments(readFileSync(file, 'utf8'))).flatMap((c) =>
+        c.legend ? c.paints : []
+      )
+      expect(
+        series.some((p) => legendExempt(file, p)),
+        `${file}: no legend series "${name}" painted ${paint}`
+      ).toBe(true)
+    }
   })
 
   it('segmentColors groups partition the keys and are distinct within a group', () => {
@@ -321,13 +390,7 @@ describe('series paints drawn together are distinct', () => {
     for (const [group, names] of Object.entries(SEGMENT_GROUPS)) {
       const c: Collection = {
         name: `segmentColors.${group}`,
-        paints: names.map((n) => ({
-          spec: tokenSpec(css, VAR.exec(segmentColors[n])![1]!),
-          opacity: 1,
-          label: n,
-        })),
-        ordered: false,
-        circular: false,
+        paints: names.map((n) => paintOf(fromCss(segmentColors[n])!, 1, n)),
       }
       expect(violations(c)).toEqual([])
     }
@@ -371,8 +434,32 @@ describe('the series-paint guard catches what it is meant to', () => {
       'const C = [chartCssVars.chart2, chartCssVars.chart1, chartCssVars.chart5]',
     ],
     [
-      'pie wraparound',
-      'const C = [chartCssVars.chart1, chartCssVars.chart2, chartCssVars.chart5]\n<Pie>{d.map((_, i) => <Cell fill={C[i]} />)}</Pie>',
+      'chart-1 and chart-5 at opposite ends',
+      'const C = [chartCssVars.chart1, chartCssVars.chart2, chartCssVars.chart5]',
+    ],
+    [
+      'chart-1 and chart-5 in one map, via aliases',
+      'const seriesColors = { a: chartCssVars.revenue, b: chartCssVars.chart3, c: chartCssVars.ltv }',
+    ],
+    [
+      'chart-1 and chart-5 as series of one plot',
+      "import { LineChart } from 'recharts'\n<LineChart><Line stroke={chartCssVars.primary} /><Line stroke={chartCssVars.chart2} /><Line stroke={chartCssVars.chart5} /></LineChart>",
+    ],
+    [
+      'a tint too close to its token',
+      'const P = [{ fill: chartCssVars.chart3, fillOpacity: 1 }, { fill: chartCssVars.chart3, fillOpacity: 0.9 }]',
+    ],
+    [
+      'a chartTints mix equal to an opacity tint',
+      '<Pie data={d}><Cell fill={chartTints.chart1} /><Cell fill={chartCssVars.chart1} fillOpacity={0.6} /></Pie>',
+    ],
+    [
+      'an opacity tint whose legend icon repeats its token',
+      "import { LineChart } from 'recharts'\n<LineChart><Legend {...legendProps} /><Line stroke={chartCssVars.chart2} /><Line stroke={chartCssVars.chart2} strokeOpacity={0.6} /></LineChart>",
+    ],
+    [
+      'a range band in a legend outside the listed charts',
+      'import { LineChart } from \'recharts\'\n<LineChart><Legend {...legendProps} /><Area stroke="none" fill={chartCssVars.chart1} fillOpacity={0.12} name="Confidence Interval" /><Line stroke={chartCssVars.chart1} /></LineChart>',
     ],
   ])('flags %s', (_name, seeded) => {
     expect(scan(seeded)).not.toEqual([])
@@ -385,8 +472,8 @@ describe('the series-paint guard catches what it is meant to', () => {
       'const P = [{ fill: chartCssVars.chart2, fillOpacity: 1 }, { fill: chartCssVars.chart2, fillOpacity: 0.7 }]',
     ],
     [
-      'bar array ends are not neighbours',
-      'const C = [chartCssVars.chart1, chartCssVars.chart2, chartCssVars.chart5]',
+      'a chartTints mix in a legend next to its token',
+      "import { LineChart } from 'recharts'\n<LineChart><Legend {...legendProps} /><Line stroke={chartCssVars.chart1} /><Line stroke={chartTints.chart1} /></LineChart>",
     ],
     [
       'helper Area hidden from the legend',
@@ -399,5 +486,13 @@ describe('the series-paint guard catches what it is meant to', () => {
     ['non-paint config', "const margins = { top: 10, left: 'auto' }"],
   ])('passes %s', (_name, clean) => {
     expect(scan(clean)).toEqual([])
+  })
+
+  it('exempts only the listed range band, at its listed paint', () => {
+    const file = 'src/app/projects/customer-lifetime-value/_components/CLVTrendChart.tsx'
+    const band = (opacity: string) =>
+      `import { LineChart } from 'recharts'\n<LineChart><Legend {...legendProps} /><Area stroke="none" fill={chartCssVars.chart1} fillOpacity={${opacity}} name="Confidence Interval" /><Line stroke={chartCssVars.chart1} /></LineChart>`
+    expect(scan(band('0.12'), file)).toEqual([])
+    expect(scan(band('0.2'), file)).not.toEqual([])
   })
 })

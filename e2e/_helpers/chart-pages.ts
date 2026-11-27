@@ -146,6 +146,25 @@ export const CHART_TOKEN_VARS: string[] = [
   ),
 ]
 
+/** The chartTints values in src/lib/charts.ts (token mixes with the card), as written. */
+export const CHART_TINTS: string[] = [
+  ...new Set(
+    [
+      ...readFileSync(join(process.cwd(), 'src/lib/charts.ts'), 'utf8').matchAll(
+        /'(color-mix\(in srgb, var\(--color-[a-z0-9-]+\) \d+%, var\(--color-card\)\))'/g,
+      ),
+    ].map((m) => m[1] as string),
+  ),
+]
+{
+  const charts = readFileSync(join(process.cwd(), 'src/lib/charts.ts'), 'utf8')
+  const block = /export const chartTints = \{([^}]*)\}/.exec(charts)?.[1] ?? ''
+  const entries = block.split('\n').filter((line) => /^\s*\w+:/.test(line)).length
+  if (entries === 0 || entries !== CHART_TINTS.length) {
+    throw new Error('chartTints changed shape: update CHART_TINTS in e2e/_helpers/chart-pages.ts')
+  }
+}
+
 /**
  * ChartSkeleton (src/components/charts/chart-skeleton.tsx), the loading box every lazy
  * chart chunk shows until it mounts. Checked against the source so the selector cannot

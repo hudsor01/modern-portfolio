@@ -177,10 +177,16 @@ export async function foregroundContrasts(
 export interface PaintSwatch {
   fill: [number, number, number, number]
   stroke: [number, number, number, number]
+  /** OKLab [L, a, b] of the fill / stroke composited over the backdrop (null when unpainted). */
+  fillLab: [number, number, number] | null
+  strokeLab: [number, number, number] | null
   ratio: number
 }
 
-/** Normalised fill/stroke and best contrast against the backdrop for legend icon shapes. */
+/**
+ * Normalised fill/stroke, their OKLab colour as shown over the backdrop, and best
+ * contrast against the backdrop for legend icon shapes.
+ */
 export async function paintSwatches(locator: Locator): Promise<PaintSwatch[]> {
   return locator.evaluateAll((nodes) => {
     const canvas = document.createElement('canvas')
@@ -233,10 +239,18 @@ export async function paintSwatches(locator: Locator): Promise<PaintSwatch[]> {
       if (!paint || paint === 'none') return absent
       return firstStop(paint) ?? rgba(paint)
     }
+    // fill-opacity / stroke-opacity scale the paint's own alpha.
+    const withOpacity = (c: RGBA, raw: string): RGBA => {
+      const o = Number.parseFloat(raw)
+      return [c[0], c[1], c[2], c[3] * (Number.isFinite(o) ? Math.min(1, Math.max(0, o)) : 1)]
+    }
     return nodes.map((node) => {
       const cs = getComputedStyle(node)
-      const fill = resolve(cs.fill)
-      const stroke = Number.parseFloat(cs.strokeWidth) > 0 ? resolve(cs.stroke) : absent
+      const fill = withOpacity(resolve(cs.fill), cs.fillOpacity)
+      const stroke =
+        Number.parseFloat(cs.strokeWidth) > 0
+          ? withOpacity(resolve(cs.stroke), cs.strokeOpacity)
+          : absent
       let stack: RGBA = [255, 255, 255, 1]
       const chain: Element[] = []
       for (let n: Element | null = node; n; n = n.parentElement) chain.push(n)
@@ -250,9 +264,67 @@ export async function paintSwatches(locator: Locator): Promise<PaintSwatch[]> {
         const [hi, lo] = [lum(flat), lum(stack)].sort((a, b) => b - a) as [number, number]
         return (hi + 0.05) / (lo + 0.05)
       }
-      return { fill, stroke, ratio: Math.max(ratioOf(fill), ratioOf(stroke)) }
+      // Ottosson's sRGB -> OKLab, on the colour the paint shows over its backdrop.
+      const labOf = (c: RGBA): [number, number, number] | null => {
+        if (c[3] === 0) return null
+        const [r, g, b] = over(c, stack).map((v) => {
+          const s = v / 255
+          return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4
+        }) as [number, number, number]
+        const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b)
+        const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b)
+        const q = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b)
+        return [
+          0.2104542553 * l + 0.793617785 * m - 0.0040720468 * q,
+          1.9779984951 * l - 2.428592205 * m + 0.4505937099 * q,
+          0.0259040371 * l + 0.7827717662 * m - 0.808675766 * q,
+        ]
+      }
+      return {
+        fill,
+        stroke,
+        fillLab: labOf(fill),
+        strokeLab: labOf(stroke),
+        ratio: Math.max(ratioOf(fill), ratioOf(stroke)),
+      }
     })
   })
+}
+
+/**
+ * Each CSS colour value (`var(--…)`, `color-mix(…)`) as the page computes it, normalised
+ * to rgba. A value the page does not accept as a colour throws.
+ */
+export async function resolveColors(
+  page: Page,
+  values: string[],
+): Promise<Record<string, [number, number, number, number]>> {
+  return page.evaluate((list) => {
+    const canvas = document.createElement('canvas')
+    canvas.width = canvas.height = 1
+    const ctx = canvas.getContext('2d', { willReadFrequently: true })
+    if (!ctx) throw new Error('2d canvas unavailable')
+    const out: Record<string, [number, number, number, number]> = {}
+    const probe = document.createElement('span')
+    document.documentElement.appendChild(probe)
+    for (const value of list) {
+      probe.style.color = ''
+      probe.style.color = value
+      if (probe.style.color === '') throw new Error(`"${value}" is not a CSS colour`)
+      const css = getComputedStyle(probe).color
+      ctx.clearRect(0, 0, 1, 1)
+      ctx.fillStyle = '#010203'
+      ctx.fillStyle = css
+      if (ctx.fillStyle === '#010203' && css.trim().toLowerCase() !== '#010203') {
+        throw new Error(`"${value}" resolves to unparseable "${css}"`)
+      }
+      ctx.fillRect(0, 0, 1, 1)
+      const d = ctx.getImageData(0, 0, 1, 1).data
+      out[value] = [d[0] ?? 0, d[1] ?? 0, d[2] ?? 0, (d[3] ?? 0) / 255]
+    }
+    probe.remove()
+    return out
+  }, values)
 }
 
 /** Each custom property's computed value on the root element, normalised to rgba (null when unset). */

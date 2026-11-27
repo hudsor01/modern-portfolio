@@ -43,7 +43,7 @@ export default function DealFunnel() {
   // Win rate of deals that have closed (won / (won + lost)).
   const winRate = closedTotal > 0 ? ((closedDeals / closedTotal) * 100).toFixed(1) : '0.0'
 
-  // One distinct chart token per stage bar; chart-1 and chart-5 sit at opposite ends.
+  // One distinct chart token per stage bar (chart-5 is too close to chart-1 to share a chart).
   const stageConversions =
     initialConversionRates.length > 0
       ? [
@@ -64,13 +64,13 @@ export default function DealFunnel() {
             conversion:
               initialConversionRates[initialConversionRates.length - 1]?.proposal_to_negotiation ??
               0,
-            color: chartCssVars.chart4,
+            color: chartCssVars.chart3,
           },
           {
             stage: 'Negotiation → Closed',
             conversion:
               initialConversionRates[initialConversionRates.length - 1]?.negotiation_to_closed ?? 0,
-            color: chartCssVars.chart5,
+            color: chartCssVars.chart4,
           },
         ]
       : []

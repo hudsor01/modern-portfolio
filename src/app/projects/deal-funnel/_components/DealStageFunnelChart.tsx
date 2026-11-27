@@ -13,13 +13,14 @@ interface DealStageFunnelChartProps {
   stages: FunnelStage[]
 }
 
-// Fills are dark enough for white text (>= 4.5:1).
+// Fills are dark enough for white text (>= 4.5:1). No chart-5: it is too close to
+// primary (chart-1) to share a chart.
 const FUNNEL_COLORS = [
   chartCssVars.primary, // Working
   chartCssVars.secondary, // Closed Won
   chartCssVars.destructive, // Closed Lost
   chartCssVars.chart4,
-  chartCssVars.chart5,
+  chartCssVars.chart3,
 ]
 
 /** Share of all opportunities (not a stage-to-stage rate: the stages are outcomes, not steps). */

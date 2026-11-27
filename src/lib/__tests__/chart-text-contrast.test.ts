@@ -2,8 +2,8 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { chartCssVars, segmentColors } from '@/lib/charts'
-import { contrast, oklchToSrgb, readGlobalsCss, tokenSpec, type RGB } from './color-math'
+import { chartCssVars, chartTints, segmentColors } from '@/lib/charts'
+import { contrast, oklchToSrgb, over, readGlobalsCss, tokenSpec, type RGB } from './color-math'
 import { jsxAttributes, openingTags, rel, stripComments, walk } from './source-scan'
 
 /**
@@ -58,10 +58,17 @@ const DECORATIVE = new Map<string, string>([
 const css = readGlobalsCss()
 const SURFACE_TOKENS = ['--color-card', '--color-background', '--color-popover']
 
+const TINT =
+  /^color-mix\(in srgb, var\((--color-[a-z0-9-]+)\) (\d+(?:\.\d+)?)%, var\(--color-card\)\)$/
+
+/** sRGB of a `var(--color-*)` token, or of a chartTints mix of one with the card. */
 function rgbOf(value: string): RGB {
   const name = /^var\((--color-[a-z0-9-]+)\)$/.exec(value)?.[1]
-  if (!name) throw new Error(`not a colour token: ${value}`)
-  return oklchToSrgb(tokenSpec(css, name))
+  if (name) return oklchToSrgb(tokenSpec(css, name))
+  const tint = TINT.exec(value)
+  if (!tint) throw new Error(`not a colour token: ${value}`)
+  const card = oklchToSrgb(tokenSpec(css, '--color-card'))
+  return over(oklchToSrgb(tokenSpec(css, tint[1]!)), card, Number(tint[2]) / 100)
 }
 
 /** `name vs bg = ratio` for every var below `floor` against any of `backgrounds`. */
@@ -105,6 +112,11 @@ describe('token contrast floors', () => {
     expect(floorViolations(pick(GRAPHIC), 3, ['--color-card', '--color-background'])).toEqual([])
   })
 
+  it('chartTints reach 3:1 on card and background', () => {
+    expect(Object.keys(chartTints).length).toBeGreaterThan(0)
+    expect(floorViolations(chartTints, 3, ['--color-card', '--color-background'])).toEqual([])
+  })
+
   it('every segmentColors value is a graphic token value', () => {
     const graphic = new Set(GRAPHIC.map((k) => chartCssVars[k]))
     for (const [name, value] of Object.entries(segmentColors)) {
@@ -114,7 +126,7 @@ describe('token contrast floors', () => {
 
   it('funnel fills carry white text at 4.5:1', () => {
     const white: RGB = [1, 1, 1]
-    const fills = ['primary', 'secondary', 'destructive', 'chart4', 'chart5'] as const
+    const fills = ['primary', 'secondary', 'destructive', 'chart4', 'chart3'] as const
     for (const key of fills) {
       expect(contrast(rgbOf(chartCssVars[key]), white), key).toBeGreaterThanOrEqual(4.5)
     }

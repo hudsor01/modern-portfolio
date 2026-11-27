@@ -3,7 +3,7 @@ import { memo } from 'react'
 
 import { LazyLineChart as LineChart } from '@/components/charts/lazy-charts'
 import { Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Legend } from 'recharts'
-import { chartCssVars, legendProps, tooltipProps } from '@/lib/charts'
+import { chartCssVars, chartTints, legendProps, tooltipProps } from '@/lib/charts'
 
 // Touchpoint sequence analysis data
 const data = [
@@ -59,14 +59,15 @@ const data = [
   },
 ]
 
-// Five categorical series, one chart token each; chart-1 and chart-5 (both navy)
-// are kept apart by chart-4 in legend order.
+// Five categorical series on one plot. chart-5 is too close to chart-1 to tell apart
+// here, so the fifth series is the chart-1 tint (an opaque colour, so the legend icon
+// shows it too). Recharts' Legend lists the entries by name (itemSorter 'value').
 const seriesColors = {
   paidSearch: chartCssVars.chart3,
   email: chartCssVars.chart2,
   social: chartCssVars.chart1,
   organic: chartCssVars.chart4,
-  direct: chartCssVars.chart5,
+  direct: chartTints.chart1,
 }
 
 const TouchpointAnalysisChart = memo(function TouchpointAnalysisChart() {

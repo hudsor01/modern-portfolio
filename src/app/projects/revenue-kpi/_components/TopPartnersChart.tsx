@@ -9,7 +9,7 @@ import {
 } from '@/components/ui/chart'
 import { LazyBarChart as BarChart } from '@/components/charts/lazy-charts'
 import { Bar, XAxis, YAxis, CartesianGrid, Cell } from 'recharts'
-import { chartCssVars } from '@/lib/charts'
+import { chartCssVars, chartTints } from '@/lib/charts'
 import { formatCompactCurrency } from '@/lib/data-formatters'
 
 const chartConfig = {
@@ -19,13 +19,14 @@ const chartConfig = {
   },
 } satisfies ChartThemeConfig
 
-// One distinct chart token per bar (top 5); chart-1 and chart-5 sit at opposite ends.
+// One distinct paint per bar (top 5). chart-5 is too close to chart-1 to sit in the
+// same chart, so the fifth bar is the chart-1 tint.
 const BAR_COLORS = [
   chartCssVars.chart1,
   chartCssVars.chart2,
   chartCssVars.chart3,
   chartCssVars.chart4,
-  chartCssVars.chart5,
+  chartTints.chart1,
 ]
 
 const LABEL_MAX_CHARS = 15
