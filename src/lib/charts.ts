@@ -13,6 +13,17 @@ import type { ChartFormatType } from '@/types/chart'
 import { formatCurrency, formatPercentage, formatCompactNumber } from '@/lib/data-formatters'
 
 // Chart color palette using CSS custom properties (token-only: no hex, no rgb)
+//
+// Several keys are aliases that resolve to ONE colour in globals.css, so picking two
+// different key names does not give two different colours:
+//   primary = neutral = chart1 = revenue                     (navy, oklch 0.35 0.12 250)
+//   success = positive = secondary = chart2 = transactions   (green, oklch 0.45 0.10 145)
+//   warning = copper = chart3 = commissions                  (copper, oklch 0.55 0.12 55)
+//   chart4 = cac (slate), chart5 = ltv (dark navy), destructive = negative (red)
+// chart1 and chart5 are both navy and too close to tell apart side by side.
+// Categorical series, slices and bars in one chart use chart1..chart5 (chart1 never
+// adjacent to chart5) and destructive only for a loss/negative/target-miss series;
+// keep the semantic aliases for single-meaning uses.
 export const chartCssVars = {
   // Series
   revenue: 'var(--color-chart-1)',

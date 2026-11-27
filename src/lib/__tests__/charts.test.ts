@@ -42,6 +42,25 @@ describe('chartCssVars / segmentColors token surface', () => {
     }
   })
 
+  it('alias groups documented in charts.ts resolve to one colour each, and differ', () => {
+    const spec = (key: keyof typeof chartCssVars) =>
+      tokenSpec(globalsCss, /^var\((--color-[a-z0-9-]+)\)$/.exec(chartCssVars[key])?.[1] as string)
+    const groups: Array<Array<keyof typeof chartCssVars>> = [
+      ['primary', 'neutral', 'chart1', 'revenue'],
+      ['success', 'positive', 'secondary', 'chart2', 'transactions'],
+      ['warning', 'copper', 'chart3', 'commissions'],
+      ['chart4', 'cac'],
+      ['chart5', 'ltv'],
+      ['destructive', 'negative'],
+    ]
+    for (const group of groups) {
+      expect(new Set(group.map(spec)).size, group.join(' = ')).toBe(1)
+    }
+    expect(new Set(groups.map((g) => spec(g[0] as keyof typeof chartCssVars))).size).toBe(
+      groups.length
+    )
+  })
+
   it('segments drawn in one chart resolve to pairwise distinct colours', () => {
     const groups = [
       ['Champions', 'Loyal', 'Potential', 'At Risk', "Can't Lose"],
