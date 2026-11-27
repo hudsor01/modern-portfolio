@@ -1,12 +1,18 @@
 import { test, expect, type Page } from '@playwright/test'
-import { CHART_PAGES, CHART_TOKEN_VARS } from './_helpers/chart-pages'
+import {
+  CHART_PAGES,
+  CHART_SKELETON,
+  CHART_TOKEN_VARS,
+  type ChartUrl,
+} from './_helpers/chart-pages'
 import { foregroundContrasts, paintSwatches, resolveVars } from './_helpers/contrast'
 
 /**
  * Rendered chart colour contract (Phase 22): chart text >= 4.5:1, legends with no blank,
  * duplicate or invisible entries whose swatches resolve to brand tokens (var() inside SVG),
  * default tooltips with no blank, duplicate or raw-number rows, and token custom
- * properties present in the shipped CSS. Runs on every Playwright project.
+ * properties present in the shipped CSS. Every URL is measured only after it renders
+ * the charts its source declares (chart-pages.ts). Runs on every Playwright project.
  */
 
 const TEXT_FLOOR = 4.5
@@ -22,24 +28,62 @@ const CHART_TEXT = [
   '.recharts-wrapper .recharts-pie-label-text',
 ].join(', ')
 
-async function settle(page: Page, url: string): Promise<number> {
+/**
+ * Tabs that render no chart (source and page agree), each with the reason. Every other
+ * URL must render the charts its source declares; a tab that loses its chart fails.
+ */
+const CHARTLESS = new Map<string, string>([
+  ['/projects/cac-unit-economics?tab=channels', 'channel CAC/LTV data table'],
+  ['/projects/cac-unit-economics?tab=products', 'product metric cards'],
+  ['/projects/commission-optimization?tab=automation', 'automation metric cards'],
+  ['/projects/customer-lifetime-value?tab=predictions', 'predictive metric cards'],
+  ['/projects/multi-channel-attribution?tab=models', 'attribution model data table'],
+  ['/projects/partner-performance?tab=tiers', 'partner tier data table'],
+  ['/projects/partner-performance?tab=top-performers', 'top partner cards'],
+  ['/projects/revenue-operations-center?tab=operations', 'operational metric cards'],
+])
+
+const SETTLE_TIMEOUT_MS = 20_000
+
+/**
+ * Load `url` and wait until it shows exactly what its source declares: no ChartSkeleton
+ * left (each chart is its own dynamic() chunk), `charts` wrappers with visible surfaces,
+ * and, because Recharts draws pie labels only after the entrance animation, a label on
+ * every sector of each of the `labelledPies` labelled pies.
+ */
+async function settle(page: Page, { url, charts, labelledPies }: ChartUrl): Promise<void> {
   await page.goto(url)
-  // Next's link prefetches can keep the network busy for tens of seconds on a loaded
-  // server; charts, not idleness, are what this spec waits for.
-  await page.waitForLoadState('networkidle', { timeout: 10_000 }).catch(() => undefined)
+  await page.waitForLoadState('load')
+  await expect
+    .poll(() => page.locator(CHART_SKELETON).count(), {
+      message: `${url}: chart skeletons still showing`,
+      timeout: SETTLE_TIMEOUT_MS,
+    })
+    .toBe(0)
   const wrappers = page.locator('.recharts-wrapper')
-  await wrappers
-    .first()
-    .waitFor({ state: 'attached', timeout: 5_000 })
-    .catch(() => undefined)
-  const count = await wrappers.count()
-  if (count === 0) return 0
-  const surfaces = page.locator('.recharts-wrapper > svg.recharts-surface')
-  for (const surface of await surfaces.all()) await expect(surface).toBeVisible()
-  if ((await page.locator('.recharts-pie-labels').count()) > 0) {
-    await expect(page.locator('.recharts-pie-label-text').first()).toBeAttached()
+  await expect
+    .poll(() => wrappers.count(), {
+      message: `${url}: expected ${charts} rendered charts`,
+      timeout: SETTLE_TIMEOUT_MS,
+    })
+    .toBe(charts)
+  for (const surface of await page.locator('.recharts-wrapper > svg.recharts-surface').all()) {
+    await expect(surface).toBeVisible()
   }
-  return count
+  const labelled = page.locator('.recharts-wrapper:has(.recharts-pie-label-text)')
+  await expect
+    .poll(() => labelled.count(), {
+      message: `${url}: expected ${labelledPies} pies with data labels`,
+      timeout: SETTLE_TIMEOUT_MS,
+    })
+    .toBe(labelledPies)
+  for (const pie of await labelled.all()) {
+    const sectors = await pie.locator('.recharts-pie-sector').count()
+    await expect(pie.locator('.recharts-pie-label-text'), `${url}: one label per sector`).toHaveCount(
+      sectors,
+    )
+  }
+  expect(await wrappers.count(), `${url}: chart count changed while settling`).toBe(charts)
 }
 
 function near(a: number[], b: number[]): boolean {
@@ -50,11 +94,14 @@ for (const { slug, urls } of CHART_PAGES) {
   test.describe(`chart colours /projects/${slug}`, () => {
     test('text, legends and tooltips meet the contract', async ({ page }) => {
       test.setTimeout(PER_URL_TIMEOUT_MS * urls.length)
-      let rendered = 0
-      for (const url of urls) {
-        const wrappers = await settle(page, url)
-        if (wrappers === 0) continue
-        rendered += wrappers
+      for (const target of urls) {
+        const { url, charts } = target
+        expect(
+          charts === 0,
+          `${url}: ${charts === 0 ? 'renders no chart but is not listed in CHARTLESS' : 'renders charts but is listed in CHARTLESS'}`,
+        ).toBe(CHARTLESS.has(url))
+        await settle(page, target)
+        if (charts === 0) continue
 
         // (a) axis ticks, axis titles, legend labels, pie labels
         const text = await foregroundContrasts(page.locator(CHART_TEXT))
@@ -132,13 +179,20 @@ for (const { slug, urls } of CHART_PAGES) {
           }
         }
       }
-      expect(rendered, `${slug}: no .recharts-wrapper rendered on any of ${urls.join(', ')}`).toBeGreaterThan(0)
     })
   })
 }
 
+test('every CHARTLESS entry is a discovered chart-page URL, with a reason', () => {
+  const discovered = new Set(CHART_PAGES.flatMap(({ urls }) => urls.map((u) => u.url)))
+  for (const [url, reason] of CHARTLESS) {
+    expect(discovered.has(url), `${url} is not a discovered URL`).toBe(true)
+    expect(reason.length, url).toBeGreaterThan(10)
+  }
+})
+
 test('chart tokens are emitted', async ({ page }) => {
-  const first = CHART_PAGES[0]?.urls[0]
+  const first = CHART_PAGES[0]?.urls[0]?.url
   expect(first, 'a chart page exists').toBeTruthy()
   await page.goto(first as string)
   // Custom properties are on :root once the stylesheet has loaded; networkidle is not
