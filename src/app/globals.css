@@ -1,7 +1,7 @@
 @import 'tailwindcss';
 
 /* ============================================
-   Interactive-element transitions + hover-lift
+   Interactive-element transitions (explicit property list) + hover-lift
    ============================================ */
 a,
 button,
@@ -11,7 +11,9 @@ input[type="reset"],
 label[for],
 .portfolio-card,
 .hover-lift {
-  transition: all var(--transition-base);
+  transition-property: var(--control-transition-property);
+  transition-duration: var(--motion-duration-normal);
+  transition-timing-function: var(--motion-ease-in-out);
 }
 
 .hover-lift:hover {
@@ -439,11 +441,6 @@ label[for],
   --radius-3xl: 1.5rem;
   --radius-full: 9999px;
 
-  --transition-fast: 150ms cubic-bezier(0.4, 0, 1, 1);
-  --transition-base: 300ms cubic-bezier(0.4, 0, 0.2, 1);
-  --transition-slow: 500ms cubic-bezier(0.4, 0, 0.2, 1);
-  --transition-spring: 400ms cubic-bezier(0.175, 0.885, 0.32, 1.275);
-
   --z-below: -1;
   --z-base: 0;
   --z-raised: 10;
@@ -459,6 +456,17 @@ label[for],
 
 :root {
   color-scheme: light;
+
+  /* What an interactive control animates between states: Tailwind's paint and
+     compositing list, plus outline-width and outline-offset (*:focus-visible
+     changes them, 3px/0 to 2px/2px, so the focus ring eases in as it always has),
+     text-decoration-thickness and border-radius (@utility text-link changes them
+     on hover and focus-visible, e.g. the calculator's Fix button). border-radius
+     is the shorthand on purpose: one name in the list, and transition events
+     report its four longhands. No layout properties. A custom property in :root,
+     not @theme: an @theme --transition-property-* token would mint a utility that
+     tailwind-merge does not know. */
+  --control-transition-property: color, background-color, border-color, border-radius, outline-color, outline-width, outline-offset, text-decoration-color, text-decoration-thickness, fill, stroke, opacity, box-shadow, transform, translate, scale, rotate;
 }
 
 *:focus-visible {
@@ -476,18 +484,26 @@ main[tabindex="-1"]:focus-visible {
   outline: none;
 }
 
-/* Transitions stay unlayered on purpose: moving them into @layer base would let the
-   `transition: all` rule at the top of this file win and change every link/button animation. */
+/* Transitions stay unlayered on purpose: unlayered element rules beat every layered
+   utility, so these rules, not the transition utilities a control carries, decide what
+   a link, button or field animates. Layering them would hand each control's timing to
+   whatever utilities it happens to have. The property list is
+   --control-transition-property (:root above); pinned by
+   src/lib/__tests__/no-transition-all.test.ts. */
 a {
   transition: color var(--motion-duration-fast) var(--motion-ease-out);
 }
 
 button {
-  transition: all var(--motion-duration-normal) var(--motion-ease-out);
+  transition-property: var(--control-transition-property);
+  transition-duration: var(--motion-duration-normal);
+  transition-timing-function: var(--motion-ease-out);
 }
 
 input, textarea, select {
-  transition: all var(--motion-duration-normal) var(--motion-ease-out);
+  transition-property: var(--control-transition-property);
+  transition-duration: var(--motion-duration-normal);
+  transition-timing-function: var(--motion-ease-out);
 }
 
 .portfolio-container {
@@ -514,7 +530,9 @@ input, textarea, select {
   border: 1px solid var(--color-border);
   border-radius: 0.75rem;
   padding: 1.5rem;
-  transition: all 300ms cubic-bezier(0.4, 0, 0.2, 1);
+  transition-property: var(--control-transition-property);
+  transition-duration: var(--motion-duration-normal);
+  transition-timing-function: var(--motion-ease-in-out);
   box-shadow: var(--shadow-sm);
 }
 

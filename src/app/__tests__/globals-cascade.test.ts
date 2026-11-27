@@ -2,53 +2,15 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { parse, stripCssComments } from './css-rules'
 
 /**
  * Guard for UI-03 / A11Y-02: unlayered element rules beat every Tailwind utility,
  * so element typography must live in `@layer base`. Transitions and the focus
- * ring are deliberately unlayered and not checked here.
+ * ring are deliberately unlayered; the transition rules are pinned by
+ * `src/lib/__tests__/no-transition-all.test.ts`.
  */
-const css = readFileSync(join(process.cwd(), 'src/app/globals.css'), 'utf8').replace(
-  /\/\*[\s\S]*?\*\//g,
-  ''
-)
-
-interface Rule {
-  selector: string
-  body: string
-  /** enclosing at-rule preludes (empty = top level) */
-  parents: string[]
-}
-
-function parse(source: string): Rule[] {
-  const rules: Rule[] = []
-  const walk = (text: string, parents: string[]) => {
-    let i = 0
-    while (i < text.length) {
-      const open = text.indexOf('{', i)
-      const semi = text.indexOf(';', i)
-      if (open === -1) return
-      if (semi !== -1 && semi < open) {
-        i = semi + 1
-        continue
-      }
-      let depth = 1
-      let j = open + 1
-      while (j < text.length && depth > 0) {
-        if (text[j] === '{') depth++
-        else if (text[j] === '}') depth--
-        j++
-      }
-      const head = text.slice(i, open).trim()
-      const body = text.slice(open + 1, j - 1)
-      if (head.startsWith('@')) walk(body, [...parents, head])
-      else rules.push({ selector: head, body, parents })
-      i = j
-    }
-  }
-  walk(source, [])
-  return rules
-}
+const css = stripCssComments(readFileSync(join(process.cwd(), 'src/app/globals.css'), 'utf8'))
 
 const rules = parse(css)
 const ELEMENTS = new Set([
