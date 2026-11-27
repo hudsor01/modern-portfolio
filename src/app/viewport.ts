@@ -1,4 +1,5 @@
 import type { Viewport } from 'next'
+import { palette } from '@/lib/palette'
 
 export const viewport: Viewport = {
   width: 'device-width',
@@ -9,5 +10,5 @@ export const viewport: Viewport = {
   viewportFit: 'cover',
   // Light-only site; the CSS :root color-scheme matches.
   colorScheme: 'light',
-  themeColor: '#ffffff',
+  themeColor: palette.background,
 }
