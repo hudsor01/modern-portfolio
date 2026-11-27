@@ -9,14 +9,14 @@ import {
 } from '@/components/ui/chart'
 import { LazyAreaChart as AreaChart } from '@/components/charts/lazy-charts'
 import { Area, XAxis, YAxis, CartesianGrid } from 'recharts'
-import { chartColors } from '@/lib/charts'
+import { chartCssVars } from '@/lib/charts'
 import { formatCompactCurrency } from '@/lib/data-formatters'
 import { deriveRevenueTrendTitle } from './chart-titles'
 
 const chartConfig = {
   revenue: {
     label: 'Revenue',
-    color: chartColors.primary,
+    color: chartCssVars.primary,
   },
 } satisfies ChartThemeConfig
 
@@ -54,23 +54,23 @@ export default function RevenueBarChart({ data }: RevenueBarChartProps) {
         <AreaChart data={chartData} margin={{ top: 20, right: 30, left: 20, bottom: 5 }}>
           <defs>
             <linearGradient id="revenueGradient" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="5%" stopColor={chartColors.primary} stopOpacity={0.4} />
-              <stop offset="95%" stopColor={chartColors.primary} stopOpacity={0.05} />
+              <stop offset="5%" stopColor={chartCssVars.primary} stopOpacity={0.4} />
+              <stop offset="95%" stopColor={chartCssVars.primary} stopOpacity={0.05} />
             </linearGradient>
           </defs>
-          <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={chartColors.grid} />
+          <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={chartCssVars.grid} />
           <XAxis
             dataKey="name"
             interval="equidistantPreserveStart"
             minTickGap={16}
-            stroke={chartColors.axis}
-            tick={{ fill: chartColors.axis, fontSize: 12 }}
+            stroke={chartCssVars.axis}
+            tick={{ fill: chartCssVars.axis, fontSize: 12 }}
             tickLine={false}
             axisLine={false}
           />
           <YAxis
-            stroke={chartColors.axis}
-            tick={{ fill: chartColors.axis, fontSize: 12 }}
+            stroke={chartCssVars.axis}
+            tick={{ fill: chartCssVars.axis, fontSize: 12 }}
             tickLine={false}
             axisLine={false}
             tickFormatter={(value) => formatCompactCurrency(Number(value))}
@@ -85,12 +85,12 @@ export default function RevenueBarChart({ data }: RevenueBarChartProps) {
                 )}
               />
             }
-            cursor={{ stroke: chartColors.primary, strokeOpacity: 0.3 }}
+            cursor={{ stroke: chartCssVars.primary, strokeOpacity: 0.3 }}
           />
           <Area
             type="monotone"
             dataKey="revenue"
-            stroke={chartColors.primary}
+            stroke={chartCssVars.primary}
             strokeWidth={2}
             fill="url(#revenueGradient)"
           />

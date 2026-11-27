@@ -11,7 +11,7 @@ import {
 } from '@/components/charts/lazy-charts'
 import { Line } from 'recharts'
 import { formatCompactNumber, formatNumber } from '@/lib/data-formatters'
-import { chartColors, chartConfig, chartTypeConfigs } from '@/lib/charts'
+import { chartCssVars, chartConfig, chartTypeConfigs } from '@/lib/charts'
 import type { YearOverYearData } from '@/types/analytics'
 
 type YearOverYearSeries = Pick<
@@ -40,7 +40,7 @@ function CustomTooltip({ active, payload, label }: TooltipProps) {
         {
           name: 'Transactions',
           value: formatNumber(point.transactions),
-          color: chartColors.transactions,
+          color: chartCssVars.transactions,
         },
       ]}
       label={label}
@@ -89,7 +89,7 @@ const TransactionVolumeChart = memo(({ data }: TransactionVolumeChartProps): Rea
             value: 'Transactions',
             angle: -90,
             position: 'insideLeft',
-            fill: chartColors.transactions,
+            fill: chartCssVars.axis,
             fontSize: 12,
             fontWeight: 600,
           }}
@@ -98,12 +98,12 @@ const TransactionVolumeChart = memo(({ data }: TransactionVolumeChartProps): Rea
         <Line
           {...chartTypeConfigs.line}
           dataKey="transactions"
-          stroke={chartColors.transactions}
-          dot={{ ...chartTypeConfigs.line.dot, stroke: chartColors.transactions }}
+          stroke={chartCssVars.transactions}
+          dot={{ ...chartTypeConfigs.line.dot, stroke: chartCssVars.transactions }}
           activeDot={{
             ...chartTypeConfigs.line.activeDot,
-            stroke: chartColors.transactions,
-            fill: chartColors.transactions,
+            stroke: chartCssVars.transactions,
+            fill: chartCssVars.transactions,
           }}
           animationDuration={chartConfig.animation.duration}
           name="Transactions"

@@ -11,7 +11,7 @@ import {
 } from '@/components/charts/lazy-charts'
 import { Line, Legend } from 'recharts'
 import { formatCompactCurrency } from '@/lib/data-formatters'
-import { chartColors, chartConfig, chartTypeConfigs, formatters } from '@/lib/charts'
+import { chartCssVars, chartConfig, chartTypeConfigs, formatters, legendProps } from '@/lib/charts'
 import type { YearOverYearData } from '@/types/analytics'
 import type { ExtendedRevenueData, TypedTooltipProps } from '@/types/chart'
 
@@ -58,14 +58,14 @@ function CustomTooltip({ active, payload, label }: TypedTooltipProps<ExtendedRev
         {
           name: 'Revenue',
           value: formatCompactCurrency(dataPoint.revenue * 1_000_000),
-          color: chartColors.revenue,
+          color: chartCssVars.revenue,
         },
         ...(dataPoint.commissions
           ? [
               {
                 name: 'Commissions',
                 value: formatCompactCurrency(dataPoint.commissions * 1_000_000),
-                color: chartColors.commissions,
+                color: chartCssVars.commissions,
               },
             ]
           : []),
@@ -74,7 +74,7 @@ function CustomTooltip({ active, payload, label }: TypedTooltipProps<ExtendedRev
               {
                 name: 'Growth',
                 value: formatters.percentage(dataPoint.growth),
-                color: chartColors.positive,
+                color: chartCssVars.positive,
               },
             ]
           : []),
@@ -150,7 +150,7 @@ const RevenueLineChart = memo(({ data }: RevenueLineChartProps): React.JSX.Eleme
             value: 'Revenue',
             angle: -90,
             position: 'insideLeft',
-            fill: chartColors.revenue,
+            fill: chartCssVars.axis,
             fontSize: 12,
             fontWeight: 600,
           }}
@@ -163,23 +163,23 @@ const RevenueLineChart = memo(({ data }: RevenueLineChartProps): React.JSX.Eleme
             value: 'Commissions',
             angle: 90,
             position: 'insideRight',
-            fill: chartColors.commissions,
+            fill: chartCssVars.axis,
             fontSize: 12,
             fontWeight: 600,
           }}
         />
         <CustomTooltip />
-        <Legend />
+        <Legend {...legendProps} />
         <Line
           {...chartTypeConfigs.line}
           dataKey="revenue"
           yAxisId="left"
-          stroke={chartColors.revenue}
-          dot={{ ...chartTypeConfigs.line.dot, stroke: chartColors.revenue }}
+          stroke={chartCssVars.revenue}
+          dot={{ ...chartTypeConfigs.line.dot, stroke: chartCssVars.revenue }}
           activeDot={{
             ...chartTypeConfigs.line.activeDot,
-            stroke: chartColors.revenue,
-            fill: chartColors.revenue,
+            stroke: chartCssVars.revenue,
+            fill: chartCssVars.revenue,
           }}
           animationDuration={chartConfig.animation.duration}
           name="Revenue"
@@ -188,12 +188,12 @@ const RevenueLineChart = memo(({ data }: RevenueLineChartProps): React.JSX.Eleme
           {...chartTypeConfigs.line}
           dataKey="commissions"
           yAxisId="right"
-          stroke={chartColors.commissions}
-          dot={{ ...chartTypeConfigs.line.dot, stroke: chartColors.commissions }}
+          stroke={chartCssVars.commissions}
+          dot={{ ...chartTypeConfigs.line.dot, stroke: chartCssVars.commissions }}
           activeDot={{
             ...chartTypeConfigs.line.activeDot,
-            stroke: chartColors.commissions,
-            fill: chartColors.commissions,
+            stroke: chartCssVars.commissions,
+            fill: chartCssVars.commissions,
           }}
           animationDuration={chartConfig.animation.duration}
           animationBegin={chartConfig.animation.stagger}
