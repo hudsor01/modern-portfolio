@@ -55,7 +55,6 @@ const CLVTrendChart = memo(function CLVTrendChart() {
             formatter={(value, name, item) => {
               const safeName = String(name ?? '')
               const key = String(item?.dataKey ?? '')
-              if (value === null) return ['N/A', safeName]
               if (key === 'actual') return [formatCompactCurrency(Number(value)), 'Actual CLV']
               if (key === 'predicted')
                 return [formatCompactCurrency(Number(value)), 'Predicted CLV']

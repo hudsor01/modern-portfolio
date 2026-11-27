@@ -166,7 +166,6 @@ const ForecastAccuracyChart = memo(function ForecastAccuracyChart() {
             formatter={(value, name, item) => {
               const safeName = String(name ?? '')
               const key = String(item?.dataKey ?? '')
-              if (value === null) return ['N/A', safeName]
               if (key === 'forecast') return [formatCompactCurrency(Number(value)), 'Forecast']
               if (key === 'actual') return [formatCompactCurrency(Number(value)), 'Actual Revenue']
               if (key === 'accuracy') return [`${Number(value)}%`, 'Accuracy']
