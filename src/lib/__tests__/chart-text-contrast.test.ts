@@ -3,14 +3,15 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { chartCssVars, segmentColors } from '@/lib/charts'
 import { contrast, oklchToSrgb, readGlobalsCss, tokenSpec, type RGB } from './color-math'
-import { openingTags, rel, stripComments, walk } from './source-scan'
+import { jsxAttributes, openingTags, rel, stripComments, walk } from './source-scan'
 
 /**
  * G3: chart text stays legible. Part A holds every chart token to a contrast floor
  * (text 4.5:1, data-conveying graphics 3:1, WCAG 1.4.3 / 1.4.11). Part B scans chart
- * source so a series colour cannot reach a text position (Recharts derives axis tick
- * text from `stroke`, legend text from the entry colour, tooltip item text from the
- * series colour, and Pie string labels from the slice colour).
+ * source so a series colour cannot reach a text position (Recharts derives cartesian and
+ * polar axis tick text from `stroke`, legend text from the entry colour, tooltip item
+ * text from the series colour, Pie string labels from the slice colour, and series /
+ * LabelList labels from the entry fill unless a fill is given).
  */
 
 const TEXT = [
@@ -139,7 +140,32 @@ const TEXT_TAGS = [
   'text',
   'Label',
   'LabelList',
+  'PolarAngleAxis',
+  'PolarRadiusAxis',
 ]
+/** Axes whose tick text Recharts fills with the axis `stroke` (unless `tick` sets a fill). */
+const STROKE_TICK_AXES = new Set(['XAxis', 'YAxis', 'PolarAngleAxis', 'PolarRadiusAxis'])
+const POLAR_AXES = ['PolarAngleAxis', 'PolarRadiusAxis']
+/** Elements whose `label` prop draws text; without a fill it takes the entry (series) fill. */
+const SERIES_LABEL_TAGS = [
+  'Bar',
+  'Line',
+  'Area',
+  'Scatter',
+  'Radar',
+  'RadialBar',
+  'Funnel',
+  'ReferenceLine',
+  'ReferenceDot',
+  'ReferenceArea',
+]
+const COLOUR_KEY = /\b(?:fill|color)\s*[=:]\s*\{?\s*("[^"]*"|'[^']*'|[^,}\s]+)/g
+
+/** True when `value` sets a fill and every fill/colour in it is a text token. */
+function neutralTextPaint(value: string): boolean {
+  const colours = [...value.matchAll(COLOUR_KEY)].map((m) => m[1]!)
+  return /\bfill\s*:/.test(value) && colours.every((c) => TEXT_OK.test(c))
+}
 
 /** Removes a `cursor={{ ... }}` attribute (a hover highlight, not text). */
 function withoutCursor(tag: string): string {
@@ -174,15 +200,37 @@ function textScan(raw: string): string[] {
   for (const name of TEXT_TAGS) {
     for (const raw of openingTags(src, name)) {
       const tag = withoutCursor(raw)
-      for (const m of tag.matchAll(/\b(?:fill|color)\s*[=:]\s*\{?\s*("[^"]*"|'[^']*'|[^,}\s]+)/g)) {
+      for (const m of tag.matchAll(COLOUR_KEY)) {
         if (!TEXT_OK.test(m[1]!)) hit(`text-colour(${m[1]})`, raw)
       }
-      if (name === 'XAxis' || name === 'YAxis') {
-        for (const m of tag.matchAll(/\bstroke=(\{[^}]*\}|"[^"]*")/g)) {
-          if (m[1] !== '{chartCssVars.axis}') hit(`axis-stroke(${m[1]})`, raw)
-        }
+      if (STROKE_TICK_AXES.has(name)) {
+        const stroke = jsxAttributes(tag).get('stroke')
+        if (stroke !== undefined && stroke !== '{chartCssVars.axis}')
+          hit(`axis-stroke(${stroke})`, raw)
       }
     }
+  }
+  // Without a stroke a polar axis keeps Recharts' default #ccc, which becomes the tick
+  // text fill (1.6:1); its tick must then carry a neutral fill, or be off.
+  for (const name of POLAR_AXES) {
+    for (const tag of openingTags(src, name)) {
+      const attrs = jsxAttributes(tag)
+      if (attrs.has('stroke') || attrs.get('tick') === '{false}') continue
+      if (!neutralTextPaint(attrs.get('tick') ?? '')) hit('polar-tick-fill', tag)
+    }
+  }
+  for (const name of SERIES_LABEL_TAGS) {
+    for (const tag of openingTags(src, name)) {
+      const label = jsxAttributes(tag).get('label')
+      if (label === undefined || label === '{false}') continue
+      if (!/^\{\{[\s\S]*\}\}$/.test(label) || !neutralTextPaint(label)) hit('series-label', tag)
+    }
+  }
+  for (const tag of openingTags(src, 'LabelList')) {
+    const fill = jsxAttributes(tag)
+      .get('fill')
+      ?.replace(/^\{\s*|\s*\}$/g, '')
+    if (!fill || !TEXT_OK.test(fill)) hit('labellist-fill', tag)
   }
   for (const tag of openingTags(src, 'Pie')) {
     if (!/\blabel=/.test(tag)) continue
@@ -222,6 +270,16 @@ describe('series colours stay out of chart text positions', () => {
     ['text-colour', '<text fill={chartCssVars.warning}>'],
     ['chart-tooltip-content', '<ChartTooltip />'],
     ['pie-label', '<Pie label={({ name }) => name} />'],
+    ['text-colour', '<PolarAngleAxis tick={{ fill: seriesColors.current }} />'],
+    ['axis-stroke', '<PolarRadiusAxis stroke={chartCssVars.chart2} />'],
+    ['polar-tick-fill', '<PolarAngleAxis dataKey="category" />'],
+    ['polar-tick-fill', '<PolarRadiusAxis tick={{ fontSize: 12 }} />'],
+    ['series-label', '<Bar dataKey="v" label />'],
+    ['series-label', '<Line dataKey="v" label={{ position: "top" }} />'],
+    ['series-label', '<Area dataKey="v" label={{ fill: seriesColors.a }} />'],
+    ['series-label', '<ReferenceLine y={5} label="Target" />'],
+    ['series-label', '<Scatter label={<CustomLabel />} />'],
+    ['labellist-fill', '<LabelList dataKey="v" position="top" />'],
   ])('flags %s', (rule, seeded) => {
     expect(textScan(seeded).some((h) => h.startsWith(rule))).toBe(true)
   })
@@ -237,6 +295,13 @@ describe('series colours stay out of chart text positions', () => {
     '<Pie label={neutralPieLabel((p) => p.name)} />',
     '<Pie label={false} />',
     '<Pie label={{ fill: chartCssVars.text }} />',
+    '<PolarAngleAxis dataKey="category" tick={{ fontSize: 12, fill: chartCssVars.axis }} />',
+    '<PolarRadiusAxis stroke={chartCssVars.axis} />',
+    '<PolarRadiusAxis tick={false} />',
+    '<Bar dataKey="v" fill={chartCssVars.chart1} label={{ position: "top", fill: chartCssVars.text }} />',
+    '<Bar dataKey="v" fill={chartCssVars.chart1} label={false} />',
+    '<ReferenceLine y={5} stroke={chartCssVars.axisLine} />',
+    '<LabelList dataKey="v" fill={chartCssVars.text} />',
   ])('passes %s', (clean) => {
     expect(textScan(clean)).toEqual([])
   })

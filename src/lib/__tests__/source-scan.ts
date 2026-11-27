@@ -110,3 +110,62 @@ export function openingTags(src: string, tag: string): string[] {
   }
   return out
 }
+
+/** Index of the `}` that closes the `{` at `start`, skipping quoted and template strings. */
+function closingBrace(src: string, start: number): number {
+  let depth = 0
+  let quote: string | null = null
+  for (let i = start; i < src.length; i++) {
+    const ch = src[i]!
+    if (quote) {
+      if (ch === '\\') i++
+      else if (ch === quote) quote = null
+      continue
+    }
+    if (ch === '"' || ch === "'" || ch === '`') quote = ch
+    else if (ch === '{') depth++
+    else if (ch === '}' && --depth === 0) return i
+  }
+  return src.length - 1
+}
+
+/**
+ * Top-level attributes of an opening tag returned by `openingTags`: name -> raw value
+ * (`{…}` or `"…"` as written, `true` for a bare attribute). Names inside expressions
+ * (`formatter={(label) => …}`) and spreads are not attributes, so they are not returned.
+ */
+export function jsxAttributes(tag: string): Map<string, string> {
+  const out = new Map<string, string>()
+  let i = tag.search(/[\s/>]/)
+  if (i === -1) return out
+  while (i < tag.length) {
+    const ch = tag[i]!
+    if (/\s/.test(ch)) {
+      i++
+    } else if (ch === '{') {
+      i = closingBrace(tag, i) + 1
+    } else if (ch === '/' || ch === '>') {
+      break
+    } else {
+      const name = /^[A-Za-z_$][\w$:.-]*/.exec(tag.slice(i))?.[0]
+      if (!name) {
+        i++
+        continue
+      }
+      i += name.length
+      if (tag[i] !== '=') {
+        out.set(name, 'true')
+      } else if (tag[i + 1] === '{') {
+        const end = closingBrace(tag, i + 1)
+        out.set(name, tag.slice(i + 1, end + 1))
+        i = end + 1
+      } else {
+        const q = tag[i + 1]!
+        const end = tag.indexOf(q, i + 2)
+        out.set(name, tag.slice(i + 1, end + 1))
+        i = end + 1
+      }
+    }
+  }
+  return out
+}

@@ -26,6 +26,8 @@ const CHART_TEXT = [
   '.recharts-wrapper .recharts-label',
   '.recharts-wrapper .recharts-legend-item-text',
   '.recharts-wrapper .recharts-pie-label-text',
+  '.recharts-wrapper .recharts-polar-angle-axis-tick-value',
+  '.recharts-wrapper .recharts-polar-radius-axis-tick-value',
 ].join(', ')
 
 /**
@@ -103,8 +105,18 @@ for (const { slug, urls } of CHART_PAGES) {
         await settle(page, target)
         if (charts === 0) continue
 
-        // (a) axis ticks, axis titles, legend labels, pie labels
+        // (a) cartesian and polar axis ticks, axis titles, legend labels, pie labels
         const text = await foregroundContrasts(page.locator(CHART_TEXT))
+        // Recharts' polar tick-value classes are what puts radar ticks in the sweep above.
+        const polarAxes = page.locator(
+          '.recharts-wrapper :is(.recharts-polar-angle-axis, .recharts-polar-radius-axis)',
+        )
+        if ((await polarAxes.count()) > 0) {
+          const polarTicks = page.locator(
+            '.recharts-wrapper :is(.recharts-polar-angle-axis-tick-value, .recharts-polar-radius-axis-tick-value)',
+          )
+          expect(await polarTicks.count(), `${slug} ${url}: polar tick text not found`).toBeGreaterThan(0)
+        }
         for (const t of text) {
           expect(
             t.ratio,

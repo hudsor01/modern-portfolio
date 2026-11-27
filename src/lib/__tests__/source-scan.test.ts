@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   COLOR_FUNCTION,
   HEX_LITERAL,
+  jsxAttributes,
   matchesIn,
   openingTags,
   rel,
@@ -82,5 +83,31 @@ describe('openingTags', () => {
     const tags = openingTags('<Pie label={({ name }) => name} dataKey="v" />', 'Pie')
     expect(tags).toHaveLength(1)
     expect(tags[0]).toContain('dataKey="v"')
+  })
+})
+
+describe('jsxAttributes', () => {
+  it('reads expression, string and bare attributes at the top level only', () => {
+    const [tag] = openingTags(
+      `<Pie label data={d} name="x" formatter={(label) => label} {...rest} tick={{ fill: a }} />`,
+      'Pie'
+    )
+    const attrs = jsxAttributes(tag!)
+    expect([...attrs.keys()]).toEqual(['label', 'data', 'name', 'formatter', 'tick'])
+    expect(attrs.get('label')).toBe('true')
+    expect(attrs.get('name')).toBe('"x"')
+    expect(attrs.get('formatter')).toBe('{(label) => label}')
+    expect(attrs.get('tick')).toBe('{{ fill: a }}')
+  })
+
+  it('handles a bare attribute last, before > and />', () => {
+    expect([...jsxAttributes('<Pie label>').keys()]).toEqual(['label'])
+    expect([...jsxAttributes('<Pie data={d} label />').keys()]).toEqual(['data', 'label'])
+  })
+
+  it('skips braces inside strings', () => {
+    const attrs = jsxAttributes(`<Bar label={{ value: '}', fill: c }} dataKey="y" />`)
+    expect(attrs.get('label')).toBe(`{{ value: '}', fill: c }}`)
+    expect(attrs.get('dataKey')).toBe('"y"')
   })
 })
