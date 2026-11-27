@@ -12,16 +12,29 @@ import {
 } from './source-scan'
 
 describe('HEX_LITERAL', () => {
-  it.each([`'#abc123'`, `"#fff"`, '`#1e4a7d33`'])('hits %s', (src) => {
+  it.each([
+    `'#abc123'`,
+    `"#fff"`,
+    '`#1e4a7d33`',
+    `'1px solid #ccc'`,
+    `'#abcdef url(x)'`,
+    `'#abcdef 50%'`,
+    '`${a} #fff`',
+  ])('hits %s', (src) => {
     expect(matchesIn(src, HEX_LITERAL).length).toBe(1)
   })
 
-  it.each(['url(#churnGradient)', 'url(#leadGradient)', 'id="revenueGradient"'])(
-    'spares %s',
-    (src) => {
-      expect(matchesIn(src, HEX_LITERAL)).toEqual([])
-    }
-  )
+  it.each([
+    'url(#churnGradient)',
+    'url(#leadGradient)',
+    'id="revenueGradient"',
+    "url('#fade')",
+    '&#123;',
+    'this.#add',
+    "'#abcde'",
+  ])('spares %s', (src) => {
+    expect(matchesIn(src, HEX_LITERAL)).toEqual([])
+  })
 })
 
 describe('COLOR_FUNCTION', () => {

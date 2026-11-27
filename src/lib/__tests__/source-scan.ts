@@ -67,9 +67,74 @@ export function stripComments(src: string): string {
   return out
 }
 
-/** A quoted hex colour, or a bare 6/8-digit hex token. `url(#id)` is not matched. */
+/**
+ * A 3/4/6/8-digit hex colour anywhere in the source: a whole string, inside one
+ * (`'1px solid #ccc'`, `'#abcdef 50%'`), or in a template. Not after a word character,
+ * `&`, `.` or `#` (entities, private fields), and not a `url(#id)` reference.
+ */
 export const HEX_LITERAL =
-  /(?<=['"`])#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3,4})(?=['"`])|(?<![\w&'"`(])#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6})(?![\w-])/g
+  /(?<![\w&.#]|url\(\s*['"]?)#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3,4})\b/g
+
+/** Hex+alpha concatenation: `${c}33` (closing quote or not) and `c + '33'`. */
+export const HEX_ALPHA =
+  /\$\{(?:[^{}]|\{[^{}]*\})*\}[0-9a-fA-F]{2}\b|\+\s*['"`][0-9a-fA-F]{2}['"`]/g
+
+/** Style/SVG keys whose value is painted as a colour. */
+const PAINT_KEY =
+  '(?:fill|stroke|stopColor|floodColor|lightingColor|color|background|backgroundColor|backgroundImage|border(?:Top|Right|Bottom|Left|Block|Inline)?(?:Start|End)?Color|outlineColor|caretColor|textDecorationColor)'
+const STRING = '"[^"]*"|\'[^\']*\'|`[^`]*`'
+
+/**
+ * A string literal on a paint key: a JSX attribute (`fill="red"`, ``fill={`white`}``) or
+ * an object key (`borderColor: 'white'`). Group 1 is the quoted value. A CSS attribute
+ * selector (`[stroke='#ccc']`) is not an assignment; its hex is still HEX_LITERAL's.
+ */
+export const PAINT_STRING = new RegExp(
+  `(?<![\\w[-])${PAINT_KEY}(?:=\\{?\\s*|\\s*:\\s*)(${STRING})`,
+  'g'
+)
+
+/**
+ * True when a quoted paint value only names tokens: `var(--…)`, `url(#…)`, `none`,
+ * `currentColor`, `inherit`, or color-mix()/gradients built from those (and
+ * `transparent` inside them). Template interpolations count as references.
+ */
+export function tokenOnlyPaint(quoted: string): boolean {
+  const raw = quoted.slice(1, -1)
+  const v = raw.replace(/\$\{(?:[^{}]|\{[^{}]*\})*\}/g, '').trim()
+  if (v === '' || /^(?:none|currentColor|inherit)$/.test(v)) return true
+  if (!/var\(|url\(/.test(v) && v === raw.trim()) return false
+  const rest = v
+    .replace(/var\(--[\w-]+\)/g, '')
+    .replace(/url\(\s*['"]?#[\w-]+['"]?\s*\)/g, '')
+    .replace(/\b(?:color-mix|(?:repeating-)?(?:linear|radial|conic)-gradient)\(/g, '(')
+    .replace(/\bin\s+(?:oklch|oklab|srgb|srgb-linear|lab|lch|hsl|hwb)\b/g, '')
+    .replace(/\bto\s+(?:top|bottom|left|right)(?:\s+(?:top|bottom|left|right))?/g, '')
+    .replace(/\b(?:transparent|circle|ellipse|at|center|top|bottom|left|right)\b/g, '')
+    .replace(/-?\d*\.?\d+(?:deg|turn|rad|%|px|rem|em)?/g, '')
+  return /^[\s(),]*$/.test(rest)
+}
+
+/** CSS named colours (and `transparent`), for shorthand values such as `border: '1px solid red'`. */
+const NAMED_COLOURS =
+  'aliceblue|antiquewhite|aqua|aquamarine|azure|beige|bisque|black|blanchedalmond|blue|blueviolet|brown|burlywood|cadetblue|chartreuse|chocolate|coral|cornflowerblue|cornsilk|crimson|cyan|darkblue|darkcyan|darkgoldenrod|darkgray|darkgreen|darkgrey|darkkhaki|darkmagenta|darkolivegreen|darkorange|darkorchid|darkred|darksalmon|darkseagreen|darkslateblue|darkslategray|darkslategrey|darkturquoise|darkviolet|deeppink|deepskyblue|dimgray|dimgrey|dodgerblue|firebrick|floralwhite|forestgreen|fuchsia|gainsboro|ghostwhite|gold|goldenrod|gray|green|greenyellow|grey|honeydew|hotpink|indianred|indigo|ivory|khaki|lavender|lavenderblush|lawngreen|lemonchiffon|lightblue|lightcoral|lightcyan|lightgoldenrodyellow|lightgray|lightgreen|lightgrey|lightpink|lightsalmon|lightseagreen|lightskyblue|lightslategray|lightslategrey|lightsteelblue|lightyellow|lime|limegreen|linen|magenta|maroon|mediumaquamarine|mediumblue|mediumorchid|mediumpurple|mediumseagreen|mediumslateblue|mediumspringgreen|mediumturquoise|mediumvioletred|midnightblue|mintcream|mistyrose|moccasin|navajowhite|navy|oldlace|olive|olivedrab|orange|orangered|orchid|palegoldenrod|palegreen|paleturquoise|palevioletred|papayawhip|peachpuff|peru|pink|plum|powderblue|purple|rebeccapurple|red|rosybrown|royalblue|saddlebrown|salmon|sandybrown|seagreen|seashell|sienna|silver|skyblue|slateblue|slategray|slategrey|snow|springgreen|steelblue|tan|teal|thistle|tomato|transparent|turquoise|violet|wheat|white|whitesmoke|yellow|yellowgreen'
+
+/** A named colour inside a border/outline/shadow shorthand string. */
+export const SHORTHAND_NAMED_COLOUR = new RegExp(
+  `(?<![\\w-])(?:border(?:Top|Right|Bottom|Left|Block|Inline)?|outline|boxShadow|textShadow)\\s*:\\s*(?:"[^"]*|'[^']*|\`[^\`]*)(?<![\\w-])(?:${NAMED_COLOURS})(?![\\w-])`,
+  'g'
+)
+
+/** `rule: match` for every literal paint in `src` (comments stripped by the caller or here). */
+export function paintLiterals(src: string): string[] {
+  const clean = stripComments(src)
+  const out: string[] = []
+  for (const m of clean.matchAll(PAINT_STRING)) {
+    if (!tokenOnlyPaint(m[1]!)) out.push(`paint-literal: ${m[0]}`)
+  }
+  for (const m of clean.matchAll(SHORTHAND_NAMED_COLOUR)) out.push(`named-colour: ${m[0]}`)
+  return [...new Set(out)]
+}
 
 /** CSS colour functions at a word boundary (`color-mix(` and `label(` do not match). */
 export const COLOR_FUNCTION = /(?<![\w-])(?:rgba?|hsla?|hwb|oklch|oklab|lab|lch)\(/g

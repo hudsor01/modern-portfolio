@@ -7,7 +7,15 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { palette } from '../palette'
-import { COLOR_FUNCTION, HEX_LITERAL, matchesIn, rel, walk } from './source-scan'
+import {
+  COLOR_FUNCTION,
+  HEX_ALPHA,
+  HEX_LITERAL,
+  matchesIn,
+  paintLiterals,
+  rel,
+  walk,
+} from './source-scan'
 
 const ROOTS = ['src/app/api/og', 'src/emails', 'src/lib/og-card.ts', 'src/app/viewport.ts']
 const files = ROOTS.flatMap(walk)
@@ -15,7 +23,12 @@ const files = ROOTS.flatMap(walk)
 function offenders(entries: Array<{ name: string; src: string }>): string[] {
   const out: string[] = []
   for (const { name, src } of entries) {
-    const hits = [...matchesIn(src, HEX_LITERAL), ...matchesIn(src, COLOR_FUNCTION)]
+    const hits = [
+      ...matchesIn(src, HEX_LITERAL),
+      ...matchesIn(src, HEX_ALPHA),
+      ...matchesIn(src, COLOR_FUNCTION),
+      ...paintLiterals(src),
+    ]
     if (hits.length > 0) out.push(`${name}: ${hits.join(', ')}`)
   }
   return out
@@ -55,5 +68,25 @@ describe('palette.ts is the only hex home for OG, email and viewport', () => {
     ])
     expect(seeded).toHaveLength(1)
     expect(seeded[0]).toContain('seed-bad')
+  })
+
+  it.each([
+    "const s = { border: '1px solid #ccc' }",
+    "const s = { background: '#abcdef url(x)' }",
+    'const s = { background: `linear-gradient(${palette.primary}33, ${palette.card})` }',
+    "const s = { color: 'white' }",
+    "const s = { borderColor: 'gray' }",
+    'const s = <p style={{ color: `red` }} />',
+    "const s = { borderTop: '1px solid black' }",
+  ])('self-test: reports %s', (src) => {
+    expect(offenders([{ name: 'seed', src }])).toHaveLength(1)
+  })
+
+  it.each([
+    'const s = { background: `linear-gradient(135deg, ${palette.card}, ${palette.background})` }',
+    'const s = { border: `1px solid ${palette.border}` }',
+    "const s = { textDecoration: 'underline' }",
+  ])('self-test: passes %s', (src) => {
+    expect(offenders([{ name: 'seed', src }])).toEqual([])
   })
 })
