@@ -268,22 +268,22 @@ function findDeclaration(path: string, src: string, file: string): Found | null 
   return null
 }
 
+/** How many aliases (`const Tip = Mid`, `const Mid = Base`) a reference is followed through. */
+const MAX_ALIASES = 4
+
 /**
  * The declarations a reference path resolves to, as `file` sees it (findDeclaration). A
- * declaration that is only an alias (`const Tip = OtherTip`) is followed once, and both
- * are returned. null when not found.
+ * declaration that is only an alias (`const Tip = OtherTip`) is followed to the
+ * declaration it names, through at most MAX_ALIASES aliases, and every one is returned.
+ * null when any link is not found, or the chain is longer (a cycle included).
  */
-function referenceChain(
-  path: string,
-  src: string,
-  file: string,
-  followAlias = true
-): Found[] | null {
+function referenceChain(path: string, src: string, file: string, aliases = 0): Found[] | null {
   const found = findDeclaration(path, src, file)
   if (!found) return null
   const alias = ALIAS.exec(found.body.trimStart())?.[1]
-  if (!alias || !followAlias) return [found]
-  const target = referenceChain(alias, found.src, found.file, false)
+  if (!alias) return [found]
+  if (aliases >= MAX_ALIASES) return null
+  const target = referenceChain(alias, found.src, found.file, aliases + 1)
   return target === null ? null : [found, ...target]
 }
 
@@ -989,6 +989,16 @@ describe('series colours stay out of chart text positions', () => {
       'tooltip-content-unresolved',
       'function L1() { return <div><L2 /></div> }\nfunction L2() { return <div><L3 /></div> }\nfunction L3() { return <div><L4 /></div> }\nfunction L4() { return <div><L5 /></div> }\nfunction L5() { return <div><L6 /></div> }\nfunction L6() { return <span style={{ color: chartCssVars.textStrong }}>x</span> }\n<Tooltip content={<L1 />} />',
     ],
+    // IN-03: an alias chain is followed to its end, and fails when it is too long.
+    [
+      'tooltip-content-colour',
+      'function Base(p) { return <i style={{ color: p.color }} /> }\nconst Mid = Base\nconst Tip = Mid\n<Tooltip content={Tip} />',
+    ],
+    ['tooltip-content-unresolved', 'const A = B\nconst B = A\n<Tooltip content={A} />'],
+    [
+      'tooltip-content-unresolved',
+      'const Base = () => <span>x</span>\nconst A1 = Base\nconst A2 = A1\nconst A3 = A2\nconst A4 = A3\nconst A5 = A4\n<Tooltip content={A5} />',
+    ],
   ])('flags %s', (rule, seeded) => {
     expect(textScan(seeded).some((h) => h.startsWith(rule))).toBe(true)
   })
@@ -1046,6 +1056,7 @@ describe('series colours stay out of chart text positions', () => {
     "import { ChartTooltipContent } from '@/components/ui/chart'\nconst custom = () => <span>x</span>\n<Tooltip content={custom ?? <ChartTooltipContent />} />",
     "const config = { revenue: { label: 'Revenue', color: chartCssVars.chart1 } }\n<Tooltip content={({ payload }) => <p>{config[payload[0].dataKey].label}</p>} />",
     'function L1() { return <div><L2 /></div> }\nfunction L2() { return <div><L3 /></div> }\nfunction L3() { return <div><L4 /></div> }\nfunction L4() { return <span style={{ color: chartCssVars.textStrong }}>x</span> }\n<Tooltip content={<L1 />} />',
+    'const Base = () => <span>x</span>\nconst A1 = Base\nconst A2 = A1\nconst A3 = A2\nconst A4 = A3\n<Tooltip content={A4} />',
   ])('passes %s', (clean) => {
     expect(textScan(clean)).toEqual([])
   })
