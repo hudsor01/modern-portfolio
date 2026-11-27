@@ -3,7 +3,7 @@ import { memo } from 'react'
 
 import { CHART_BOX } from '@/components/charts/chart-skeleton'
 import { LazyPieChart as PieChart } from '@/components/charts/lazy-charts'
-import { Pie, Cell, Tooltip, ResponsiveContainer } from 'recharts'
+import { Pie, Cell, Tooltip, ResponsiveContainer, type PieLabelRenderProps } from 'recharts'
 import { chartCssVars } from '@/lib/charts'
 import { neutralPieLabel } from '@/components/charts/pie-label'
 
@@ -76,13 +76,13 @@ const LeadSourcePieChart = memo(function LeadSourcePieChart({ data }: LeadSource
 
   const total = leadSourceData.reduce((sum, item) => sum + item.value, 0)
 
-  const renderCustomLabel = neutralPieLabel((entry) => {
+  const formatSliceLabel = (entry: PieLabelRenderProps): string => {
     if (typeof entry.value === 'number') {
       const percentage = total > 0 ? ((entry.value / total) * 100).toFixed(0) : '0'
       return `${percentage}%`
     }
     return ''
-  })
+  }
 
   return (
     <div className="w-full">
@@ -94,7 +94,7 @@ const LeadSourcePieChart = memo(function LeadSourcePieChart({ data }: LeadSource
               cx="50%"
               cy="50%"
               labelLine={false}
-              label={renderCustomLabel}
+              label={neutralPieLabel(formatSliceLabel)}
               outerRadius={120}
               fill={chartCssVars.chart3}
               dataKey="value"
