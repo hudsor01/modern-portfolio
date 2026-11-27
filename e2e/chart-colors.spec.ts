@@ -124,6 +124,71 @@ const NO_TOOLTIP = new Map<string, string>()
 /** A camelCase / lowercase identifier: a dataKey shown where a human name belongs. */
 const RAW_KEY = /^[a-z][a-z0-9]*(?:[A-Z][a-z0-9]*)*$/
 const RAW_KEY_ROW = /^[a-z][a-z0-9]*(?:[A-Z][a-z0-9]*)*\s*:/
+/** A ChartTooltipContent row (src/components/ui/chart.tsx). */
+const TIP_ITEM = '[data-slot="chart-tooltip-item"]'
+
+/**
+ * What is wrong with the rows of a visible tooltip (empty when nothing is):
+ * - Recharts' default content: `.recharts-tooltip-item` rows with name and value spans.
+ * - ChartTooltipContent (src/components/ui/chart.tsx): one TIP_ITEM per series. A default
+ *   item puts its name and value in separate slots, which render on separate lines; a
+ *   formatter item is the formatter's one "Name: value" line.
+ * - Other custom content (LeadSourceTooltip): every rendered line is a whole row.
+ * Names must not be raw dataKeys and values not raw numbers. Duplicates compare whole
+ * rows (name and value), so two series that share a value are not duplicates.
+ */
+async function tooltipProblems(tipBox: Locator): Promise<string[]> {
+  const problems: string[] = []
+  const rows: string[] = []
+  const names: string[] = []
+  const add = (name: string, value: string, row = `${name}: ${value}`) => {
+    if (RAW_KEY.test(name)) problems.push(`row is named by a raw dataKey "${name}"`)
+    if (RAW_NUMBER.test(value)) problems.push(`row "${row}" shows a raw number`)
+    names.push(name)
+    rows.push(row)
+  }
+  const defaults = tipBox.locator('.recharts-default-tooltip')
+  if ((await defaults.count()) > 0) {
+    for (const item of await defaults.locator('.recharts-tooltip-item').all()) {
+      const name = ((await item.locator('.recharts-tooltip-item-name').textContent()) ?? '').trim()
+      const value = ((await item.locator('.recharts-tooltip-item-value').textContent()) ?? '').trim()
+      add(name, value, (await item.innerText()).trim())
+    }
+  } else if ((await tipBox.locator(TIP_ITEM).count()) > 0) {
+    for (const item of await tipBox.locator(TIP_ITEM).all()) {
+      const nameSlot = item.locator('[data-slot="chart-tooltip-name"]')
+      if ((await nameSlot.count()) > 0) {
+        const valueSlot = item.locator('[data-slot="chart-tooltip-value"]')
+        add(
+          ((await nameSlot.textContent()) ?? '').trim(),
+          (await valueSlot.count()) > 0 ? ((await valueSlot.textContent()) ?? '').trim() : '',
+        )
+        continue
+      }
+      const line = (await item.innerText()).replace(/\s+/g, ' ').trim()
+      if (RAW_KEY_ROW.test(line)) problems.push(`row "${line}" is named by a raw dataKey`)
+      const colon = line.indexOf(':')
+      add(
+        (colon === -1 ? line : line.slice(0, colon)).trim(),
+        colon === -1 ? '' : line.slice(colon + 1).trim(),
+        line,
+      )
+    }
+    for (const label of await tipBox.locator('[data-slot="chart-tooltip-label"]').allTextContents()) {
+      if (RAW_NUMBER.test(label.trim())) problems.push(`label "${label.trim()}" is a raw number`)
+    }
+  } else {
+    for (const line of (await tipBox.innerText()).split('\n').map((r) => r.trim()).filter(Boolean)) {
+      if (RAW_KEY_ROW.test(line)) problems.push(`row "${line}" is named by a raw dataKey`)
+      add(line, line, line)
+    }
+  }
+  if (rows.length === 0) problems.push('no rows')
+  if (names.some((n) => n === '')) problems.push('a blank row')
+  if (new Set(rows).size !== rows.length) problems.push(`duplicate rows ${rows.join(' | ')}`)
+  if (new Set(names).size !== names.length) problems.push(`duplicate row names ${names.join(' | ')}`)
+  return problems
+}
 
 /** Title of the chart card holding `el` (ChartHeader's `data-slot="chart-title"`). */
 async function chartTitle(el: Locator): Promise<string> {
@@ -329,32 +394,8 @@ for (const { slug, urls } of CHART_PAGES) {
           expect(shown, `${where} showed no tooltip on hover`).toBe(true)
           checked++
 
-          const defaults = tipBox.locator('.recharts-default-tooltip')
-          let rows: string[]
-          let names: string[]
-          if ((await defaults.count()) > 0) {
-            rows = (await defaults.locator('.recharts-tooltip-item').allInnerTexts()).map((r) => r.trim())
-            names = (await defaults.locator('.recharts-tooltip-item-name').allTextContents()).map((n) => n.trim())
-            const values = await defaults.locator('.recharts-tooltip-item-value').allTextContents()
-            for (const v of values) {
-              expect(v.trim(), `${where} tooltip shows raw number "${v}"`).not.toMatch(RAW_NUMBER)
-            }
-            for (const n of names) {
-              expect(n, `${where} tooltip row is named by a raw dataKey`).not.toMatch(RAW_KEY)
-            }
-          } else {
-            // Custom content (ChartTooltipContent, LeadSourceTooltip): one row per rendered line.
-            rows = (await tipBox.innerText()).split('\n').map((r) => r.trim()).filter(Boolean)
-            names = rows
-            for (const r of rows) {
-              expect(r, `${where} tooltip shows raw number "${r}"`).not.toMatch(RAW_NUMBER)
-              expect(r, `${where} tooltip row "${r}" is named by a raw dataKey`).not.toMatch(RAW_KEY_ROW)
-            }
-          }
-          expect(rows.length, `${where} tooltip has no rows`).toBeGreaterThan(0)
-          for (const n of names) expect(n, `${where} tooltip has a blank row`).not.toBe('')
-          expect(new Set(rows).size, `${where} tooltip has duplicate rows ${rows.join(' | ')}`).toBe(rows.length)
-          expect(new Set(names).size, `${where} tooltip has duplicate row names ${names.join(' | ')}`).toBe(names.length)
+          const problems = await tooltipProblems(tipBox)
+          expect(problems, `${where} tooltip rows`).toEqual([])
           const tipText = await foregroundContrasts(tipBox.locator('*'), { ownTextOnly: true })
           expect(tipText.length, `${where} tooltip text was not measured`).toBeGreaterThan(0)
           for (const t of tipText) {
@@ -447,4 +488,28 @@ test('legend swatch OKLab matches the unit colour maths and separates near colou
   expect(deltaE(navy?.fillLab ?? [], dark?.fillLab ?? [])).toBeLessThan(MIN_DELTA_E)
   expect(deltaE(navy?.fillLab ?? [], tint?.fillLab ?? [])).toBeGreaterThanOrEqual(MIN_DELTA_E)
   expect(navy?.strokeLab).toBeNull()
+})
+
+test('tooltip row checks read ChartTooltipContent slots and compare whole rows', async ({ page }) => {
+  const item = (name: string, value: string) =>
+    `<div data-slot="chart-tooltip-item"><div style="display:grid"><span data-slot="chart-tooltip-name">${name}</span></div><span data-slot="chart-tooltip-value">${value}</span></div>`
+  const tip = async (html: string) => {
+    await page.setContent(`<div class="recharts-tooltip-wrapper">${html}</div>`)
+    return tooltipProblems(page.locator('.recharts-tooltip-wrapper'))
+  }
+  // Name and value on separate lines: the raw key is still caught.
+  expect(await tip(item('revenue', '$1.2M') + item('Deals', '12'))).toEqual([
+    'row is named by a raw dataKey "revenue"',
+  ])
+  expect(await tip(item('Revenue', '1234567'))).toEqual(['row "Revenue: 1234567" shows a raw number'])
+  // Two series sharing a value are not duplicate rows.
+  expect(await tip(item('Deals', '12') + item('Leads', '12'))).toEqual([])
+  expect((await tip(item('Deals', '12') + item('Deals', '12'))).join(' ')).toMatch(/duplicate rows/)
+  // Formatter rows are one "Name: value" line.
+  const formatted = (line: string) => `<div data-slot="chart-tooltip-item"><span>${line}</span></div>`
+  expect(await tip(formatted('Revenue: $1M') + formatted('Bronze: 59.2%'))).toEqual([])
+  expect((await tip(formatted('revenue: $1M'))).join(' ')).toMatch(/raw dataKey/)
+  // Content without slots: whole lines.
+  expect(await tip('<p>Organic Search</p><p>Leads: 1,234</p><p>Share: 25.0%</p>')).toEqual([])
+  expect((await tip('<p>Organic</p><p>leads: 12</p>')).join(' ')).toMatch(/raw dataKey/)
 })
