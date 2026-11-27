@@ -85,17 +85,18 @@ const ROIOptimizationChart = memo(function ROIOptimizationChart() {
           />
           <Tooltip
             {...tooltipProps}
-            formatter={(value, name) => {
+            formatter={(value, name, item) => {
               const safeValue = Number(value ?? 0)
               const safeName = String(name ?? '')
-              if (safeName === 'commissionInvestment')
+              const key = String(item?.dataKey ?? '')
+              if (key === 'commissionInvestment')
                 return [formatCompactCurrency(safeValue), 'Commission Investment']
-              if (safeName === 'revenueGenerated')
+              if (key === 'revenueGenerated')
                 return [formatCompactCurrency(safeValue), 'Revenue Generated']
-              if (safeName === 'roi') return [`${safeValue}x`, 'Overall ROI']
-              if (safeName === 'avgROI') return [`${safeValue}x`, 'Average ROI']
-              if (safeName === 'topTierROI') return [`${safeValue}x`, 'Top Tier ROI']
-              if (safeName === 'partnerCount') return [safeValue, 'Partner Count']
+              if (key === 'roi') return [`${safeValue}x`, 'Overall ROI']
+              if (key === 'avgROI') return [`${safeValue}x`, 'Average ROI']
+              if (key === 'topTierROI') return [`${safeValue}x`, 'Top Tier ROI']
+              if (key === 'partnerCount') return [safeValue, 'Partner Count']
               return [safeValue, safeName]
             }}
             labelFormatter={(label) => `${label} Performance`}
@@ -115,7 +116,7 @@ const ROIOptimizationChart = memo(function ROIOptimizationChart() {
             strokeWidth={3}
             dot={{ fill: seriesColors.roi, strokeWidth: 2, r: 6 }}
             activeDot={{ r: 8, stroke: seriesColors.roi, strokeWidth: 2 }}
-            name="roi"
+            name="Overall ROI"
           />
           <Line
             yAxisId="roi"
@@ -125,7 +126,7 @@ const ROIOptimizationChart = memo(function ROIOptimizationChart() {
             strokeWidth={2}
             strokeDasharray="5 5"
             dot={{ fill: seriesColors.avgROI, strokeWidth: 2, r: 4 }}
-            name="avgROI"
+            name="Average ROI"
           />
           <Line
             yAxisId="roi"
@@ -135,7 +136,7 @@ const ROIOptimizationChart = memo(function ROIOptimizationChart() {
             strokeWidth={2}
             strokeDasharray="8 3"
             dot={{ fill: seriesColors.topTierROI, strokeWidth: 2, r: 4 }}
-            name="topTierROI"
+            name="Top Tier ROI"
           />
         </LineChart>
       </ResponsiveContainer>

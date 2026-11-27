@@ -106,8 +106,9 @@ const RevenueOverviewChart = memo(function RevenueOverviewChart() {
           />
           <Tooltip
             {...tooltipProps}
-            formatter={(value, name) => {
+            formatter={(value, name, item) => {
               const safeName = String(name ?? '')
+              const key = String(item?.dataKey ?? '')
               const safeValue = Number(value ?? 0)
               const labels: Record<string, string> = {
                 direct: 'Direct Sales',
@@ -116,7 +117,7 @@ const RevenueOverviewChart = memo(function RevenueOverviewChart() {
                 total: 'Total Revenue',
                 target: 'Target',
               }
-              return [formatCompactCurrency(safeValue), labels[safeName] || safeName]
+              return [formatCompactCurrency(safeValue), labels[key] || safeName]
             }}
           />
           <Legend {...legendProps} />
@@ -126,7 +127,7 @@ const RevenueOverviewChart = memo(function RevenueOverviewChart() {
             stroke={seriesColors.direct}
             strokeWidth={3}
             dot={{ fill: seriesColors.direct, strokeWidth: 2, r: 4 }}
-            name="direct"
+            name="Direct Sales"
           />
           <Line
             type="monotone"
@@ -134,7 +135,7 @@ const RevenueOverviewChart = memo(function RevenueOverviewChart() {
             stroke={seriesColors.partners}
             strokeWidth={3}
             dot={{ fill: seriesColors.partners, strokeWidth: 2, r: 4 }}
-            name="partners"
+            name="Partner Channel"
           />
           <Line
             type="monotone"
@@ -142,7 +143,7 @@ const RevenueOverviewChart = memo(function RevenueOverviewChart() {
             stroke={seriesColors.marketing}
             strokeWidth={3}
             dot={{ fill: seriesColors.marketing, strokeWidth: 2, r: 4 }}
-            name="marketing"
+            name="Marketing Driven"
           />
           <Line
             type="monotone"
@@ -150,7 +151,7 @@ const RevenueOverviewChart = memo(function RevenueOverviewChart() {
             stroke={seriesColors.total}
             strokeWidth={4}
             dot={{ fill: seriesColors.total, strokeWidth: 2, r: 6 }}
-            name="total"
+            name="Total Revenue"
           />
           <Line
             type="monotone"
@@ -159,7 +160,7 @@ const RevenueOverviewChart = memo(function RevenueOverviewChart() {
             strokeWidth={3}
             dot={{ fill: seriesColors.target, strokeWidth: 2, r: 4 }}
             strokeDasharray="5 5"
-            name="target"
+            name="Target"
           />
         </LineChart>
       </ResponsiveContainer>

@@ -95,8 +95,9 @@ const TouchpointAnalysisChart = memo(function TouchpointAnalysisChart() {
           />
           <Tooltip
             {...tooltipProps}
-            formatter={(value, name) => {
+            formatter={(value, name, item) => {
               const safeName = String(name ?? '')
+              const key = String(item?.dataKey ?? '')
               const safeValue = Number(value ?? 0)
               const labels: Record<string, string> = {
                 paidSearch: 'Paid Search',
@@ -105,7 +106,7 @@ const TouchpointAnalysisChart = memo(function TouchpointAnalysisChart() {
                 organic: 'Organic Search',
                 direct: 'Direct Traffic',
               }
-              return [`${safeValue}%`, labels[safeName] || safeName]
+              return [`${safeValue}%`, labels[key] || safeName]
             }}
           />
           <Legend {...legendProps} />
@@ -115,7 +116,7 @@ const TouchpointAnalysisChart = memo(function TouchpointAnalysisChart() {
             stroke={seriesColors.paidSearch}
             strokeWidth={3}
             dot={{ fill: seriesColors.paidSearch, strokeWidth: 2, r: 4 }}
-            name="paidSearch"
+            name="Paid Search"
           />
           <Line
             type="monotone"
@@ -123,7 +124,7 @@ const TouchpointAnalysisChart = memo(function TouchpointAnalysisChart() {
             stroke={seriesColors.email}
             strokeWidth={3}
             dot={{ fill: seriesColors.email, strokeWidth: 2, r: 4 }}
-            name="email"
+            name="Email Marketing"
           />
           <Line
             type="monotone"
@@ -131,7 +132,7 @@ const TouchpointAnalysisChart = memo(function TouchpointAnalysisChart() {
             stroke={seriesColors.social}
             strokeWidth={3}
             dot={{ fill: seriesColors.social, strokeWidth: 2, r: 4 }}
-            name="social"
+            name="Social Media"
           />
           <Line
             type="monotone"
@@ -139,7 +140,7 @@ const TouchpointAnalysisChart = memo(function TouchpointAnalysisChart() {
             stroke={seriesColors.organic}
             strokeWidth={3}
             dot={{ fill: seriesColors.organic, strokeWidth: 2, r: 4 }}
-            name="organic"
+            name="Organic Search"
           />
           <Line
             type="monotone"
@@ -147,7 +148,7 @@ const TouchpointAnalysisChart = memo(function TouchpointAnalysisChart() {
             stroke={seriesColors.direct}
             strokeWidth={3}
             dot={{ fill: seriesColors.direct, strokeWidth: 2, r: 4 }}
-            name="direct"
+            name="Direct Traffic"
           />
         </LineChart>
       </ResponsiveContainer>

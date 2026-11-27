@@ -45,12 +45,13 @@ const CustomerSegmentChart = memo(function CustomerSegmentChart() {
           />
           <Tooltip
             {...tooltipProps}
-            formatter={(value, name) => {
+            formatter={(value, name, item) => {
               const safeValue = Number(value ?? 0)
               const safeName = String(name ?? '')
-              if (safeName === 'count') return [safeValue.toLocaleString(), 'Customer Count']
-              if (safeName === 'clv') return [formatCompactCurrency(safeValue), 'Average CLV']
-              if (safeName === 'probability') return [`${safeValue}%`, 'Engagement Probability']
+              const key = String(item?.dataKey ?? '')
+              if (key === 'count') return [safeValue.toLocaleString(), 'Customer Count']
+              if (key === 'clv') return [formatCompactCurrency(safeValue), 'Average CLV']
+              if (key === 'probability') return [`${safeValue}%`, 'Engagement Probability']
               return [safeValue, safeName]
             }}
             labelFormatter={(label) => `Segment: ${label}`}
@@ -61,14 +62,14 @@ const CustomerSegmentChart = memo(function CustomerSegmentChart() {
             dataKey="count"
             fill={chartCssVars.primary}
             radius={[4, 4, 0, 0]}
-            name="count"
+            name="Customer Count"
           />
           <Bar
             yAxisId="clv"
             dataKey="clv"
             fill={chartCssVars.success}
             radius={[4, 4, 0, 0]}
-            name="clv"
+            name="Average CLV"
           />
         </BarChart>
       </ResponsiveContainer>

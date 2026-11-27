@@ -65,6 +65,7 @@ export function TrendsChart({ data }: TrendsChartProps) {
               stroke={chartCssVars.primary}
               strokeWidth={3}
               dot={{ fill: chartCssVars.primary, r: 4 }}
+              name="Leads"
             />
             <Area
               type="monotone"
@@ -80,6 +81,7 @@ export function TrendsChart({ data }: TrendsChartProps) {
               stroke={chartCssVars.success}
               strokeWidth={3}
               dot={{ fill: chartCssVars.success, r: 4 }}
+              name="Conversions"
             />
           </ComposedChart>
         </ResponsiveContainer>

@@ -54,9 +54,10 @@ const CLVTrendChart = memo(function CLVTrendChart() {
             {...tooltipProps}
             formatter={(value, name, item) => {
               const safeName = String(name ?? '')
+              const key = String(item?.dataKey ?? '')
               if (value === null) return ['N/A', safeName]
-              if (safeName === 'actual') return [formatCompactCurrency(Number(value)), 'Actual CLV']
-              if (safeName === 'predicted')
+              if (key === 'actual') return [formatCompactCurrency(Number(value)), 'Actual CLV']
+              if (key === 'predicted')
                 return [formatCompactCurrency(Number(value)), 'Predicted CLV']
               if (item?.dataKey === confidenceRange) {
                 // A range Area's value is the [low, high] pair.
@@ -68,8 +69,7 @@ const CLVTrendChart = memo(function CLVTrendChart() {
                     ]
                   : ['N/A', 'Confidence Interval']
               }
-              if (safeName === 'customers')
-                return [Number(value).toLocaleString(), 'Customer Count']
+              if (key === 'customers') return [Number(value).toLocaleString(), 'Customer Count']
               return [String(value), safeName]
             }}
           />
@@ -95,7 +95,7 @@ const CLVTrendChart = memo(function CLVTrendChart() {
             strokeWidth={3}
             dot={{ fill: seriesColors.actual, strokeWidth: 2, r: 4 }}
             connectNulls={false}
-            name="actual"
+            name="Actual CLV"
           />
 
           {/* Predicted CLV line */}
@@ -106,7 +106,7 @@ const CLVTrendChart = memo(function CLVTrendChart() {
             strokeWidth={3}
             dot={{ fill: seriesColors.predicted, strokeWidth: 2, r: 4 }}
             strokeDasharray="5 5"
-            name="predicted"
+            name="Predicted CLV"
           />
         </ComposedChart>
       </ResponsiveContainer>

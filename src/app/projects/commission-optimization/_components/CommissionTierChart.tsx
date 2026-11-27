@@ -104,19 +104,19 @@ const CommissionTierChart = memo(function CommissionTierChart() {
           />
           <Tooltip
             {...tooltipProps}
-            formatter={(value, name) => {
+            formatter={(value, name, item) => {
               const safeValue = Number(value ?? 0)
               const safeName = String(name ?? '')
-              if (safeName === 'totalEarnings')
+              const key = String(item?.dataKey ?? '')
+              if (key === 'totalEarnings')
                 return [formatCompactCurrency(safeValue), 'Total Earnings']
-              if (safeName === 'avgEarnings')
-                return [formatCompactCurrency(safeValue), 'Avg Earnings']
-              if (safeName === 'commissionRate') return [`${safeValue}%`, 'Commission Rate']
-              if (safeName === 'roi') return [`${safeValue}x`, 'ROI']
-              if (safeName === 'retentionRate') return [`${safeValue}%`, 'Retention Rate']
-              if (safeName === 'satisfactionScore') return [`${safeValue}%`, 'Satisfaction Score']
-              if (safeName === 'performanceBonus') return [`${safeValue}%`, 'Performance Bonus']
-              if (safeName === 'partners') return [safeValue, 'Partner Count']
+              if (key === 'avgEarnings') return [formatCompactCurrency(safeValue), 'Avg Earnings']
+              if (key === 'commissionRate') return [`${safeValue}%`, 'Commission Rate']
+              if (key === 'roi') return [`${safeValue}x`, 'ROI']
+              if (key === 'retentionRate') return [`${safeValue}%`, 'Retention Rate']
+              if (key === 'satisfactionScore') return [`${safeValue}%`, 'Satisfaction Score']
+              if (key === 'performanceBonus') return [`${safeValue}%`, 'Performance Bonus']
+              if (key === 'partners') return [safeValue, 'Partner Count']
               return [safeValue, safeName]
             }}
             labelFormatter={(label) => `${label} Tier Performance`}
@@ -133,7 +133,7 @@ const CommissionTierChart = memo(function CommissionTierChart() {
             dataKey="totalEarnings"
             fill={seriesColors.earnings}
             radius={[4, 4, 0, 0]}
-            name="totalEarnings"
+            name="Total Earnings"
           />
           <Line
             yAxisId="percentage"
@@ -143,7 +143,7 @@ const CommissionTierChart = memo(function CommissionTierChart() {
             strokeWidth={3}
             dot={{ fill: seriesColors.retention, strokeWidth: 2, r: 6 }}
             activeDot={{ r: 8, stroke: seriesColors.retention, strokeWidth: 2 }}
-            name="retentionRate"
+            name="Retention Rate"
           />
           <Line
             yAxisId="percentage"
@@ -153,7 +153,7 @@ const CommissionTierChart = memo(function CommissionTierChart() {
             strokeWidth={2}
             strokeDasharray="5 5"
             dot={{ fill: seriesColors.satisfaction, strokeWidth: 2, r: 4 }}
-            name="satisfactionScore"
+            name="Satisfaction Score"
           />
           <Line
             yAxisId="percentage"
@@ -163,7 +163,7 @@ const CommissionTierChart = memo(function CommissionTierChart() {
             strokeWidth={2}
             strokeDasharray="8 3"
             dot={{ fill: seriesColors.commissionRate, strokeWidth: 2, r: 4 }}
-            name="commissionRate"
+            name="Commission Rate"
           />
         </ComposedChart>
       </ResponsiveContainer>

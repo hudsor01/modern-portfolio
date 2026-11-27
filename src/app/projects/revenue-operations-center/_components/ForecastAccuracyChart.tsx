@@ -165,11 +165,11 @@ const ForecastAccuracyChart = memo(function ForecastAccuracyChart() {
             {...tooltipProps}
             formatter={(value, name, item) => {
               const safeName = String(name ?? '')
+              const key = String(item?.dataKey ?? '')
               if (value === null) return ['N/A', safeName]
-              if (safeName === 'forecast') return [formatCompactCurrency(Number(value)), 'Forecast']
-              if (safeName === 'actual')
-                return [formatCompactCurrency(Number(value)), 'Actual Revenue']
-              if (safeName === 'accuracy') return [`${Number(value)}%`, 'Accuracy']
+              if (key === 'forecast') return [formatCompactCurrency(Number(value)), 'Forecast']
+              if (key === 'actual') return [formatCompactCurrency(Number(value)), 'Actual Revenue']
+              if (key === 'accuracy') return [`${Number(value)}%`, 'Accuracy']
               if (item?.dataKey === confidenceRange) {
                 // A range Area's value is the [low, high] pair.
                 const [low, high] = Array.isArray(value) ? value : []
@@ -206,7 +206,7 @@ const ForecastAccuracyChart = memo(function ForecastAccuracyChart() {
             stroke={seriesColors.forecast}
             strokeWidth={3}
             dot={{ fill: seriesColors.forecast, strokeWidth: 2, r: 4 }}
-            name="forecast"
+            name="Forecast"
           />
 
           {/* Actual revenue line */}
@@ -218,7 +218,7 @@ const ForecastAccuracyChart = memo(function ForecastAccuracyChart() {
             strokeWidth={3}
             dot={{ fill: seriesColors.actual, strokeWidth: 2, r: 4 }}
             connectNulls={false}
-            name="actual"
+            name="Actual Revenue"
           />
 
           {/* Accuracy line */}
@@ -231,7 +231,7 @@ const ForecastAccuracyChart = memo(function ForecastAccuracyChart() {
             dot={{ fill: seriesColors.accuracy, strokeWidth: 2, r: 4 }}
             connectNulls={false}
             strokeDasharray="5 5"
-            name="accuracy"
+            name="Accuracy"
           />
         </ComposedChart>
       </ResponsiveContainer>

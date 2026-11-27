@@ -87,15 +87,16 @@ const PerformanceIncentiveChart = memo(function PerformanceIncentiveChart() {
           />
           <Tooltip
             {...tooltipProps}
-            formatter={(value, name) => {
+            formatter={(value, name, item) => {
               const safeName = String(name ?? '')
+              const key = String(item?.dataKey ?? '')
               const safeValue = Number(value ?? 0)
-              if (safeName === 'budget') return [formatCompactCurrency(safeValue), 'Budget']
-              if (safeName === 'payout') return [formatCompactCurrency(safeValue), 'Payout']
-              if (safeName === 'effectiveness') return [`${safeValue}%`, 'Effectiveness']
-              if (safeName === 'avgBonus') return [formatCompactCurrency(safeValue), 'Avg Bonus']
-              if (safeName === 'performanceLift') return [`${safeValue}%`, 'Performance Lift']
-              if (safeName === 'participants') return [safeValue, 'Participants']
+              if (key === 'budget') return [formatCompactCurrency(safeValue), 'Budget']
+              if (key === 'payout') return [formatCompactCurrency(safeValue), 'Payout']
+              if (key === 'effectiveness') return [`${safeValue}%`, 'Effectiveness']
+              if (key === 'avgBonus') return [formatCompactCurrency(safeValue), 'Avg Bonus']
+              if (key === 'performanceLift') return [`${safeValue}%`, 'Performance Lift']
+              if (key === 'participants') return [safeValue, 'Participants']
               return [safeValue, safeName]
             }}
             labelFormatter={(label) => `${label} Program`}
@@ -112,21 +113,21 @@ const PerformanceIncentiveChart = memo(function PerformanceIncentiveChart() {
             dataKey="budget"
             fill={seriesColors.budget}
             radius={[4, 4, 0, 0]}
-            name="budget"
+            name="Budget"
           />
           <Bar
             yAxisId="budget"
             dataKey="payout"
             fill={seriesColors.payout}
             radius={[4, 4, 0, 0]}
-            name="payout"
+            name="Payout"
           />
           <Bar
             yAxisId="effectiveness"
             dataKey="effectiveness"
             fill={seriesColors.effectiveness}
             radius={[4, 4, 0, 0]}
-            name="effectiveness"
+            name="Effectiveness"
           />
         </BarChart>
       </ResponsiveContainer>
