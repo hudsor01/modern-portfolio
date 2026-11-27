@@ -57,19 +57,20 @@ export const chartCssVars = {
   mutedForeground: 'var(--color-muted-foreground)',
 } as const
 
-// Segment color mapping for categorical data
+// Segment color mapping for categorical data. Segments drawn together get pairwise
+// distinct chart tokens; destructive only marks the loss-risk segment.
 export const segmentColors = {
   // Customer segments
-  Champions: chartCssVars.success,
-  Loyal: chartCssVars.primary,
-  Potential: chartCssVars.secondary,
-  'At Risk': chartCssVars.warning,
+  Champions: chartCssVars.chart2,
+  Loyal: chartCssVars.chart1,
+  Potential: chartCssVars.chart4,
+  'At Risk': chartCssVars.chart3,
   "Can't Lose": chartCssVars.destructive,
 
   // Channel segments
-  'Certified Partners': chartCssVars.success,
-  'Legacy Partners': chartCssVars.primary,
-  'Direct Sales': chartCssVars.destructive,
+  'Certified Partners': chartCssVars.chart2,
+  'Legacy Partners': chartCssVars.chart1,
+  'Direct Sales': chartCssVars.chart3,
   'Inactive Partners': chartCssVars.chart4,
 
   // Generic segments

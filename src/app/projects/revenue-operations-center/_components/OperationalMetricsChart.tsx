@@ -65,10 +65,11 @@ const data = [
   },
 ]
 
+// One distinct paint per radar series (success/secondary/chart-2 are one colour).
 const seriesColors = {
-  current: chartCssVars.success,
-  target: chartCssVars.primary,
-  industry: chartCssVars.secondary,
+  current: chartCssVars.chart2,
+  target: chartCssVars.chart1,
+  industry: chartCssVars.chart4,
 }
 
 const OperationalMetricsChart = memo(function OperationalMetricsChart() {

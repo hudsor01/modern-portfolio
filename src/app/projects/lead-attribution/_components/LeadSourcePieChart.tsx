@@ -29,12 +29,20 @@ type LeadSourceDatum = {
   color?: string
 }
 
-const defaultColors = [
-  chartCssVars.chart1,
-  chartCssVars.chart2,
-  chartCssVars.chart3,
-  chartCssVars.chart5,
-  chartCssVars.chart4,
+type SlicePaint = { fill: string; fillOpacity: number }
+
+// The live dataset has 7 sources and there are 5 chart tokens, so slices 6 and 7 use
+// tints (fillOpacity over the chart surface) of tokens that are not adjacent to them.
+// Measured against --color-card: chart-2 @ 0.7 = 3.49:1, chart-3 @ 0.8 = 3.45:1.
+// chart-1 and chart-5 (both navy) never touch, including slice 7 wrapping to slice 1.
+export const SLICE_PAINTS: readonly SlicePaint[] = [
+  { fill: chartCssVars.chart1, fillOpacity: 1 },
+  { fill: chartCssVars.chart2, fillOpacity: 1 },
+  { fill: chartCssVars.chart3, fillOpacity: 1 },
+  { fill: chartCssVars.chart5, fillOpacity: 1 },
+  { fill: chartCssVars.chart4, fillOpacity: 1 },
+  { fill: chartCssVars.chart2, fillOpacity: 0.7 },
+  { fill: chartCssVars.chart3, fillOpacity: 0.8 },
 ]
 
 type LeadSourcePieChartProps = {
@@ -69,10 +77,12 @@ export function LeadSourceTooltip({ total, active, payload }: LeadSourceTooltipP
 }
 
 const LeadSourcePieChart = memo(function LeadSourcePieChart({ data }: LeadSourcePieChartProps) {
-  const leadSourceData = data.map((item, index) => ({
-    ...item,
-    color: item.color || defaultColors[index % defaultColors.length],
-  }))
+  const leadSourceData = data.map((item, index) => {
+    const paint = SLICE_PAINTS[index % SLICE_PAINTS.length] as SlicePaint
+    return item.color
+      ? { ...item, color: item.color, fillOpacity: 1 }
+      : { ...item, color: paint.fill, fillOpacity: paint.fillOpacity }
+  })
 
   const total = leadSourceData.reduce((sum, item) => sum + item.value, 0)
 
@@ -102,7 +112,7 @@ const LeadSourcePieChart = memo(function LeadSourcePieChart({ data }: LeadSource
               animationDuration={1500}
             >
               {leadSourceData.map((entry, index) => (
-                <Cell key={`cell-${index}`} fill={entry.color} />
+                <Cell key={`cell-${index}`} fill={entry.color} fillOpacity={entry.fillOpacity} />
               ))}
             </Pie>
             <Tooltip content={<LeadSourceTooltip total={total} />} />
@@ -122,7 +132,7 @@ const LeadSourcePieChart = memo(function LeadSourcePieChart({ data }: LeadSource
             >
               <div
                 className="w-4 h-4 rounded-full shrink-0"
-                style={{ backgroundColor: source.color }}
+                style={{ backgroundColor: source.color, opacity: source.fillOpacity }}
               />
               <div className="flex-1 min-w-0">
                 <p className="truncate">{source.name}</p>

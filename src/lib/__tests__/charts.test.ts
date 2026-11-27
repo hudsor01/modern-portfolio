@@ -14,6 +14,7 @@ import {
   formatters,
   formatValue,
 } from '@/lib/charts'
+import { tokenSpec } from './color-math'
 
 const globalsCss = readFileSync(join(process.cwd(), 'src/app/globals.css'), 'utf8')
 
@@ -34,10 +35,25 @@ describe('chartCssVars / segmentColors token surface', () => {
   })
 
   it('maps known segment names to token colors', () => {
-    expect(segmentColors.Champions).toBe(chartCssVars.positive)
+    expect(segmentColors.Champions).toBe(chartCssVars.chart2)
     const allowed = new Set<string>(Object.values(chartCssVars))
     for (const value of Object.values(segmentColors)) {
       expect(allowed.has(value)).toBe(true)
+    }
+  })
+
+  it('segments drawn in one chart resolve to pairwise distinct colours', () => {
+    const groups = [
+      ['Champions', 'Loyal', 'Potential', 'At Risk', "Can't Lose"],
+      ['Certified Partners', 'Legacy Partners', 'Direct Sales', 'Inactive Partners'],
+      ['high', 'medium', 'low'],
+    ] as const
+    for (const group of groups) {
+      const specs = group.map((name) => {
+        const prop = /^var\((--color-[a-z0-9-]+)\)$/.exec(segmentColors[name])?.[1] as string
+        return tokenSpec(globalsCss, prop)
+      })
+      expect(new Set(specs).size, group.join(', ')).toBe(group.length)
     }
   })
 

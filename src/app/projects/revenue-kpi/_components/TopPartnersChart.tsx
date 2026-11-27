@@ -19,13 +19,13 @@ const chartConfig = {
   },
 } satisfies ChartThemeConfig
 
-// Gradient colors for visual hierarchy
+// One distinct chart token per bar (top 5); chart-1 and chart-5 sit at opposite ends.
 const BAR_COLORS = [
-  chartCssVars.primary,
   chartCssVars.chart1,
-  chartCssVars.secondary,
+  chartCssVars.chart2,
   chartCssVars.chart3,
   chartCssVars.chart4,
+  chartCssVars.chart5,
 ]
 
 const LABEL_MAX_CHARS = 15

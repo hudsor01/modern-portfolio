@@ -63,11 +63,12 @@ const data = [
   },
 ]
 
+// One distinct chart token per series; none of these is a loss, so no destructive.
 const seriesColors = {
-  earnings: chartCssVars.success,
-  commissionRate: chartCssVars.warning,
-  retention: chartCssVars.secondary,
-  satisfaction: chartCssVars.destructive,
+  earnings: chartCssVars.chart2,
+  commissionRate: chartCssVars.chart3,
+  retention: chartCssVars.chart1,
+  satisfaction: chartCssVars.chart4,
 }
 
 const CommissionTierChart = memo(function CommissionTierChart() {

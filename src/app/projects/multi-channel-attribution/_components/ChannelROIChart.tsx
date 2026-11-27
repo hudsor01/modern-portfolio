@@ -50,17 +50,23 @@ const normalizedData = data.map((d) => ({
   displayROI: d.roi === 999 ? 50 : d.roi,
 }))
 
-const getChannelColor = (channel: string) => {
-  const colors: Record<string, string> = {
-    'Email Marketing': chartCssVars.success,
-    'Organic Search': chartCssVars.primary,
-    'Paid Search': chartCssVars.warning,
-    'Social Media': chartCssVars.secondary,
-    'Direct Traffic': chartCssVars.destructive,
-    'Display Ads': chartCssVars.secondary,
-  }
-  return colors[channel] || chartCssVars.chart4
+type ChannelPaint = { fill: string; fillOpacity: number }
+
+// Six channels, five chart tokens: Display Ads is a chart-2 tint (fillOpacity 0.7,
+// 3.49:1 against --color-card) so every channel keeps its own paint. None of these
+// channels is a loss, so destructive is not used.
+const CHANNEL_PAINTS: Record<string, ChannelPaint> = {
+  'Email Marketing': { fill: chartCssVars.chart2, fillOpacity: 1 },
+  'Organic Search': { fill: chartCssVars.chart1, fillOpacity: 1 },
+  'Paid Search': { fill: chartCssVars.chart3, fillOpacity: 1 },
+  'Social Media': { fill: chartCssVars.chart4, fillOpacity: 1 },
+  'Direct Traffic': { fill: chartCssVars.chart5, fillOpacity: 1 },
+  'Display Ads': { fill: chartCssVars.chart2, fillOpacity: 0.7 },
 }
+
+const FALLBACK_PAINT: ChannelPaint = { fill: chartCssVars.chart4, fillOpacity: 1 }
+
+const getChannelPaint = (channel: string): ChannelPaint => CHANNEL_PAINTS[channel] ?? FALLBACK_PAINT
 
 const ChannelROIChart = memo(function ChannelROIChart() {
   return (
@@ -120,7 +126,7 @@ const ChannelROIChart = memo(function ChannelROIChart() {
           />
           <Scatter name="Channels" data={normalizedData} fill={chartCssVars.chart3}>
             {normalizedData.map((entry, index) => (
-              <Cell key={`cell-${index}`} fill={getChannelColor(entry.channel)} />
+              <Cell key={`cell-${index}`} {...getChannelPaint(entry.channel)} />
             ))}
           </Scatter>
         </ScatterChart>
