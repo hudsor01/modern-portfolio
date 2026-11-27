@@ -29,7 +29,9 @@ import { jsxAttributes, openingTags, rel, stripComments, walk } from './source-s
  * - literal Cell fills inside one Pie/Bar/Scatter;
  * - the segmentColors groups that are drawn together.
  * No set may hold both chart-1 and chart-5 (aliases included): both are navy and too
- * close to tell apart in one chart.
+ * close to tell apart in one chart. Lists in a conditional initializer
+ * (`cond ? [ … ] : []`) are read too, and a colour list with an entry whose paint the
+ * guard cannot resolve fails rather than being skipped.
  */
 
 const css = readGlobalsCss()
@@ -140,13 +142,74 @@ function properties(literal: string): Map<string, string> {
   return out
 }
 
-/** Every `const NAME = { … }` / `const NAME: T = [ … ]` literal in `src`. */
+/** A character after which a line break does not end an initializer. */
+const CONTINUES_AFTER = new Set([...'=?:(,&|+-*/%<>[{!'])
+/** A character a continued initializer line may start with. */
+const CONTINUES_BEFORE = new Set([...'?:.&|+-*/%<>=,)]}'])
+
+/**
+ * `{ … }` / `[ … ]` literals in a const initializer that starts at `start` and is not
+ * itself a literal: the branches of a top-level ternary or `??` / `||` / `&&`
+ * (`cond ? [ … ] : []`). Literals nested inside calls or arrow bodies are not branches.
+ */
+function branchLiterals(src: string, start: number): string[] {
+  const out: string[] = []
+  let depth = 0
+  let quote: string | null = null
+  let last = ''
+  for (let i = start; i < src.length; i++) {
+    const ch = src[i]!
+    if (quote) {
+      if (ch === '\\') i++
+      else if (ch === quote) quote = null
+      continue
+    }
+    if (ch === '"' || ch === "'" || ch === '`') {
+      quote = ch
+      last = ch
+      continue
+    }
+    if ('([{'.includes(ch)) depth++
+    else if (')]}'.includes(ch)) {
+      if (--depth < 0) break
+    } else if (depth === 0 && ch === ';') break
+    else if (depth === 0 && ch === '\n') {
+      const next = /\S/.exec(src.slice(i))?.[0] ?? ''
+      if (!CONTINUES_AFTER.has(last) && !CONTINUES_BEFORE.has(next)) break
+      continue
+    } else if (depth === 0 && (ch === '?' || ch === ':' || ch === '&' || ch === '|')) {
+      if (ch === '?' && src[i + 1] === '.') continue
+      const at = i + 1 + (/^[?&|]/.test(src.slice(i + 1)) ? 1 : 0)
+      const lit = /^\s*/.exec(src.slice(at))![0].length + at
+      if (src[lit] === '[' || src[lit] === '{') {
+        const end = closing(src, lit)
+        out.push(src.slice(lit, end + 1))
+        i = end
+        last = src[end]!
+        continue
+      }
+    }
+    if (!/\s/.test(ch)) last = ch
+  }
+  return out
+}
+
+/**
+ * Every `const NAME = { … }` / `const NAME: T = [ … ]` literal in `src`, plus the
+ * literal branches of a conditional initializer (`NAME`, then `NAME#2`, …).
+ */
 function constLiterals(src: string): Map<string, string> {
   const out = new Map<string, string>()
-  const decl = /\bconst\s+([\w$]+)\s*(?::[^=]+)?=\s*(?=[[{])/g
+  const decl = /\bconst\s+([\w$]+)\s*(?::[^=]+)?=(?!=)\s*/g
   for (let m = decl.exec(src); m; m = decl.exec(src)) {
     const start = m.index + m[0].length
-    out.set(m[1]!, src.slice(start, closing(src, start) + 1))
+    if (src[start] === '[' || src[start] === '{') {
+      out.set(m[1]!, src.slice(start, closing(src, start) + 1))
+      continue
+    }
+    for (const [i, literal] of branchLiterals(src, start).entries()) {
+      out.set(i === 0 ? m[1]! : `${m[1]}#${i + 1}`, literal)
+    }
   }
   return out
 }
@@ -202,20 +265,52 @@ function paintOf(colour: Colour, opacity: number, label: string): Paint {
   return { spec: colour.spec, opacity: colour.mix * opacity, legendOpacity: colour.mix, label }
 }
 
-/** A collection entry: a bare paint, or an object whose `color`/`fill` is one. */
-function entryPaint(entry: string, local: Lookup, label: string): Paint | null {
+/**
+ * A collection entry: a bare paint, or an object whose `color`/`fill` is one. `none`
+ * when the entry carries no paint; `unresolved` when it carries one the guard cannot
+ * follow (an object paint key, or a bare entry in a list whose other entries are paints).
+ */
+type Entry = Paint | 'none' | 'unresolved'
+
+function entryPaint(entry: string, local: Lookup, label: string): Entry {
   if (entry.startsWith('{')) {
     const props = properties(entry)
     const key = [...props.keys()].find((k) => PAINT_KEYS.has(k))
-    if (!key) return null
+    if (!key) return 'none'
     const colour = resolveColour(props.get(key)!, local)
-    if (!colour) return null
+    if (!colour) return 'unresolved'
     const opacity = Number(props.get('fillOpacity') ?? props.get('opacity') ?? 1)
     return paintOf(colour, opacity, label)
   }
   const colour = resolveColour(entry, local)
-  return colour ? paintOf(colour, 1, label) : null
+  return colour ? paintOf(colour, 1, label) : 'none'
 }
+
+/**
+ * Keys of a style object (one shape's paint and geometry). An object literal whose keys
+ * are all style keys is a single paint or style, not a map of series.
+ */
+const STYLE_KEYS = new Set([
+  'fill',
+  'stroke',
+  'color',
+  'fillOpacity',
+  'strokeOpacity',
+  'opacity',
+  'strokeWidth',
+  'strokeDasharray',
+  'r',
+  'fontSize',
+  'fontFamily',
+  'fontWeight',
+  'textAnchor',
+  'backgroundColor',
+  'border',
+  'borderRadius',
+  'boxShadow',
+  'backdropFilter',
+  'padding',
+])
 
 interface Collection {
   name: string
@@ -224,21 +319,38 @@ interface Collection {
   legend?: boolean
 }
 
-/** Colour maps and colour arrays: literals whose every entry resolves to a paint. */
-function collections(src: string): Collection[] {
+/**
+ * Colour maps and colour arrays, and `unresolved: NAME.KEY` for every entry of one that
+ * carries a paint the guard cannot resolve: a list is never skipped for being partly
+ * unresolvable.
+ */
+function collections(src: string): { found: Collection[]; unresolved: string[] } {
   const literals = constLiterals(src)
   const local: Lookup = (name) => literals.get(name)
-  const out: Collection[] = []
+  const found: Collection[] = []
+  const unresolved: string[] = []
   for (const [name, literal] of literals) {
-    const entries = literal.startsWith('[')
-      ? parts(literal.slice(1, -1)).map((e, i) => [String(i), e] as const)
-      : [...properties(literal)]
+    const isArray = literal.startsWith('[')
+    const props = isArray ? null : properties(literal)
+    if (props && props.size > 0 && [...props.keys()].every((k) => STYLE_KEYS.has(k))) continue
+    const entries = props
+      ? [...props]
+      : parts(literal.slice(1, -1)).map((e, i) => [String(i), e] as const)
     if (entries.length < 2) continue
-    const paints = entries.map(([key, e]) => entryPaint(e, local, `${name}.${key}`))
-    if (paints.some((p) => p === null)) continue
-    out.push({ name, paints: paints as Paint[] })
+    const results = entries.map(
+      ([key, e]) => [`${name}.${key}`, entryPaint(e, local, `${name}.${key}`)] as const
+    )
+    const paints = results.flatMap(([, r]) => (typeof r === 'object' ? [r] : []))
+    const carriesPaint = paints.length > 0 || results.some(([, r]) => r === 'unresolved')
+    if (!carriesPaint) continue
+    for (const [label, r] of results) {
+      if (r === 'unresolved' || (r === 'none' && paints.length > 0)) {
+        unresolved.push(`unresolved paint in ${label}`)
+      }
+    }
+    if (paints.length > 1) found.push({ name, paints })
   }
-  return out
+  return { found, unresolved }
 }
 
 /** Series of each chart root, and the literal Cell fills of each Pie/Bar/Scatter. */
@@ -354,7 +466,8 @@ function violations(c: Collection, file = 'src/seeded.tsx'): string[] {
 
 function scan(src: string, file?: string): string[] {
   const clean = stripComments(src)
-  return [...collections(clean), ...drawnTogether(clean)].flatMap((c) => violations(c, file))
+  const { found, unresolved } = collections(clean)
+  return [...unresolved, ...[...found, ...drawnTogether(clean)].flatMap((c) => violations(c, file))]
 }
 
 describe('series paints drawn together are distinct', () => {
@@ -364,7 +477,7 @@ describe('series paints drawn together are distinct', () => {
     for (const root of ROOTS) {
       for (const file of walk(root)) {
         const src = stripComments(readFileSync(file, 'utf8'))
-        checked += collections(src).length + drawnTogether(src).length
+        checked += collections(src).found.length + drawnTogether(src).length
         for (const hit of scan(src, rel(file))) offenders.push(`${rel(file)}: ${hit}`)
       }
     }
@@ -461,6 +574,23 @@ describe('the series-paint guard catches what it is meant to', () => {
       'a range band in a legend outside the listed charts',
       'import { LineChart } from \'recharts\'\n<LineChart><Legend {...legendProps} /><Area stroke="none" fill={chartCssVars.chart1} fillOpacity={0.12} name="Confidence Interval" /><Line stroke={chartCssVars.chart1} /></LineChart>',
     ],
+    [
+      'rows built in a ternary',
+      'const rows = flag ? [{ color: chartCssVars.chart2 }, { color: chartCssVars.success }] : []',
+    ],
+    [
+      'rows behind ??',
+      'const rows = data ?? [{ fill: chartCssVars.chart1 }, { fill: chartCssVars.primary }]',
+    ],
+    ['a partly unresolvable map', "const seriesColors = { a: chartCssVars.chart1, b: pick('b') }"],
+    [
+      'rows with an unresolvable paint',
+      "const rows = [{ name: 'a', color: chartCssVars.chart1 }, { name: 'b', color: entry.color }]",
+    ],
+    [
+      'an unresolvable branch',
+      'const rows = flag\n  ? [{ color: chartCssVars.chart1 }, { color: shade(1) }]\n  : []',
+    ],
   ])('flags %s', (_name, seeded) => {
     expect(scan(seeded)).not.toEqual([])
   })
@@ -484,8 +614,23 @@ describe('the series-paint guard catches what it is meant to', () => {
       'import { LineChart } from \'recharts\'\n<LineChart><Area stroke="none" fill={chartCssVars.chart1} fillOpacity={0.12} /><Line stroke={chartCssVars.chart1} /></LineChart>',
     ],
     ['non-paint config', "const margins = { top: 10, left: 'auto' }"],
+    ['one style object', 'const dot = { fill: chartCssVars.chart1, strokeWidth: 2, r: 4 }'],
+    ['one paint object', 'const FALLBACK = { fill: chartCssVars.chart4, fillOpacity: 1 }'],
+    ['a ternary of non-paint literals', 'const m = wide ? { top: 10 } : { top: 4 }'],
+    [
+      'a distinct ternary list',
+      'const rows = flag\n  ? [{ color: chartCssVars.chart1 }, { color: chartCssVars.chart2 }]\n  : []\nconst other = 1',
+    ],
   ])('passes %s', (_name, clean) => {
     expect(scan(clean)).toEqual([])
+  })
+
+  it('sees the deal-funnel stage bars built in a ternary', () => {
+    const src = stripComments(
+      readFileSync('src/app/projects/deal-funnel/_components/DealFunnelPageContent.tsx', 'utf8')
+    )
+    const stages = collections(src).found.find((c) => c.name === 'stageConversions')
+    expect(stages?.paints).toHaveLength(4)
   })
 
   it('exempts only the listed range band, at its listed paint', () => {
