@@ -1,5 +1,6 @@
 // @vitest-environment node
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
+import { dirname, join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { chartCssVars, segmentColors } from '@/lib/charts'
 import { contrast, oklchToSrgb, readGlobalsCss, tokenSpec, type RGB } from './color-math'
@@ -181,7 +182,45 @@ function withoutCursor(tag: string): string {
 
 const brief = (tag: string) => tag.replace(/\s+/g, ' ').slice(0, 90)
 
-function textScan(raw: string): string[] {
+/** Tooltip elements whose `content` replaces Recharts' default (neutral) tooltip markup. */
+const CONTENT_TOOLTIPS = ['Tooltip', 'ChartTooltip', 'StandardTooltip']
+
+/** Source of a top-level `function Name` / `const Name =` declaration, up to the next one. */
+function declaration(src: string, name: string): string | null {
+  const start = new RegExp(
+    `^(?:export\\s+)?(?:function\\s+${name}\\b|const\\s+${name}\\b)`,
+    'm'
+  ).exec(src)
+  if (!start) return null
+  const rest = src.slice(start.index + start[0].length)
+  const next = /^(?:export\s+)?(?:async\s+)?(?:function|const|let|class|type|interface)\s/m.exec(
+    rest
+  )
+  return start[0] + (next ? rest.slice(0, next.index) : rest)
+}
+
+/**
+ * The source a `content=` tooltip renders: an inline expression is its own source; a
+ * component (`{Name}` or `{<Name … />}`) is looked up in the file, then through its
+ * `@/` or relative import. null when the component cannot be found.
+ */
+function contentSource(value: string, src: string, file: string): string | null {
+  const name = /^\{\s*<?([A-Z][\w]*)\b/.exec(value)?.[1]
+  if (!name) return value
+  const local = declaration(src, name)
+  if (local) return local
+  const spec = new RegExp(
+    `import\\s*\\{[^}]*\\b${name}\\b[^}]*\\}\\s*from\\s*['"]([^'"]+)['"]`
+  ).exec(src)?.[1]
+  if (!spec || !(spec.startsWith('@/') || spec.startsWith('.'))) return null
+  const base = spec.startsWith('@/')
+    ? join(process.cwd(), 'src', spec.slice(2))
+    : resolve(dirname(join(process.cwd(), file)), spec)
+  const target = [`${base}.tsx`, `${base}.ts`].find((f) => existsSync(f))
+  return target ? declaration(stripComments(readFileSync(target, 'utf8')), name) : null
+}
+
+function textScan(raw: string, file = 'src/seeded.tsx'): string[] {
   const src = stripComments(raw)
   const out: string[] = []
   const hit = (rule: string, tag: string) => out.push(`${rule}: ${brief(tag)}`)
@@ -196,6 +235,28 @@ function textScan(raw: string): string[] {
   }
   for (const tag of openingTags(src, 'ChartTooltip')) {
     if (!tag.includes('content=')) hit('chart-tooltip-content', tag)
+  }
+  // Custom tooltip content is exempt from tooltipProps, so the markup it renders is held
+  // to the same rule: every fill/colour a text token, Recharts' DefaultTooltipContent
+  // only with the neutral tooltipProps (its item text otherwise takes the series colour).
+  for (const name of CONTENT_TOOLTIPS) {
+    for (const tag of openingTags(src, name)) {
+      const value = jsxAttributes(withoutCursor(tag)).get('content')
+      if (value === undefined) continue
+      const body = contentSource(value, src, file)
+      if (body === null) {
+        hit('tooltip-content-unresolved', tag)
+        continue
+      }
+      for (const part of [value, body]) {
+        for (const m of part.matchAll(COLOUR_KEY)) {
+          if (!TEXT_OK.test(m[1]!)) hit(`tooltip-content-colour(${m[1]})`, tag)
+        }
+        for (const inner of openingTags(part, 'DefaultTooltipContent')) {
+          if (!inner.includes('{...tooltipProps}')) hit('tooltip-content-props', tag)
+        }
+      }
+    }
   }
   for (const name of TEXT_TAGS) {
     for (const raw of openingTags(src, name)) {
@@ -232,12 +293,12 @@ function textScan(raw: string): string[] {
       ?.replace(/^\{\s*|\s*\}$/g, '')
     if (!fill || !TEXT_OK.test(fill)) hit('labellist-fill', tag)
   }
+  // A bare `label` (true) makes Recharts paint each label in its slice colour.
   for (const tag of openingTags(src, 'Pie')) {
-    if (!/\blabel=/.test(tag)) continue
-    if (/\blabel=\{false\}/.test(tag)) continue
-    if (tag.includes('neutralPieLabel(')) continue
-    const fill = /\blabel=\{\{[^}]*\bfill:\s*([^,}\s]+)/.exec(tag)?.[1]
-    if (fill && TEXT_OK.test(fill)) continue
+    const label = jsxAttributes(tag).get('label')
+    if (label === undefined || label === '{false}') continue
+    if (/^\{neutralPieLabel\(/.test(label)) continue
+    if (/^\{\{[\s\S]*\}\}$/.test(label) && neutralTextPaint(label)) continue
     hit('pie-label', tag)
   }
   return out
@@ -250,7 +311,7 @@ describe('series colours stay out of chart text positions', () => {
     const offenders: string[] = []
     for (const root of TEXT_ROOTS) {
       for (const file of walk(root)) {
-        for (const hit of textScan(readFileSync(file, 'utf8'))) {
+        for (const hit of textScan(readFileSync(file, 'utf8'), rel(file))) {
           offenders.push(`${rel(file)}: ${hit}`)
         }
       }
@@ -270,6 +331,26 @@ describe('series colours stay out of chart text positions', () => {
     ['text-colour', '<text fill={chartCssVars.warning}>'],
     ['chart-tooltip-content', '<ChartTooltip />'],
     ['pie-label', '<Pie label={({ name }) => name} />'],
+    ['pie-label', '<Pie dataKey="v" label />'],
+    ['pie-label', '<Pie label outerRadius={80} />'],
+    ['pie-label', '<Pie label={{ position: "outside" }} />'],
+    [
+      'tooltip-content-colour',
+      '<Tooltip content={({ payload }) => <p style={{ color: payload[0].color }}>x</p>} />',
+    ],
+    [
+      'tooltip-content-colour',
+      'function Tip() { return <span style={{ color: seriesColors.a }}>x</span> }\n<Tooltip content={<Tip />} />',
+    ],
+    [
+      'tooltip-content-colour',
+      'const Tip = () => <text fill={chartCssVars.revenue}>x</text>\n<Tooltip content={Tip} />',
+    ],
+    [
+      'tooltip-content-props',
+      'function Tip(p) { return <DefaultTooltipContent {...p} /> }\n<StandardTooltip content={Tip} />',
+    ],
+    ['tooltip-content-unresolved', "import { Tip } from 'some-lib'\n<Tooltip content={<Tip />} />"],
     ['text-colour', '<PolarAngleAxis tick={{ fill: seriesColors.current }} />'],
     ['axis-stroke', '<PolarRadiusAxis stroke={chartCssVars.chart2} />'],
     ['polar-tick-fill', '<PolarAngleAxis dataKey="category" />'],
@@ -287,8 +368,8 @@ describe('series colours stay out of chart text positions', () => {
   it.each([
     '<Legend {...legendProps} />',
     '<Tooltip {...tooltipProps} cursor={{ fill: chartCssVars.primary }} />',
-    '<Tooltip content={<ChartTooltipContent />} />',
-    '<ChartTooltip content={<ChartTooltipContent />} />',
+    "import { ChartTooltipContent } from '@/components/ui/chart'\n<Tooltip content={<ChartTooltipContent />} />",
+    "import { ChartTooltipContent } from '@/components/ui/chart'\n<ChartTooltip content={<ChartTooltipContent />} />",
     '<XAxis stroke={chartCssVars.axis} />',
     "<YAxis label={{ value: 'x', fill: chartCssVars.text }} />",
     '<text fill={chartCssVars.text}>',
@@ -302,7 +383,18 @@ describe('series colours stay out of chart text positions', () => {
     '<Bar dataKey="v" fill={chartCssVars.chart1} label={false} />',
     '<ReferenceLine y={5} stroke={chartCssVars.axisLine} />',
     '<LabelList dataKey="v" fill={chartCssVars.text} />',
+    'function Tip() { return <span style={{ color: chartCssVars.textStrong }}>x</span> }\n<Tooltip content={<Tip />} />',
+    'function Tip(p) { return <DefaultTooltipContent {...p} {...tooltipProps} /> }\n<Tooltip content={Tip} />',
   ])('passes %s', (clean) => {
     expect(textScan(clean)).toEqual([])
+  })
+
+  it('follows a content component through its import', () => {
+    const src =
+      "import { ChartTooltipContent } from '@/components/ui/chart'\n<ChartTooltip content={<ChartTooltipContent />} />"
+    expect(textScan(src, 'src/app/projects/revenue-kpi/_components/Seeded.tsx')).toEqual([])
+    expect(contentSource('{<ChartTooltipContent />}', src, 'src/seeded.tsx')).toMatch(
+      /^function ChartTooltipContent\b/
+    )
   })
 })
