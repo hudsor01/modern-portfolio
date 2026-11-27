@@ -4,8 +4,8 @@ import { memo } from 'react'
 import { CHART_BOX } from '@/components/charts/chart-skeleton'
 import { LazyPieChart as PieChart } from '@/components/charts/lazy-charts'
 import { Pie, Cell, Tooltip, ResponsiveContainer } from 'recharts'
-import { chartColors } from '@/lib/charts'
-import type { PieLabelRenderProps } from 'recharts'
+import { chartCssVars } from '@/lib/charts'
+import { neutralPieLabel } from '@/components/charts/pie-label'
 
 interface LeadSourceTooltipProps {
   /** Sum of all slice values, supplied by the chart for the share percentage. */
@@ -30,12 +30,11 @@ type LeadSourceDatum = {
 }
 
 const defaultColors = [
-  chartColors.primary,
-  chartColors.secondary,
-  chartColors.chart3,
-  chartColors.chart4,
-  chartColors.chart5,
-  chartColors.chart1,
+  chartCssVars.chart1,
+  chartCssVars.chart2,
+  chartCssVars.chart3,
+  chartCssVars.chart5,
+  chartCssVars.chart4,
 ]
 
 type LeadSourcePieChartProps = {
@@ -77,13 +76,13 @@ const LeadSourcePieChart = memo(function LeadSourcePieChart({ data }: LeadSource
 
   const total = leadSourceData.reduce((sum, item) => sum + item.value, 0)
 
-  const renderCustomLabel = (entry: PieLabelRenderProps) => {
+  const renderCustomLabel = neutralPieLabel((entry) => {
     if (typeof entry.value === 'number') {
       const percentage = total > 0 ? ((entry.value / total) * 100).toFixed(0) : '0'
       return `${percentage}%`
     }
     return ''
-  }
+  })
 
   return (
     <div className="w-full">
@@ -97,7 +96,7 @@ const LeadSourcePieChart = memo(function LeadSourcePieChart({ data }: LeadSource
               labelLine={false}
               label={renderCustomLabel}
               outerRadius={120}
-              fill={chartColors.chart3}
+              fill={chartCssVars.chart3}
               dataKey="value"
               animationBegin={0}
               animationDuration={1500}

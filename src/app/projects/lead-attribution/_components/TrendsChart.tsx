@@ -11,7 +11,7 @@ import {
   ResponsiveContainer,
   Area,
 } from 'recharts'
-import { chartColors, chartCssVars } from '@/lib/charts'
+import { chartCssVars, legendProps, tooltipProps } from '@/lib/charts'
 import { ChartHeader } from '@/components/ui/chart-container'
 
 type TrendDatum = {
@@ -38,46 +38,48 @@ export function TrendsChart({ data }: TrendsChartProps) {
           <ComposedChart data={data} margin={{ top: 10, right: 30, left: 0, bottom: 0 }}>
             <defs>
               <linearGradient id="leadGradient" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor={chartColors.primary} stopOpacity={0.3} />
-                <stop offset="95%" stopColor={chartColors.primary} stopOpacity={0} />
+                <stop offset="5%" stopColor={chartCssVars.primary} stopOpacity={0.3} />
+                <stop offset="95%" stopColor={chartCssVars.primary} stopOpacity={0} />
               </linearGradient>
               <linearGradient id="conversionGradient" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor={chartColors.success} stopOpacity={0.3} />
-                <stop offset="95%" stopColor={chartColors.success} stopOpacity={0} />
+                <stop offset="5%" stopColor={chartCssVars.success} stopOpacity={0.3} />
+                <stop offset="95%" stopColor={chartCssVars.success} stopOpacity={0} />
               </linearGradient>
             </defs>
-            <CartesianGrid strokeDasharray="3 3" stroke={chartColors.grid} vertical={false} />
-            <XAxis dataKey="month" stroke={chartColors.axis} fontSize={12} />
-            <YAxis stroke={chartColors.axis} fontSize={12} />
-            <Tooltip
-              contentStyle={{
-                backgroundColor: chartCssVars.popover,
-                borderRadius: '12px',
-                border: `1px solid ${chartCssVars.border}`,
-                backdropFilter: 'blur(10px)',
-              }}
+            <CartesianGrid strokeDasharray="3 3" stroke={chartCssVars.grid} vertical={false} />
+            <XAxis dataKey="month" stroke={chartCssVars.axis} fontSize={12} />
+            <YAxis stroke={chartCssVars.axis} fontSize={12} />
+            <Tooltip {...tooltipProps} />
+            <Legend {...legendProps} />
+            <Area
+              type="monotone"
+              dataKey="leads"
+              stroke="none"
+              fill="url(#leadGradient)"
+              legendType="none"
+              tooltipType="none"
             />
-            <Legend />
-            <Area type="monotone" dataKey="leads" stroke="transparent" fill="url(#leadGradient)" />
             <Line
               type="monotone"
               dataKey="leads"
-              stroke={chartColors.primary}
+              stroke={chartCssVars.primary}
               strokeWidth={3}
-              dot={{ fill: chartColors.primary, r: 4 }}
+              dot={{ fill: chartCssVars.primary, r: 4 }}
             />
             <Area
               type="monotone"
               dataKey="conversions"
-              stroke="transparent"
+              stroke="none"
               fill="url(#conversionGradient)"
+              legendType="none"
+              tooltipType="none"
             />
             <Line
               type="monotone"
               dataKey="conversions"
-              stroke={chartColors.success}
+              stroke={chartCssVars.success}
               strokeWidth={3}
-              dot={{ fill: chartColors.success, r: 4 }}
+              dot={{ fill: chartCssVars.success, r: 4 }}
             />
           </ComposedChart>
         </ResponsiveContainer>
