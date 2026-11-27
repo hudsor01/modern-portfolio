@@ -90,6 +90,7 @@ export default function RevenueBarChart({ data }: RevenueBarChartProps) {
           <Area
             type="monotone"
             dataKey="revenue"
+            name="Revenue"
             stroke={chartCssVars.primary}
             strokeWidth={2}
             fill="url(#revenueGradient)"

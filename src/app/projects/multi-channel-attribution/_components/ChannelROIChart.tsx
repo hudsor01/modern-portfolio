@@ -3,7 +3,17 @@ import { memo } from 'react'
 import { formatCompactCurrency } from '@/lib/data-formatters'
 
 import { LazyScatterChart as ScatterChart } from '@/components/charts/lazy-charts'
-import { Scatter, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Cell } from 'recharts'
+import {
+  Scatter,
+  XAxis,
+  YAxis,
+  Tooltip,
+  ResponsiveContainer,
+  CartesianGrid,
+  Cell,
+  DefaultTooltipContent,
+  type TooltipPayloadEntry,
+} from 'recharts'
 import { chartCssVars, tooltipProps } from '@/lib/charts'
 
 // Channel performance data for scatter plot
@@ -68,6 +78,45 @@ const FALLBACK_PAINT: ChannelPaint = { fill: chartCssVars.chart4, fillOpacity: 1
 
 const getChannelPaint = (channel: string): ChannelPaint => CHANNEL_PAINTS[channel] ?? FALLBACK_PAINT
 
+type ChannelDatum = (typeof normalizedData)[number]
+
+// A scatter point's tooltip payload has one entry per axis (x and y), so a formatter
+// that returns the whole summary repeats it. The channel becomes the label and each
+// figure its own row.
+export function channelTooltipRows(point: ChannelDatum): TooltipPayloadEntry[] {
+  const row = (name: string, value: string, dataKey: string): TooltipPayloadEntry => ({
+    name,
+    value,
+    dataKey,
+    graphicalItemId: dataKey,
+  })
+  return [
+    row('Attribution', `${point.attribution}%`, 'attribution'),
+    row('ROI', point.roi === 999 ? '∞' : `${point.roi}x`, 'roi'),
+    row('Cost', formatCompactCurrency(point.cost), 'cost'),
+    row('Revenue', formatCompactCurrency(point.revenue), 'revenue'),
+    row('Conversions', point.size.toLocaleString(), 'size'),
+  ]
+}
+
+export function ChannelTooltipContent({
+  active,
+  payload,
+}: {
+  active?: boolean
+  payload?: ReadonlyArray<{ payload?: ChannelDatum }>
+}) {
+  const point = payload?.[0]?.payload
+  if (!active || !point) return null
+  return (
+    <DefaultTooltipContent
+      {...tooltipProps}
+      label={point.channel}
+      payload={channelTooltipRows(point)}
+    />
+  )
+}
+
 const ChannelROIChart = memo(function ChannelROIChart() {
   return (
     <div className="h-full w-full">
@@ -106,26 +155,7 @@ const ChannelROIChart = memo(function ChannelROIChart() {
               style: { textAnchor: 'middle', fill: chartCssVars.axis },
             }}
           />
-          <Tooltip
-            {...tooltipProps}
-            formatter={(value, name, props: unknown) => {
-              const payload = (props as { payload?: (typeof normalizedData)[0] })?.payload
-              if (!payload) return [String(value), String(name ?? '')]
-              // One string: DefaultTooltipContent renders an array value as adjacent
-              // React children with no separator.
-              return [
-                [
-                  `Attribution: ${payload.attribution}%`,
-                  `ROI: ${payload.roi === 999 ? '∞' : `${payload.roi}x`}`,
-                  `Cost: ${formatCompactCurrency(payload.cost)}`,
-                  `Revenue: ${formatCompactCurrency(payload.revenue)}`,
-                  `Conversions: ${payload.size.toLocaleString()}`,
-                ].join(', '),
-                payload.channel,
-              ]
-            }}
-            labelFormatter={() => ''}
-          />
+          <Tooltip {...tooltipProps} content={ChannelTooltipContent} />
           <Scatter name="Channels" data={normalizedData} fill={chartCssVars.chart3}>
             {normalizedData.map((entry, index) => (
               <Cell key={`cell-${index}`} {...getChannelPaint(entry.channel)} />

@@ -11,6 +11,8 @@ import {
   ResponsiveContainer,
   CartesianGrid,
   ReferenceLine,
+  DefaultTooltipContent,
+  type TooltipPayloadEntry,
 } from 'recharts'
 import { chartCssVars, segmentColors, tooltipProps } from '@/lib/charts'
 import { clvPredictionData } from '../data/constants'
@@ -21,6 +23,42 @@ const scatterSegmentColors = {
   Potential: segmentColors.Potential,
   'At Risk': segmentColors['At Risk'],
   "Can't Lose": segmentColors["Can't Lose"],
+}
+
+type PredictionDatum = (typeof clvPredictionData)[number]
+
+// A scatter point's tooltip payload holds the x/y axis values under their raw dataKeys,
+// so the rows are built from the point: segment as the label, then each figure.
+export function predictionTooltipRows(point: PredictionDatum): TooltipPayloadEntry[] {
+  const row = (name: string, value: string, dataKey: string): TooltipPayloadEntry => ({
+    name,
+    value,
+    dataKey,
+    graphicalItemId: dataKey,
+  })
+  return [
+    row('Predicted CLV', formatCompactCurrency(point.predicted), 'predicted'),
+    row('Actual CLV', formatCompactCurrency(point.actual), 'actual'),
+    row('Accuracy', `${point.accuracy}%`, 'accuracy'),
+  ]
+}
+
+export function PredictionTooltipContent({
+  active,
+  payload,
+}: {
+  active?: boolean
+  payload?: ReadonlyArray<{ payload?: PredictionDatum }>
+}) {
+  const point = payload?.[0]?.payload
+  if (!active || !point) return null
+  return (
+    <DefaultTooltipContent
+      {...tooltipProps}
+      label={`Segment: ${point.segment}`}
+      payload={predictionTooltipRows(point)}
+    />
+  )
 }
 
 const CLVPredictionChart = memo(function CLVPredictionChart() {
@@ -61,26 +99,7 @@ const CLVPredictionChart = memo(function CLVPredictionChart() {
               { x: 3500, y: 3500 },
             ]}
           />
-          <Tooltip
-            {...tooltipProps}
-            formatter={(value, name) => {
-              const safeValue = Number(value ?? 0)
-              const safeName = String(name ?? '')
-              if (safeName === 'actual') return [formatCompactCurrency(safeValue), 'Actual CLV']
-              return [safeValue, safeName]
-            }}
-            labelFormatter={(label, payload) => {
-              if (payload?.[0]) {
-                const point = payload[0].payload
-                return [
-                  `Segment: ${point.segment}`,
-                  `Predicted: ${formatCompactCurrency(point.predicted)}`,
-                  `Accuracy: ${point.accuracy}%`,
-                ]
-              }
-              return label
-            }}
-          />
+          <Tooltip {...tooltipProps} content={PredictionTooltipContent} />
           {Object.entries(scatterSegmentColors).map(([segment, color]) => (
             <Scatter
               key={segment}

@@ -172,7 +172,7 @@ export default function TopPartnersChart({ partners }: TopPartnersChartProps) {
             }
             cursor={{ fill: chartCssVars.primary, fillOpacity: 0.1 }}
           />
-          <Bar dataKey="revenue" radius={[0, 4, 4, 0]}>
+          <Bar dataKey="revenue" name="Revenue" radius={[0, 4, 4, 0]}>
             {chartData.map((_, index) => (
               <Cell key={`cell-${index}`} fill={BAR_COLORS[index % BAR_COLORS.length]} />
             ))}
