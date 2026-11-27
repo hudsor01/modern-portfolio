@@ -12,7 +12,7 @@ import {
   CartesianGrid,
   ReferenceLine,
 } from 'recharts'
-import { chartColors, segmentColors, chartCssVars } from '@/lib/charts'
+import { chartCssVars, segmentColors, tooltipProps } from '@/lib/charts'
 import { clvPredictionData } from '../data/constants'
 
 const scatterSegmentColors = {
@@ -31,30 +31,30 @@ const CLVPredictionChart = memo(function CLVPredictionChart() {
           data={clvPredictionData}
           margin={{ top: 20, right: 30, left: 20, bottom: 20 }}
         >
-          <CartesianGrid strokeDasharray="3 3" stroke={chartColors.grid} />
+          <CartesianGrid strokeDasharray="3 3" stroke={chartCssVars.grid} />
           <XAxis
             type="number"
             dataKey="predicted"
-            stroke={chartColors.axis}
+            stroke={chartCssVars.axis}
             fontSize={12}
             tickLine={false}
-            axisLine={{ stroke: chartColors.axis, strokeOpacity: 0.5 }}
+            axisLine={{ stroke: chartCssVars.axisLine }}
             tickFormatter={(value) => formatCompactCurrency(Number(value))}
             domain={['dataMin - 100', 'dataMax + 100']}
           />
           <YAxis
             type="number"
             dataKey="actual"
-            stroke={chartColors.axis}
+            stroke={chartCssVars.axis}
             fontSize={12}
             tickLine={false}
-            axisLine={{ stroke: chartColors.axis, strokeOpacity: 0.5 }}
+            axisLine={{ stroke: chartCssVars.axisLine }}
             tickFormatter={(value) => formatCompactCurrency(Number(value))}
             domain={['dataMin - 100', 'dataMax + 100']}
           />
           {/* Perfect prediction reference line */}
           <ReferenceLine
-            stroke={chartColors.muted}
+            stroke={chartCssVars.axisLine}
             strokeDasharray="5 5"
             segment={[
               { x: 1000, y: 1000 },
@@ -62,13 +62,7 @@ const CLVPredictionChart = memo(function CLVPredictionChart() {
             ]}
           />
           <Tooltip
-            contentStyle={{
-              backgroundColor: chartCssVars.popover,
-              borderRadius: '12px',
-              border: `1px solid ${chartCssVars.border}`,
-              backdropFilter: 'blur(10px)',
-              color: chartCssVars.cardForeground,
-            }}
+            {...tooltipProps}
             formatter={(value, name) => {
               const safeValue = Number(value ?? 0)
               const safeName = String(name ?? '')
