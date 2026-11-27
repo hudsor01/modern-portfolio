@@ -71,11 +71,6 @@ export function ConversionChart({ stageConversions }: ConversionChartProps) {
             />
             <Tooltip
               {...tooltipProps}
-              contentStyle={{
-                ...tooltipProps.contentStyle,
-                borderRadius: '12px',
-                backdropFilter: 'blur(10px)',
-              }}
               formatter={(value) => [`${Number(value ?? 0).toFixed(1)}%`, 'Conversion Rate']}
             />
             <Bar dataKey="conversion" radius={[0, 8, 8, 0]}>
