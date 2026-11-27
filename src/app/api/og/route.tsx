@@ -113,7 +113,7 @@ export async function GET(request: NextRequest) {
               style={{
                 fontSize: '18px',
                 fontWeight: 600,
-                // Accent text token (palette.accentText), 4.5:1 on the card ground
+                // Accent text token (palette.accentText), 6.5:1 on OG_CARD_BACKGROUND (palette.background)
                 color: palette.accentText,
                 textTransform: 'uppercase',
                 letterSpacing: '0.1em',
@@ -164,7 +164,7 @@ export async function GET(request: NextRequest) {
           style={{
             fontSize: '28px',
             fontWeight: 600,
-            color: palette.mutedForeground,
+            color: palette.foreground,
             marginTop: 'auto',
           }}
         >
@@ -269,7 +269,7 @@ function projectOgCard({
             {subtitle}
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', marginTop: 'auto' }}>
-            <div style={{ fontSize: '28px', fontWeight: 600, color: palette.mutedForeground }}>
+            <div style={{ fontSize: '28px', fontWeight: 600, color: palette.foreground }}>
               Richard Hudson
             </div>
             <div
