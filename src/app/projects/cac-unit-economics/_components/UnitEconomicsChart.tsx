@@ -49,12 +49,12 @@ const UnitEconomicsChart = memo(function UnitEconomicsChart() {
             />
             <Tooltip
               {...tooltipProps}
-              formatter={(value, name) => {
+              formatter={(value, name, item) => {
                 const safeValue = Number(value ?? 0)
                 const safeName = String(name ?? '')
-                if (safeName === 'ratio') return [`${safeValue.toFixed(1)}:1`, 'LTV:CAC Ratio']
-                if (safeName === 'payback') return [`${safeValue.toFixed(1)} mo`, 'Payback Period']
-                return [formatCompactCurrency(safeValue), safeName.toUpperCase()]
+                // Match the series by dataKey: the display name ("LTV:CAC Ratio") is not the key.
+                if (item?.dataKey === 'ratio') return [`${safeValue.toFixed(1)}:1`, safeName]
+                return [formatCompactCurrency(safeValue), safeName]
               }}
             />
             <Legend {...legendProps} />
