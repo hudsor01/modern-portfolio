@@ -4,7 +4,9 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, cleanup } from '@testing-library/react'
 
 // Stand-in for recharts' Tooltip: render the `content` element the way
-// recharts does (cloneElement(content, props)) with the first slice active.
+// recharts does (cloneElement(content, props)), with the first slice active unless a
+// test turns the tooltip off.
+const tooltip = vi.hoisted(() => ({ active: true }))
 vi.mock('recharts', () => ({
   ResponsiveContainer: ({ children }: { children: ReactNode }) => <div>{children}</div>,
   Pie: () => null,
@@ -12,7 +14,7 @@ vi.mock('recharts', () => ({
   Tooltip: ({ content }: { content: unknown }) =>
     isValidElement(content)
       ? cloneElement(content, {
-          active: true,
+          active: tooltip.active,
           payload: [{ payload: { name: 'Organic Search', value: 50 } }],
         } as never)
       : null,
@@ -34,6 +36,7 @@ import {
 
 beforeEach(() => {
   cleanup()
+  tooltip.active = true
 })
 
 describe('LeadSourcePieChart', () => {
@@ -60,8 +63,11 @@ describe('LeadSourcePieChart', () => {
       'Events',
       'Partners',
     ]
+    // Tooltip off, so each name can only come from the legend grid (getByText also
+    // fails on a second match).
+    tooltip.active = false
     render(<LeadSourcePieChart data={names.map((name, i) => ({ name, value: 10 + i }))} />)
-    for (const name of names.slice(1)) expect(screen.getByText(name)).toBeTruthy()
+    for (const name of names) expect(screen.getByText(name)).toBeTruthy()
   })
 })
 
