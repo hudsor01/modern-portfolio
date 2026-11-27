@@ -46,24 +46,42 @@ export const chartColors = {
   border: '#e5e7eb', // Border color
 } as const
 
-// Chart color palette using CSS custom properties (for components that support them)
+// Chart color palette using CSS custom properties (token-only: no hex, no rgb)
 export const chartCssVars = {
-  // Primary data colors
+  // Series
   revenue: 'var(--color-chart-1)',
   transactions: 'var(--color-chart-2)',
   commissions: 'var(--color-chart-3)',
   cac: 'var(--color-chart-4)',
   ltv: 'var(--color-chart-5)',
+  chart1: 'var(--color-chart-1)',
+  chart2: 'var(--color-chart-2)',
+  chart3: 'var(--color-chart-3)',
+  chart4: 'var(--color-chart-4)',
+  chart5: 'var(--color-chart-5)',
 
-  // Semantic colors
+  // Semantic
   positive: 'var(--color-success)',
   negative: 'var(--color-destructive)',
   neutral: 'var(--color-primary)',
   warning: 'var(--color-warning)',
+  primary: 'var(--color-primary)',
+  secondary: 'var(--color-secondary)',
+  success: 'var(--color-success)',
+  destructive: 'var(--color-destructive)',
+  copper: 'var(--color-accent)',
+  copperText: 'var(--color-accent-text)',
 
-  // UI colors
+  // UI lines
   grid: 'var(--color-border)',
   axis: 'var(--color-muted-foreground)',
+  axisLine: 'var(--color-input)', // non-text axis/reference lines, 3.56:1 vs card
+
+  // Text
+  text: 'var(--color-muted-foreground)', // legend / axis title / pie label text, 7.33:1
+  textStrong: 'var(--color-popover-foreground)', // tooltip label and item text, 18.49:1
+
+  // Surfaces
   background: 'var(--color-background)',
   card: 'var(--color-card)',
   cardForeground: 'var(--color-card-foreground)',
@@ -76,22 +94,22 @@ export const chartCssVars = {
 // Segment color mapping for categorical data
 export const segmentColors = {
   // Customer segments
-  Champions: chartColors.success,
-  Loyal: chartColors.primary,
-  Potential: chartColors.secondary,
-  'At Risk': chartColors.warning,
-  "Can't Lose": chartColors.destructive,
+  Champions: chartCssVars.success,
+  Loyal: chartCssVars.primary,
+  Potential: chartCssVars.secondary,
+  'At Risk': chartCssVars.warning,
+  "Can't Lose": chartCssVars.destructive,
 
   // Channel segments
-  'Certified Partners': chartColors.success,
-  'Legacy Partners': chartColors.primary,
-  'Direct Sales': chartColors.destructive,
-  'Inactive Partners': chartColors.chart4,
+  'Certified Partners': chartCssVars.success,
+  'Legacy Partners': chartCssVars.primary,
+  'Direct Sales': chartCssVars.destructive,
+  'Inactive Partners': chartCssVars.chart4,
 
   // Generic segments
-  high: chartColors.success,
-  medium: chartColors.warning,
-  low: chartColors.destructive,
+  high: chartCssVars.success,
+  medium: chartCssVars.warning,
+  low: chartCssVars.destructive,
 } as const
 
 // ============================================================================
@@ -151,7 +169,7 @@ export const tooltipStyles = {
   border: '1px solid var(--color-border)',
   backdropFilter: 'blur(10px)',
   color: 'var(--color-card-foreground)',
-  boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05)',
+  boxShadow: 'var(--shadow-lg)',
   padding: '12px',
 } as const
 
@@ -168,9 +186,18 @@ export const axisStyles = {
   fontSize: chartConfig.fontSize.medium,
   tickLine: false,
   axisLine: {
-    stroke: chartCssVars.axis,
-    strokeOpacity: 0.5,
+    stroke: chartCssVars.axisLine,
   },
+} as const
+
+// Recharts colours legend item text with the series colour unless labelStyle.color is set.
+export const legendProps = { labelStyle: { color: chartCssVars.text } } as const
+
+// Recharts colours tooltip item text with the series colour unless itemStyle/labelStyle are set.
+export const tooltipProps = {
+  contentStyle: tooltipStyles,
+  itemStyle: { color: chartCssVars.textStrong },
+  labelStyle: { color: chartCssVars.textStrong },
 } as const
 
 // Common dot/point styling for line charts
