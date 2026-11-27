@@ -331,7 +331,8 @@ const TOKEN = String.raw`var\(--color-[a-z0-9-]+\)`
 /** A color-mix() operand: a token, optionally weighted before or after it. */
 const MIX_OPERAND = String.raw`(?:\d+(?:\.\d+)?% )?${TOKEN}(?: \d+(?:\.\d+)?%)?`
 const TOKEN_COLOUR = new RegExp(
-  String.raw`^(?:${TOKEN}|color-mix\(in ${MIX_SPACE}, ${MIX_OPERAND}, ${MIX_OPERAND}\)|url\(['"]?#[\w-]+['"]?\)|none|currentColor|inherit)$`
+  String.raw`^(?:${TOKEN}|color-mix\(in ${MIX_SPACE}, ${MIX_OPERAND}, ${MIX_OPERAND}\)|url\(['"]?#[\w-]+['"]?\)|none|currentColor|inherit)$`,
+  'i'
 )
 
 /**
@@ -339,21 +340,27 @@ const TOKEN_COLOUR = new RegExp(
  * rule and the colour-string rule: true when `css` (unquoted) is a `var(--color-…)`
  * token, a color-mix() of two such tokens (each optionally weighted) in any CSS
  * interpolation space, a `url(#…)` reference, `none`, `currentColor` or `inherit`.
- * Whitespace is free (`srgb,var(…)`). A gradient, `transparent`, a named colour or any
- * other literal is not a token colour.
+ * Whitespace is free (`srgb,var(…)`), and so is the letter case of function names and
+ * keywords (`Color-Mix(in SRGB, …)`), as in CSS; custom property names are
+ * case-sensitive, so every `var()` must name a lowercase `--color-…` token. A gradient,
+ * `transparent`, a named colour or any other literal is not a token colour.
  */
 function tokenColour(css: string): boolean {
-  return TOKEN_COLOUR.test(normaliseCss(css))
+  const v = normaliseCss(css)
+  return (
+    TOKEN_COLOUR.test(v) &&
+    [...v.matchAll(/var\(([^)]*)\)/gi)].every((m) => /^--color-[a-z0-9-]+$/.test(m[1]!))
+  )
 }
 
 /** CSS named colours (and `transparent`), for shorthand values such as `border: '1px solid red'`. */
 const NAMED_COLOURS =
   'aliceblue|antiquewhite|aqua|aquamarine|azure|beige|bisque|black|blanchedalmond|blue|blueviolet|brown|burlywood|cadetblue|chartreuse|chocolate|coral|cornflowerblue|cornsilk|crimson|cyan|darkblue|darkcyan|darkgoldenrod|darkgray|darkgreen|darkgrey|darkkhaki|darkmagenta|darkolivegreen|darkorange|darkorchid|darkred|darksalmon|darkseagreen|darkslateblue|darkslategray|darkslategrey|darkturquoise|darkviolet|deeppink|deepskyblue|dimgray|dimgrey|dodgerblue|firebrick|floralwhite|forestgreen|fuchsia|gainsboro|ghostwhite|gold|goldenrod|gray|green|greenyellow|grey|honeydew|hotpink|indianred|indigo|ivory|khaki|lavender|lavenderblush|lawngreen|lemonchiffon|lightblue|lightcoral|lightcyan|lightgoldenrodyellow|lightgray|lightgreen|lightgrey|lightpink|lightsalmon|lightseagreen|lightskyblue|lightslategray|lightslategrey|lightsteelblue|lightyellow|lime|limegreen|linen|magenta|maroon|mediumaquamarine|mediumblue|mediumorchid|mediumpurple|mediumseagreen|mediumslateblue|mediumspringgreen|mediumturquoise|mediumvioletred|midnightblue|mintcream|mistyrose|moccasin|navajowhite|navy|oldlace|olive|olivedrab|orange|orangered|orchid|palegoldenrod|palegreen|paleturquoise|palevioletred|papayawhip|peachpuff|peru|pink|plum|powderblue|purple|rebeccapurple|red|rosybrown|royalblue|saddlebrown|salmon|sandybrown|seagreen|seashell|sienna|silver|skyblue|slateblue|slategray|slategrey|snow|springgreen|steelblue|tan|teal|thistle|tomato|transparent|turquoise|violet|wheat|white|whitesmoke|yellow|yellowgreen'
 
-/** A named colour inside a border/outline/shadow shorthand string. */
+/** A named colour, in any letter case as CSS reads it, inside a border/outline/shadow shorthand string. */
 const SHORTHAND_NAMED_COLOUR = new RegExp(
   `(?<![\\w-])(?:border(?:Top|Right|Bottom|Left|Block|Inline)?|outline|boxShadow|textShadow)\\s*:\\s*(?:"[^"]*|'[^']*|\`[^\`]*)(?<![\\w-])(?:${NAMED_COLOURS})(?![\\w-])`,
-  'g'
+  'gi'
 )
 
 /** `rule: match` for every literal paint in `src` (comments stripped by the caller or here). */
@@ -429,14 +436,15 @@ export function properties(literal: string): Map<string, string> {
 const NAMED_COLOUR_SET = new Set(NAMED_COLOURS.split('|'))
 const PAINT_KEY_NAME = new RegExp(`^${PAINT_KEY}$`)
 /** A colour function that builds a colour from others: a color-mix() or a CSS gradient. */
-const COLOUR_FUNCTION = /(?<![\w-])(?:color-mix|(?:repeating-)?(?:linear|radial|conic)-gradient)\(/g
+const COLOUR_FUNCTION =
+  /(?<![\w-])(?:color-mix|(?:repeating-)?(?:linear|radial|conic)-gradient)\(/gi
 /**
  * Text a colour value may follow inside a string: nothing, `[` (a Tailwind arbitrary
  * value), `_`, `(` or `,`, or CSS value words (`1px solid `, `0 0 4px `). After any other
  * word the function name is prose (`'a linear-gradient(ish) climb'`).
  */
 const CSS_PREFIX =
-  /(?:^|[[_(,])\s*$|^(?:\s*(?:-?\d*\.?\d+[a-z%]*|solid|dashed|dotted|double|groove|ridge|inset|outset|none|hidden|thin|medium|thick|var\([^)]*\)|url\([^)]*\)))+\s+$/
+  /(?:^|[[_(,])\s*$|^(?:\s*(?:-?\d*\.?\d+[a-z%]*|solid|dashed|dotted|double|groove|ridge|inset|outset|none|hidden|thin|medium|thick|var\([^)]*\)|url\([^)]*\)))+\s+$/i
 
 /**
  * Each colour-building call in a string literal's CSS that is not a token colour: read
@@ -478,7 +486,7 @@ function stringValue(expr: string): string | null {
  */
 function literalConsts(src: string): Map<string, string> {
   const out = new Map<string, string>()
-  const decl = /\bconst\s+([\w$]+)\s*(?::[^=]+)?=(?!=)\s*/g
+  const decl = /\b(?:const|let)\s+([\w$]+)\s*(?::[^=]+)?=(?!=)\s*/g
   for (let m = decl.exec(src); m; m = decl.exec(src)) {
     const start = m.index + m[0].length
     const ch = src[start]
@@ -583,16 +591,19 @@ function reachableStrings(code: string, consts: Map<string, string>, depth = 0):
 }
 
 /** Paint-position expressions: `PAINT_KEY={expr}` attributes and `PAINT_KEY: expr` keys. */
-function paintExpressions(src: string): { where: string; expr: string }[] {
-  const out: { where: string; expr: string }[] = []
+function paintExpressions(src: string): { where: string; expr: string; at: number }[] {
+  const out: { where: string; expr: string; at: number }[] = []
   const names = new Set(
     [...src.matchAll(/<([A-Za-z][\w$]*(?:\.[\w$]+)*)(?=[\s/>])/g)].map((m) => m[1]!)
   )
   for (const name of names) {
+    let from = 0
     for (const tag of openingTags(src, name.replace(/[.$]/g, '\\$&'))) {
+      const at = src.indexOf(tag, from)
+      from = at + tag.length
       for (const [attr, value] of jsxAttributes(tag)) {
         if (PAINT_KEY_NAME.test(attr) && value.startsWith('{')) {
-          out.push({ where: `${attr}=${value}`, expr: value.slice(1, -1) })
+          out.push({ where: `${attr}=${value}`, expr: value.slice(1, -1), at })
         }
       }
     }
@@ -614,9 +625,87 @@ function paintExpressions(src: string): { where: string; expr: string }[] {
       } else if ((ch === ',' || ch === ';' || ch === '\n') && depth === 0) break
     }
     const expr = src.slice(start, end).trim()
-    if (expr) out.push({ where: `${m[0].replace(/\s+/g, '')}${expr}`, expr })
+    if (expr) out.push({ where: `${m[0].replace(/\s+/g, '')}${expr}`, expr, at: m.index })
   }
   return out
+}
+
+/**
+ * Callback parameters bound to the items of a same-file const list or map, with the
+ * range of source the callback spans: `C.map((c) => …)` and `Object.values(C).map(…)`
+ * bind `c` to `C[each]`, `Object.entries(C).map(([k, c]) => …)` binds `c`, and a
+ * destructured `({ color, fill: f }) => …` binds `color` / `f` to that key of each item.
+ */
+function itemBindings(
+  src: string,
+  consts: ReadonlyMap<string, string>
+): { range: [number, number]; names: Map<string, string> }[] {
+  const out: { range: [number, number]; names: Map<string, string> }[] = []
+  const call =
+    /(?:\bObject\.(values|entries)\(\s*([A-Za-z_$][\w$]*)\s*\)|(?<![\w$.])([A-Za-z_$][\w$]*))\s*\.\s*(?:map|flatMap|forEach|filter|find|some|every)\s*\(\s*/g
+  for (const m of src.matchAll(call)) {
+    const list = (m[2] ?? m[3])!
+    if (!consts.has(list)) continue
+    const open = m.index + m[0].lastIndexOf('(')
+    const end = closing(src, open)
+    const head = src.slice(m.index + m[0].length).replace(/^function\s*[\w$]*\s*/, '')
+    const params = head.startsWith('(')
+      ? head.slice(1, closing(head, 0)).trim()
+      : (/^[A-Za-z_$][\w$]*/.exec(head)?.[0] ?? '')
+    const each = `${list}[each]`
+    const names = new Map<string, string>()
+    const first = params.startsWith('[')
+      ? parts(params.slice(1, closing(params, 0)))[m[1] === 'entries' ? 1 : 0]
+      : parts(params)[0]
+    if (!first) continue
+    if (first.startsWith('{')) {
+      for (const p of parts(first.slice(1, closing(first, 0)))) {
+        const [key, alias] = p.split(':').map((x) => x.trim().replace(/\s*=.*$/, ''))
+        if (key && /^[A-Za-z_$][\w$]*$/.test(alias ?? key))
+          names.set((alias ?? key)!, `${each}.${key}`)
+      }
+    } else {
+      const name = first.replace(/\s*[:=].*$/, '')
+      if (/^[A-Za-z_$][\w$]*$/.test(name)) names.set(name, each)
+    }
+    out.push({ range: [open, end], names })
+  }
+  return out
+}
+
+/**
+ * Same-file helper bodies by name: `function NAME(…) { … }` and `const NAME = (…) => …`
+ * (a block body, or an expression up to the end of its statement).
+ */
+function helperBodies(src: string): Map<string, string> {
+  const out = new Map<string, string>()
+  for (const m of src.matchAll(/\bfunction\s+([\w$]+)\s*\(/g)) {
+    const params = m.index + m[0].length - 1
+    const body = src.indexOf('{', closing(src, params))
+    if (body !== -1) out.set(m[1]!, src.slice(body, closing(src, body) + 1))
+  }
+  const arrow =
+    /\b(?:const|let)\s+([\w$]+)\s*(?::[^=\n]+)?=\s*(?:async\s+)?(?:\([^()]*\)|[A-Za-z_$][\w$]*)\s*(?::[^=\n]+)?=>\s*/g
+  for (const m of src.matchAll(arrow)) {
+    const start = m.index + m[0].length
+    if (src[start] === '{' || src[start] === '(') {
+      out.set(m[1]!, src.slice(start, closing(src, start) + 1))
+      continue
+    }
+    const end = /[;\n]/.exec(src.slice(start))
+    out.set(m[1]!, src.slice(start, end ? start + end.index : undefined))
+  }
+  return out
+}
+
+/**
+ * True for a const whose name says it holds colours (`COLORS`, `barColours`, `PALETTE`,
+ * `SLICE_PAINTS`, `fills`, `TINTS`, `shade`, `swatches`, `hues`).
+ */
+function colourContainerName(name: string): boolean {
+  return /(?:^|[a-z0-9_$])(?:colou?r|palette|paint|fill|stroke|tint|shade|swatch|hue)(?:e?s)?$/i.test(
+    name
+  )
 }
 
 /** Every `{ … }` / `[ … ]` literal of a const initializer, nested literals included. */
@@ -637,11 +726,15 @@ function nestedLiterals(literal: string): string[] {
  *   or a gradient, not in prose) that is not a `tokenColour`, the same rule the paint
  *   keys are held to;
  * - `named-colour`, only where the string is used as a colour, so prose and labels are
- *   never read: a named colour in a paint-position expression (`fill={on ? 'red' : …}`),
- *   reached from one through a same-file const (`stroke={C.a}`), or a value of a colour
- *   map/list: a `{ … }` with no paint key, or a `[ … ]`, whose every value is a colour,
- *   that holds a palette/token paint as well, or names only CSS colours in lowercase as
- *   CSS writes them (`['Gold', 'Silver']` is a list of labels).
+ *   never read. Letter case never matters (CSS colour keywords are case-insensitive). A
+ *   named colour is flagged in a paint-position expression (`fill={on ? 'red' : …}`);
+ *   reached from one through a same-file `const`/`let` (`stroke={C.a}`), a callback over
+ *   one (`C.map((c) => <Cell fill={c} />)`), or a same-file helper it calls
+ *   (`stroke={pick(1)}`); or as a value of a colour map/list (a `{ … }` with no paint key,
+ *   or a `[ … ]`, whose every value is a colour) that also holds a palette/token paint or
+ *   whose name says it holds colours (`COLORS`, `PALETTE`, `barFills`). A list of colour
+ *   words that is none of these (`['gold', 'silver']`, `{ won: 'green', lost: 'red' }`
+ *   used as a variant) is a list of labels.
  */
 export function colourStrings(raw: string): string[] {
   const { code, strings } = lex(raw)
@@ -650,9 +743,31 @@ export function colourStrings(raw: string): string[] {
     if (nonTokenColourCalls(s).length > 0) out.push(`colour-string: ${s}`)
   }
   const consts = literalConsts(code)
-  for (const { where, expr } of paintExpressions(code)) {
+  const bindings = itemBindings(code, consts)
+  const helpers = helperBodies(code)
+  /** The named colours an expression can paint: inline, through consts, items and helpers. */
+  const reached = (expr: string, at: number, seen: Set<string>): string[] => {
     const { strings: inline, code: refs } = expressionParts(expr)
-    for (const s of [...inline, ...reachableStrings(refs, consts)]) {
+    let resolved = refs
+    for (const { range, names } of bindings) {
+      if (at <= range[0] || at >= range[1]) continue
+      for (const [name, item] of names) {
+        resolved = resolved.replace(
+          new RegExp(`(?<![\\w$.])${name.replace(/\$/g, '\\$')}(?![\\w$])`, 'g'),
+          item
+        )
+      }
+    }
+    const found = [...inline, ...reachableStrings(resolved, consts)]
+    for (const m of resolved.matchAll(/(?<![\w$.])([A-Za-z_$][\w$]*)\s*\(/g)) {
+      const body = helpers.get(m[1]!)
+      if (body === undefined || seen.has(m[1]!) || seen.size > 4) continue
+      found.push(...reached(body, -1, new Set([...seen, m[1]!])))
+    }
+    return found
+  }
+  for (const { where, expr, at } of paintExpressions(code)) {
+    for (const s of reached(expr, at, new Set())) {
       if (namedColour(s)) out.push(`named-colour: ${where} -> '${s}'`)
     }
   }
@@ -669,8 +784,7 @@ export function colourStrings(raw: string): string[] {
       if (named.length === 0) continue
       const paints = values.filter((v) => PAINT_VALUE.test(v.trim()))
       if (named.length + paints.length !== values.length) continue
-      const lowercase = named.every((v) => stringValue(v) === stringValue(v)!.toLowerCase())
-      if (paints.length > 0 || lowercase) {
+      if (paints.length > 0 || colourContainerName(name)) {
         for (const v of named) out.push(`named-colour: ${name} -> ${v}`)
       }
     }

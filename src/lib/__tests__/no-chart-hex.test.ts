@@ -208,7 +208,7 @@ describe('the rules match what they are meant to catch', () => {
       `const TINT = 'color-mix(in srgb, var(--color-chart-1) 60%, white)'\n<Line stroke={TINT} />`,
     ],
     ['named-colour', `const C = { a: 'tomato', b: 'navy' }\n<Line stroke={C.a} />`],
-    ['named-colour', `const C = { a: 'tomato', b: 'navy' }`],
+    ['named-colour', `const COLORS = { a: 'Tomato', b: 'navy' }`],
     ['named-colour', `const C = [chartCssVars.chart1, 'White']`],
     ['named-colour', `const C = { revenue: chartCssVars.chart1, cost: 'red' } as const`],
     ['named-colour', `const T = 'tomato'\n<Line stroke={T} />`],
@@ -259,6 +259,38 @@ describe('the rules match what they are meant to catch', () => {
     ['helper-area-legend', `<Area dataKey="x" stroke={'none'} fill="url(#g)" />`],
     ['helper-area-legend', `<Area dataKey="x" strokeWidth={0} fill="url(#g)" />`],
     ['helper-area-tooltip', `<Area legendType="none" />`],
+    // IN-02: letter case never decides; colour words reached through a callback, a `let`
+    // or a helper are read; a list named for colours is a colour list.
+    ['named-colour', `const PALETTE = ['Gold', 'Silver']`],
+    ['named-colour', `const barFills = { won: 'Green', lost: 'Red' }`],
+    [
+      'named-colour',
+      `const C = ['Red', 'Blue']\nconst el = C.map((c) => <Cell key={c} fill={c} />)`,
+    ],
+    [
+      'named-colour',
+      `const C = { a: 'Red', b: 'Blue' }\nconst el = Object.entries(C).map(([k, c]) => <Cell key={k} fill={c} />)`,
+    ],
+    [
+      'named-colour',
+      `const C = [{ tone: 'Red' }, { tone: 'Blue' }]\nconst el = C.map(({ tone: t }) => <Cell fill={t} />)`,
+    ],
+    ['named-colour', `let T = 'tomato'\n<Line stroke={T} />`],
+    [
+      'named-colour',
+      `const pick = (i) => (i ? 'tomato' : chartCssVars.chart1)\n<Line stroke={pick(1)} />`,
+    ],
+    [
+      'named-colour',
+      `function pick(i) {\n  return i ? 'Tomato' : chartCssVars.chart1\n}\n<Line stroke={pick(1)} />`,
+    ],
+    ['named-colour', `const s = { border: '1px solid White' }`],
+    ['colour-string', `const t = 'Color-Mix(in SRGB, var(--color-chart-1) 60%, White)'`],
+    [
+      'colour-string',
+      `const t = 'color-mix(in srgb, var(--Color-Chart-1) 60%, var(--color-card))'`,
+    ],
+    ['colour-string', `const g = 'Linear-Gradient(var(--color-chart-1), var(--color-card))'`],
   ])('flags %s', (rule, seeded) => {
     expect(scan('src/seeded.tsx', seeded).some((h) => h.startsWith(`${rule}:`))).toBe(true)
   })
@@ -278,6 +310,12 @@ describe('the rules match what they are meant to catch', () => {
     `const tiers = [{ name: 'gold', multiplier: 1.8 }, { name: 'silver', multiplier: 1.3 }]`,
     `const row = { name: 'Gold', color: chartCssVars.chart3 }`,
     `const TIERS = ['Gold', 'Silver']`,
+    // IN-02: the same words in any case are labels unless they are used as a colour.
+    `const TIERS = ['gold', 'silver'] as const`,
+    `const TONE = { won: 'green', lost: 'red' }\n<Badge variant={TONE[s]} />`,
+    `const TIERS = ['Gold', 'Silver']\nconst el = TIERS.map((t) => <p key={t}>{t}</p>)`,
+    `const C = { a: chartCssVars.chart1 }\nconst T = ['Red']\nconst el = T.map((t) => <Cell key={t} name={t} fill={C.a} />)`,
+    `const t = 'Color-Mix(in SRGB, var(--color-chart-1) 60%, var(--color-card))'`,
     `const copy = { title: 'Red flags in the funnel', body: 'white paper', tone: 'Tan' }`,
     `<p>Gold and Silver partners read the white paper.</p>`,
     `const kind = 'navy'\n<Badge variant={kind} />`,
