@@ -59,12 +59,14 @@ const data = [
   },
 ]
 
+// Five categorical series, one chart token each; chart-1 and chart-5 (both navy)
+// are kept apart by chart-4 in legend order.
 const seriesColors = {
-  paidSearch: chartCssVars.warning,
-  email: chartCssVars.success,
-  social: chartCssVars.secondary,
-  organic: chartCssVars.primary,
-  direct: chartCssVars.destructive,
+  paidSearch: chartCssVars.chart3,
+  email: chartCssVars.chart2,
+  social: chartCssVars.chart1,
+  organic: chartCssVars.chart4,
+  direct: chartCssVars.chart5,
 }
 
 const TouchpointAnalysisChart = memo(function TouchpointAnalysisChart() {

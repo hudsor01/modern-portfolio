@@ -75,11 +75,12 @@ const data = [
   },
 ]
 
+// One distinct paint per series; destructive is the target line (the miss threshold).
 const seriesColors = {
-  direct: chartCssVars.primary,
-  partners: chartCssVars.success,
-  marketing: chartCssVars.secondary,
-  total: chartCssVars.warning,
+  direct: chartCssVars.chart1,
+  partners: chartCssVars.chart2,
+  marketing: chartCssVars.chart4,
+  total: chartCssVars.chart3,
   target: chartCssVars.destructive,
 }
 
