@@ -122,7 +122,7 @@ const LeadSourcePieChart = memo(function LeadSourcePieChart({ data }: LeadSource
 
       {/* Legend Grid */}
       <div className="mt-6 grid grid-cols-2 gap-3">
-        {leadSourceData.slice(0, 4).map((source) => {
+        {leadSourceData.map((source) => {
           const percentage = ((source.value / total) * 100).toFixed(1)
 
           return (

@@ -42,6 +42,19 @@ describe('LeadSourcePieChart', () => {
     // the tooltip's "Share:" line.
     expect(screen.getByText('Share:', { exact: false }).textContent).toBe('Share: 25.0%')
   })
+  it('lists every slice in the legend grid, not only the first four', () => {
+    const names = [
+      'Organic Search',
+      'Referral',
+      'Email',
+      'Paid Social',
+      'Direct',
+      'Events',
+      'Partners',
+    ]
+    render(<LeadSourcePieChart data={names.map((name, i) => ({ name, value: 10 + i }))} />)
+    for (const name of names.slice(1)) expect(screen.getByText(name)).toBeTruthy()
+  })
 })
 
 describe('LeadSourcePieChart slice paints', () => {
