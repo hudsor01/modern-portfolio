@@ -42,9 +42,12 @@ import {
  * close to tell apart in one chart. Lists in a conditional initializer
  * (`cond ? [ … ] : []`) are read too, and a colour list with an entry whose paint the
  * guard cannot resolve fails rather than being skipped. An opacity must be a numeric
- * literal or a same-file numeric const (`const ALPHA = 0.6`); any other opacity on a paint
- * the guard compares (`fillOpacity: 0.6 * k`, `fillOpacity={entry.fillOpacity}`) fails
- * as unresolved, and a distance that is not a number fails too.
+ * literal, a same-file numeric const (`const ALPHA = 0.6`), or a ternary of those
+ * (`hover ? 1 : 0.6`, compared at its worst case); any other opacity on a paint the guard
+ * compares (`fillOpacity: 0.6 * k`, `fillOpacity={entry.fillOpacity}`) fails as
+ * unresolved, and a distance that is not a number fails too. Only paints that are
+ * compared need a readable opacity: a chart with one series is not, while a Cell inside a
+ * `.map(` draws one paint per item and is.
  */
 
 const css = readGlobalsCss()
@@ -178,8 +181,11 @@ interface Paint {
   spec: string
   /** chartTints share of the token in its sRGB mix with the card (1 for a plain token). */
   mix: number
-  /** fill/strokeOpacity it is drawn at; Recharts' legend icon drops it. */
-  alpha: number
+  /**
+   * Every fill/strokeOpacity it can be drawn at (one value, or both sides of a
+   * `cond ? a : b`); pairs are compared at their worst case. Recharts' legend icon drops it.
+   */
+  alphas: readonly number[]
   label: string
 }
 
@@ -203,19 +209,73 @@ function numericConsts(src: string): Map<string, number> {
 }
 
 /**
- * The value of an opacity as written (`0.6`, `{0.6}`, `"0.6"`, `{ALPHA}`): 1 when absent, a
- * numeric literal, or a same-file numeric const. null when it is anything else, so the
- * caller reports it instead of comparing the paint as if it were opaque.
+ * `[then, else]` of a top-level `cond ? a : b` (the else side may itself be one), or null.
+ * Brackets and strings are skipped; `?.` and `??` are not the operator.
  */
-function opacityValue(raw: string | undefined, nums: ReadonlyMap<string, number>): number | null {
-  if (raw === undefined) return 1
-  const e = raw
-    .trim()
-    .replace(/^\{\s*|\s*\}$/g, '')
-    .replace(/^(['"`])(.*)\1$/, '$2')
-    .trim()
+function ternary(expr: string): [string, string] | null {
+  let depth = 0
+  let quote: string | null = null
+  let question = -1
+  let nested = 0
+  for (let i = 0; i < expr.length; i++) {
+    const ch = expr[i]!
+    if (quote) {
+      if (ch === '\\') i++
+      else if (ch === quote) quote = null
+      continue
+    }
+    if (ch === '"' || ch === "'" || ch === '`') quote = ch
+    else if ('([{'.includes(ch)) depth++
+    else if (')]}'.includes(ch)) depth--
+    else if (depth === 0 && ch === '?') {
+      if (expr[i + 1] === '.' || expr[i + 1] === '?' || expr[i - 1] === '?') continue
+      if (question === -1) question = i
+      else nested++
+    } else if (depth === 0 && ch === ':' && question !== -1) {
+      if (nested > 0) nested--
+      else return [expr.slice(question + 1, i).trim(), expr.slice(i + 1).trim()]
+    }
+  }
+  return null
+}
+
+/** `expr` without one pair of parentheses that wraps all of it. */
+function unparen(expr: string): string {
+  const e = expr.trim()
+  return e.startsWith('(') && closing(e, 0) === e.length - 1 ? unparen(e.slice(1, -1)) : e
+}
+
+/**
+ * Every value an opacity as written can take (`0.6`, `{0.6}`, `"0.6"`, `{ALPHA}`,
+ * `{hover ? 1 : ALPHA}`): [1] when absent; a numeric literal or same-file numeric const;
+ * both sides of a ternary of those (a hover highlight), so the caller compares the worst
+ * case. null when any part is anything else, so the caller reports it instead of
+ * comparing the paint as if it were opaque.
+ */
+function opacityValues(
+  raw: string | undefined,
+  nums: ReadonlyMap<string, number>
+): number[] | null {
+  if (raw === undefined) return [1]
+  const e = unparen(
+    raw
+      .trim()
+      .replace(/^\{\s*|\s*\}$/g, '')
+      .replace(/^(['"`])(.*)\1$/, '$2')
+  )
+  const branches = ternary(e)
+  if (branches) {
+    const [a, b] = branches.map((side) => opacityValues(side, nums))
+    return a && b ? [...new Set([...a, ...b])] : null
+  }
   const value = NUMBER.test(e) ? Number(e) : nums.get(e)
-  return value !== undefined && Number.isFinite(value) ? value : null
+  return value !== undefined && Number.isFinite(value) ? [value] : null
+}
+
+/** Every product of an own opacity and an element opacity (null when either is unreadable). */
+function alphasOf(own: number[] | null, element: number[] | null): number[] | null {
+  if (own === null || element === null) return null
+  return [...new Set(own.flatMap((o) => element.map((e) => o * e)))]
 }
 
 function fromCss(value: string | undefined): Colour | null {
@@ -247,8 +307,8 @@ function resolveColour(expr: string, local: Lookup, depth = 0): Colour | null {
   return value ? resolveColour(value, local, depth + 1) : null
 }
 
-function paintOf(colour: Colour, opacity: number, label: string): Paint {
-  return { spec: colour.spec, mix: colour.mix, alpha: opacity, label }
+function paintOf(colour: Colour, alphas: readonly number[], label: string): Paint {
+  return { spec: colour.spec, mix: colour.mix, alphas, label }
 }
 
 /**
@@ -271,12 +331,12 @@ function entryPaint(
     if (!key) return 'none'
     const colour = resolveColour(props.get(key)!, local)
     if (!colour) return 'unresolved'
-    const opacity = opacityValue(props.get('fillOpacity') ?? props.get('opacity'), nums)
+    const opacity = opacityValues(props.get('fillOpacity') ?? props.get('opacity'), nums)
     if (opacity === null) return 'unresolved-opacity'
     return paintOf(colour, opacity, label)
   }
   const colour = resolveColour(entry, local)
-  return colour ? paintOf(colour, 1, label) : 'none'
+  return colour ? paintOf(colour, [1], label) : 'none'
 }
 
 /**
@@ -349,9 +409,23 @@ function collections(src: string): { found: Collection[]; unresolved: string[] }
   return { found, unresolved }
 }
 
+/** A paint drawn in one scope, or why the guard could not read it. */
+type Drawn = { paint: Paint } | { problem: string }
+
+/** Index ranges of every `.map(…)` call in `src` (the callback draws once per item). */
+function mapRanges(src: string): [number, number][] {
+  return [...src.matchAll(/\.map\s*\(/g)].map((m) => {
+    const open = m.index + m[0].length - 1
+    return [open, closing(src, open)] as [number, number]
+  })
+}
+
 /**
  * Series of each chart root, and the literal Cell fills of each Pie/Bar/Scatter, plus
- * `unresolved opacity in …` for a compared paint whose opacity the guard cannot read.
+ * `unresolved opacity in …` for a compared paint whose opacity the guard cannot read. A
+ * scope's paints are compared, and its unreadable opacities reported, only when it draws
+ * more than one paint: two or more series or Cells, or a Cell inside a `.map(` (one per
+ * item). A lone series with a hover opacity is never compared, so it is not reported.
  */
 function drawnTogether(src: string): { found: Collection[]; unresolved: string[] } {
   const literals = constLiterals(src)
@@ -360,18 +434,11 @@ function drawnTogether(src: string): { found: Collection[]; unresolved: string[]
   const out: Collection[] = []
   const unresolved: string[] = []
   /**
-   * The alpha a series or Cell is drawn at: its fill/strokeOpacity times its element
-   * opacity. null (and reported) when either is present but not a number the guard reads.
+   * The alphas a series or Cell is drawn at: its fill/strokeOpacity times its element
+   * opacity. null when either is present but not a value the guard reads.
    */
-  const alphaOf = (attrs: Map<string, string>, key: string, label: string): number | null => {
-    const own = opacityValue(attrs.get(key), nums)
-    const element = opacityValue(attrs.get('opacity'), nums)
-    if (own === null || element === null) {
-      unresolved.push(`unresolved opacity in ${label}`)
-      return null
-    }
-    return own * element
-  }
+  const alphaOf = (attrs: Map<string, string>, key: string): number[] | null =>
+    alphasOf(opacityValues(attrs.get(key), nums), opacityValues(attrs.get('opacity'), nums))
   const roots = new Set<string>()
   for (const m of src.matchAll(/import\s*\{([^}]*)\}\s*from\s*['"]([^'"]+)['"]/g)) {
     if (!/^(?:recharts|@\/components\/charts\/lazy-charts)$/.test(m[2]!)) continue
@@ -389,9 +456,19 @@ function drawnTogether(src: string): { found: Collection[]; unresolved: string[]
     }
     return found
   }
+  /** Compares a scope's paints, and reports its problems, when it draws more than one. */
+  const settle = (name: string, drawn: Drawn[], many: boolean, legend?: boolean) => {
+    if (drawn.length < 2 && !many) return
+    const paints: Paint[] = []
+    for (const d of drawn) {
+      if ('paint' in d) paints.push(d.paint)
+      else unresolved.push(d.problem)
+    }
+    if (paints.length > 1) out.push({ name, paints, ...(legend === undefined ? {} : { legend }) })
+  }
   for (const root of roots) {
     for (const [i, scope] of scopes(root).entries()) {
-      const paints: Paint[] = []
+      const drawn: Drawn[] = []
       for (const [tag, seriesPaint] of Object.entries(SERIES_PAINT)) {
         for (const t of openingTags(scope, tag)) {
           const attrs = jsxAttributes(t)
@@ -400,47 +477,53 @@ function drawnTogether(src: string): { found: Collection[]; unresolved: string[]
           const colour = expr ? resolveColour(expr, local) : null
           if (!colour) continue
           const name = (attrs.get('name') ?? attrs.get('dataKey') ?? '').replace(/^["{]|["}]$/g, '')
-          const label = `${tag} ${name}`
+          const label = `${tag} ${name}`.trim()
           const key =
             strokeless(attrs) || tag === 'Bar' || tag === 'Scatter'
               ? 'fillOpacity'
               : 'strokeOpacity'
-          const opacity = alphaOf(attrs, key, `<${root}> #${i + 1} ${label}`)
-          if (opacity === null) continue
-          paints.push(paintOf(colour, opacity, label))
+          const alphas = alphaOf(attrs, key)
+          drawn.push(
+            alphas === null
+              ? { problem: `unresolved opacity in <${root}> #${i + 1} ${label}` }
+              : { paint: paintOf(colour, alphas, label) }
+          )
         }
       }
-      if (paints.length > 1) {
-        out.push({
-          name: `<${root}> #${i + 1} series`,
-          paints,
-          legend: openingTags(scope, 'Legend').length > 0,
-        })
-      }
+      settle(`<${root}> #${i + 1} series`, drawn, false, openingTags(scope, 'Legend').length > 0)
     }
   }
   for (const parent of ['Pie', 'Bar', 'Scatter']) {
     for (const [i, scope] of scopes(parent).entries()) {
-      const paints = openingTags(scope, 'Cell')
-        .map((t) => {
-          const attrs = jsxAttributes(t)
-          const colour = resolveColour(attrs.get('fill') ?? '', local)
-          if (!colour) return null
-          const label = `Cell ${attrs.get('fill')}`
-          const opacity = alphaOf(attrs, 'fillOpacity', `<${parent}> #${i + 1} ${label}`)
-          return opacity === null ? null : paintOf(colour, opacity, label)
-        })
-        .filter((p): p is Paint => p !== null)
-      if (paints.length > 1) out.push({ name: `<${parent}> #${i + 1} cells`, paints })
+      const maps = mapRanges(scope)
+      let mapped = false
+      let from = 0
+      const drawn: Drawn[] = []
+      for (const t of openingTags(scope, 'Cell')) {
+        const at = scope.indexOf(t, from)
+        from = at + t.length
+        if (maps.some(([a, b]) => at > a && at < b)) mapped = true
+        const attrs = jsxAttributes(t)
+        const colour = resolveColour(attrs.get('fill') ?? '', local)
+        if (!colour) continue
+        const label = `Cell ${attrs.get('fill')}`
+        const alphas = alphaOf(attrs, 'fillOpacity')
+        drawn.push(
+          alphas === null
+            ? { problem: `unresolved opacity in <${parent}> #${i + 1} ${label}` }
+            : { paint: paintOf(colour, alphas, label) }
+        )
+      }
+      settle(`<${parent}> #${i + 1} cells`, drawn, mapped)
     }
   }
   return { found: out, unresolved }
 }
 
-/** The colour a paint shows over the card: on the plot, or as a legend icon (no alpha). */
-function composite(p: Paint, legend: boolean): RGB {
+/** The colour a paint shows over the card: at `alpha` on the plot, or as a legend icon (no alpha). */
+function composite(p: Paint, legend: boolean, alpha = 1): RGB {
   const base = p.mix < 1 ? srgbMix(p.spec, CARD_SPEC, p.mix) : oklchToSrgb(p.spec)
-  return legend ? base : over(base, CARD, Math.min(1, Math.max(0, p.alpha)))
+  return legend ? base : over(base, CARD, Math.min(1, Math.max(0, alpha)))
 }
 
 /** True when `p` is the file's listed legend exemption (series name and exact paint). */
@@ -451,13 +534,15 @@ function legendExempt(file: string, p: Paint): boolean {
     p.label.endsWith(` ${entry.name}`) &&
     p.spec === entry.spec &&
     p.mix === 1 &&
-    p.alpha === entry.fillOpacity
+    p.alphas.length === 1 &&
+    p.alphas[0] === entry.fillOpacity
   )
 }
 
 /**
  * `name: …` for chart-1 drawn with chart-5, and for every pair of paints (and, for a
- * chart with a Legend, legend icons) closer than MIN_DELTA_E over the card. A distance
+ * chart with a Legend, legend icons) closer than MIN_DELTA_E over the card. A pair whose
+ * paints can each take several alphas is measured at its closest combination. A distance
  * that is not a number (a NaN alpha) is a violation, not a pass.
  */
 function violations(c: Collection, file = 'src/seeded.tsx'): string[] {
@@ -465,8 +550,18 @@ function violations(c: Collection, file = 'src/seeded.tsx'): string[] {
   const navy1 = c.paints.find((p) => p.spec === CHART_1)
   const navy5 = c.paints.find((p) => p.spec === CHART_5)
   if (navy1 && navy5) out.push(`${c.name}: chart-1 with chart-5 ${navy1.label} | ${navy5.label}`)
-  const close = (a: Paint, b: Paint, legend: boolean) =>
-    deltaEOk(composite(a, legend), composite(b, legend))
+  /** The smallest distance over every alpha pair (NaN when any is NaN). */
+  const close = (a: Paint, b: Paint, legend: boolean) => {
+    let min = Number.POSITIVE_INFINITY
+    for (const x of a.alphas) {
+      for (const y of b.alphas) {
+        const d = deltaEOk(composite(a, legend, x), composite(b, legend, y))
+        if (Number.isNaN(d)) return d
+        min = Math.min(min, d)
+      }
+    }
+    return min
+  }
   for (let i = 0; i < c.paints.length; i++) {
     for (let j = i + 1; j < c.paints.length; j++) {
       const [a, b] = [c.paints[i]!, c.paints[j]!]
@@ -528,7 +623,7 @@ describe('series paints drawn together are distinct', () => {
     for (const [group, names] of Object.entries(SEGMENT_GROUPS)) {
       const c: Collection = {
         name: `segmentColors.${group}`,
-        paints: names.map((n) => paintOf(fromCss(segmentColors[n])!, 1, n)),
+        paints: names.map((n) => paintOf(fromCss(segmentColors[n])!, [1], n)),
       }
       expect(violations(c)).toEqual([])
     }
@@ -644,6 +739,16 @@ describe('the series-paint guard catches what it is meant to', () => {
       'a Cell fillOpacity read from the data',
       '<Pie data={d}><Cell fill={chartCssVars.chart3} /><Cell fill={chartCssVars.chart1} fillOpacity={entry.fillOpacity} /></Pie>',
     ],
+    // WR-05: a hover-style ternary is compared at its worst case, and a mapped Cell draws
+    // one paint per item, so its unreadable opacity is reported.
+    [
+      'a hover opacity whose dimmed side is too close to its token',
+      "import { LineChart } from 'recharts'\n<LineChart><Line stroke={chartCssVars.chart3} /><Line stroke={chartCssVars.chart3} strokeOpacity={dim ? 0.95 : 1} /></LineChart>",
+    ],
+    [
+      'a mapped Cell whose opacity the guard cannot read',
+      '<Pie data={d}>{d.map((e, i) => <Cell key={i} fill={chartCssVars.chart1} fillOpacity={e.fillOpacity} />)}</Pie>',
+    ],
     [
       'a series opacity const too close to its token',
       "import { LineChart } from 'recharts'\nconst ALPHA = 0.9\n<LineChart><Line stroke={chartCssVars.chart3} /><Line stroke={chartCssVars.chart3} strokeOpacity={ALPHA} /></LineChart>",
@@ -690,6 +795,23 @@ describe('the series-paint guard catches what it is meant to', () => {
       'an opacity on a Cell whose paint comes from the data',
       '<Pie data={d}><Cell fill={entry.color} fillOpacity={entry.fillOpacity} /><Cell fill={chartCssVars.chart1} /></Pie>',
     ],
+    // WR-05: a lone series is never compared, so its hover opacity need not resolve.
+    [
+      'a lone series with a hover opacity',
+      "import { BarChart } from 'recharts'\n<BarChart><Bar fill={chartCssVars.chart1} fillOpacity={hover ? 1 : 0.6} /></BarChart>",
+    ],
+    [
+      'a lone series with an opacity read from state',
+      "import { BarChart } from 'recharts'\n<BarChart><Bar fill={chartCssVars.chart1} fillOpacity={state.opacity} /></BarChart>",
+    ],
+    [
+      'a series dimmed on hover, distinct from its neighbour at every alpha',
+      "import { LineChart } from 'recharts'\n<LineChart><Line stroke={chartCssVars.chart1} strokeOpacity={dim ? 0.6 : 1} /><Line stroke={chartCssVars.chart2} /></LineChart>",
+    ],
+    [
+      'a mapped Cell with a hover opacity',
+      '<Pie data={d}>{d.map((e, i) => <Cell key={i} fill={chartCssVars.chart1} fillOpacity={i === active ? 1 : 0.5} />)}</Pie>',
+    ],
   ])('passes %s', (_name, clean) => {
     expect(scan(clean)).toEqual([])
   })
@@ -704,13 +826,13 @@ describe('the series-paint guard catches what it is meant to', () => {
       scan(
         "import { LineChart } from 'recharts'\n<LineChart><Line stroke={chartCssVars.chart3} strokeOpacity={ALPHA} /><Line stroke={chartCssVars.chart1} /></LineChart>"
       )
-    ).toEqual(['unresolved opacity in <LineChart> #1 Line '])
+    ).toEqual(['unresolved opacity in <LineChart> #1 Line'])
     // The reviewer's repro: chart-3 against chart-3 at a NaN alpha used to compare as
     // `NaN < MIN_DELTA_E` (false) and pass.
     const chart3 = fromCss(chartCssVars.chart3)!
     const c: Collection = {
       name: 'seeded',
-      paints: [paintOf(chart3, 1, 'a'), paintOf(chart3, Number.NaN, 'b')],
+      paints: [paintOf(chart3, [1], 'a'), paintOf(chart3, [Number.NaN], 'b')],
     }
     expect(violations(c)).toEqual(['seeded: a ~ b (OKLab ΔE NaN)'])
   })
