@@ -5,7 +5,7 @@ import { CHART_BOX } from '@/components/charts/chart-skeleton'
 
 import { LazyLineChart as LineChart } from '@/components/charts/lazy-charts'
 import { Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Legend } from 'recharts'
-import { chartColors as baseChartColors, chartCssVars } from '@/lib/charts'
+import { chartCssVars, legendProps, tooltipProps } from '@/lib/charts'
 
 // Revenue overview data showing multi-channel performance
 const data = [
@@ -75,14 +75,12 @@ const data = [
   },
 ]
 
-const chartColors = {
-  direct: baseChartColors.primary,
-  partners: baseChartColors.success,
-  marketing: baseChartColors.secondary,
-  total: baseChartColors.warning,
-  target: baseChartColors.destructive,
-  grid: baseChartColors.grid,
-  axis: baseChartColors.axis,
+const seriesColors = {
+  direct: chartCssVars.primary,
+  partners: chartCssVars.success,
+  marketing: chartCssVars.secondary,
+  total: chartCssVars.warning,
+  target: chartCssVars.destructive,
 }
 
 const RevenueOverviewChart = memo(function RevenueOverviewChart() {
@@ -90,29 +88,23 @@ const RevenueOverviewChart = memo(function RevenueOverviewChart() {
     <div className={CHART_BOX.md}>
       <ResponsiveContainer width="100%" height="100%">
         <LineChart data={data} margin={{ top: 20, right: 30, left: 20, bottom: 20 }}>
-          <CartesianGrid strokeDasharray="3 3" stroke={chartColors.grid} vertical={false} />
+          <CartesianGrid strokeDasharray="3 3" stroke={chartCssVars.grid} vertical={false} />
           <XAxis
             dataKey="month"
-            stroke={chartColors.axis}
+            stroke={chartCssVars.axis}
             fontSize={12}
             tickLine={false}
-            axisLine={{ stroke: chartColors.axis, strokeOpacity: 0.5 }}
+            axisLine={{ stroke: chartCssVars.axisLine }}
           />
           <YAxis
-            stroke={chartColors.axis}
+            stroke={chartCssVars.axis}
             fontSize={12}
             tickLine={false}
-            axisLine={{ stroke: chartColors.axis, strokeOpacity: 0.5 }}
+            axisLine={{ stroke: chartCssVars.axisLine }}
             tickFormatter={(value) => formatCompactCurrency(Number(value))}
           />
           <Tooltip
-            contentStyle={{
-              backgroundColor: chartCssVars.popover,
-              borderRadius: '12px',
-              border: `1px solid ${chartCssVars.border}`,
-              backdropFilter: 'blur(10px)',
-              color: chartCssVars.cardForeground,
-            }}
+            {...tooltipProps}
             formatter={(value, name) => {
               const safeName = String(name ?? '')
               const safeValue = Number(value ?? 0)
@@ -126,45 +118,45 @@ const RevenueOverviewChart = memo(function RevenueOverviewChart() {
               return [formatCompactCurrency(safeValue), labels[safeName] || safeName]
             }}
           />
-          <Legend />
+          <Legend {...legendProps} />
           <Line
             type="monotone"
             dataKey="direct"
-            stroke={chartColors.direct}
+            stroke={seriesColors.direct}
             strokeWidth={3}
-            dot={{ fill: chartColors.direct, strokeWidth: 2, r: 4 }}
+            dot={{ fill: seriesColors.direct, strokeWidth: 2, r: 4 }}
             name="direct"
           />
           <Line
             type="monotone"
             dataKey="partners"
-            stroke={chartColors.partners}
+            stroke={seriesColors.partners}
             strokeWidth={3}
-            dot={{ fill: chartColors.partners, strokeWidth: 2, r: 4 }}
+            dot={{ fill: seriesColors.partners, strokeWidth: 2, r: 4 }}
             name="partners"
           />
           <Line
             type="monotone"
             dataKey="marketing"
-            stroke={chartColors.marketing}
+            stroke={seriesColors.marketing}
             strokeWidth={3}
-            dot={{ fill: chartColors.marketing, strokeWidth: 2, r: 4 }}
+            dot={{ fill: seriesColors.marketing, strokeWidth: 2, r: 4 }}
             name="marketing"
           />
           <Line
             type="monotone"
             dataKey="total"
-            stroke={chartColors.total}
+            stroke={seriesColors.total}
             strokeWidth={4}
-            dot={{ fill: chartColors.total, strokeWidth: 2, r: 6 }}
+            dot={{ fill: seriesColors.total, strokeWidth: 2, r: 6 }}
             name="total"
           />
           <Line
             type="monotone"
             dataKey="target"
-            stroke={chartColors.target}
+            stroke={seriesColors.target}
             strokeWidth={3}
-            dot={{ fill: chartColors.target, strokeWidth: 2, r: 4 }}
+            dot={{ fill: seriesColors.target, strokeWidth: 2, r: 4 }}
             strokeDasharray="5 5"
             name="target"
           />

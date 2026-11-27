@@ -14,7 +14,7 @@ import {
   Legend,
   Area,
 } from 'recharts'
-import { chartColors as baseChartColors, chartCssVars } from '@/lib/charts'
+import { chartCssVars, legendProps, tooltipProps } from '@/lib/charts'
 
 // Forecast accuracy data with confidence intervals
 const data = [
@@ -117,13 +117,10 @@ const data = [
   },
 ]
 
-const chartColors = {
-  forecast: baseChartColors.primary,
-  actual: baseChartColors.success,
-  accuracy: baseChartColors.warning,
-  confidence: `${baseChartColors.primary}33`, // 20% opacity
-  grid: baseChartColors.grid,
-  axis: baseChartColors.axis,
+const seriesColors = {
+  forecast: chartCssVars.primary,
+  actual: chartCssVars.success,
+  accuracy: chartCssVars.warning,
 }
 
 const ForecastAccuracyChart = memo(function ForecastAccuracyChart() {
@@ -131,59 +128,58 @@ const ForecastAccuracyChart = memo(function ForecastAccuracyChart() {
     <div className={CHART_BOX.md}>
       <ResponsiveContainer width="100%" height="100%">
         <ComposedChart data={data} margin={{ top: 20, right: 30, left: 20, bottom: 20 }}>
-          <CartesianGrid strokeDasharray="3 3" stroke={chartColors.grid} vertical={false} />
+          <CartesianGrid strokeDasharray="3 3" stroke={chartCssVars.grid} vertical={false} />
           <XAxis
             dataKey="month"
-            stroke={chartColors.axis}
+            stroke={chartCssVars.axis}
             fontSize={12}
             tickLine={false}
-            axisLine={{ stroke: chartColors.axis, strokeOpacity: 0.5 }}
+            axisLine={{ stroke: chartCssVars.axisLine }}
             angle={-45}
             textAnchor="end"
             height={80}
           />
           <YAxis
             yAxisId="revenue"
-            stroke={chartColors.axis}
+            stroke={chartCssVars.axis}
             fontSize={12}
             tickLine={false}
-            axisLine={{ stroke: chartColors.axis, strokeOpacity: 0.5 }}
+            axisLine={{ stroke: chartCssVars.axisLine }}
             tickFormatter={(value) => formatCompactCurrency(Number(value))}
           />
           <YAxis
             yAxisId="accuracy"
             orientation="right"
-            stroke={chartColors.axis}
+            stroke={chartCssVars.axis}
             fontSize={12}
             tickLine={false}
-            axisLine={{ stroke: chartColors.axis, strokeOpacity: 0.5 }}
+            axisLine={{ stroke: chartCssVars.axisLine }}
             tickFormatter={(value) => `${value}%`}
             domain={[70, 100]}
           />
           <Tooltip
-            contentStyle={{
-              backgroundColor: chartCssVars.popover,
-              borderRadius: '12px',
-              border: `1px solid ${chartCssVars.border}`,
-              backdropFilter: 'blur(10px)',
-              color: chartCssVars.cardForeground,
-            }}
-            formatter={(value, name) => {
+            {...tooltipProps}
+            formatter={(value, name, item) => {
               const safeName = String(name ?? '')
-              if (safeName === '') return ['', '']
               if (value === null) return ['N/A', safeName]
               if (safeName === 'forecast') return [formatCompactCurrency(Number(value)), 'Forecast']
               if (safeName === 'actual')
                 return [formatCompactCurrency(Number(value)), 'Actual Revenue']
               if (safeName === 'accuracy') return [`${Number(value)}%`, 'Accuracy']
-              if (safeName === 'confidence_high')
-                return [formatCompactCurrency(Number(value)), 'Upper Confidence']
-              if (safeName === 'confidence_low')
-                return [formatCompactCurrency(Number(value)), 'Lower Confidence']
+              if (safeName === 'Confidence Interval') {
+                const low = item?.payload?.confidence_low
+                const high = item?.payload?.confidence_high
+                if (typeof low === 'number' && typeof high === 'number')
+                  return [
+                    `${formatCompactCurrency(low)} – ${formatCompactCurrency(high)}`,
+                    'Confidence Interval',
+                  ]
+                return [formatCompactCurrency(Number(value)), 'Confidence Interval']
+              }
               return [String(value), safeName]
             }}
           />
-          <Legend />
+          <Legend {...legendProps} />
 
           {/* Confidence interval area */}
           <Area
@@ -191,18 +187,21 @@ const ForecastAccuracyChart = memo(function ForecastAccuracyChart() {
             type="monotone"
             dataKey="confidence_high"
             stroke="none"
-            fill={chartColors.confidence}
-            fillOpacity={0.3}
+            fill={chartCssVars.chart1}
+            fillOpacity={0.12}
             name="Confidence Interval"
+            legendType="rect"
           />
           <Area
             yAxisId="revenue"
             type="monotone"
             dataKey="confidence_low"
             stroke="none"
-            fill="white"
+            fill={chartCssVars.card}
             fillOpacity={1}
-            name=""
+            name="Confidence lower bound mask"
+            legendType="none"
+            tooltipType="none"
           />
 
           {/* Forecast line */}
@@ -210,9 +209,9 @@ const ForecastAccuracyChart = memo(function ForecastAccuracyChart() {
             yAxisId="revenue"
             type="monotone"
             dataKey="forecast"
-            stroke={chartColors.forecast}
+            stroke={seriesColors.forecast}
             strokeWidth={3}
-            dot={{ fill: chartColors.forecast, strokeWidth: 2, r: 4 }}
+            dot={{ fill: seriesColors.forecast, strokeWidth: 2, r: 4 }}
             name="forecast"
           />
 
@@ -221,9 +220,9 @@ const ForecastAccuracyChart = memo(function ForecastAccuracyChart() {
             yAxisId="revenue"
             type="monotone"
             dataKey="actual"
-            stroke={chartColors.actual}
+            stroke={seriesColors.actual}
             strokeWidth={3}
-            dot={{ fill: chartColors.actual, strokeWidth: 2, r: 4 }}
+            dot={{ fill: seriesColors.actual, strokeWidth: 2, r: 4 }}
             connectNulls={false}
             name="actual"
           />
@@ -233,9 +232,9 @@ const ForecastAccuracyChart = memo(function ForecastAccuracyChart() {
             yAxisId="accuracy"
             type="monotone"
             dataKey="accuracy"
-            stroke={chartColors.accuracy}
+            stroke={seriesColors.accuracy}
             strokeWidth={3}
-            dot={{ fill: chartColors.accuracy, strokeWidth: 2, r: 4 }}
+            dot={{ fill: seriesColors.accuracy, strokeWidth: 2, r: 4 }}
             connectNulls={false}
             strokeDasharray="5 5"
             name="accuracy"

@@ -5,7 +5,7 @@ import { CHART_BOX } from '@/components/charts/chart-skeleton'
 
 import { LazyBarChart as BarChart } from '@/components/charts/lazy-charts'
 import { Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts'
-import { chartColors as baseChartColors, chartCssVars } from '@/lib/charts'
+import { chartCssVars, tooltipProps } from '@/lib/charts'
 
 // Pipeline health data across stages
 const data = [
@@ -59,12 +59,10 @@ const data = [
   },
 ]
 
-const chartColors = {
-  count: baseChartColors.primary,
-  value: baseChartColors.success,
-  health: baseChartColors.secondary,
-  grid: baseChartColors.grid,
-  axis: baseChartColors.axis,
+const seriesColors = {
+  count: chartCssVars.primary,
+  value: chartCssVars.success,
+  health: chartCssVars.secondary,
 }
 
 const PipelineHealthChart = memo(function PipelineHealthChart() {
@@ -72,42 +70,36 @@ const PipelineHealthChart = memo(function PipelineHealthChart() {
     <div className={CHART_BOX.md}>
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={data} margin={{ top: 20, right: 30, left: 20, bottom: 20 }}>
-          <CartesianGrid strokeDasharray="3 3" stroke={chartColors.grid} vertical={false} />
+          <CartesianGrid strokeDasharray="3 3" stroke={chartCssVars.grid} vertical={false} />
           <XAxis
             dataKey="stage"
-            stroke={chartColors.axis}
+            stroke={chartCssVars.axis}
             fontSize={12}
             tickLine={false}
-            axisLine={{ stroke: chartColors.axis, strokeOpacity: 0.5 }}
+            axisLine={{ stroke: chartCssVars.axisLine }}
             angle={-45}
             textAnchor="end"
             height={80}
           />
           <YAxis
             yAxisId="count"
-            stroke={chartColors.axis}
+            stroke={chartCssVars.axis}
             fontSize={12}
             tickLine={false}
-            axisLine={{ stroke: chartColors.axis, strokeOpacity: 0.5 }}
+            axisLine={{ stroke: chartCssVars.axisLine }}
             tickFormatter={(value) => `${(value / 1000).toFixed(1)}K`}
           />
           <YAxis
             yAxisId="health"
             orientation="right"
-            stroke={chartColors.axis}
+            stroke={chartCssVars.axis}
             fontSize={12}
             tickLine={false}
-            axisLine={{ stroke: chartColors.axis, strokeOpacity: 0.5 }}
+            axisLine={{ stroke: chartCssVars.axisLine }}
             tickFormatter={(value) => `${value}%`}
           />
           <Tooltip
-            contentStyle={{
-              backgroundColor: chartCssVars.popover,
-              borderRadius: '12px',
-              border: `1px solid ${chartCssVars.border}`,
-              backdropFilter: 'blur(10px)',
-              color: chartCssVars.cardForeground,
-            }}
+            {...tooltipProps}
             formatter={(value, name) => {
               const safeName = String(name ?? '')
               const safeValue = Number(value ?? 0)
@@ -123,14 +115,14 @@ const PipelineHealthChart = memo(function PipelineHealthChart() {
           <Bar
             yAxisId="count"
             dataKey="count"
-            fill={chartColors.count}
+            fill={seriesColors.count}
             radius={[4, 4, 0, 0]}
             name="count"
           />
           <Bar
             yAxisId="health"
             dataKey="health"
-            fill={chartColors.health}
+            fill={seriesColors.health}
             radius={[4, 4, 0, 0]}
             name="health"
           />
