@@ -139,10 +139,11 @@ const TIP_ITEM = '[data-slot="chart-tooltip-item"]'
  * - Recharts' default content: `.recharts-tooltip-item` rows with name and value spans.
  * - ChartTooltipContent (src/components/ui/chart.tsx): one TIP_ITEM per series. A default
  *   item puts its name and value in separate slots, which render on separate lines; a
- *   formatter item is the formatter's one line: "Name: value", or with no colon
- *   ("Name value", `<span>{name}</span><span>{value}</span>`) the whole line is the value
+ *   formatter item is the formatter's one line, read from its text nodes (leafText, so
+ *   nested spans stay separate words): "Name: value", or with no colon ("Name value",
+ *   `<span><span>{name}</span><span>{value}</span></span>`) the whole line is the value
  *   and its first word the name checked for a raw dataKey.
- * - Other custom content (LeadSourceTooltip): every rendered line is a whole row.
+ * - Other custom content (LeadSourceTooltip): every rendered line (blockLines) is a whole row.
  * Names must not be raw dataKeys, and no word of a value may be a raw number; each is
  * reported once per row. Duplicates compare whole rows (name and value), so two series
  * that share a value are not duplicates.
@@ -175,7 +176,7 @@ async function tooltipProblems(tipBox: Locator): Promise<string[]> {
         )
         continue
       }
-      const line = (await item.innerText()).replace(/\s+/g, ' ').trim()
+      const line = (await leafText(item)).replace(/\s+/g, ' ').trim()
       const colon = line.indexOf(':')
       if (colon === -1) add(line, line, line, line.split(' ')[0] ?? '')
       else add(line.slice(0, colon).trim(), line.slice(colon + 1).trim(), line)
@@ -184,7 +185,7 @@ async function tooltipProblems(tipBox: Locator): Promise<string[]> {
       if (RAW_NUMBER.test(label.trim())) problems.push(`label "${label.trim()}" is a raw number`)
     }
   } else {
-    for (const line of (await tipBox.innerText()).split('\n').map((r) => r.trim()).filter(Boolean)) {
+    for (const line of (await blockLines(tipBox)).map((r) => r.replace(/\s+/g, ' ').trim()).filter(Boolean)) {
       if (RAW_KEY_ROW.test(line)) problems.push(`row "${line}" is named by a raw dataKey`)
       add(line, line, line)
     }
@@ -194,6 +195,44 @@ async function tooltipProblems(tipBox: Locator): Promise<string[]> {
   if (new Set(rows).size !== rows.length) problems.push(`duplicate rows ${rows.join(' | ')}`)
   if (new Set(names).size !== names.length) problems.push(`duplicate row names ${names.join(' | ')}`)
   return problems
+}
+
+/**
+ * Text of every text node under `el`, each trimmed, joined by a space. innerText runs
+ * adjacent inline elements together (`<span>Revenue</span><span>1234567</span>` reads
+ * "Revenue1234567" in every engine), which would hide a raw number inside a word.
+ */
+async function leafText(el: Locator): Promise<string> {
+  return el.evaluate((node) => {
+    const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT)
+    const parts: string[] = []
+    while (walker.nextNode()) {
+      const text = (walker.currentNode.textContent ?? '').trim()
+      if (text) parts.push(text)
+    }
+    return parts.join(' ')
+  })
+}
+
+/**
+ * The rendered lines of `el`: the text nodes of each nearest block-level box (flex and
+ * grid items included, as layout blockifies them), joined by a space, in document order.
+ */
+async function blockLines(el: Locator): Promise<string[]> {
+  return el.evaluate((root) => {
+    const lines = new Map<Element, string[]>()
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+    while (walker.nextNode()) {
+      const text = (walker.currentNode.textContent ?? '').trim()
+      if (!text) continue
+      let block = walker.currentNode.parentElement ?? root
+      while (block !== root && getComputedStyle(block).display.startsWith('inline')) {
+        block = block.parentElement ?? root
+      }
+      lines.set(block, [...(lines.get(block) ?? []), text])
+    }
+    return [...lines.values()].map((parts) => parts.join(' '))
+  })
 }
 
 /** Title of the chart card holding `el` (ChartHeader's `data-slot="chart-title"`). */
@@ -518,8 +557,12 @@ test('tooltip row checks read ChartTooltipContent slots and compare whole rows',
   expect(await tip(formatted('Revenue: 1234567 (12%)'))).toEqual([
     'row "Revenue: 1234567 (12%)" shows a raw number',
   ])
-  // Formatter rows without a colon: "{name} {value}" or name and value in sibling spans.
-  expect(await tip(formatted('<span>Revenue</span> <span>1234567</span>'))).toEqual([
+  // Formatter rows without a colon: "{name} {value}", or name and value in spans inside
+  // the formatter's wrapper span exactly as JSX emits them (no whitespace between).
+  expect(await tip(formatted('<span><span>Revenue</span><span>1234567</span></span>'))).toEqual([
+    'row "Revenue 1234567" shows a raw number',
+  ])
+  expect(await tip(formatted('<span>Revenue</span><span>1234567</span>'))).toEqual([
     'row "Revenue 1234567" shows a raw number',
   ])
   expect(await tip(formatted('revenue $1.2M'))).toEqual(['row is named by a raw dataKey "revenue"'])
@@ -528,6 +571,10 @@ test('tooltip row checks read ChartTooltipContent slots and compare whole rows',
   expect(await tip('<p>Organic Search</p><p>Leads: 1,234</p><p>Share: 25.0%</p>')).toEqual([])
   expect((await tip('<p>Organic</p><p>leads: 12</p>')).join(' ')).toMatch(/raw dataKey/)
   expect(await tip('<p>Organic</p><p>Leads 1234567</p>')).toEqual([
+    'row "Leads 1234567" shows a raw number',
+  ])
+  // Inline spans in one block are one line, read as separate words.
+  expect(await tip('<p>Organic</p><p><span>Leads</span><span>1234567</span></p>')).toEqual([
     'row "Leads 1234567" shows a raw number',
   ])
 })
