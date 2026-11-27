@@ -2,7 +2,7 @@
 
 import { LazyBarChart as RechartsBarChart } from '@/components/charts/lazy-charts'
 import { ResponsiveContainer, CartesianGrid, XAxis, YAxis, Tooltip, Bar, Cell } from 'recharts'
-import { chartColors, chartCssVars } from '@/lib/charts'
+import { chartCssVars, tooltipProps } from '@/lib/charts'
 import { ChartHeader } from '@/components/ui/chart-container'
 
 interface StageConversion {
@@ -25,7 +25,7 @@ interface TickProps {
 function StageTick({ x = 0, y = 0, payload }: TickProps) {
   const [from = '', to = ''] = (payload?.value ?? '').split(' → ')
   return (
-    <text x={x} y={y} textAnchor="end" fill={chartColors.axis} fontSize={12}>
+    <text x={x} y={y} textAnchor="end" fill={chartCssVars.axis} fontSize={12}>
       <tspan x={x} dy="-0.2em">
         {from} →
       </tspan>
@@ -52,13 +52,13 @@ export function ConversionChart({ stageConversions }: ConversionChartProps) {
             layout="vertical"
             margin={{ top: 4, right: 24, bottom: 4, left: 0 }}
           >
-            <CartesianGrid strokeDasharray="3 3" stroke={chartColors.grid} />
+            <CartesianGrid strokeDasharray="3 3" stroke={chartCssVars.grid} />
             <XAxis
               type="number"
               domain={[0, 100]}
               ticks={[0, 25, 50, 75, 100]}
               tickFormatter={(value) => `${value}%`}
-              stroke={chartColors.axis}
+              stroke={chartCssVars.axis}
               fontSize={12}
             />
             <YAxis
@@ -66,14 +66,14 @@ export function ConversionChart({ stageConversions }: ConversionChartProps) {
               dataKey="stage"
               width={96}
               tick={<StageTick />}
-              stroke={chartColors.axis}
+              stroke={chartCssVars.axis}
               interval={0}
             />
             <Tooltip
+              {...tooltipProps}
               contentStyle={{
-                backgroundColor: chartCssVars.popover,
+                ...tooltipProps.contentStyle,
                 borderRadius: '12px',
-                border: `1px solid ${chartCssVars.border}`,
                 backdropFilter: 'blur(10px)',
               }}
               formatter={(value) => [`${Number(value ?? 0).toFixed(1)}%`, 'Conversion Rate']}

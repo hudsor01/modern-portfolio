@@ -1,6 +1,6 @@
 'use client'
 
-import { chartColors } from '@/lib/charts'
+import { chartCssVars } from '@/lib/charts'
 import { formatNumber } from '@/lib/data-formatters'
 
 interface FunnelStage {
@@ -15,11 +15,11 @@ interface DealStageFunnelChartProps {
 
 // Fills are dark enough for white text (>= 4.5:1).
 const FUNNEL_COLORS = [
-  chartColors.primary, // Working
-  chartColors.secondary, // Closed Won
-  chartColors.destructive, // Closed Lost
-  chartColors.chart4,
-  chartColors.chart5,
+  chartCssVars.primary, // Working
+  chartCssVars.secondary, // Closed Won
+  chartCssVars.destructive, // Closed Lost
+  chartCssVars.chart4,
+  chartCssVars.chart5,
 ]
 
 /** Share of all opportunities (not a stage-to-stage rate: the stages are outcomes, not steps). */
