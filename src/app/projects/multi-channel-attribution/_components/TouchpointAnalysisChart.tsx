@@ -3,7 +3,7 @@ import { memo } from 'react'
 
 import { LazyLineChart as LineChart } from '@/components/charts/lazy-charts'
 import { Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Legend } from 'recharts'
-import { chartColors as baseChartColors, chartCssVars } from '@/lib/charts'
+import { chartCssVars, legendProps, tooltipProps } from '@/lib/charts'
 
 // Touchpoint sequence analysis data
 const data = [
@@ -59,14 +59,12 @@ const data = [
   },
 ]
 
-const channelColors = {
-  paidSearch: baseChartColors.warning,
-  email: baseChartColors.success,
-  social: baseChartColors.secondary,
-  organic: baseChartColors.primary,
-  direct: baseChartColors.destructive,
-  grid: baseChartColors.grid,
-  axis: baseChartColors.axis,
+const seriesColors = {
+  paidSearch: chartCssVars.warning,
+  email: chartCssVars.success,
+  social: chartCssVars.secondary,
+  organic: chartCssVars.primary,
+  direct: chartCssVars.destructive,
 }
 
 const TouchpointAnalysisChart = memo(function TouchpointAnalysisChart() {
@@ -74,33 +72,27 @@ const TouchpointAnalysisChart = memo(function TouchpointAnalysisChart() {
     <div className="h-full w-full">
       <ResponsiveContainer width="100%" height="100%">
         <LineChart data={data} margin={{ top: 20, right: 30, left: 20, bottom: 20 }}>
-          <CartesianGrid strokeDasharray="3 3" stroke={channelColors.grid} vertical={false} />
+          <CartesianGrid strokeDasharray="3 3" stroke={chartCssVars.grid} vertical={false} />
           <XAxis
             dataKey="position"
-            stroke={channelColors.axis}
+            stroke={chartCssVars.axis}
             fontSize={12}
             tickLine={false}
-            axisLine={{ stroke: channelColors.axis, strokeOpacity: 0.5 }}
+            axisLine={{ stroke: chartCssVars.axisLine }}
             angle={-45}
             textAnchor="end"
             height={80}
           />
           <YAxis
-            stroke={channelColors.axis}
+            stroke={chartCssVars.axis}
             fontSize={12}
             tickLine={false}
-            axisLine={{ stroke: channelColors.axis, strokeOpacity: 0.5 }}
+            axisLine={{ stroke: chartCssVars.axisLine }}
             tickFormatter={(value) => `${value}%`}
             domain={[0, 40]}
           />
           <Tooltip
-            contentStyle={{
-              backgroundColor: chartCssVars.popover,
-              borderRadius: '12px',
-              border: `1px solid ${chartCssVars.border}`,
-              backdropFilter: 'blur(10px)',
-              color: chartCssVars.cardForeground,
-            }}
+            {...tooltipProps}
             formatter={(value, name) => {
               const safeName = String(name ?? '')
               const safeValue = Number(value ?? 0)
@@ -114,45 +106,45 @@ const TouchpointAnalysisChart = memo(function TouchpointAnalysisChart() {
               return [`${safeValue}%`, labels[safeName] || safeName]
             }}
           />
-          <Legend />
+          <Legend {...legendProps} />
           <Line
             type="monotone"
             dataKey="paidSearch"
-            stroke={channelColors.paidSearch}
+            stroke={seriesColors.paidSearch}
             strokeWidth={3}
-            dot={{ fill: channelColors.paidSearch, strokeWidth: 2, r: 4 }}
+            dot={{ fill: seriesColors.paidSearch, strokeWidth: 2, r: 4 }}
             name="paidSearch"
           />
           <Line
             type="monotone"
             dataKey="email"
-            stroke={channelColors.email}
+            stroke={seriesColors.email}
             strokeWidth={3}
-            dot={{ fill: channelColors.email, strokeWidth: 2, r: 4 }}
+            dot={{ fill: seriesColors.email, strokeWidth: 2, r: 4 }}
             name="email"
           />
           <Line
             type="monotone"
             dataKey="social"
-            stroke={channelColors.social}
+            stroke={seriesColors.social}
             strokeWidth={3}
-            dot={{ fill: channelColors.social, strokeWidth: 2, r: 4 }}
+            dot={{ fill: seriesColors.social, strokeWidth: 2, r: 4 }}
             name="social"
           />
           <Line
             type="monotone"
             dataKey="organic"
-            stroke={channelColors.organic}
+            stroke={seriesColors.organic}
             strokeWidth={3}
-            dot={{ fill: channelColors.organic, strokeWidth: 2, r: 4 }}
+            dot={{ fill: seriesColors.organic, strokeWidth: 2, r: 4 }}
             name="organic"
           />
           <Line
             type="monotone"
             dataKey="direct"
-            stroke={channelColors.direct}
+            stroke={seriesColors.direct}
             strokeWidth={3}
-            dot={{ fill: channelColors.direct, strokeWidth: 2, r: 4 }}
+            dot={{ fill: seriesColors.direct, strokeWidth: 2, r: 4 }}
             name="direct"
           />
         </LineChart>

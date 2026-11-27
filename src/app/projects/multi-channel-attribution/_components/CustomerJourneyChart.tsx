@@ -3,7 +3,7 @@ import { memo } from 'react'
 
 import { LazyAreaChart as AreaChart } from '@/components/charts/lazy-charts'
 import { Area, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts'
-import { chartColors as baseChartColors, chartCssVars } from '@/lib/charts'
+import { chartCssVars, tooltipProps } from '@/lib/charts'
 
 // Customer journey funnel data
 const data = [
@@ -51,12 +51,10 @@ const data = [
   },
 ]
 
-const chartColors = {
-  touchpoints: baseChartColors.primary,
-  conversions: baseChartColors.success,
-  conversionRate: baseChartColors.warning,
-  grid: baseChartColors.grid,
-  axis: baseChartColors.axis,
+const seriesColors = {
+  touchpoints: chartCssVars.primary,
+  conversions: chartCssVars.success,
+  conversionRate: chartCssVars.warning,
 }
 
 const CustomerJourneyChart = memo(function CustomerJourneyChart() {
@@ -64,32 +62,26 @@ const CustomerJourneyChart = memo(function CustomerJourneyChart() {
     <div className="h-full w-full">
       <ResponsiveContainer width="100%" height="100%">
         <AreaChart data={data} margin={{ top: 20, right: 30, left: 20, bottom: 20 }}>
-          <CartesianGrid strokeDasharray="3 3" stroke={chartColors.grid} vertical={false} />
+          <CartesianGrid strokeDasharray="3 3" stroke={chartCssVars.grid} vertical={false} />
           <XAxis
             dataKey="stage"
-            stroke={chartColors.axis}
+            stroke={chartCssVars.axis}
             fontSize={12}
             tickLine={false}
-            axisLine={{ stroke: chartColors.axis, strokeOpacity: 0.5 }}
+            axisLine={{ stroke: chartCssVars.axisLine }}
             angle={-45}
             textAnchor="end"
             height={80}
           />
           <YAxis
-            stroke={chartColors.axis}
+            stroke={chartCssVars.axis}
             fontSize={12}
             tickLine={false}
-            axisLine={{ stroke: chartColors.axis, strokeOpacity: 0.5 }}
+            axisLine={{ stroke: chartCssVars.axisLine }}
             tickFormatter={(value) => `${(value / 1000).toFixed(0)}K`}
           />
           <Tooltip
-            contentStyle={{
-              backgroundColor: chartCssVars.popover,
-              borderRadius: '12px',
-              border: `1px solid ${chartCssVars.border}`,
-              backdropFilter: 'blur(10px)',
-              color: chartCssVars.cardForeground,
-            }}
+            {...tooltipProps}
             formatter={(value, name) => {
               const safeValue = Number(value ?? 0)
               const safeName = String(name ?? '')
@@ -106,8 +98,8 @@ const CustomerJourneyChart = memo(function CustomerJourneyChart() {
             type="monotone"
             dataKey="touchpoints"
             stackId="1"
-            stroke={chartColors.touchpoints}
-            fill={chartColors.touchpoints}
+            stroke={seriesColors.touchpoints}
+            fill={seriesColors.touchpoints}
             fillOpacity={0.6}
             name="touchpoints"
           />
@@ -115,8 +107,8 @@ const CustomerJourneyChart = memo(function CustomerJourneyChart() {
             type="monotone"
             dataKey="cumulativeConversions"
             stackId="2"
-            stroke={chartColors.conversions}
-            fill={chartColors.conversions}
+            stroke={seriesColors.conversions}
+            fill={seriesColors.conversions}
             fillOpacity={0.8}
             name="cumulativeConversions"
           />

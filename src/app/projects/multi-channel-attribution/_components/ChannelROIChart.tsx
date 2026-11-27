@@ -4,7 +4,7 @@ import { formatCompactCurrency } from '@/lib/data-formatters'
 
 import { LazyScatterChart as ScatterChart } from '@/components/charts/lazy-charts'
 import { Scatter, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Cell } from 'recharts'
-import { chartColors as baseChartColors, chartCssVars } from '@/lib/charts'
+import { chartCssVars, tooltipProps } from '@/lib/charts'
 
 // Channel performance data for scatter plot
 const data = [
@@ -52,19 +52,14 @@ const normalizedData = data.map((d) => ({
 
 const getChannelColor = (channel: string) => {
   const colors: Record<string, string> = {
-    'Email Marketing': baseChartColors.success,
-    'Organic Search': baseChartColors.primary,
-    'Paid Search': baseChartColors.warning,
-    'Social Media': baseChartColors.secondary,
-    'Direct Traffic': baseChartColors.destructive,
-    'Display Ads': baseChartColors.secondary,
+    'Email Marketing': chartCssVars.success,
+    'Organic Search': chartCssVars.primary,
+    'Paid Search': chartCssVars.warning,
+    'Social Media': chartCssVars.secondary,
+    'Direct Traffic': chartCssVars.destructive,
+    'Display Ads': chartCssVars.secondary,
   }
-  return colors[channel] || baseChartColors.muted
-}
-
-const chartColors = {
-  grid: baseChartColors.grid,
-  axis: baseChartColors.axis,
+  return colors[channel] || chartCssVars.chart4
 }
 
 const ChannelROIChart = memo(function ChannelROIChart() {
@@ -72,47 +67,41 @@ const ChannelROIChart = memo(function ChannelROIChart() {
     <div className="h-full w-full">
       <ResponsiveContainer width="100%" height="100%">
         <ScatterChart data={normalizedData} margin={{ top: 20, right: 30, left: 20, bottom: 20 }}>
-          <CartesianGrid strokeDasharray="3 3" stroke={chartColors.grid} />
+          <CartesianGrid strokeDasharray="3 3" stroke={chartCssVars.grid} />
           <XAxis
             type="number"
             dataKey="attribution"
-            stroke={chartColors.axis}
+            stroke={chartCssVars.axis}
             fontSize={12}
             tickLine={false}
-            axisLine={{ stroke: chartColors.axis, strokeOpacity: 0.5 }}
+            axisLine={{ stroke: chartCssVars.axisLine }}
             tickFormatter={(value) => `${value}%`}
             domain={[5, 30]}
             label={{
               value: 'Attribution %',
               position: 'insideBottom',
               offset: -10,
-              style: { textAnchor: 'middle', fill: chartColors.axis },
+              style: { textAnchor: 'middle', fill: chartCssVars.axis },
             }}
           />
           <YAxis
             type="number"
             dataKey="displayROI"
-            stroke={chartColors.axis}
+            stroke={chartCssVars.axis}
             fontSize={12}
             tickLine={false}
-            axisLine={{ stroke: chartColors.axis, strokeOpacity: 0.5 }}
+            axisLine={{ stroke: chartCssVars.axisLine }}
             tickFormatter={(value) => (value === 50 ? '∞' : `${value}x`)}
             domain={[0, 50]}
             label={{
               value: 'ROI',
               angle: -90,
               position: 'insideLeft',
-              style: { textAnchor: 'middle', fill: chartColors.axis },
+              style: { textAnchor: 'middle', fill: chartCssVars.axis },
             }}
           />
           <Tooltip
-            contentStyle={{
-              backgroundColor: chartCssVars.popover,
-              borderRadius: '12px',
-              border: `1px solid ${chartCssVars.border}`,
-              backdropFilter: 'blur(10px)',
-              color: chartCssVars.cardForeground,
-            }}
+            {...tooltipProps}
             formatter={(value, name, props: unknown) => {
               const payload = (props as { payload?: (typeof normalizedData)[0] })?.payload
               if (!payload) return [String(value), String(name ?? '')]
@@ -129,7 +118,7 @@ const ChannelROIChart = memo(function ChannelROIChart() {
             }}
             labelFormatter={() => ''}
           />
-          <Scatter name="Channels" data={normalizedData} fill={baseChartColors.chart3}>
+          <Scatter name="Channels" data={normalizedData} fill={chartCssVars.chart3}>
             {normalizedData.map((entry, index) => (
               <Cell key={`cell-${index}`} fill={getChannelColor(entry.channel)} />
             ))}
