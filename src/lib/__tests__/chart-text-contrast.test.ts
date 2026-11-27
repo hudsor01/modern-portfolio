@@ -211,25 +211,51 @@ function declaration(src: string, name: string): string | null {
   return start[0] + (next ? rest.slice(0, next.index) : rest)
 }
 
-/**
- * The source a `content=` tooltip renders: an inline expression is its own source; a
- * component (`{Name}` or `{<Name … />}`) is looked up in the file, then through its
- * `@/` or relative import. null when the component cannot be found.
- */
-function contentSource(value: string, src: string, file: string): string | null {
-  const name = /^\{\s*<?([A-Z][\w]*)\b/.exec(value)?.[1]
-  if (!name) return value
-  const local = declaration(src, name)
-  if (local) return local
-  const spec = new RegExp(
-    `import\\s*\\{[^}]*\\b${name}\\b[^}]*\\}\\s*from\\s*['"]([^'"]+)['"]`
-  ).exec(src)?.[1]
-  if (!spec || !(spec.startsWith('@/') || spec.startsWith('.'))) return null
+/** Comment-stripped source of an `@/` or relative module imported by `file`, or null. */
+function importedSource(spec: string, file: string): string | null {
+  if (!(spec.startsWith('@/') || spec.startsWith('.'))) return null
   const base = spec.startsWith('@/')
     ? join(process.cwd(), 'src', spec.slice(2))
     : resolve(dirname(join(process.cwd(), file)), spec)
-  const target = [`${base}.tsx`, `${base}.ts`].find((f) => existsSync(f))
-  return target ? declaration(stripComments(readFileSync(target, 'utf8')), name) : null
+  const target = [
+    `${base}.tsx`,
+    `${base}.ts`,
+    join(base, 'index.tsx'),
+    join(base, 'index.ts'),
+  ].find((f) => existsSync(f))
+  return target ? stripComments(readFileSync(target, 'utf8')) : null
+}
+
+/**
+ * The source a `content=` tooltip renders. A reference is resolved: a component element
+ * (`{<Name … />}`), or any identifier or member expression (`{Name}`, `{renderTip}`,
+ * `{tips.revenue}`), looked up in the file, then through its `@/` or relative import
+ * (named, or a namespace import for a member expression). null when the reference cannot
+ * be found. Anything else (an inline function, intrinsic markup) is its own source.
+ */
+function contentSource(value: string, src: string, file: string): string | null {
+  const element = /^\{\s*<([A-Z][\w$]*)(?=[\s/>])/.exec(value)?.[1]
+  const reference = /^\{\s*([A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*)\s*\}$/.exec(value)?.[1]
+  const path = element ?? reference
+  if (!path) return value
+  const [root, member] = path.split('.') as [string, string | undefined]
+  const local = declaration(src, root)
+  if (local) return local
+  const named = new RegExp(
+    `import\\s*\\{[^}]*\\b${root}\\b[^}]*\\}\\s*from\\s*['"]([^'"]+)['"]`
+  ).exec(src)?.[1]
+  if (named) {
+    const target = importedSource(named, file)
+    return target ? declaration(target, root) : null
+  }
+  const namespace = new RegExp(
+    `import\\s*\\*\\s*as\\s+${root.replace('$', '\\$')}\\s+from\\s*['"]([^'"]+)['"]`
+  ).exec(src)?.[1]
+  if (namespace && member) {
+    const target = importedSource(namespace, file)
+    return target ? declaration(target, member) : null
+  }
+  return null
 }
 
 function textScan(raw: string, file = 'src/seeded.tsx'): string[] {
@@ -363,6 +389,24 @@ describe('series colours stay out of chart text positions', () => {
       'function Tip(p) { return <DefaultTooltipContent {...p} /> }\n<StandardTooltip content={Tip} />',
     ],
     ['tooltip-content-unresolved', "import { Tip } from 'some-lib'\n<Tooltip content={<Tip />} />"],
+    [
+      'tooltip-content-colour',
+      'const renderTip = ({ payload }) => <p style={{ color: payload[0].color }}>x</p>\n<Tooltip content={renderTip} />',
+    ],
+    [
+      'tooltip-content-colour',
+      'function renderTip() { return <text fill={seriesColors.a}>x</text> }\n<Tooltip content={renderTip} />',
+    ],
+    [
+      'tooltip-content-colour',
+      'const tips = {\n  revenue: ({ payload }) => <span style={{ color: payload[0].color }}>x</span>,\n}\n<Tooltip content={tips.revenue} />',
+    ],
+    ['tooltip-content-unresolved', '<Tooltip content={renderTip} />'],
+    ['tooltip-content-unresolved', '<ChartTooltip content={tips.revenue} />'],
+    [
+      'tooltip-content-unresolved',
+      "import * as tips from 'some-lib'\n<Tooltip content={tips.revenue} />",
+    ],
     ['text-colour', '<PolarAngleAxis tick={{ fill: seriesColors.current }} />'],
     ['axis-stroke', '<PolarRadiusAxis stroke={chartCssVars.chart2} />'],
     ['polar-tick-fill', '<PolarAngleAxis dataKey="category" />'],
@@ -397,6 +441,9 @@ describe('series colours stay out of chart text positions', () => {
     '<LabelList dataKey="v" fill={chartCssVars.text} />',
     'function Tip() { return <span style={{ color: chartCssVars.textStrong }}>x</span> }\n<Tooltip content={<Tip />} />',
     'function Tip(p) { return <DefaultTooltipContent {...p} {...tooltipProps} /> }\n<Tooltip content={Tip} />',
+    'const renderTip = () => <span style={{ color: chartCssVars.textStrong }}>x</span>\n<Tooltip content={renderTip} />',
+    'const tips = {\n  revenue: () => <span style={{ color: chartCssVars.textStrong }}>x</span>,\n}\n<Tooltip content={tips.revenue} />',
+    '<Tooltip content={<div style={{ color: chartCssVars.textStrong }}>x</div>} />',
   ])('passes %s', (clean) => {
     expect(textScan(clean)).toEqual([])
   })
@@ -406,6 +453,14 @@ describe('series colours stay out of chart text positions', () => {
       "import { ChartTooltipContent } from '@/components/ui/chart'\n<ChartTooltip content={<ChartTooltipContent />} />"
     expect(textScan(src, 'src/app/projects/revenue-kpi/_components/Seeded.tsx')).toEqual([])
     expect(contentSource('{<ChartTooltipContent />}', src, 'src/seeded.tsx')).toMatch(
+      /^function ChartTooltipContent\b/
+    )
+  })
+
+  it('follows a namespace import to the member a content reference names', () => {
+    const src =
+      "import * as ui from '@/components/ui/chart'\n<Tooltip content={ui.ChartTooltipContent} />"
+    expect(contentSource('{ui.ChartTooltipContent}', src, 'src/seeded.tsx')).toMatch(
       /^function ChartTooltipContent\b/
     )
   })
