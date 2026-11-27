@@ -34,7 +34,7 @@ export function rel(file: string): string {
 /** Lexer frame: code, a template literal, a JSX tag, or JSX children text. */
 type Frame =
   | { kind: 'js'; depth: number }
-  | { kind: 'template' }
+  | { kind: 'template'; start: number }
   | { kind: 'tag'; closing: boolean }
   | { kind: 'text' }
 
@@ -66,6 +66,11 @@ export interface Lexed {
   desyncs: number[]
   /** True when the lexer ended back in top-level code (every JSX element, template and brace closed). */
   balanced: boolean
+  /**
+   * Every string literal as written, quotes included: code strings, JSX attribute strings
+   * and whole template literals (interpolations kept). JSX text is not a string.
+   */
+  strings: string[]
 }
 
 /**
@@ -78,6 +83,7 @@ export interface Lexed {
 export function lex(src: string): Lexed {
   let out = ''
   const desyncs: number[] = []
+  const strings: string[] = []
   const stack: Frame[] = [{ kind: 'js', depth: 0 }]
   /** Last significant code character ('' at the start; 'a' after a value or a word). */
   let prev = ''
@@ -99,6 +105,7 @@ export function lex(src: string): Lexed {
   }
   /** Copies a quoted string; in code, a line break ends it and is recorded as a desync. */
   const copyString = (quote: string, inCode: boolean) => {
+    const start = out.length
     out += quote
     i++
     while (i < src.length) {
@@ -110,12 +117,14 @@ export function lex(src: string): Lexed {
       }
       if (ch === '\n' && inCode) {
         desyncs.push(lineAt(i))
+        strings.push(out.slice(start))
         return
       }
       out += ch
       i++
-      if (ch === quote) return
+      if (ch === quote) break
     }
+    strings.push(out.slice(start))
   }
   /** After a JSX element closes, the enclosing code sees a value. */
   const closeElement = () => {
@@ -135,6 +144,7 @@ export function lex(src: string): Lexed {
         out += ch
         i++
         stack.pop()
+        strings.push(out.slice(frame.start))
         prev = 'a'
       } else if (ch === '$' && next === '{') {
         out += '${'
@@ -208,9 +218,9 @@ export function lex(src: string): Lexed {
       copyString(ch, true)
       prev = 'a'
     } else if (ch === '`') {
+      stack.push({ kind: 'template', start: out.length })
       out += ch
       i++
-      stack.push({ kind: 'template' })
     } else if (ch === '/' && exprStart()) {
       // Regex literal: up to an unescaped `/` outside a class, then its flags.
       let j = i + 1
@@ -263,7 +273,7 @@ export function lex(src: string): Lexed {
     }
   }
   const root = stack[0] as { kind: 'js'; depth: number }
-  return { code: out, desyncs, balanced: stack.length === 1 && root.depth === 0 }
+  return { code: out, desyncs, balanced: stack.length === 1 && root.depth === 0, strings }
 }
 
 /** Removes `//` and block comments; string, template, regex and JSX text contents are kept. */
@@ -337,6 +347,304 @@ export function paintLiterals(src: string): string[] {
     if (!tokenOnlyPaint(m[1]!)) out.push(`paint-literal: ${m[0]}`)
   }
   for (const m of clean.matchAll(SHORTHAND_NAMED_COLOUR)) out.push(`named-colour: ${m[0]}`)
+  return [...new Set(out)]
+}
+
+/** Index of the bracket that closes the one at `start`, skipping quoted strings. */
+export function closing(src: string, start: number): number {
+  const open = src[start]!
+  const close = open === '{' ? '}' : open === '[' ? ']' : ')'
+  let depth = 0
+  let quote: string | null = null
+  for (let i = start; i < src.length; i++) {
+    const ch = src[i]!
+    if (quote) {
+      if (ch === '\\') i++
+      else if (ch === quote) quote = null
+      continue
+    }
+    if (ch === '"' || ch === "'" || ch === '`') quote = ch
+    else if (ch === open) depth++
+    else if (ch === close && --depth === 0) return i
+  }
+  return src.length - 1
+}
+
+/** Top-level comma-separated parts of a literal body (brackets and strings respected). */
+export function parts(body: string): string[] {
+  const out: string[] = []
+  let depth = 0
+  let quote: string | null = null
+  let last = 0
+  for (let i = 0; i < body.length; i++) {
+    const ch = body[i]!
+    if (quote) {
+      if (ch === '\\') i++
+      else if (ch === quote) quote = null
+      continue
+    }
+    if (ch === '"' || ch === "'" || ch === '`') quote = ch
+    else if ('{[('.includes(ch)) depth++
+    else if ('}])'.includes(ch)) depth--
+    else if (ch === ',' && depth === 0) {
+      out.push(body.slice(last, i).trim())
+      last = i + 1
+    }
+  }
+  out.push(body.slice(last).trim())
+  return out.filter(Boolean)
+}
+
+/** `key: value` pairs of an object literal `{ … }` (quoted keys unquoted). */
+export function properties(literal: string): Map<string, string> {
+  const out = new Map<string, string>()
+  for (const part of parts(literal.slice(1, -1))) {
+    const m = /^(?:'([^']*)'|"([^"]*)"|([\w$]+))\s*:\s*([\s\S]+)$/.exec(part)
+    if (m) out.set((m[1] ?? m[2] ?? m[3])!, m[4]!.trim())
+  }
+  return out
+}
+
+// ---------------------------------------------------------------------------
+// Colour strings off the paint keys (G1 WR-02)
+// ---------------------------------------------------------------------------
+
+const NAMED_COLOUR_SET = new Set(NAMED_COLOURS.split('|'))
+const PAINT_KEY_NAME = new RegExp(`^${PAINT_KEY}$`)
+/** A token colour operand: `var(--color-…)`, optionally with a percentage. */
+const TOKEN_OPERAND = String.raw`var\(--color-[a-z0-9-]+\)(?: \d+(?:\.\d+)?%)?`
+const TOKEN_COLOUR = new RegExp(
+  String.raw`^(?:var\(--color-[a-z0-9-]+\)|color-mix\(in (?:srgb|oklab|oklch), ${TOKEN_OPERAND}, ${TOKEN_OPERAND}\)|url\(#[\w-]+\)|none|currentColor)$`
+)
+/** A string that builds a colour: a color-mix() or a CSS gradient. */
+const COLOUR_SHAPED = /\b(?:color-mix|(?:repeating-)?(?:linear|radial|conic)-gradient)\(/
+/** A non-named paint value: a palette reference, or a token / hex / colour-function string. */
+const PAINT_VALUE =
+  /^(?:(?:chartCssVars|chartTints|segmentColors|seriesColors)(?:\.[\w$]+|\[\s*(?:'[^']*'|"[^"]*")\s*\])|(['"`])(?:var\(--color-|color-mix\(|#[0-9a-fA-F]{3,8}\1|(?:rgba?|hsla?|hwb|oklch|oklab|lab|lch)\()[\s\S]*)$/
+
+/**
+ * True when a string is exactly what a colour string in chart code may be: a
+ * `var(--color-…)` token, a `color-mix(in srgb|oklab|oklch, …)` of two such tokens (each
+ * optionally with a percentage), a `url(#…)` reference, `none` or `currentColor`.
+ */
+export function tokenColourString(quoted: string): boolean {
+  return TOKEN_COLOUR.test(quoted.slice(1, -1).trim().replace(/\s+/g, ' '))
+}
+
+/** True when `value` (unquoted) is exactly a CSS named colour, in any letter case. */
+export function namedColour(value: string): boolean {
+  return NAMED_COLOUR_SET.has(value.trim().toLowerCase())
+}
+
+/** The unquoted text of a string literal with no interpolation, else null. */
+function stringValue(expr: string): string | null {
+  const m = /^(['"`])([\s\S]*)\1$/.exec(expr.trim())
+  if (!m || (m[1] === '`' && m[2]!.includes('${'))) return null
+  return m[2]!
+}
+
+/**
+ * `const NAME = …` initializers that are literals: a string, or a `{ … }` / `[ … ]`
+ * (`as const` / `satisfies` allowed after it). Name -> literal as written.
+ */
+function literalConsts(src: string): Map<string, string> {
+  const out = new Map<string, string>()
+  const decl = /\bconst\s+([\w$]+)\s*(?::[^=]+)?=(?!=)\s*/g
+  for (let m = decl.exec(src); m; m = decl.exec(src)) {
+    const start = m.index + m[0].length
+    const ch = src[start]
+    if (ch === '{' || ch === '[') {
+      out.set(m[1]!, src.slice(start, closing(src, start) + 1))
+    } else if (ch === "'" || ch === '"' || ch === '`') {
+      const lit = /^(['"`])(?:[^\\]|\\.)*?\1/.exec(src.slice(start))?.[0]
+      if (lit) out.set(m[1]!, lit)
+    }
+  }
+  return out
+}
+
+/**
+ * The string literals in an expression (template interpolations searched too) and the
+ * expression with every string and template text removed (interpolated code kept).
+ */
+function expressionParts(expr: string): { strings: string[]; code: string } {
+  const strings: string[] = []
+  let code = ''
+  let i = 0
+  const readTemplate = () => {
+    i++
+    let text = ''
+    let interpolated = false
+    while (i < expr.length && expr[i] !== '`') {
+      if (expr[i] === '\\') {
+        text += expr.slice(i, i + 2)
+        i += 2
+      } else if (expr[i] === '$' && expr[i + 1] === '{') {
+        const end = closing(expr, i + 1)
+        const inner = expressionParts(expr.slice(i + 2, end))
+        strings.push(...inner.strings)
+        code += ` ${inner.code} `
+        interpolated = true
+        i = end + 1
+      } else {
+        text += expr[i]
+        i++
+      }
+    }
+    i++
+    if (!interpolated) strings.push(text)
+  }
+  while (i < expr.length) {
+    const ch = expr[i]!
+    if (ch === "'" || ch === '"') {
+      const lit = /^(['"])(?:[^\\]|\\.)*?\1/.exec(expr.slice(i))?.[0] ?? expr.slice(i)
+      strings.push(lit.slice(1, -1))
+      code += ' '
+      i += lit.length
+    } else if (ch === '`') {
+      readTemplate()
+      code += ' '
+    } else {
+      code += ch
+      i++
+    }
+  }
+  return { strings, code }
+}
+
+/**
+ * The string values an expression's same-file const references can reach: `NAME`,
+ * `NAME.key`, `NAME['key']`, `NAME[0]`, or `NAME[expr]` (every value of the literal).
+ */
+function reachableStrings(code: string, consts: Map<string, string>, depth = 0): string[] {
+  if (depth > 4) return []
+  const out: string[] = []
+  const ref = /(?<![\w$.])([A-Za-z_$][\w$]*)((?:\s*(?:\??\.[\w$]+|\[[^\]]*\]))*)/g
+  for (const m of code.matchAll(ref)) {
+    const init = consts.get(m[1]!)
+    if (init === undefined) continue
+    const accessors = [...m[2]!.matchAll(/\.([\w$]+)|\[\s*([^\]]*?)\s*\]/g)]
+    let values = [init]
+    for (const [, dot, index] of accessors) {
+      const key = dot ?? stringValue(index!) ?? (/^\d+$/.test(index!) ? index! : null)
+      values = values.flatMap((v) => {
+        if (v.startsWith('{')) {
+          const props = properties(v)
+          if (key === null) return [...props.values()]
+          const hit = props.get(key)
+          return hit === undefined ? [] : [hit]
+        }
+        if (v.startsWith('[')) {
+          const items = parts(v.slice(1, -1))
+          if (key !== null && /^\d+$/.test(key)) return items[Number(key)] ?? []
+          return items
+        }
+        return []
+      })
+    }
+    for (const v of values) {
+      const str = stringValue(v)
+      if (str !== null) out.push(str)
+      else if (/^[A-Za-z_$][\w$.[\]'"]*$/.test(v.trim())) {
+        out.push(...reachableStrings(v.trim(), consts, depth + 1))
+      }
+    }
+  }
+  return out
+}
+
+/** Paint-position expressions: `PAINT_KEY={expr}` attributes and `PAINT_KEY: expr` keys. */
+function paintExpressions(src: string): { where: string; expr: string }[] {
+  const out: { where: string; expr: string }[] = []
+  const names = new Set(
+    [...src.matchAll(/<([A-Za-z][\w$]*(?:\.[\w$]+)*)(?=[\s/>])/g)].map((m) => m[1]!)
+  )
+  for (const name of names) {
+    for (const tag of openingTags(src, name.replace(/[.$]/g, '\\$&'))) {
+      for (const [attr, value] of jsxAttributes(tag)) {
+        if (PAINT_KEY_NAME.test(attr) && value.startsWith('{')) {
+          out.push({ where: `${attr}=${value}`, expr: value.slice(1, -1) })
+        }
+      }
+    }
+  }
+  const key = new RegExp(`(?<![\\w$.\\-[])${PAINT_KEY}\\s*:\\s*(?![\\s'"\`])`, 'g')
+  for (const m of src.matchAll(key)) {
+    const start = m.index + m[0].length
+    let depth = 0
+    let end = start
+    for (; end < src.length; end++) {
+      const ch = src[end]!
+      if (ch === "'" || ch === '"' || ch === '`') {
+        const lit = /^(['"`])(?:[^\\]|\\.)*?\1/.exec(src.slice(end))?.[0]
+        end += (lit?.length ?? 1) - 1
+      } else if ('{[('.includes(ch)) depth++
+      else if ('}])'.includes(ch)) {
+        if (depth === 0) break
+        depth--
+      } else if ((ch === ',' || ch === ';' || ch === '\n') && depth === 0) break
+    }
+    const expr = src.slice(start, end).trim()
+    if (expr) out.push({ where: `${m[0].replace(/\s+/g, '')}${expr}`, expr })
+  }
+  return out
+}
+
+/** Every `{ … }` / `[ … ]` literal of a const initializer, nested literals included. */
+function nestedLiterals(literal: string): string[] {
+  const out = [literal]
+  const values = literal.startsWith('{')
+    ? [...properties(literal).values()]
+    : parts(literal.slice(1, -1))
+  for (const v of values) {
+    if (v.startsWith('{') || v.startsWith('[')) out.push(...nestedLiterals(v))
+  }
+  return out
+}
+
+/**
+ * `rule: match` for colour strings the paint-key rules cannot see (WR-02):
+ * - `colour-string`: any string literal anywhere that builds a colour (a color-mix() or a
+ *   gradient) and is not a `tokenColourString`;
+ * - `named-colour`, only where the string is used as a colour, so prose and labels are
+ *   never read: a named colour in a paint-position expression (`fill={on ? 'red' : …}`),
+ *   reached from one through a same-file const (`stroke={C.a}`), or a value of a colour
+ *   map/list: a `{ … }` with no paint key, or a `[ … ]`, whose every value is a colour,
+ *   that holds a palette/token paint as well, or names only CSS colours in lowercase as
+ *   CSS writes them (`['Gold', 'Silver']` is a list of labels).
+ */
+export function colourStrings(raw: string): string[] {
+  const { code, strings } = lex(raw)
+  const out: string[] = []
+  for (const s of strings) {
+    if (COLOUR_SHAPED.test(s) && !tokenColourString(s)) out.push(`colour-string: ${s}`)
+  }
+  const consts = literalConsts(code)
+  for (const { where, expr } of paintExpressions(code)) {
+    const { strings: inline, code: refs } = expressionParts(expr)
+    for (const s of [...inline, ...reachableStrings(refs, consts)]) {
+      if (namedColour(s)) out.push(`named-colour: ${where} -> '${s}'`)
+    }
+  }
+  for (const [name, literal] of consts) {
+    if (!(literal.startsWith('{') || literal.startsWith('['))) continue
+    for (const lit of nestedLiterals(literal)) {
+      const props = lit.startsWith('{') ? properties(lit) : null
+      if (props && [...props.keys()].some((k) => PAINT_KEY_NAME.test(k))) continue
+      const values = props ? [...props.values()] : parts(lit.slice(1, -1))
+      const named = values.filter((v) => {
+        const str = stringValue(v)
+        return str !== null && namedColour(str)
+      })
+      if (named.length === 0) continue
+      const paints = values.filter((v) => PAINT_VALUE.test(v.trim()))
+      if (named.length + paints.length !== values.length) continue
+      const lowercase = named.every((v) => stringValue(v) === stringValue(v)!.toLowerCase())
+      if (paints.length > 0 || lowercase) {
+        for (const v of named) out.push(`named-colour: ${name} -> ${v}`)
+      }
+    }
+  }
   return [...new Set(out)]
 }
 

@@ -12,7 +12,16 @@ import {
   type RGB,
   tokenSpec,
 } from './color-math'
-import { jsxAttributes, openingTags, rel, stripComments, walk } from './source-scan'
+import {
+  closing,
+  jsxAttributes,
+  openingTags,
+  parts,
+  properties,
+  rel,
+  stripComments,
+  walk,
+} from './source-scan'
 
 /**
  * Series paints are told apart by colour. Several chartCssVars keys are aliases of one
@@ -90,61 +99,6 @@ function strokeless(attrs: Map<string, string>): boolean {
     stroke === '{"none"}' ||
     attrs.get('strokeWidth') === '{0}'
   )
-}
-
-/** Index of the bracket that closes the one at `start`, skipping quoted strings. */
-function closing(src: string, start: number): number {
-  const open = src[start]!
-  const close = open === '{' ? '}' : open === '[' ? ']' : ')'
-  let depth = 0
-  let quote: string | null = null
-  for (let i = start; i < src.length; i++) {
-    const ch = src[i]!
-    if (quote) {
-      if (ch === '\\') i++
-      else if (ch === quote) quote = null
-      continue
-    }
-    if (ch === '"' || ch === "'" || ch === '`') quote = ch
-    else if (ch === open) depth++
-    else if (ch === close && --depth === 0) return i
-  }
-  return src.length - 1
-}
-
-/** Top-level comma-separated parts of a literal body (brackets and strings respected). */
-function parts(body: string): string[] {
-  const out: string[] = []
-  let depth = 0
-  let quote: string | null = null
-  let last = 0
-  for (let i = 0; i < body.length; i++) {
-    const ch = body[i]!
-    if (quote) {
-      if (ch === '\\') i++
-      else if (ch === quote) quote = null
-      continue
-    }
-    if (ch === '"' || ch === "'" || ch === '`') quote = ch
-    else if ('{[('.includes(ch)) depth++
-    else if ('}])'.includes(ch)) depth--
-    else if (ch === ',' && depth === 0) {
-      out.push(body.slice(last, i).trim())
-      last = i + 1
-    }
-  }
-  out.push(body.slice(last).trim())
-  return out.filter(Boolean)
-}
-
-/** `key: value` pairs of an object literal `{ … }` (quoted keys unquoted). */
-function properties(literal: string): Map<string, string> {
-  const out = new Map<string, string>()
-  for (const part of parts(literal.slice(1, -1))) {
-    const m = /^(?:'([^']*)'|"([^"]*)"|([\w$]+))\s*:\s*([\s\S]+)$/.exec(part)
-    if (m) out.set((m[1] ?? m[2] ?? m[3])!, m[4]!.trim())
-  }
-  return out
 }
 
 /** A character after which a line break does not end an initializer. */

@@ -114,6 +114,15 @@ describe('stripComments', () => {
     expect(code).toContain('const x = 1')
   })
 
+  it('collects every string literal, and no JSX text', () => {
+    const src = [
+      "const a = 'one' // 'commented'",
+      `const t = \`x \${"two"} y\``,
+      "const el = <p title=\"three\" data-x='four'>We're 'not' a string</p>",
+    ].join('\n')
+    expect(lex(src).strings).toEqual(["'one'", '"two"', `\`x \${"two"} y\``, '"three"', "'four'"])
+  })
+
   it('reports a code string that runs into a line break', () => {
     expect(lex("const a = 'unterminated\nconst b = 1").desyncs).toEqual([1])
   })

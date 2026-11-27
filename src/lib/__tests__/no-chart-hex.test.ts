@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import {
   COLOR_FUNCTION,
+  colourStrings,
   HEX_ALPHA,
   HEX_LITERAL,
   jsxAttributes,
@@ -17,10 +18,20 @@ import {
 /**
  * G1/G2: chart code carries no literal colours. Colours are `chartCssVars` /
  * `seriesColors` tokens; alpha comes from `fillOpacity` or `color-mix`, never from
- * hex+alpha concatenation; a string on a paint key names only tokens; stroke-less
+ * hex+alpha concatenation; a string on a paint key names only tokens; any string that
+ * builds a colour (a color-mix() or a gradient), wherever it is held, is a color-mix of
+ * two `var(--color-…)` tokens; a named colour used as a colour (in a paint expression,
+ * reached from one through a const, or in a colour map/list) is flagged; stroke-less
  * helper `Area`s that only exist to paint a fill are hidden from the legend and the
  * tooltip (`legendType="none"`), except the listed range bands.
  */
+/**
+ * Copy and data outside the chart roots. They hold prose and labels that are also CSS
+ * colour words ('gold', 'silver', "white paper"), so the named-colour rule is run over
+ * them to prove it reads colour positions only.
+ */
+const COPY_ROOTS = ['src/data', 'src/lib/data-service', 'src/types']
+
 const CHART_ROOTS = [
   'src/app/projects',
   'src/components/charts',
@@ -88,6 +99,7 @@ function scan(path: string, raw: string): string[] {
     for (const m of matchesIn(src, re)) out.push(`${rule}: ${m}`)
   }
   out.push(...paintLiterals(src))
+  out.push(...colourStrings(raw))
   for (const tag of openingTags(src, 'Area')) {
     const attrs = jsxAttributes(tag)
     const brief = tag.replace(/\s+/g, ' ').slice(0, 80)
@@ -116,6 +128,21 @@ describe('no literal colours in chart code', () => {
         }
       }
     }
+    expect(offenders).toEqual([])
+  })
+
+  it('the colour-string rules flag no prose or labels in project copy and data', () => {
+    let files = 0
+    const offenders: string[] = []
+    for (const root of [...COPY_ROOTS, 'src/app/projects']) {
+      for (const file of walk(root)) {
+        files++
+        for (const hit of colourStrings(readFileSync(file, 'utf8'))) {
+          offenders.push(`${rel(file)}: ${hit}`)
+        }
+      }
+    }
+    expect(files).toBeGreaterThan(100)
     expect(offenders).toEqual([])
   })
 
@@ -173,6 +200,33 @@ describe('the rules match what they are meant to catch', () => {
     ['blank-name', `<Line name="" dataKey="x" />`],
     ['old-api', `import { chartColors } from '@/lib/charts'`],
     ['color-function', `const c = 'rgba(0, 0, 0, 0.1)'`],
+    // WR-02: colour strings held off the paint keys (the reviewer's repros first).
+    [
+      'colour-string',
+      `const TINT = 'color-mix(in srgb, var(--color-chart-1) 60%, white)'\n<Line stroke={TINT} />`,
+    ],
+    ['named-colour', `const C = { a: 'tomato', b: 'navy' }\n<Line stroke={C.a} />`],
+    ['named-colour', `const C = { a: 'tomato', b: 'navy' }`],
+    ['named-colour', `const C = [chartCssVars.chart1, 'White']`],
+    ['named-colour', `const C = { revenue: chartCssVars.chart1, cost: 'red' } as const`],
+    ['named-colour', `const T = 'tomato'\n<Line stroke={T} />`],
+    ['named-colour', `const C = ['Red', 'Blue']\n<Cell fill={C[i % C.length]} />`],
+    ['named-colour', `const C = { a: { b: 'Navy' } }\n<Bar fill={C.a.b} />`],
+    ['named-colour', `<Bar fill={active ? 'tomato' : chartCssVars.chart1} />`],
+    ['named-colour', `const s = { stroke: dim ? 'Navy' : chartCssVars.chart1 }`],
+    ['named-colour', `const t = <rect fill={\`\${on ? "red" : "none"}\`} />`],
+    [
+      'colour-string',
+      `const s = { background: 'color-mix(in oklch, var(--color-chart-1) 20%, transparent)' }`,
+    ],
+    [
+      'colour-string',
+      `const s = { backgroundImage: 'linear-gradient(to right, var(--color-card), transparent 80%)' }`,
+    ],
+    ['colour-string', `const g = 'linear-gradient(var(--color-chart-1), var(--color-card))'`],
+    ['colour-string', `const t = 'color-mix(in hsl, var(--color-chart-1) 60%, var(--color-card))'`],
+    ['colour-string', `const t = \`color-mix(in srgb, \${c} 60%, var(--color-card))\``],
+    ['colour-string', `<div className="bg-[color-mix(in_srgb,var(--color-chart-1)_60%,white)]" />`],
     ['helper-area-legend', `<Area dataKey="x" stroke="none" fill="url(#g)" />`],
     [
       'helper-area-legend',
@@ -194,9 +248,17 @@ describe('the rules match what they are meant to catch', () => {
     `<path fill="url(#revenueGradient)" />`,
     `<path fill="none" stroke="currentColor" />`,
     `<path fill="var(--color-chart-1)" />`,
-    `const s = { background: 'color-mix(in oklch, var(--color-chart-1) 20%, transparent)' }`,
-    `const s = { backgroundImage: 'linear-gradient(to right, var(--color-card), transparent 80%)' }`,
     `const s = { color: \`\${seriesColors.a}\` }`,
+    `const TINT = 'color-mix(in srgb, var(--color-chart-1) 60%, var(--color-card))'\n<Line stroke={TINT} />`,
+    `const s = { background: 'color-mix(in oklab, var(--color-chart-1), var(--color-chart-2) 30%)' }`,
+    `const tiers = [{ name: 'gold', multiplier: 1.8 }, { name: 'silver', multiplier: 1.3 }]`,
+    `const row = { name: 'Gold', color: chartCssVars.chart3 }`,
+    `const TIERS = ['Gold', 'Silver']`,
+    `const copy = { title: 'Red flags in the funnel', body: 'white paper', tone: 'Tan' }`,
+    `<p>Gold and Silver partners read the white paper.</p>`,
+    `const kind = 'navy'\n<Badge variant={kind} />`,
+    `const id = 'revenueGradient'\n<Area fill={gradientUrl(id)} />`,
+    `<Bar fill={active ? chartCssVars.chart1 : 'none'} />`,
     `const s = { border: '1px solid var(--color-border)', outline: 'none' }`,
     `<a href="#main-content" />`,
     `const s = '&#123;'`,
