@@ -19,7 +19,7 @@ describe('HEX_LITERAL', () => {
     `'1px solid #ccc'`,
     `'#abcdef url(x)'`,
     `'#abcdef 50%'`,
-    '`${a} #fff`',
+    `\`\${a} #fff\``,
   ])('hits %s', (src) => {
     expect(matchesIn(src, HEX_LITERAL).length).toBe(1)
   })

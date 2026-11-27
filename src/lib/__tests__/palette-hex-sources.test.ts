@@ -73,7 +73,7 @@ describe('palette.ts is the only hex home for OG, email and viewport', () => {
   it.each([
     "const s = { border: '1px solid #ccc' }",
     "const s = { background: '#abcdef url(x)' }",
-    'const s = { background: `linear-gradient(${palette.primary}33, ${palette.card})` }',
+    `const s = { background: \`linear-gradient(\${palette.primary}33, \${palette.card})\` }`,
     "const s = { color: 'white' }",
     "const s = { borderColor: 'gray' }",
     'const s = <p style={{ color: `red` }} />',
@@ -83,8 +83,8 @@ describe('palette.ts is the only hex home for OG, email and viewport', () => {
   })
 
   it.each([
-    'const s = { background: `linear-gradient(135deg, ${palette.card}, ${palette.background})` }',
-    'const s = { border: `1px solid ${palette.border}` }',
+    `const s = { background: \`linear-gradient(135deg, \${palette.card}, \${palette.background})\` }`,
+    `const s = { border: \`1px solid \${palette.border}\` }`,
     "const s = { textDecoration: 'underline' }",
   ])('self-test: passes %s', (src) => {
     expect(offenders([{ name: 'seed', src }])).toEqual([])
