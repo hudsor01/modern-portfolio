@@ -111,6 +111,8 @@ const ChannelROIChart = memo(function ChannelROIChart() {
             formatter={(value, name, props: unknown) => {
               const payload = (props as { payload?: (typeof normalizedData)[0] })?.payload
               if (!payload) return [String(value), String(name ?? '')]
+              // One string: DefaultTooltipContent renders an array value as adjacent
+              // React children with no separator.
               return [
                 [
                   `Attribution: ${payload.attribution}%`,
@@ -118,7 +120,7 @@ const ChannelROIChart = memo(function ChannelROIChart() {
                   `Cost: ${formatCompactCurrency(payload.cost)}`,
                   `Revenue: ${formatCompactCurrency(payload.revenue)}`,
                   `Conversions: ${payload.size.toLocaleString()}`,
-                ],
+                ].join(', '),
                 payload.channel,
               ]
             }}

@@ -59,11 +59,10 @@ const RevenueContributionChart = memo(function RevenueContributionChart() {
               if (value === undefined) return ['', String(name ?? '')]
               const payload = (props as { payload?: (typeof data)[0] })?.payload
               if (!payload) return [String(value), String(name ?? '')]
+              // One string: DefaultTooltipContent renders an array value as adjacent
+              // React children with no separator.
               return [
-                [
-                  `${value}% (${formatCompactCurrency(payload.revenue)})`,
-                  `${payload.count} partners`,
-                ],
+                `${value}% (${formatCompactCurrency(payload.revenue)}), ${payload.count} partners`,
                 String(name ?? ''),
               ]
             }}
