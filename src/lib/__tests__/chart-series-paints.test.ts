@@ -315,7 +315,8 @@ function paintOf(colour: Colour, alphas: readonly number[], label: string): Pain
  * A collection entry: a bare paint, or an object whose `color`/`fill` is one. `none`
  * when the entry carries no paint; `unresolved` when it carries one the guard cannot
  * follow (an object paint key, or a bare entry in a list whose other entries are paints);
- * `unresolved-opacity` when its paint resolves but its opacity does not.
+ * `unresolved-opacity` when its paint resolves but its fillOpacity or opacity does not
+ * (both are read and multiplied, as for a series).
  */
 type Entry = Paint | 'none' | 'unresolved' | 'unresolved-opacity'
 
@@ -331,9 +332,13 @@ function entryPaint(
     if (!key) return 'none'
     const colour = resolveColour(props.get(key)!, local)
     if (!colour) return 'unresolved'
-    const opacity = opacityValues(props.get('fillOpacity') ?? props.get('opacity'), nums)
-    if (opacity === null) return 'unresolved-opacity'
-    return paintOf(colour, opacity, label)
+    // The entry is drawn at its fillOpacity times its element opacity, as a series is.
+    const alphas = alphasOf(
+      opacityValues(props.get('fillOpacity'), nums),
+      opacityValues(props.get('opacity'), nums)
+    )
+    if (alphas === null) return 'unresolved-opacity'
+    return paintOf(colour, alphas, label)
   }
   const colour = resolveColour(entry, local)
   return colour ? paintOf(colour, [1], label) : 'none'
@@ -739,6 +744,15 @@ describe('the series-paint guard catches what it is meant to', () => {
       'a Cell fillOpacity read from the data',
       '<Pie data={d}><Cell fill={chartCssVars.chart3} /><Cell fill={chartCssVars.chart1} fillOpacity={entry.fillOpacity} /></Pie>',
     ],
+    // WR-01: a list entry's opacity is multiplied into its fillOpacity, and must resolve.
+    [
+      'a list entry whose element opacity makes it a near-duplicate tint',
+      'const P = [{ fill: chartTints.chart1 }, { fill: chartCssVars.chart1, fillOpacity: 1, opacity: 0.6 }]',
+    ],
+    [
+      'a list entry whose element opacity the guard cannot read',
+      'const P = [{ fill: chartTints.chart1 }, { fill: chartCssVars.chart1, fillOpacity: 1, opacity: ALPHA }]',
+    ],
     // WR-05: a hover-style ternary is compared at its worst case, and a mapped Cell draws
     // one paint per item, so its unreadable opacity is reported.
     [
@@ -820,6 +834,11 @@ describe('the series-paint guard catches what it is meant to', () => {
     expect(
       scan(
         'const P = [{ fill: chartCssVars.chart3, fillOpacity: 1 }, { fill: chartCssVars.chart3, fillOpacity: ALPHA }]'
+      )
+    ).toEqual(['unresolved opacity in P.1'])
+    expect(
+      scan(
+        'const P = [{ fill: chartTints.chart1 }, { fill: chartCssVars.chart1, fillOpacity: 1, opacity: ALPHA }]'
       )
     ).toEqual(['unresolved opacity in P.1'])
     expect(
