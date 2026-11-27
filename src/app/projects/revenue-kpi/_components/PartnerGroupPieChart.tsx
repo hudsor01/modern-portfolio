@@ -102,7 +102,18 @@ export default function PartnerGroupPieChart({ groups }: PartnerGroupPieChartPro
               </span>
             )}
           />
-          <ChartTooltip content={<ChartTooltipContent nameKey="name" />} />
+          <ChartTooltip
+            content={
+              <ChartTooltipContent
+                nameKey="name"
+                formatter={(value, name) => (
+                  <span>
+                    {name}: {value}%
+                  </span>
+                )}
+              />
+            }
+          />
         </PieChart>
       </ChartFrame>
     </ChartContainer>
