@@ -23,7 +23,7 @@ const LeadSourcePieChart = dynamic(
 type IconComponent = ComponentType<SVGProps<SVGSVGElement>>
 
 interface ChartsGridProps {
-  leadSources: Array<{ name: string; value: number; growth?: string; color?: string }>
+  leadSources: Array<{ name: string; value: number; growth?: string }>
   conversionSources: Array<{
     source: string
     conversions: number

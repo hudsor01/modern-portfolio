@@ -26,7 +26,6 @@ type LeadSourceDatum = {
   name: string
   value: number
   growth?: string
-  color?: string
 }
 
 type SlicePaint = { fill: string; fillOpacity: number }
@@ -78,11 +77,10 @@ export function LeadSourceTooltip({ total, active, payload }: LeadSourceTooltipP
 }
 
 const LeadSourcePieChart = memo(function LeadSourcePieChart({ data }: LeadSourcePieChartProps) {
+  // SLICE_PAINTS is the only source of slice colours (guarded for distinctness).
   const leadSourceData = data.map((item, index) => {
     const paint = SLICE_PAINTS[index % SLICE_PAINTS.length] as SlicePaint
-    return item.color
-      ? { ...item, color: item.color, fillOpacity: 1 }
-      : { ...item, color: paint.fill, fillOpacity: paint.fillOpacity }
+    return { ...item, color: paint.fill, fillOpacity: paint.fillOpacity }
   })
 
   const total = leadSourceData.reduce((sum, item) => sum + item.value, 0)
