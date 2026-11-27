@@ -113,7 +113,7 @@ describe('no literal colours in chart code', () => {
 describe('the rules match what they are meant to catch', () => {
   it.each([
     ['hex', `<path fill="#abc123" />`],
-    ['hex-alpha', 'const c = `${seriesColors.primary}33`'],
+    ['hex-alpha', `const c = \`\${seriesColors.primary}33\``],
     ['hex-alpha', `const c = seriesColors.primary + '33'`],
     ['named-paint', `<path stroke="transparent" />`],
     ['named-paint', `<path fill="white" />`],
