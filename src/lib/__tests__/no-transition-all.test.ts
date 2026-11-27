@@ -1,0 +1,417 @@
+// @vitest-environment node
+import { readdirSync, readFileSync, statSync } from 'node:fs'
+import { join, relative } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { declarations, parse, stripCssComments } from '../../app/__tests__/css-rules'
+import { lex, rel, walk } from './source-scan'
+
+/**
+ * MECH-01: nothing animates "all". Controls ease an explicit property list
+ * (`--control-transition-property`, one custom property in `:root`) and every utility
+ * names what it animates. Guards: G1 the raw token anywhere in src/e2e (Tailwind's scanner
+ * reads comments, tests and specs, so a literal one emits the utility into production CSS),
+ * G2 inline styles, G3 CSS declarations, G4 two transition utilities in one class string,
+ * G5 the unlayered control rules and the pinned list, G6 no dead --transition-* tokens.
+ *
+ * Every fixture here is built by concatenation from ALL: this file is itself scanned.
+ */
+const ALL = 'all'
+
+/** The list `--control-transition-property` must hold, exactly (order is not pinned). */
+const CONTROL_PROPERTIES = [
+  'color',
+  'background-color',
+  'border-color',
+  'border-radius',
+  'outline-color',
+  'outline-width',
+  'outline-offset',
+  'text-decoration-color',
+  'text-decoration-thickness',
+  'fill',
+  'stroke',
+  'opacity',
+  'box-shadow',
+  'transform',
+  'translate',
+  'scale',
+  'rotate',
+]
+
+const GROUP_SELECTOR =
+  'a, button, input[type="button"], input[type="submit"], input[type="reset"], label[for], .portfolio-card, .hover-lift'
+const REDUCED = '@media (prefers-reduced-motion: reduce)'
+
+const RAW_TOKEN = new RegExp(`(?<![\\w-])transition-(?:${ALL}(?![\\w-])|\\[${ALL}(?![a-zA-Z-]))`)
+const ARBITRARY_PROPERTY = new RegExp(
+  `\\[transition(?:-property)?:[^\\]]*?(?<![a-zA-Z-])${ALL}(?![a-zA-Z-])`
+)
+const UTILITY = /^transition(?:-(?:colors|opacity|shadow|transform|none)|-\[[^\]]+\])?$/
+const IMPLICIT_ALL_KEYWORDS = new Set([
+  'ease',
+  'ease-in',
+  'ease-out',
+  'ease-in-out',
+  'linear',
+  'step-start',
+  'step-end',
+  'allow-discrete',
+  'normal',
+])
+const RAW_EXTENSIONS = /\.(ts|tsx|js|mjs|cjs|css|md|mdx|json)$/
+
+/** Every file under repo-relative roots, __tests__ included, node_modules skipped. */
+function files(roots: string[], extension: RegExp): string[] {
+  const out: string[] = []
+  const visit = (dir: string) => {
+    for (const name of readdirSync(dir)) {
+      if (name === 'node_modules') continue
+      const full = join(dir, name)
+      if (statSync(full).isDirectory()) visit(full)
+      else if (extension.test(name)) out.push(full)
+    }
+  }
+  for (const root of roots) visit(join(process.cwd(), root))
+  return out
+}
+
+/** G1: 1-based lines of the raw token or an arbitrary-property equivalent. */
+function rawTokenLines(text: string): number[] {
+  const lines: number[] = []
+  text.split('\n').forEach((line, i) => {
+    if (RAW_TOKEN.test(line) || ARBITRARY_PROPERTY.test(line)) lines.push(i + 1)
+  })
+  return lines
+}
+
+function topLevelItems(value: string): string[] {
+  const items: string[] = []
+  let depth = 0
+  let current = ''
+  for (const c of value) {
+    if (c === '(') depth++
+    if (c === ')') depth--
+    if (c === ',' && depth === 0) {
+      items.push(current.trim())
+      current = ''
+    } else current += c
+  }
+  items.push(current.trim())
+  return items.filter((item) => item !== '')
+}
+
+function firstToken(item: string): string {
+  let depth = 0
+  let token = ''
+  for (const c of item) {
+    if (c === '(') depth++
+    if (c === ')') depth--
+    if (/\s/.test(c) && depth === 0) break
+    token += c
+  }
+  return token.toLowerCase()
+}
+
+/** Shorthand check: an item that does not start with a property name animates all. */
+function implicitAll(value: string): boolean {
+  return topLevelItems(value).some((item) => {
+    const token = firstToken(item)
+    if (token === 'none') return false
+    return (
+      token === ALL ||
+      /^[\d.]/.test(token) ||
+      /^(?:var|cubic-bezier|steps|linear)\(/.test(token) ||
+      IMPLICIT_ALL_KEYWORDS.has(token)
+    )
+  })
+}
+
+function propertyListHasAll(value: string): boolean {
+  return topLevelItems(value).some((item) => item.toLowerCase() === ALL)
+}
+
+/** G2: inline `transition:` / `transitionProperty:` string values in TS/TSX code. */
+function inlineStyleOffenders(src: string): string[] {
+  const code = lex(src).code
+  const offenders: string[] = []
+  for (const m of code.matchAll(
+    /\b(transition|transitionProperty)\s*:\s*(['"`])((?:(?!\2)[^\\])*)\2/g
+  )) {
+    const [, key, , value] = m as unknown as [string, string, string, string]
+    const bad = key === 'transition' ? implicitAll(value) : propertyListHasAll(value)
+    if (bad) offenders.push(m[0])
+  }
+  return offenders
+}
+
+/** G3: transition declarations in CSS that animate all. */
+function cssOffenders(css: string): string[] {
+  const offenders: string[] = []
+  for (const d of declarations(stripCssComments(css))) {
+    if (d.property === 'transition' && implicitAll(d.value))
+      offenders.push(`${d.property}: ${d.value}`)
+    if (d.property === 'transition-property' && propertyListHasAll(d.value))
+      offenders.push(`${d.property}: ${d.value}`)
+  }
+  return offenders
+}
+
+/** G4: class strings holding two or more unprefixed transition utilities. */
+function conflictingStrings(src: string): string[] {
+  return lex(src).strings.filter(
+    (s) =>
+      s.split(/\s+/).filter((token) => UTILITY.test(token.replace(/^['"`]|['"`]$/g, ''))).length >=
+      2
+  )
+}
+
+/** G5: problems with the unlayered control rules and the pinned property list. */
+function controlRuleProblems(source: string): string[] {
+  const css = stripCssComments(source)
+  const decls = declarations(css)
+  const rules = parse(css)
+  const problems: string[] = []
+  const own = (context: string[]) => {
+    const map = new Map<string, string>()
+    for (const d of decls) {
+      if (d.context.length === context.length && d.context.every((c, i) => c === context[i]))
+        map.set(d.property, d.value)
+    }
+    return map
+  }
+  const topLevel = (selector: string) =>
+    rules.some((r) => r.parents.length === 0 && r.selector.replace(/\s+/g, ' ').trim() === selector)
+  const pinned: [string, string, string][] = [
+    [GROUP_SELECTOR, 'var(--motion-duration-normal)', 'var(--motion-ease-in-out)'],
+    ['button', 'var(--motion-duration-normal)', 'var(--motion-ease-out)'],
+    ['input, textarea, select', 'var(--motion-duration-normal)', 'var(--motion-ease-out)'],
+    ['.portfolio-card', 'var(--motion-duration-normal)', 'var(--motion-ease-in-out)'],
+  ]
+  for (const [selector, duration, timing] of pinned) {
+    if (!topLevel(selector)) {
+      problems.push(`${selector}: no unlayered rule`)
+      continue
+    }
+    const d = own([selector])
+    if (d.get('transition-property') !== 'var(--control-transition-property)')
+      problems.push(`${selector}: transition-property is ${d.get('transition-property')}`)
+    if (d.get('transition-duration') !== duration)
+      problems.push(`${selector}: transition-duration is ${d.get('transition-duration')}`)
+    if (d.get('transition-timing-function') !== timing)
+      problems.push(
+        `${selector}: transition-timing-function is ${d.get('transition-timing-function')}`
+      )
+    if (d.has('transition')) problems.push(`${selector}: declares the transition shorthand`)
+  }
+  if (own(['a']).get('transition') !== 'color var(--motion-duration-fast) var(--motion-ease-out)')
+    problems.push('a: transition is not color var(--motion-duration-fast) var(--motion-ease-out)')
+  const list = own([':root']).get('--control-transition-property')
+  if (list === undefined) problems.push(':root: no --control-transition-property')
+  else {
+    const names = list.split(',').map((n) => n.trim())
+    const missing = CONTROL_PROPERTIES.filter((n) => !names.includes(n))
+    const extra = names.filter((n) => !CONTROL_PROPERTIES.includes(n))
+    if (missing.length > 0) problems.push(`list lacks ${missing.join(', ')}`)
+    if (extra.length > 0) problems.push(`list has unexpected ${extra.join(', ')}`)
+    if (names.some((n) => /^border-(?:top|bottom)-(?:left|right)-radius$/.test(n)))
+      problems.push('list names a border-*-radius longhand instead of border-radius')
+  }
+  if (own([REDUCED, GROUP_SELECTOR]).get('transition') !== 'none')
+    problems.push('reduced-motion copy of the group no longer declares transition: none')
+  return problems
+}
+
+/** G6: `--transition-*` custom properties declared in CSS. */
+function deadTokens(css: string): string[] {
+  return declarations(stripCssComments(css))
+    .filter((d) => d.property.startsWith('--transition-'))
+    .map((d) => d.property)
+}
+
+const GOOD_CSS = `
+:root { --control-transition-property: ${CONTROL_PROPERTIES.join(', ')}; }
+${GROUP_SELECTOR} {
+  transition-property: var(--control-transition-property);
+  transition-duration: var(--motion-duration-normal);
+  transition-timing-function: var(--motion-ease-in-out);
+}
+@media (prefers-reduced-motion: reduce) { ${GROUP_SELECTOR} { transition: none; animation: none; } }
+a { transition: color var(--motion-duration-fast) var(--motion-ease-out); }
+button {
+  transition-property: var(--control-transition-property);
+  transition-duration: var(--motion-duration-normal);
+  transition-timing-function: var(--motion-ease-out);
+}
+input, textarea, select {
+  transition-property: var(--control-transition-property);
+  transition-duration: var(--motion-duration-normal);
+  transition-timing-function: var(--motion-ease-out);
+}
+.portfolio-card {
+  transition-property: var(--control-transition-property);
+  transition-duration: var(--motion-duration-normal);
+  transition-timing-function: var(--motion-ease-in-out);
+}
+`
+
+describe('G1 raw token', () => {
+  it('flags the token bare, prefixed, bracketed and as an arbitrary property', () => {
+    expect(rawTokenLines(`<a className="p-2 transition-${ALL}">`)).toEqual([1])
+    expect(rawTokenLines(`<a className="hover:transition-${ALL}">`)).toEqual([1])
+    expect(rawTokenLines(`<a className="transition-[${ALL}]">`)).toEqual([1])
+    expect(rawTokenLines(`<a className="transition-[${ALL}_1s]">`)).toEqual([1])
+    expect(rawTokenLines(`<a className="[transition:${ALL}_1s]">`)).toEqual([1])
+    expect(rawTokenLines(`<a className="[transition-property:opacity,${ALL}]">`)).toEqual([1])
+  })
+
+  it('does not flag lookalikes', () => {
+    expect(rawTokenLines('<a className="transition-' + 'allow-x">')).toEqual([])
+    expect(rawTokenLines('<a className="transition-colors transition-[width,opacity]">')).toEqual(
+      []
+    )
+    expect(rawTokenLines('<a className="[transition:opacity_1s]">')).toEqual([])
+  })
+
+  it('finds none in src or e2e (comments, tests and specs included)', () => {
+    const offenders = files(['src', 'e2e'], RAW_EXTENSIONS).flatMap((file) => {
+      const text = readFileSync(file, 'utf8')
+      return rawTokenLines(text).map((line) => `${relative(process.cwd(), file)}:${line}`)
+    })
+    expect(offenders).toEqual([])
+  })
+})
+
+describe('G2 inline styles', () => {
+  it('flags an all item, an implicit all and a transitionProperty all', () => {
+    expect(inlineStyleOffenders(`const s = { transition: '${ALL} 0.3s' }`)).toHaveLength(1)
+    expect(inlineStyleOffenders("const s = { transition: '0.3s ease' }")).toHaveLength(1)
+    expect(inlineStyleOffenders(`const s = { transitionProperty: '${ALL}' }`)).toHaveLength(1)
+  })
+
+  it('passes a named property', () => {
+    expect(inlineStyleOffenders("const s = { transition: 'width 0.3s' }")).toEqual([])
+    expect(inlineStyleOffenders("const s = { transitionDuration: '0.3s' }")).toEqual([])
+  })
+
+  it('finds none in src', () => {
+    const offenders = walk('src').flatMap((file) =>
+      inlineStyleOffenders(readFileSync(file, 'utf8')).map((o) => `${rel(file)}: ${o}`)
+    )
+    expect(offenders).toEqual([])
+  })
+})
+
+describe('G3 CSS declarations', () => {
+  it('flags an all item, a bare var() and a property list with all', () => {
+    expect(cssOffenders(`a { transition: opacity 1s, ${ALL} 2s }`)).toHaveLength(1)
+    expect(cssOffenders('a { transition: var(--x) }')).toHaveLength(1)
+    expect(cssOffenders(`a { transition-property: ${ALL} }`)).toHaveLength(1)
+  })
+
+  it('passes none and a named property', () => {
+    expect(cssOffenders('a { transition: none }')).toEqual([])
+    expect(cssOffenders('b { transition: color var(--x) var(--y) }')).toEqual([])
+  })
+
+  it('finds none in src CSS', () => {
+    const offenders = files(['src'], /\.css$/).flatMap((file) =>
+      cssOffenders(readFileSync(file, 'utf8')).map((o) => `${relative(process.cwd(), file)}: ${o}`)
+    )
+    expect(offenders).toEqual([])
+  })
+})
+
+describe('G4 conflicting utilities', () => {
+  it('flags a string with two unprefixed transition utilities', () => {
+    expect(conflictingStrings("const c = 'p-2 transition transition-colors'")).toHaveLength(1)
+  })
+
+  it('passes a prefixed second utility', () => {
+    expect(
+      conflictingStrings("const c = 'transition-colors motion-reduce:transition-none'")
+    ).toEqual([])
+  })
+
+  it('finds none in src', () => {
+    const offenders = walk('src').flatMap((file) =>
+      conflictingStrings(readFileSync(file, 'utf8')).map((s) => `${rel(file)}: ${s}`)
+    )
+    expect(offenders).toEqual([])
+  })
+})
+
+describe('G5 control rules and list', () => {
+  it('accepts the pinned shape', () => {
+    expect(controlRuleProblems(GOOD_CSS)).toEqual([])
+  })
+
+  it('rejects a button rule on the wrong easing', () => {
+    const bad = GOOD_CSS.replace(
+      /(button \{[^}]*transition-timing-function: )var\(--motion-ease-out\)/,
+      '$1var(--motion-ease-in-out)'
+    )
+    expect(controlRuleProblems(bad)).toEqual([
+      'button: transition-timing-function is var(--motion-ease-in-out)',
+    ])
+  })
+
+  it('rejects a changed duration and a reintroduced shorthand', () => {
+    const slow = GOOD_CSS.replace(
+      /(button \{[^}]*transition-duration: )var\(--motion-duration-normal\)/,
+      '$1150ms'
+    )
+    expect(controlRuleProblems(slow)).toEqual(['button: transition-duration is 150ms'])
+    const shorthand = GOOD_CSS.replace(/(\.portfolio-card \{)/, `$1 transition: ${ALL} 300ms;`)
+    expect(controlRuleProblems(shorthand)).toEqual([
+      '.portfolio-card: declares the transition shorthand',
+    ])
+  })
+
+  it('rejects a list that lacks text-decoration-thickness', () => {
+    const bad = GOOD_CSS.replace('text-decoration-thickness, ', '')
+    expect(controlRuleProblems(bad)).toEqual(['list lacks text-decoration-thickness'])
+  })
+
+  it('rejects a border-top-left-radius longhand in place of border-radius', () => {
+    const bad = GOOD_CSS.replace('border-radius', 'border-top-left-radius')
+    expect(controlRuleProblems(bad)).toEqual([
+      'list lacks border-radius',
+      'list has unexpected border-top-left-radius',
+      'list names a border-*-radius longhand instead of border-radius',
+    ])
+  })
+
+  it('rejects an a rule that animates more than color', () => {
+    const bad = GOOD_CSS.replace(/a \{ transition: color/, 'a { transition: opacity')
+    expect(controlRuleProblems(bad)).toHaveLength(1)
+  })
+
+  it('rejects a reduced-motion group that stopped declaring none', () => {
+    const bad = GOOD_CSS.replace('transition: none;', 'transition-duration: 0s;')
+    expect(controlRuleProblems(bad)).toEqual([
+      'reduced-motion copy of the group no longer declares transition: none',
+    ])
+  })
+
+  it('holds for globals.css', () => {
+    const source = readFileSync(join(process.cwd(), 'src/app/globals.css'), 'utf8')
+    expect(controlRuleProblems(source)).toEqual([])
+    expect(source).toContain('text-decoration-thickness')
+    expect(source).toContain('border-radius,')
+  })
+})
+
+describe('G6 dead tokens', () => {
+  it('flags a --transition-* custom property', () => {
+    expect(deadTokens('@theme { --transition-base: 300ms ease; --z-base: 0; }')).toEqual([
+      '--transition-base',
+    ])
+  })
+
+  it('finds none in src CSS', () => {
+    const offenders = files(['src'], /\.css$/).flatMap((file) =>
+      deadTokens(readFileSync(file, 'utf8')).map((p) => `${relative(process.cwd(), file)}: ${p}`)
+    )
+    expect(offenders).toEqual([])
+  })
+})
