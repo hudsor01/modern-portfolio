@@ -80,3 +80,33 @@ export function matchesIn(src: string, re: RegExp): string[] {
   )
   return [...new Set(found ?? [])]
 }
+
+/**
+ * Full opening-tag text of every JSX element named exactly `tag` (`Tooltip` does not
+ * match `TooltipContent`). Tracks `{}` depth and skips quoted/template strings, so a
+ * `>` or `=>` inside an expression does not end the tag.
+ */
+export function openingTags(src: string, tag: string): string[] {
+  const out: string[] = []
+  const open = new RegExp(`<${tag}(?=[\\s/>])`, 'g')
+  for (let m = open.exec(src); m; m = open.exec(src)) {
+    let i = m.index + m[0].length
+    let depth = 0
+    let quote: string | null = null
+    for (; i < src.length; i++) {
+      const ch = src[i]!
+      if (quote) {
+        if (ch === '\\') i++
+        else if (ch === quote) quote = null
+        continue
+      }
+      if (ch === '"' || ch === "'" || ch === '`') quote = ch
+      else if (ch === '{') depth++
+      else if (ch === '}') depth--
+      else if (ch === '>' && depth === 0) break
+    }
+    out.push(src.slice(m.index, i + 1))
+    open.lastIndex = i
+  }
+  return out
+}

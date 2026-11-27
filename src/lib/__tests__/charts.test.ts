@@ -93,3 +93,10 @@ describe('formatValue + formatters registry', () => {
     expect(typeof formatters.percentage).toBe('function')
   })
 })
+
+describe('retired hex palette', () => {
+  it('does not export chartColors', async () => {
+    const charts = await import('@/lib/charts')
+    expect(Object.keys(charts)).not.toContain('chartColors')
+  })
+})

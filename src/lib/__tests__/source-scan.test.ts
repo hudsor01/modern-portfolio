@@ -1,6 +1,14 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
-import { COLOR_FUNCTION, HEX_LITERAL, matchesIn, rel, stripComments, walk } from './source-scan'
+import {
+  COLOR_FUNCTION,
+  HEX_LITERAL,
+  matchesIn,
+  openingTags,
+  rel,
+  stripComments,
+  walk,
+} from './source-scan'
 
 describe('HEX_LITERAL', () => {
   it.each([`'#abc123'`, `"#fff"`, '`#1e4a7d33`'])('hits %s', (src) => {
@@ -53,5 +61,26 @@ describe('walk', () => {
     const files = walk('src/lib').map(rel)
     expect(files.length).toBeGreaterThan(0)
     expect(files.some((f) => f.includes('__tests__'))).toBe(false)
+  })
+})
+
+describe('openingTags', () => {
+  it('returns one complete multi-line tag with > inside an expression', () => {
+    const src = `<Area\n  dataKey="x"\n  fill={x > 1 ? a : b}\n  stroke="none"\n/>\n<div />`
+    const tags = openingTags(src, 'Area')
+    expect(tags).toHaveLength(1)
+    expect(tags[0]).toContain('stroke="none"')
+    expect(tags[0]!.endsWith('/>')).toBe(true)
+  })
+
+  it('does not match a longer tag name', () => {
+    expect(openingTags('<TooltipContent a="b" />', 'Tooltip')).toEqual([])
+    expect(openingTags('<Tooltip a="b" />', 'Tooltip')).toHaveLength(1)
+  })
+
+  it('is not ended by an arrow function inside braces', () => {
+    const tags = openingTags('<Pie label={({ name }) => name} dataKey="v" />', 'Pie')
+    expect(tags).toHaveLength(1)
+    expect(tags[0]).toContain('dataKey="v"')
   })
 })
