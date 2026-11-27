@@ -9,9 +9,15 @@ import {
   ChartYAxis,
   StandardTooltip,
 } from '@/components/charts/lazy-charts'
-import { Line, Legend } from 'recharts'
-import { formatCompactCurrency } from '@/lib/data-formatters'
-import { chartCssVars, chartConfig, chartTypeConfigs, formatters, legendProps } from '@/lib/charts'
+import { DefaultTooltipContent, Line, Legend, type TooltipPayloadEntry } from 'recharts'
+import { formatCompactCurrency, formatPercentPlain } from '@/lib/data-formatters'
+import {
+  chartCssVars,
+  chartConfig,
+  chartTypeConfigs,
+  legendProps,
+  tooltipProps,
+} from '@/lib/charts'
 import type { YearOverYearData } from '@/types/analytics'
 import type { ExtendedRevenueData, TypedTooltipProps } from '@/types/chart'
 
@@ -44,43 +50,51 @@ const calculateGrowthRate = (current: number, previous: number): number => {
 
 // Using centralized chart colors
 
-// Custom tooltip for revenue data
-function CustomTooltip({ active, payload, label }: TypedTooltipProps<ExtendedRevenueData>) {
-  if (!active || !payload || payload.length === 0) return null
+// Tooltip rows built from the hovered datum (Growth is not a plotted series, so a
+// formatter alone cannot add it). Rendered through Recharts' DefaultTooltipContent so
+// the rows get the shared neutral tooltipProps text styles.
+export function revenueTooltipRows(point: ExtendedRevenueData): TooltipPayloadEntry[] {
+  return [
+    {
+      name: 'Revenue',
+      value: formatCompactCurrency(point.revenue * 1_000_000),
+      dataKey: 'revenue',
+      graphicalItemId: 'revenue',
+    },
+    ...(point.commissions
+      ? [
+          {
+            name: 'Commissions',
+            value: formatCompactCurrency(point.commissions * 1_000_000),
+            dataKey: 'commissions',
+            graphicalItemId: 'commissions',
+          },
+        ]
+      : []),
+    // growth is already in percent (80 = 80%), so it must not go through the Intl
+    // percent formatter, which multiplies by 100.
+    ...(point.growth !== undefined && point.growth !== 0
+      ? [
+          {
+            name: 'Growth',
+            value: formatPercentPlain(point.growth),
+            dataKey: 'growth',
+            graphicalItemId: 'growth',
+          },
+        ]
+      : []),
+  ]
+}
 
-  const dataPoint = payload[0]?.payload
-  if (!dataPoint) return null
-
+export function RevenueTooltipContent({
+  active,
+  payload,
+  label,
+}: TypedTooltipProps<ExtendedRevenueData>) {
+  const point = payload?.[0]?.payload
+  if (!active || !point) return null
   return (
-    <StandardTooltip
-      active={active}
-      payload={[
-        {
-          name: 'Revenue',
-          value: formatCompactCurrency(dataPoint.revenue * 1_000_000),
-          color: chartCssVars.revenue,
-        },
-        ...(dataPoint.commissions
-          ? [
-              {
-                name: 'Commissions',
-                value: formatCompactCurrency(dataPoint.commissions * 1_000_000),
-                color: chartCssVars.commissions,
-              },
-            ]
-          : []),
-        ...(dataPoint.growth !== undefined && dataPoint.growth !== 0
-          ? [
-              {
-                name: 'Growth',
-                value: formatters.percentage(dataPoint.growth),
-                color: chartCssVars.positive,
-              },
-            ]
-          : []),
-      ]}
-      label={label}
-    />
+    <DefaultTooltipContent {...tooltipProps} label={label} payload={revenueTooltipRows(point)} />
   )
 }
 
@@ -168,7 +182,7 @@ const RevenueLineChart = memo(({ data }: RevenueLineChartProps): React.JSX.Eleme
             fontWeight: 600,
           }}
         />
-        <CustomTooltip />
+        <StandardTooltip content={RevenueTooltipContent} />
         <Legend {...legendProps} />
         <Line
           {...chartTypeConfigs.line}

@@ -23,30 +23,10 @@ type TransactionVolumeChartProps = {
   data: YearOverYearSeries[]
 }
 
-type TooltipProps = {
-  active?: boolean
-  payload?: Array<{ payload?: { transactions: number } }>
-  label?: string | number
-}
-
-function CustomTooltip({ active, payload, label }: TooltipProps) {
-  if (!active || !payload || payload.length === 0) return null
-  const point = payload[0]?.payload
-  if (!point) return null
-  return (
-    <StandardTooltip
-      active={active}
-      payload={[
-        {
-          name: 'Transactions',
-          value: formatNumber(point.transactions),
-          color: chartCssVars.transactions,
-        },
-      ]}
-      label={label}
-    />
-  )
-}
+export const transactionTooltipFormatter = (value: unknown): [string, string] => [
+  formatNumber(Number(value)),
+  'Transactions',
+]
 
 const TransactionVolumeChart = memo(({ data }: TransactionVolumeChartProps): React.JSX.Element => {
   const series = useMemo(
@@ -94,7 +74,7 @@ const TransactionVolumeChart = memo(({ data }: TransactionVolumeChartProps): Rea
             fontWeight: 600,
           }}
         />
-        <CustomTooltip />
+        <StandardTooltip formatter={transactionTooltipFormatter} />
         <Line
           {...chartTypeConfigs.line}
           dataKey="transactions"
