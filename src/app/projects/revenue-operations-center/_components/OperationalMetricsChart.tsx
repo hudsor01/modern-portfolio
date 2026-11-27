@@ -10,8 +10,9 @@ import {
   Radar,
   ResponsiveContainer,
   Legend,
+  Tooltip,
 } from 'recharts'
-import { chartCssVars, legendProps } from '@/lib/charts'
+import { chartCssVars, legendProps, tooltipProps } from '@/lib/charts'
 
 // Operational efficiency metrics across different areas
 const data = [
@@ -72,6 +73,11 @@ const seriesColors = {
   industry: chartCssVars.chart4,
 }
 
+/** Radar tooltip value: every series is a percentage score. */
+export function formatRadarValue(value: unknown): string {
+  return `${Number(value ?? 0).toFixed(1)}%`
+}
+
 const OperationalMetricsChart = memo(function OperationalMetricsChart() {
   return (
     <div className={CHART_BOX.md}>
@@ -115,6 +121,7 @@ const OperationalMetricsChart = memo(function OperationalMetricsChart() {
             strokeWidth={2}
             strokeDasharray="3 3"
           />
+          <Tooltip {...tooltipProps} formatter={formatRadarValue} />
           <Legend {...legendProps} />
         </RadarChart>
       </ResponsiveContainer>
