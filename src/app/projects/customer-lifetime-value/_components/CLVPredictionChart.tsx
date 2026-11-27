@@ -29,7 +29,7 @@ type PredictionDatum = (typeof clvPredictionData)[number]
 
 // A scatter point's tooltip payload holds the x/y axis values under their raw dataKeys,
 // so the rows are built from the point: segment as the label, then each figure.
-export function predictionTooltipRows(point: PredictionDatum): TooltipPayloadEntry[] {
+function predictionTooltipRows(point: PredictionDatum): TooltipPayloadEntry[] {
   const row = (name: string, value: string, dataKey: string): TooltipPayloadEntry => ({
     name,
     value,

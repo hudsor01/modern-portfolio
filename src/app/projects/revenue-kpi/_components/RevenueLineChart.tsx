@@ -30,7 +30,7 @@ const calculateGrowthRate = (current: number, previous: number): number => {
 // Tooltip rows built from the hovered datum (Growth is not a plotted series, so a
 // formatter alone cannot add it). Rendered through Recharts' DefaultTooltipContent so
 // the rows get the shared neutral tooltipProps text styles.
-export function revenueTooltipRows(point: ExtendedRevenueData): TooltipPayloadEntry[] {
+function revenueTooltipRows(point: ExtendedRevenueData): TooltipPayloadEntry[] {
   return [
     {
       name: 'Revenue',
