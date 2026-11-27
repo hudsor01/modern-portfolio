@@ -18,10 +18,12 @@ import {
 /**
  * G1/G2: chart code carries no literal colours. Colours are `chartCssVars` /
  * `seriesColors` tokens; alpha comes from `fillOpacity` or `color-mix`, never from
- * hex+alpha concatenation; a string on a paint key names only tokens; any string that
- * builds a colour (a color-mix() or a gradient), wherever it is held, is a color-mix of
- * two `var(--color-…)` tokens; a named colour used as a colour (in a paint expression,
- * reached from one through a const, or in a colour map/list) is flagged; stroke-less
+ * hex+alpha concatenation; a string on a paint key, and any CSS in a string that builds a
+ * colour (a color-mix() or a gradient) wherever it is held, passes one shared rule: a
+ * `var(--color-…)` token or a color-mix() of two of them in any interpolation space
+ * (palette interpolations such as `${chartCssVars.chart1}` read as tokens); a named
+ * colour used as a colour (in a paint expression, reached from one through a const, or
+ * in a colour map/list) is flagged; stroke-less
  * helper `Area`s that only exist to paint a fill are hidden from the legend and the
  * tooltip (`legendType="none"`), except the listed range bands.
  */
@@ -224,7 +226,29 @@ describe('the rules match what they are meant to catch', () => {
       `const s = { backgroundImage: 'linear-gradient(to right, var(--color-card), transparent 80%)' }`,
     ],
     ['colour-string', `const g = 'linear-gradient(var(--color-chart-1), var(--color-card))'`],
-    ['colour-string', `const t = 'color-mix(in hsl, var(--color-chart-1) 60%, var(--color-card))'`],
+    // WR-06: one rule for both: anything but a token or a two-token mix fails, on a paint
+    // key or off it, wherever CSS (not prose) is written.
+    [
+      'paint-literal',
+      `const s = { fill: 'color-mix(in srgb, var(--color-chart-1) 20%, transparent)' }`,
+    ],
+    [
+      'paint-literal',
+      `const s = { fill: 'linear-gradient(var(--color-chart-1), var(--color-card))' }`,
+    ],
+    ['paint-literal', `const s = { fill: \`color-mix(in srgb, \${c} 60%, var(--color-card))\` }`],
+    [
+      'colour-string',
+      `const s = { border: '1px solid color-mix(in srgb, var(--color-chart-1) 50%, white)' }`,
+    ],
+    [
+      'colour-string',
+      `const s = { boxShadow: '0 0 4px color-mix(in oklab, var(--color-chart-1), red)' }`,
+    ],
+    [
+      'colour-string',
+      `const t = 'color-mix(in srgb, var(--color-chart-1) 60%, var(--colour-card))'`,
+    ],
     ['colour-string', `const t = \`color-mix(in srgb, \${c} 60%, var(--color-card))\``],
     ['colour-string', `<div className="bg-[color-mix(in_srgb,var(--color-chart-1)_60%,white)]" />`],
     ['helper-area-legend', `<Area dataKey="x" stroke="none" fill="url(#g)" />`],
@@ -260,6 +284,35 @@ describe('the rules match what they are meant to catch', () => {
     `const id = 'revenueGradient'\n<Area fill={gradientUrl(id)} />`,
     `<Bar fill={active ? chartCssVars.chart1 : 'none'} />`,
     `const s = { border: '1px solid var(--color-border)', outline: 'none' }`,
+    // WR-06: token-only mixes in every form the shared rule accepts.
+    `const s = { fill: \`color-mix(in srgb, \${chartCssVars.chart1} 60%, var(--color-card))\` }`,
+    `const t = \`color-mix(in oklab, \${chartTints.chart1}, \${seriesColors.revenue} 30%)\``,
+    `const T = 'color-mix(in srgb,var(--color-chart-1) 60%,var(--color-card))'`,
+    `const T = 'color-mix( in srgb ,  var(--color-chart-1)   60% ,var(--color-card) )'`,
+    `const t = 'color-mix(in hsl, var(--color-chart-1) 60%, var(--color-card))'`,
+    ...[
+      'srgb-linear',
+      'display-p3',
+      'a98-rgb',
+      'prophoto-rgb',
+      'rec2020',
+      'lab',
+      'xyz',
+      'xyz-d50',
+      'xyz-d65',
+      'hwb',
+      'lch',
+      'oklch longer hue',
+      'hsl increasing hue',
+    ].map(
+      (space) => `const T = 'color-mix(in ${space}, var(--color-chart-1) 60%, var(--color-card))'`
+    ),
+    `const s = { stroke: 'color-mix(in oklch, 30% var(--color-chart-1), var(--color-chart-2))' }`,
+    `<div className="bg-[color-mix(in_srgb,var(--color-chart-1)_60%,var(--color-card))]" />`,
+    `const copy = { body: 'Revenue followed a linear-gradient(ish) climb' }`,
+    `const copy = 'We used a color-mix() call to tint the bars'`,
+    `<p>Each tint is a color-mix(in srgb, red, blue) of the token and the card.</p>`,
+
     `<a href="#main-content" />`,
     `const s = '&#123;'`,
   ])('passes %s', (clean) => {

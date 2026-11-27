@@ -303,30 +303,47 @@ const STRING = '"[^"]*"|\'[^\']*\'|`[^`]*`'
  * an object key (`borderColor: 'white'`). Group 1 is the quoted value. A CSS attribute
  * selector (`[stroke='#ccc']`) is not an assignment; its hex is still HEX_LITERAL's.
  */
-export const PAINT_STRING = new RegExp(
-  `(?<![\\w[-])${PAINT_KEY}(?:=\\{?\\s*|\\s*:\\s*)(${STRING})`,
-  'g'
+const PAINT_STRING = new RegExp(`(?<![\\w[-])${PAINT_KEY}(?:=\\{?\\s*|\\s*:\\s*)(${STRING})`, 'g')
+
+/** A template interpolation of a palette member: `${chartCssVars.chart1}`, `${chartTints['a']}`. */
+const PALETTE_INTERPOLATION =
+  /\$\{\s*(?:chartCssVars|chartTints|seriesColors|segmentColors)(?:\.[\w$]+|\[\s*(?:'[^']*'|"[^"]*")\s*\])\s*\}/g
+
+/** The CSS a string literal (quotes included) holds, palette interpolations read as tokens. */
+function cssOf(quoted: string): string {
+  return quoted.slice(1, -1).replace(PALETTE_INTERPOLATION, 'var(--color-palette)')
+}
+
+/** CSS with whitespace collapsed and a single space after each comma, none inside brackets. */
+function normaliseCss(css: string): string {
+  return css
+    .trim()
+    .replace(/\s+/g, ' ')
+    .replace(/\s*,\s*/g, ', ')
+    .replace(/\(\s+/g, '(')
+    .replace(/\s+\)/g, ')')
+}
+
+/** Every color-mix() interpolation space CSS Color 5 defines; polar ones take a hue method. */
+const MIX_SPACE =
+  '(?:srgb|srgb-linear|display-p3|a98-rgb|prophoto-rgb|rec2020|lab|oklab|xyz|xyz-d50|xyz-d65|(?:hsl|hwb|lch|oklch)(?: (?:shorter|longer|increasing|decreasing) hue)?)'
+const TOKEN = String.raw`var\(--color-[a-z0-9-]+\)`
+/** A color-mix() operand: a token, optionally weighted before or after it. */
+const MIX_OPERAND = String.raw`(?:\d+(?:\.\d+)?% )?${TOKEN}(?: \d+(?:\.\d+)?%)?`
+const TOKEN_COLOUR = new RegExp(
+  String.raw`^(?:${TOKEN}|color-mix\(in ${MIX_SPACE}, ${MIX_OPERAND}, ${MIX_OPERAND}\)|url\(['"]?#[\w-]+['"]?\)|none|currentColor|inherit)$`
 )
 
 /**
- * True when a quoted paint value only names tokens: `var(--…)`, `url(#…)`, `none`,
- * `currentColor`, `inherit`, or color-mix()/gradients built from those (and
- * `transparent` inside them). Template interpolations count as references.
+ * The one rule for a colour written as a string in chart code, shared by the paint-key
+ * rule and the colour-string rule: true when `css` (unquoted) is a `var(--color-…)`
+ * token, a color-mix() of two such tokens (each optionally weighted) in any CSS
+ * interpolation space, a `url(#…)` reference, `none`, `currentColor` or `inherit`.
+ * Whitespace is free (`srgb,var(…)`). A gradient, `transparent`, a named colour or any
+ * other literal is not a token colour.
  */
-export function tokenOnlyPaint(quoted: string): boolean {
-  const raw = quoted.slice(1, -1)
-  const v = raw.replace(/\$\{(?:[^{}]|\{[^{}]*\})*\}/g, '').trim()
-  if (v === '' || /^(?:none|currentColor|inherit)$/.test(v)) return true
-  if (!/var\(|url\(/.test(v) && v === raw.trim()) return false
-  const rest = v
-    .replace(/var\(--[\w-]+\)/g, '')
-    .replace(/url\(\s*['"]?#[\w-]+['"]?\s*\)/g, '')
-    .replace(/\b(?:color-mix|(?:repeating-)?(?:linear|radial|conic)-gradient)\(/g, '(')
-    .replace(/\bin\s+(?:oklch|oklab|srgb|srgb-linear|lab|lch|hsl|hwb)\b/g, '')
-    .replace(/\bto\s+(?:top|bottom|left|right)(?:\s+(?:top|bottom|left|right))?/g, '')
-    .replace(/\b(?:transparent|circle|ellipse|at|center|top|bottom|left|right)\b/g, '')
-    .replace(/-?\d*\.?\d+(?:deg|turn|rad|%|px|rem|em)?/g, '')
-  return /^[\s(),]*$/.test(rest)
+function tokenColour(css: string): boolean {
+  return TOKEN_COLOUR.test(normaliseCss(css))
 }
 
 /** CSS named colours (and `transparent`), for shorthand values such as `border: '1px solid red'`. */
@@ -334,7 +351,7 @@ const NAMED_COLOURS =
   'aliceblue|antiquewhite|aqua|aquamarine|azure|beige|bisque|black|blanchedalmond|blue|blueviolet|brown|burlywood|cadetblue|chartreuse|chocolate|coral|cornflowerblue|cornsilk|crimson|cyan|darkblue|darkcyan|darkgoldenrod|darkgray|darkgreen|darkgrey|darkkhaki|darkmagenta|darkolivegreen|darkorange|darkorchid|darkred|darksalmon|darkseagreen|darkslateblue|darkslategray|darkslategrey|darkturquoise|darkviolet|deeppink|deepskyblue|dimgray|dimgrey|dodgerblue|firebrick|floralwhite|forestgreen|fuchsia|gainsboro|ghostwhite|gold|goldenrod|gray|green|greenyellow|grey|honeydew|hotpink|indianred|indigo|ivory|khaki|lavender|lavenderblush|lawngreen|lemonchiffon|lightblue|lightcoral|lightcyan|lightgoldenrodyellow|lightgray|lightgreen|lightgrey|lightpink|lightsalmon|lightseagreen|lightskyblue|lightslategray|lightslategrey|lightsteelblue|lightyellow|lime|limegreen|linen|magenta|maroon|mediumaquamarine|mediumblue|mediumorchid|mediumpurple|mediumseagreen|mediumslateblue|mediumspringgreen|mediumturquoise|mediumvioletred|midnightblue|mintcream|mistyrose|moccasin|navajowhite|navy|oldlace|olive|olivedrab|orange|orangered|orchid|palegoldenrod|palegreen|paleturquoise|palevioletred|papayawhip|peachpuff|peru|pink|plum|powderblue|purple|rebeccapurple|red|rosybrown|royalblue|saddlebrown|salmon|sandybrown|seagreen|seashell|sienna|silver|skyblue|slateblue|slategray|slategrey|snow|springgreen|steelblue|tan|teal|thistle|tomato|transparent|turquoise|violet|wheat|white|whitesmoke|yellow|yellowgreen'
 
 /** A named colour inside a border/outline/shadow shorthand string. */
-export const SHORTHAND_NAMED_COLOUR = new RegExp(
+const SHORTHAND_NAMED_COLOUR = new RegExp(
   `(?<![\\w-])(?:border(?:Top|Right|Bottom|Left|Block|Inline)?|outline|boxShadow|textShadow)\\s*:\\s*(?:"[^"]*|'[^']*|\`[^\`]*)(?<![\\w-])(?:${NAMED_COLOURS})(?![\\w-])`,
   'g'
 )
@@ -344,7 +361,7 @@ export function paintLiterals(src: string): string[] {
   const clean = stripComments(src)
   const out: string[] = []
   for (const m of clean.matchAll(PAINT_STRING)) {
-    if (!tokenOnlyPaint(m[1]!)) out.push(`paint-literal: ${m[0]}`)
+    if (!tokenColour(cssOf(m[1]!))) out.push(`paint-literal: ${m[0]}`)
   }
   for (const m of clean.matchAll(SHORTHAND_NAMED_COLOUR)) out.push(`named-colour: ${m[0]}`)
   return [...new Set(out)]
@@ -411,28 +428,40 @@ export function properties(literal: string): Map<string, string> {
 
 const NAMED_COLOUR_SET = new Set(NAMED_COLOURS.split('|'))
 const PAINT_KEY_NAME = new RegExp(`^${PAINT_KEY}$`)
-/** A token colour operand: `var(--color-…)`, optionally with a percentage. */
-const TOKEN_OPERAND = String.raw`var\(--color-[a-z0-9-]+\)(?: \d+(?:\.\d+)?%)?`
-const TOKEN_COLOUR = new RegExp(
-  String.raw`^(?:var\(--color-[a-z0-9-]+\)|color-mix\(in (?:srgb|oklab|oklch), ${TOKEN_OPERAND}, ${TOKEN_OPERAND}\)|url\(#[\w-]+\)|none|currentColor)$`
-)
-/** A string that builds a colour: a color-mix() or a CSS gradient. */
-const COLOUR_SHAPED = /\b(?:color-mix|(?:repeating-)?(?:linear|radial|conic)-gradient)\(/
+/** A colour function that builds a colour from others: a color-mix() or a CSS gradient. */
+const COLOUR_FUNCTION = /(?<![\w-])(?:color-mix|(?:repeating-)?(?:linear|radial|conic)-gradient)\(/g
+/**
+ * Text a colour value may follow inside a string: nothing, `[` (a Tailwind arbitrary
+ * value), `_`, `(` or `,`, or CSS value words (`1px solid `, `0 0 4px `). After any other
+ * word the function name is prose (`'a linear-gradient(ish) climb'`).
+ */
+const CSS_PREFIX =
+  /(?:^|[[_(,])\s*$|^(?:\s*(?:-?\d*\.?\d+[a-z%]*|solid|dashed|dotted|double|groove|ridge|inset|outset|none|hidden|thin|medium|thick|var\([^)]*\)|url\([^)]*\)))+\s+$/
+
+/**
+ * Each colour-building call in a string literal's CSS that is not a token colour: read
+ * only where CSS is (CSS_PREFIX), with a Tailwind arbitrary value's `_` read as a space.
+ */
+function nonTokenColourCalls(quoted: string): string[] {
+  const css = cssOf(quoted)
+  const out: string[] = []
+  for (const m of css.matchAll(COLOUR_FUNCTION)) {
+    const prefix = css.slice(0, m.index)
+    if (!CSS_PREFIX.test(prefix)) continue
+    const open = m.index + m[0].length - 1
+    let call = css.slice(m.index, closing(css, open) + 1)
+    if (/\[\s*$/.test(prefix) || prefix.endsWith('_')) call = call.replace(/_/g, ' ')
+    if (!tokenColour(call)) out.push(call)
+  }
+  return out
+}
+
 /** A non-named paint value: a palette reference, or a token / hex / colour-function string. */
 const PAINT_VALUE =
   /^(?:(?:chartCssVars|chartTints|segmentColors|seriesColors)(?:\.[\w$]+|\[\s*(?:'[^']*'|"[^"]*")\s*\])|(['"`])(?:var\(--color-|color-mix\(|#[0-9a-fA-F]{3,8}\1|(?:rgba?|hsla?|hwb|oklch|oklab|lab|lch)\()[\s\S]*)$/
 
-/**
- * True when a string is exactly what a colour string in chart code may be: a
- * `var(--color-…)` token, a `color-mix(in srgb|oklab|oklch, …)` of two such tokens (each
- * optionally with a percentage), a `url(#…)` reference, `none` or `currentColor`.
- */
-export function tokenColourString(quoted: string): boolean {
-  return TOKEN_COLOUR.test(quoted.slice(1, -1).trim().replace(/\s+/g, ' '))
-}
-
 /** True when `value` (unquoted) is exactly a CSS named colour, in any letter case. */
-export function namedColour(value: string): boolean {
+function namedColour(value: string): boolean {
   return NAMED_COLOUR_SET.has(value.trim().toLowerCase())
 }
 
@@ -604,8 +633,9 @@ function nestedLiterals(literal: string): string[] {
 
 /**
  * `rule: match` for colour strings the paint-key rules cannot see (WR-02):
- * - `colour-string`: any string literal anywhere that builds a colour (a color-mix() or a
- *   gradient) and is not a `tokenColourString`;
+ * - `colour-string`: any string literal anywhere whose CSS builds a colour (a color-mix()
+ *   or a gradient, not in prose) that is not a `tokenColour`, the same rule the paint
+ *   keys are held to;
  * - `named-colour`, only where the string is used as a colour, so prose and labels are
  *   never read: a named colour in a paint-position expression (`fill={on ? 'red' : …}`),
  *   reached from one through a same-file const (`stroke={C.a}`), or a value of a colour
@@ -617,7 +647,7 @@ export function colourStrings(raw: string): string[] {
   const { code, strings } = lex(raw)
   const out: string[] = []
   for (const s of strings) {
-    if (COLOUR_SHAPED.test(s) && !tokenColourString(s)) out.push(`colour-string: ${s}`)
+    if (nonTokenColourCalls(s).length > 0) out.push(`colour-string: ${s}`)
   }
   const consts = literalConsts(code)
   for (const { where, expr } of paintExpressions(code)) {
