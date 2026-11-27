@@ -1,4 +1,9 @@
-@import 'tailwindcss';
+/* Tailwind scans production source only: src/ without __tests__. Automatic detection
+   read the whole repository (tests, e2e specs, scripts), and every class-shaped string
+   in them shipped as an unused rule. Pinned by src/app/__tests__/tailwind-sources.test.ts. */
+@import 'tailwindcss' source(none);
+@source '../';
+@source not '../**/__tests__';
 
 /* ============================================
    Interactive-element transitions (explicit property list) + hover-lift

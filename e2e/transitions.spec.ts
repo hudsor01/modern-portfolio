@@ -242,6 +242,11 @@ test.describe('transitions: built CSS', () => {
     await page.goto('/privacy')
     const css = await servedCss(page)
     expect(css).not.toMatch(new RegExp(`transition(?:-property)?:\\s*${ALL}\\b`))
+    // Tailwind scans production src only: class-shaped strings that live only in tests
+    // (guard fixtures, palette and chart-hex seeds) must not ship as rules.
+    for (const selector of ['.bg-amber-500{', '.text-red-600{', '.mt-32{', '.select-all{']) {
+      expect(css).not.toContain(selector)
+    }
     expect(css).not.toMatch(/--transition-(?:fast|base|slow|spring)\s*:/)
     expect(css.match(/--control-transition-property\s*:/g)).toHaveLength(1)
   })
