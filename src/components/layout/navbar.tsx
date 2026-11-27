@@ -88,7 +88,7 @@ export function Navbar() {
                       key={getRouteKey(item.href, index)}
                       href={asRoute(item.href)}
                       aria-current={current}
-                      className={`relative text-sm px-2 lg:text-base lg:px-4 transition-all duration-300 ease-out py-2 rounded-lg ${
+                      className={`relative text-sm px-2 lg:text-base lg:px-4 transition-colors duration-300 ease-out py-2 rounded-lg ${
                         isActive
                           ? 'text-primary bg-primary/5'
                           : 'text-muted-foreground hover:text-foreground hover:bg-muted'
@@ -117,7 +117,7 @@ export function Navbar() {
                 data-track="CTA Click"
                 data-track-location="nav"
                 href="/contact"
-                className="hidden md:inline-flex items-center bg-primary text-primary-foreground text-sm px-4 py-2 rounded-lg transition-all duration-300 ease-out shadow-sm hover:bg-primary/95 hover:shadow-md"
+                className="hidden md:inline-flex items-center bg-primary text-primary-foreground text-sm px-4 py-2 rounded-lg transition duration-300 ease-out shadow-sm hover:bg-primary/95 hover:shadow-md"
               >
                 Let's Talk
               </Link>
@@ -167,7 +167,7 @@ export function Navbar() {
                   href={asRoute(item.href)}
                   onClick={() => setIsMobileMenuOpen(false)}
                   aria-current={current}
-                  className={`w-full text-left px-4 py-3 rounded-lg transition-all duration-300 ease-out text-base min-h-[44px] flex items-center ${
+                  className={`w-full text-left px-4 py-3 rounded-lg transition-colors duration-300 ease-out text-base min-h-[44px] flex items-center ${
                     current
                       ? 'text-primary bg-primary/5'
                       : 'text-muted-foreground hover:text-foreground hover:bg-muted'
@@ -183,7 +183,7 @@ export function Navbar() {
                 data-track-location="nav-mobile"
                 href="/contact"
                 onClick={() => setIsMobileMenuOpen(false)}
-                className="w-full bg-primary text-primary-foreground text-base px-4 py-3 rounded-lg transition-all duration-300 ease-out shadow-sm hover:bg-primary/95 min-h-[44px] flex items-center justify-center"
+                className="w-full bg-primary text-primary-foreground text-base px-4 py-3 rounded-lg transition-colors duration-300 ease-out shadow-sm hover:bg-primary/95 min-h-[44px] flex items-center justify-center"
               >
                 Let's Talk
               </Link>

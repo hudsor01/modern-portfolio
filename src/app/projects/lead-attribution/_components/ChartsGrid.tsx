@@ -37,7 +37,7 @@ export function ChartsGrid({ bestSource, leadSources, conversionSources }: Chart
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-12">
       {/* Lead Source Distribution */}
-      <div className="glass rounded-2xl p-8 hover:bg-white/[0.07] transition-all duration-300 ease-out">
+      <div className="glass rounded-2xl p-8 hover:bg-white/[0.07] transition-colors duration-300 ease-out">
         <ChartHeader
           title="Lead Source Distribution"
           description="Breakdown of leads by acquisition channel"
@@ -48,7 +48,7 @@ export function ChartsGrid({ bestSource, leadSources, conversionSources }: Chart
       </div>
 
       {/* Channel Performance */}
-      <div className="glass rounded-2xl p-8 hover:bg-white/[0.07] transition-all duration-300 ease-out">
+      <div className="glass rounded-2xl p-8 hover:bg-white/[0.07] transition-colors duration-300 ease-out">
         <ChartHeader
           title="Channel Performance"
           description="Conversion rates by source"
@@ -61,7 +61,7 @@ export function ChartsGrid({ bestSource, leadSources, conversionSources }: Chart
             return (
               <div
                 key={source.source}
-                className="flex items-center justify-between p-3 bg-white/5 rounded-xl hover:bg-white/10 transition-all duration-300 ease-out"
+                className="flex items-center justify-between p-3 bg-white/5 rounded-xl hover:bg-white/10 transition-colors duration-300 ease-out"
               >
                 <div className="flex items-center gap-3">
                   <div className="p-2 bg-white/10 rounded-lg">

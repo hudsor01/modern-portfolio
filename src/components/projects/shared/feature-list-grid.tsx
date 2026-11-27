@@ -59,7 +59,7 @@ export function FeatureListGrid({
           {items.map((item) => (
             <div
               key={item.title}
-              className="bg-card border border-border rounded-xl p-6 hover:border-primary/50 transition-all"
+              className="bg-card border border-border rounded-xl p-6 hover:border-primary/50 transition-colors"
             >
               <h3 className="mb-3 flex items-center gap-2">
                 {Icon && <Icon className="h-5 w-5 text-primary" />}

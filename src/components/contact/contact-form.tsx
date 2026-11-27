@@ -272,7 +272,7 @@ export function ContactForm({ form: formHook }: ContactFormProps) {
                     minLength={CONTACT_MINIMUMS.message}
                     maxLength={CONTACT_LIMITS.message}
                     rows={6}
-                    className={`min-h-40 w-full flex-1 pl-12 pr-4 py-3 bg-background border rounded-xl focus:outline-hidden focus:ring-[3px] text-foreground placeholder-muted-foreground resize-none transition-all duration-300 ease-out ${
+                    className={`min-h-40 w-full flex-1 pl-12 pr-4 py-3 bg-background border rounded-xl focus:outline-hidden focus:ring-[3px] text-foreground placeholder-muted-foreground resize-none transition duration-300 ease-out ${
                       hasError
                         ? 'border-destructive focus:ring-destructive/50'
                         : 'border-border focus:ring-primary/50'
@@ -317,7 +317,7 @@ export function ContactForm({ form: formHook }: ContactFormProps) {
           <button
             type="submit"
             disabled={isSubmitting}
-            className="w-full bg-primary hover:bg-primary/90 text-primary-foreground py-4 px-6 rounded-xl transition-all duration-300 ease-out flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed group shadow-sm hover:shadow-md"
+            className="w-full bg-primary hover:bg-primary/90 text-primary-foreground py-4 px-6 rounded-xl transition duration-300 ease-out flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed group shadow-sm hover:shadow-md"
           >
             {isSubmitting ? (
               <>

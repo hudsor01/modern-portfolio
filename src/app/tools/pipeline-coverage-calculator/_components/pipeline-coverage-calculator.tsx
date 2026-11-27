@@ -39,7 +39,7 @@ function parsePercent(p: { value: string; badInput: boolean }): number | undefin
 }
 
 const inputClass =
-  'w-full px-4 py-3 bg-background border border-border rounded-xl text-foreground placeholder-muted-foreground focus:outline-hidden focus:ring-[3px] focus:ring-primary/20 focus:border-primary transition-all'
+  'w-full px-4 py-3 bg-background border border-border rounded-xl text-foreground placeholder-muted-foreground focus:outline-hidden focus:ring-[3px] focus:ring-primary/20 focus:border-primary transition'
 
 export function PipelineCoverageCalculator() {
   const ids = {

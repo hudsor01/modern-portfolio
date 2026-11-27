@@ -36,7 +36,7 @@ export function AchievementsGrid() {
       {achievements.map((achievement, index) => (
         <div
           key={index}
-          className="bg-card border border-border rounded-2xl p-6 hover:border-primary/50 transition-all duration-300 ease-out"
+          className="bg-card border border-border rounded-2xl p-6 hover:border-primary/50 transition-colors duration-300 ease-out"
         >
           <div className="text-primary mb-4">{achievement.icon}</div>
           <div className="space-y-2">

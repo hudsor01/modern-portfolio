@@ -26,7 +26,7 @@ export function OverviewTab() {
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
       {/* CLV Prediction Chart */}
-      <div className="glass rounded-2xl p-6 hover:bg-white/[0.07] transition-all duration-300 ease-out">
+      <div className="glass rounded-2xl p-6 hover:bg-white/[0.07] transition-colors duration-300 ease-out">
         <ChartHeader
           title="CLV Prediction vs Actual Performance"
           description="BTYD model accuracy analysis showing 94.3% prediction success rate across customer segments"
@@ -39,7 +39,7 @@ export function OverviewTab() {
       </div>
 
       {/* CLV Trend Analysis */}
-      <div className="glass rounded-2xl p-6 hover:bg-white/[0.07] transition-all duration-300 ease-out">
+      <div className="glass rounded-2xl p-6 hover:bg-white/[0.07] transition-colors duration-300 ease-out">
         <ChartHeader
           title="CLV Trend Analysis & Forecasting"
           description="24-month predictive CLV trending with confidence intervals and seasonal adjustments"

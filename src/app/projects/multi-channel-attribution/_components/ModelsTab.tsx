@@ -6,7 +6,7 @@ import { ChartHeader } from '@/components/ui/chart-container'
 
 export function ModelsTab() {
   return (
-    <div className="glass rounded-2xl p-6 hover:bg-white/[0.07] transition-all duration-300 ease-out mb-8">
+    <div className="glass rounded-2xl p-6 hover:bg-white/[0.07] transition-colors duration-300 ease-out mb-8">
       <ChartHeader
         title="Attribution Model Performance & ROI Comparison"
         description="Comprehensive analysis of attribution methodologies from traditional to machine learning approaches"

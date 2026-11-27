@@ -20,7 +20,7 @@ const PipelineHealthChart = dynamic(
 
 export function PipelineTab() {
   return (
-    <div className="glass rounded-2xl p-8 hover:bg-white/[0.07] transition-all duration-300 ease-out mb-12">
+    <div className="glass rounded-2xl p-8 hover:bg-white/[0.07] transition-colors duration-300 ease-out mb-12">
       <ChartHeader
         title="Pipeline Health & Velocity Analysis"
         description="Real-time pipeline tracking with stage progression and bottleneck identification"

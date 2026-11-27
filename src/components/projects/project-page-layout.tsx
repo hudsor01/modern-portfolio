@@ -70,7 +70,7 @@ export const ProjectPageLayout = React.forwardRef<HTMLDivElement, ProjectPageLay
                 label={navigation?.backLabel || 'Back to Projects'}
                 variant="ghost"
                 size="sm"
-                className="transition-all duration-150 ease-out"
+                className="transition duration-150 ease-out"
                 style={{
                   transitionDuration: designTokens.animations.duration.normal,
                   transitionTimingFunction: designTokens.animations.ease.out,

@@ -169,7 +169,7 @@ export function BlogList({
               className="group block h-full"
             >
               <Card
-                className={`hover-lift hover:border-primary/50 transition-all h-full overflow-hidden ${
+                className={`hover-lift hover:border-primary/50 transition h-full overflow-hidden ${
                   post.featuredImage ? 'pt-0' : ''
                 }`}
               >

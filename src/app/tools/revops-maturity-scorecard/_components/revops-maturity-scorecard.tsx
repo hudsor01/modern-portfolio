@@ -180,7 +180,7 @@ export function RevOpsMaturityScorecard() {
                   <div className="mt-1 h-2 w-full rounded-full bg-muted overflow-hidden">
                     {!unanswered && (
                       <div
-                        className={`h-full rounded-full transition-all ${barColor(score)}`}
+                        className={`h-full rounded-full transition-[width,background-color] ${barColor(score)}`}
                         style={{ width: `${(Math.min(5, Math.max(0, score)) / 5) * 100}%` }}
                       />
                     )}

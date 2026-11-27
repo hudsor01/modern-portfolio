@@ -77,7 +77,7 @@ export function WhatIBring({ className = '' }: WhatIBringProps) {
         {WHAT_I_BRING.map((item, index) => (
           <Card
             key={item.title}
-            className="group bg-card border border-border rounded-2xl hover:border-primary/50 transition-all duration-300 animate-fade-in-up"
+            className="group bg-card border border-border rounded-2xl hover:border-primary/50 transition-colors duration-300 animate-fade-in-up"
             style={{ animationDelay: `${index * 100}ms` }}
           >
             <CardContent className="p-6">

@@ -45,7 +45,7 @@ export function IntelligenceModulesGrid({ modules }: IntelligenceModulesGridProp
           {modules.map((module, index) => (
             <div
               key={index}
-              className="bg-card border border-border rounded-xl p-6 hover:border-primary/50 transition-all"
+              className="bg-card border border-border rounded-xl p-6 hover:border-primary/50 transition-colors"
             >
               <h3 className="mb-3">{module.title}</h3>
               <p className="mb-4">{module.description}</p>

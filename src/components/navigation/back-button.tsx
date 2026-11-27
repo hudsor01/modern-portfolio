@@ -40,7 +40,7 @@ export const BackButton = React.forwardRef<HTMLAnchorElement, BackButtonProps>(
     })
 
     const baseStyles = cn(
-      'w-fit transition-all duration-150 ease-out',
+      'w-fit transition duration-150 ease-out',
       'hover:translate-x-[-2px]', // Subtle hover animation
       'focus-visible:translate-x-[-2px]',
       'focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-offset-2',

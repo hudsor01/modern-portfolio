@@ -5,7 +5,7 @@ import { cva, type VariantProps } from 'class-variance-authority'
 import { cn } from '@/lib/utils'
 
 const sectionCardVariants = cva(
-  'flex flex-col rounded-2xl border transition-all duration-300 ease-out',
+  'flex flex-col rounded-2xl border transition duration-300 ease-out',
   {
     variants: {
       variant: {

@@ -47,7 +47,7 @@ export const ProjectCard = React.memo(function ProjectCard({
         aria-describedby={model.kind === 'empty' ? undefined : previewId}
         className="group block h-full"
       >
-        <article className="relative flex h-full flex-col bg-card border border-border rounded-2xl overflow-hidden shadow-sm transition-all duration-500 ease-out hover:border-primary/40 hover:shadow-lg hover:-translate-y-1">
+        <article className="relative flex h-full flex-col bg-card border border-border rounded-2xl overflow-hidden shadow-sm transition duration-500 ease-out hover:border-primary/40 hover:shadow-lg hover:-translate-y-1">
           {/* Featured Badge - Premium Design */}
           {project.featured && (
             <div
@@ -64,7 +64,7 @@ export const ProjectCard = React.memo(function ProjectCard({
             <ProjectPreview size="card" project={project} model={model} id={previewId} />
 
             {/* Arrow indicator */}
-            <div className="absolute top-3 right-3 size-8 flex items-center justify-center bg-card/95 backdrop-blur-sm border border-border rounded-full shadow-sm opacity-0 group-hover:opacity-100 -translate-y-2 group-hover:translate-y-0 transition-all duration-500">
+            <div className="absolute top-3 right-3 size-8 flex items-center justify-center bg-card/95 backdrop-blur-sm border border-border rounded-full shadow-sm opacity-0 group-hover:opacity-100 -translate-y-2 group-hover:translate-y-0 transition duration-500">
               <ArrowUpRight
                 aria-hidden="true"
                 className="size-4 text-foreground transition-transform duration-300 ease-out group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
@@ -127,7 +127,7 @@ export const ProjectCard = React.memo(function ProjectCard({
                 {technologies.slice(0, 4).map((tech, i) => (
                   <span
                     key={i}
-                    className="px-2.5 py-1 text-xs font-semibold text-foreground/80 bg-muted border border-border rounded-md transition-all duration-300 ease-out group-hover:border-primary/25 group-hover:bg-primary/5"
+                    className="px-2.5 py-1 text-xs font-semibold text-foreground/80 bg-muted border border-border rounded-md transition-colors duration-300 ease-out group-hover:border-primary/25 group-hover:bg-primary/5"
                   >
                     {tech}
                   </span>

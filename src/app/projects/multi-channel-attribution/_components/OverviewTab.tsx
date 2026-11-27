@@ -18,7 +18,7 @@ export function OverviewTab() {
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
       {/* Attribution Model Comparison */}
-      <div className="glass rounded-2xl p-6 hover:bg-white/[0.07] transition-all duration-300 ease-out">
+      <div className="glass rounded-2xl p-6 hover:bg-white/[0.07] transition-colors duration-300 ease-out">
         <ChartHeader
           title="Attribution Model Performance Comparison"
           description="ML-driven data attribution vs traditional models, reaching 92.4% accuracy"
@@ -31,7 +31,7 @@ export function OverviewTab() {
       </div>
 
       {/* Channel ROI Analysis */}
-      <div className="glass rounded-2xl p-6 hover:bg-white/[0.07] transition-all duration-300 ease-out">
+      <div className="glass rounded-2xl p-6 hover:bg-white/[0.07] transition-colors duration-300 ease-out">
         <ChartHeader
           title="Cross-Channel ROI & Attribution Analysis"
           description="Multi-touch attribution revealing true channel performance and investment optimization"

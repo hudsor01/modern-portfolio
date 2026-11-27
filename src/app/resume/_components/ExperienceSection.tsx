@@ -25,7 +25,7 @@ export function ExperienceSection() {
           return (
             <div
               key={`${job.company}-${job.period}`}
-              className={`bg-card border border-border rounded-2xl hover:border-primary/30 transition-all duration-300 print:border-0 print:bg-transparent print:p-0 print:rounded-none print:break-inside-avoid ${
+              className={`bg-card border border-border rounded-2xl hover:border-primary/30 transition-colors duration-300 print:border-0 print:bg-transparent print:p-0 print:rounded-none print:break-inside-avoid ${
                 compact ? 'p-6' : 'p-8'
               }`}
             >

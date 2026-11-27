@@ -9,7 +9,7 @@ import { education, certifications } from '../data/constants'
 export function EducationCertifications() {
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 items-start print:grid-cols-2 print:gap-6">
-      <section className="bg-card border border-border rounded-2xl p-8 transition-all duration-300 hover:border-primary/30 print:border-0 print:bg-transparent print:p-0 print:rounded-none print:break-inside-avoid">
+      <section className="bg-card border border-border rounded-2xl p-8 transition-colors duration-300 hover:border-primary/30 print:border-0 print:bg-transparent print:p-0 print:rounded-none print:break-inside-avoid">
         <h2 className="look-h3 border-none pb-0 mb-6 flex items-center gap-3 print:font-display print:text-xl print:font-semibold print:text-primary print:border-b print:border-solid print:border-accent print:pb-0.5 print:mb-1.5 print:break-after-avoid">
           <GraduationCap className="w-6 h-6 text-primary print:hidden" aria-hidden="true" />
           Education
@@ -33,7 +33,7 @@ export function EducationCertifications() {
         </div>
       </section>
 
-      <section className="bg-card border border-border rounded-2xl p-8 transition-all duration-300 hover:border-primary/30 print:border-0 print:bg-transparent print:p-0 print:rounded-none print:break-inside-avoid">
+      <section className="bg-card border border-border rounded-2xl p-8 transition-colors duration-300 hover:border-primary/30 print:border-0 print:bg-transparent print:p-0 print:rounded-none print:break-inside-avoid">
         <h2 className="look-h3 border-none pb-0 mb-6 flex items-center gap-3 print:font-display print:text-xl print:font-semibold print:text-primary print:border-b print:border-solid print:border-accent print:pb-0.5 print:mb-1.5 print:break-after-avoid">
           <BadgeCheck className="w-6 h-6 text-primary print:hidden" aria-hidden="true" />
           Certifications

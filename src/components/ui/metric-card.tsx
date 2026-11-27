@@ -8,7 +8,7 @@ import { Skeleton } from './skeleton'
 import type { MetricCardProps as DesignMetricCardProps } from '@/types/design-system'
 
 const metricCardVariants = cva(
-  'relative group rounded-xl border bg-card text-card-foreground transition-all duration-300 ease-out hover:shadow-md hover:-translate-y-1',
+  'relative group rounded-xl border bg-card text-card-foreground transition duration-300 ease-out hover:shadow-md hover:-translate-y-1',
   {
     variants: {
       variant: {

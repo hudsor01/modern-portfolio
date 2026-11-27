@@ -336,7 +336,7 @@ export default function HomePageContent({ featuredProjects }: { featuredProjects
 
               {/* Right - Feature cards */}
               <div className="grid gap-4">
-                <div className="group p-6 bg-card border border-border rounded-2xl hover:border-primary/30 hover:shadow-lg transition-all duration-300">
+                <div className="group p-6 bg-card border border-border rounded-2xl hover:border-primary/30 hover:shadow-lg transition duration-300">
                   <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center mb-4">
                     <BarChart3 className="w-5 h-5 text-primary" aria-hidden="true" />
                   </div>
@@ -346,7 +346,7 @@ export default function HomePageContent({ featuredProjects }: { featuredProjects
                   </p>
                 </div>
 
-                <div className="group p-6 bg-card border border-border rounded-2xl hover:border-secondary/30 hover:shadow-lg transition-all duration-300">
+                <div className="group p-6 bg-card border border-border rounded-2xl hover:border-secondary/30 hover:shadow-lg transition duration-300">
                   <div className="w-10 h-10 rounded-xl bg-secondary/10 flex items-center justify-center mb-4">
                     <Workflow className="w-5 h-5 text-secondary" aria-hidden="true" />
                   </div>
@@ -354,7 +354,7 @@ export default function HomePageContent({ featuredProjects }: { featuredProjects
                   <p>Eliminate manual work and scale operations with intelligent automation.</p>
                 </div>
 
-                <div className="group p-6 bg-card border border-border rounded-2xl hover:border-accent/30 hover:shadow-lg transition-all duration-300">
+                <div className="group p-6 bg-card border border-border rounded-2xl hover:border-accent/30 hover:shadow-lg transition duration-300">
                   <div className="w-10 h-10 rounded-xl bg-accent/10 flex items-center justify-center mb-4">
                     <Plug className="w-5 h-5 text-accent" aria-hidden="true" />
                   </div>

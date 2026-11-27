@@ -13,7 +13,7 @@ import type {
 } from '@/types/design-system'
 
 const chartContainerVariants = cva(
-  'relative rounded-xl border bg-card text-card-foreground transition-all duration-300 ease-out',
+  'relative rounded-xl border bg-card text-card-foreground transition duration-300 ease-out',
   {
     variants: {
       variant: {
