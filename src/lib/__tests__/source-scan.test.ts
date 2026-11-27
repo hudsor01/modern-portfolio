@@ -1,9 +1,11 @@
 // @vitest-environment node
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import {
   COLOR_FUNCTION,
   HEX_LITERAL,
   jsxAttributes,
+  lex,
   matchesIn,
   openingTags,
   rel,
@@ -63,6 +65,69 @@ describe('stripComments', () => {
 
   it('does not let a commented hex reach the scan', () => {
     expect(matchesIn('// #abcdef\nconst a = 1', HEX_LITERAL)).toEqual([])
+  })
+
+  it('reads JSX-text apostrophes as text, not string delimiters', () => {
+    // Shaped like the NarrativeSections files that desynchronised the old stripper.
+    const src = [
+      'export function NarrativeSections() {',
+      '  return (',
+      '    <section>',
+      "      <p>We're seeing customers who didn't renew, so we'd act.</p>",
+      '      {/* a real block comment #abcdef */}',
+      '      <p title="it\'s fine">See https://example.com // not a comment</p>',
+      "      <p>{'https://example.com/#a'}</p>",
+      '    </section>',
+      '  )',
+      '}',
+      '// a real line comment #123456',
+      "const url = 'https://example.com/path' // trailing #fedcba",
+    ].join('\n')
+    const { code, desyncs, balanced } = lex(src)
+    expect(desyncs).toEqual([])
+    expect(balanced).toBe(true)
+    expect(code).toContain("We're seeing customers who didn't renew, so we'd act.")
+    expect(code).toContain('See https://example.com // not a comment')
+    expect(code).toContain(`'https://example.com/#a'`)
+    expect(code).toContain(`const url = 'https://example.com/path'`)
+    for (const hex of ['#abcdef', '#123456', '#fedcba']) expect(code).not.toContain(hex)
+  })
+
+  it.each([
+    ['a regex holding quotes', 'const re = /[\'"]/g\n// #abcdef\nconst x = 1'],
+    [
+      'a template with a quote in an interpolation',
+      `const t = \`a \${b ? "'" : ''} c\` // #abcdef\nconst x = 1`,
+    ],
+    ['a less-than comparison', 'if (a < b) { x = "it\'s" } // #abcdef\nconst x = 1'],
+    ['a generic call', "const [s] = useState<string>('') // #abcdef\nconst x = 1"],
+    [
+      'a JSX attribute expression',
+      "const el = <Tip label={a ? \"it's\" : 'b'} /> // #abcdef\nconst x = 1",
+    ],
+    ['a fragment', "const el = (\n  <>\n    <p>don't</p>\n  </>\n) // #abcdef\nconst x = 1"],
+  ])('stays in sync after %s', (_name, src) => {
+    const { code, desyncs, balanced } = lex(src)
+    expect(desyncs).toEqual([])
+    expect(balanced).toBe(true)
+    expect(code).not.toContain('#abcdef')
+    expect(code).toContain('const x = 1')
+  })
+
+  it('reports a code string that runs into a line break', () => {
+    expect(lex("const a = 'unterminated\nconst b = 1").desyncs).toEqual([1])
+  })
+
+  it('lexes every source file in sync', () => {
+    const files = walk('src')
+    expect(files.length).toBeGreaterThan(300)
+    const off = files.flatMap((file) => {
+      const { desyncs, balanced } = lex(readFileSync(file, 'utf8'))
+      return desyncs.length > 0 || !balanced
+        ? [`${rel(file)} ${desyncs.join(',')} ${balanced}`]
+        : []
+    })
+    expect(off).toEqual([])
   })
 })
 

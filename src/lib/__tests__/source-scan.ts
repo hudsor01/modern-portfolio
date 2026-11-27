@@ -31,40 +31,244 @@ export function rel(file: string): string {
   return relative(process.cwd(), file)
 }
 
-/** Removes `//` and block comments; quoted string contents are left intact. */
-export function stripComments(src: string): string {
+/** Lexer frame: code, a template literal, a JSX tag, or JSX children text. */
+type Frame =
+  | { kind: 'js'; depth: number }
+  | { kind: 'template' }
+  | { kind: 'tag'; closing: boolean }
+  | { kind: 'text' }
+
+/** Previous code characters after which `<` opens JSX and `/` opens a regex literal. */
+const EXPRESSION_START = new Set([...'([{,;:?=!&|+-*%~^>'])
+/** Keywords after which an expression starts. */
+const EXPRESSION_KEYWORDS = new Set([
+  'return',
+  'typeof',
+  'instanceof',
+  'in',
+  'of',
+  'new',
+  'delete',
+  'void',
+  'throw',
+  'case',
+  'do',
+  'else',
+  'yield',
+  'await',
+  'default',
+])
+
+export interface Lexed {
+  /** The source with comments removed; strings, templates, regexes and JSX text kept. */
+  code: string
+  /** 1-based lines where a `'`/`"` string in code ran into a line break (lexer out of sync). */
+  desyncs: number[]
+  /** True when the lexer ended back in top-level code (every JSX element, template and brace closed). */
+  balanced: boolean
+}
+
+/**
+ * Comment stripping with JSX awareness. Apostrophes and `//` in JSX text ("we're",
+ * "https://…") are text, not string delimiters or comments; JSX attribute strings and
+ * `{…}` expression containers, template literals (with `${…}`), and regex literals are
+ * tracked so a quote inside any of them cannot desynchronise the rest of the file.
+ * `<` opens JSX only where an expression can start (so `a < b` and `Array<T>` do not).
+ */
+export function lex(src: string): Lexed {
   let out = ''
+  const desyncs: number[] = []
+  const stack: Frame[] = [{ kind: 'js', depth: 0 }]
+  /** Last significant code character ('' at the start; 'a' after a value or a word). */
+  let prev = ''
   let i = 0
-  let quote: string | null = null
-  while (i < src.length) {
-    const ch = src[i]!
-    const next = src[i + 1]
-    if (quote) {
-      out += ch
-      if (ch === '\\' && next !== undefined) {
-        out += next
+  const lineAt = (at: number) => src.slice(0, at).split('\n').length
+  const exprStart = () => prev === '' || EXPRESSION_START.has(prev)
+  const skipComment = (): boolean => {
+    if (src[i] !== '/') return false
+    if (src[i + 1] === '/') {
+      while (i < src.length && src[i] !== '\n') i++
+      return true
+    }
+    if (src[i + 1] === '*') {
+      const end = src.indexOf('*/', i + 2)
+      i = end === -1 ? src.length : end + 2
+      return true
+    }
+    return false
+  }
+  /** Copies a quoted string; in code, a line break ends it and is recorded as a desync. */
+  const copyString = (quote: string, inCode: boolean) => {
+    out += quote
+    i++
+    while (i < src.length) {
+      const ch = src[i]!
+      if (ch === '\\' && i + 1 < src.length) {
+        out += ch + src[i + 1]
         i += 2
         continue
       }
-      if (ch === quote) quote = null
-      i++
-      continue
-    }
-    if (ch === '"' || ch === "'" || ch === '`') {
-      quote = ch
+      if (ch === '\n' && inCode) {
+        desyncs.push(lineAt(i))
+        return
+      }
       out += ch
       i++
-    } else if (ch === '/' && next === '/') {
-      while (i < src.length && src[i] !== '\n') i++
-    } else if (ch === '/' && next === '*') {
-      const end = src.indexOf('*/', i + 2)
-      i = end === -1 ? src.length : end + 2
+      if (ch === quote) return
+    }
+  }
+  /** After a JSX element closes, the enclosing code sees a value. */
+  const closeElement = () => {
+    if (stack[stack.length - 1]?.kind === 'js') prev = 'a'
+  }
+
+  while (i < src.length) {
+    const frame = stack[stack.length - 1]!
+    const ch = src[i]!
+    const next = src[i + 1]
+
+    if (frame.kind === 'template') {
+      if (ch === '\\' && next !== undefined) {
+        out += ch + next
+        i += 2
+      } else if (ch === '`') {
+        out += ch
+        i++
+        stack.pop()
+        prev = 'a'
+      } else if (ch === '$' && next === '{') {
+        out += '${'
+        i += 2
+        stack.push({ kind: 'js', depth: 0 })
+        prev = '{'
+      } else {
+        out += ch
+        i++
+      }
+      continue
+    }
+
+    if (frame.kind === 'text') {
+      if (ch === '{') {
+        out += ch
+        i++
+        stack.push({ kind: 'js', depth: 0 })
+        prev = '{'
+      } else if (ch === '<') {
+        // `</` opens a closing tag; consume the slash so `</>` is not read as `/>`.
+        const closing = next === '/'
+        out += closing ? '</' : ch
+        i += closing ? 2 : 1
+        stack.push({ kind: 'tag', closing })
+      } else {
+        out += ch
+        i++
+      }
+      continue
+    }
+
+    if (frame.kind === 'tag') {
+      if (skipComment()) continue
+      if (ch === '"' || ch === "'") {
+        copyString(ch, false)
+      } else if (ch === '{') {
+        out += ch
+        i++
+        stack.push({ kind: 'js', depth: 0 })
+        prev = '{'
+      } else if (ch === '/' && next === '>') {
+        out += '/>'
+        i += 2
+        stack.pop()
+        closeElement()
+      } else if (ch === '>') {
+        out += ch
+        i++
+        stack.pop()
+        if (frame.closing) {
+          if (stack[stack.length - 1]?.kind === 'text') stack.pop()
+          closeElement()
+        } else {
+          stack.push({ kind: 'text' })
+        }
+      } else {
+        out += ch
+        i++
+      }
+      continue
+    }
+
+    // Code.
+    if (/\s/.test(ch)) {
+      out += ch
+      i++
+    } else if (skipComment()) {
+      // comment dropped
+    } else if (ch === '"' || ch === "'") {
+      copyString(ch, true)
+      prev = 'a'
+    } else if (ch === '`') {
+      out += ch
+      i++
+      stack.push({ kind: 'template' })
+    } else if (ch === '/' && exprStart()) {
+      // Regex literal: up to an unescaped `/` outside a class, then its flags.
+      let j = i + 1
+      let inClass = false
+      for (; j < src.length && src[j] !== '\n'; j++) {
+        if (src[j] === '\\') j++
+        else if (src[j] === '[') inClass = true
+        else if (src[j] === ']') inClass = false
+        else if (src[j] === '/' && !inClass) break
+      }
+      if (src[j] === '/') {
+        j++
+        while (j < src.length && /[a-z]/i.test(src[j]!)) j++
+        out += src.slice(i, j)
+        i = j
+        prev = 'a'
+      } else {
+        out += ch
+        i++
+        prev = ch
+      }
+    } else if (ch === '<' && exprStart() && next !== undefined && /[A-Za-z_$>]/.test(next)) {
+      out += ch
+      i++
+      stack.push({ kind: 'tag', closing: false })
+    } else if (ch === '{') {
+      frame.depth++
+      out += ch
+      i++
+      prev = ch
+    } else if (ch === '}') {
+      out += ch
+      i++
+      if (frame.depth === 0 && stack.length > 1) {
+        stack.pop()
+        if (stack[stack.length - 1]?.kind === 'template') prev = 'a'
+      } else {
+        frame.depth--
+        prev = ch
+      }
+    } else if (/[\w$]/.test(ch)) {
+      const word = /^[\w$]+/.exec(src.slice(i))![0]
+      out += word
+      i += word.length
+      prev = EXPRESSION_KEYWORDS.has(word) ? '(' : 'a'
     } else {
       out += ch
       i++
+      prev = ch
     }
   }
-  return out
+  const root = stack[0] as { kind: 'js'; depth: number }
+  return { code: out, desyncs, balanced: stack.length === 1 && root.depth === 0 }
+}
+
+/** Removes `//` and block comments; string, template, regex and JSX text contents are kept. */
+export function stripComments(src: string): string {
+  return lex(src).code
 }
 
 /**
