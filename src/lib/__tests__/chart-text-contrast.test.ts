@@ -210,8 +210,8 @@ function declaration(src: string, name: string): string | null {
   return start[0] + (next ? rest.slice(0, next.index) : rest)
 }
 
-/** Comment-stripped source of an `@/` or relative module imported by `file`, or null. */
-function importedSource(spec: string, file: string): string | null {
+/** Comment-stripped source and repo-relative path of an `@/` or relative module imported by `file`. */
+function importedModule(spec: string, file: string): { src: string; file: string } | null {
   if (!(spec.startsWith('@/') || spec.startsWith('.'))) return null
   const base = spec.startsWith('@/')
     ? join(process.cwd(), 'src', spec.slice(2))
@@ -222,39 +222,210 @@ function importedSource(spec: string, file: string): string | null {
     join(base, 'index.tsx'),
     join(base, 'index.ts'),
   ].find((f) => existsSync(f))
-  return target ? stripComments(readFileSync(target, 'utf8')) : null
+  return target ? { src: stripComments(readFileSync(target, 'utf8')), file: rel(target) } : null
+}
+
+/** A declaration that only renames another component: `const Tip = OtherTip` / `= ns.Tip`. */
+const ALIAS =
+  /^(?:export\s+)?const\s+[\w$]+\s*(?::[^=\n]+)?=\s*([A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)?)[ \t]*(?:;|\n|$)/
+
+/**
+ * Source of a reference path (`Name`, `renderTip`, `tips.revenue`, `ns.Member`) as `file`
+ * sees it: a top-level declaration in the file, else through its `@/` or relative import
+ * (named, or a namespace import for a member path). A declaration that is only an alias
+ * (`const Tip = OtherTip`) is followed once, and both are returned. null when not found.
+ */
+function referenceSource(
+  path: string,
+  src: string,
+  file: string,
+  followAlias = true
+): string | null {
+  const [root, member] = path.split('.') as [string, string | undefined]
+  let found: { body: string; src: string; file: string } | null = null
+  const local = declaration(src, root)
+  if (local) found = { body: local, src, file }
+  const named = local
+    ? undefined
+    : new RegExp(
+        `import\\s*\\{[^}]*\\b${root.replace('$', '\\$')}\\b[^}]*\\}\\s*from\\s*['"]([^'"]+)['"]`
+      ).exec(src)?.[1]
+  if (named) {
+    const target = importedModule(named, file)
+    const body = target ? declaration(target.src, root) : null
+    if (target && body) found = { body, ...target }
+  }
+  const namespace =
+    local || named
+      ? undefined
+      : new RegExp(
+          `import\\s*\\*\\s*as\\s+${root.replace('$', '\\$')}\\s+from\\s*['"]([^'"]+)['"]`
+        ).exec(src)?.[1]
+  if (namespace && member) {
+    const target = importedModule(namespace, file)
+    const body = target ? declaration(target.src, member) : null
+    if (target && body) found = { body, ...target }
+  }
+  if (!found) return null
+  const alias = ALIAS.exec(found.body.trimStart())?.[1]
+  if (!alias || !followAlias) return found.body
+  const target = referenceSource(alias, found.src, found.file, false)
+  return target === null ? null : `${found.body}\n${target}`
+}
+
+/** Index of the `}` closing the `{` at `start` (strings skipped). */
+function closingCurly(expr: string, start: number): number {
+  let depth = 0
+  let quote: string | null = null
+  for (let i = start; i < expr.length; i++) {
+    const ch = expr[i]!
+    if (quote) {
+      if (ch === '\\') i++
+      else if (ch === quote) quote = null
+      continue
+    }
+    if (ch === '"' || ch === "'" || ch === '`') quote = ch
+    else if (ch === '{') depth++
+    else if (ch === '}' && --depth === 0) return i
+  }
+  return expr.length
+}
+
+/** Components Recharts or chart.tsx render with neutral text; an inline use need not resolve. */
+const NEUTRAL_CONTENT = new Set(['ChartTooltipContent', 'DefaultTooltipContent'])
+/** Words and built-ins that are not components or render helpers when called. */
+const NOT_A_RENDERER = new Set([
+  'if',
+  'for',
+  'while',
+  'switch',
+  'catch',
+  'return',
+  'typeof',
+  'function',
+  'await',
+  'yield',
+  'void',
+  'delete',
+  'new',
+  'in',
+  'of',
+  'case',
+  'super',
+  'import',
+  'String',
+  'Number',
+  'Boolean',
+  'Array',
+  'Object',
+  'Date',
+  'JSON',
+  'Math',
+  'parseInt',
+  'parseFloat',
+  'isNaN',
+  'isFinite',
+])
+
+/** Index just past the `>` that ends the JSX tag opening at `start` (braces and strings skipped). */
+function tagEnd(expr: string, start: number): number {
+  let depth = 0
+  let quote: string | null = null
+  for (let i = start + 1; i < expr.length; i++) {
+    const ch = expr[i]!
+    if (quote) {
+      if (ch === '\\') i++
+      else if (ch === quote) quote = null
+      continue
+    }
+    if (ch === '"' || ch === "'" || ch === '`') quote = ch
+    else if (ch === '{') depth++
+    else if (ch === '}') depth--
+    else if (ch === '>' && depth === 0) return i + 1
+  }
+  return expr.length
 }
 
 /**
- * The source a `content=` tooltip renders. A reference is resolved: a component element
- * (`{<Name … />}`), or any identifier or member expression (`{Name}`, `{renderTip}`,
- * `{tips.revenue}`), looked up in the file, then through its `@/` or relative import
- * (named, or a namespace import for a member expression). null when the reference cannot
- * be found. Anything else (an inline function, intrinsic markup) is its own source.
+ * `[then, else]` of a top-level `cond ? a : b` (the else side may itself be one), or null.
+ * JSX elements are skipped whole, so a `?` or `:` in their text is not an operator, and an
+ * arrow function is not a ternary (its body is read as an inline function).
  */
-function contentSource(value: string, src: string, file: string): string | null {
-  const element = /^\{\s*<([A-Z][\w$]*)(?=[\s/>])/.exec(value)?.[1]
-  const reference = /^\{\s*([A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*)\s*\}$/.exec(value)?.[1]
-  const path = element ?? reference
-  if (!path) return value
-  const [root, member] = path.split('.') as [string, string | undefined]
-  const local = declaration(src, root)
-  if (local) return local
-  const named = new RegExp(
-    `import\\s*\\{[^}]*\\b${root}\\b[^}]*\\}\\s*from\\s*['"]([^'"]+)['"]`
-  ).exec(src)?.[1]
-  if (named) {
-    const target = importedSource(named, file)
-    return target ? declaration(target, root) : null
-  }
-  const namespace = new RegExp(
-    `import\\s*\\*\\s*as\\s+${root.replace('$', '\\$')}\\s+from\\s*['"]([^'"]+)['"]`
-  ).exec(src)?.[1]
-  if (namespace && member) {
-    const target = importedSource(namespace, file)
-    return target ? declaration(target, member) : null
+function ternaryBranches(expr: string): [string, string] | null {
+  let depth = 0
+  let jsx = 0
+  let quote: string | null = null
+  let question = -1
+  let nested = 0
+  for (let i = 0; i < expr.length; i++) {
+    const ch = expr[i]!
+    if (quote) {
+      if (ch === '\\') i++
+      else if (ch === quote) quote = null
+      continue
+    }
+    if (ch === '<' && /[A-Za-z/>]/.test(expr[i + 1] ?? '')) {
+      const end = tagEnd(expr, i)
+      if (expr[i + 1] === '/') jsx--
+      else if (expr[end - 2] !== '/') jsx++
+      i = end - 1
+      continue
+    }
+    if (jsx > 0) {
+      if (ch === '{') i = closingCurly(expr, i)
+      continue
+    }
+    if (ch === '"' || ch === "'" || ch === '`') quote = ch
+    else if ('([{'.includes(ch)) depth++
+    else if (')]}'.includes(ch)) depth--
+    else if (depth === 0 && ch === '=' && expr[i + 1] === '>') return null
+    else if (depth === 0 && ch === '?') {
+      if (expr[i + 1] === '.' || expr[i + 1] === '?' || expr[i - 1] === '?') continue
+      if (question === -1) question = i
+      else nested++
+    } else if (depth === 0 && ch === ':' && question !== -1) {
+      if (nested > 0) nested--
+      else return [expr.slice(question + 1, i).trim(), expr.slice(i + 1).trim()]
+    }
   }
   return null
+}
+
+/**
+ * The source a `content=` tooltip renders. A reference (`{Name}`, `{renderTip}`,
+ * `{tips.revenue}`, `{ui.Tip}`) must resolve through `referenceSource`; each branch of a
+ * top-level ternary is read the same way; anything else (an element, an inline function,
+ * intrinsic markup) is its own source plus the source of every component it renders
+ * (`<Name …/>`) and every function it calls, each of which must resolve (built-ins
+ * aside, and ChartTooltipContent / DefaultTooltipContent, whose markup is neutral). null
+ * when anything it renders cannot be found.
+ */
+function contentSource(value: string, src: string, file: string): string | null {
+  return expressionSource(value.replace(/^\{\s*|\s*\}$/g, ''), src, file)
+}
+
+function expressionSource(expr: string, src: string, file: string): string | null {
+  const e = expr.trim().replace(/^\(\s*([\s\S]*?)\s*\)$/, '$1')
+  const branches = ternaryBranches(e)
+  if (branches) {
+    const sides = branches.map((b) => expressionSource(b, src, file))
+    return sides.some((b) => b === null) ? null : sides.join('\n')
+  }
+  if (/^[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*$/.test(e)) return referenceSource(e, src, file)
+  const code = e.replace(/'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"/g, '""')
+  const names = new Set([
+    ...[...code.matchAll(/<([A-Z][\w$]*(?:\.[A-Za-z_$][\w$]*)?)(?=[\s/>])/g)].map((m) => m[1]!),
+    ...[...code.matchAll(/(?<![\w$.])([A-Za-z_$][\w$]*)\s*\(/g)]
+      .map((m) => m[1]!)
+      .filter((n) => !NOT_A_RENDERER.has(n)),
+  ])
+  const bodies = [e]
+  for (const name of names) {
+    const body = referenceSource(name, src, file)
+    if (body !== null) bodies.push(body)
+    else if (!NEUTRAL_CONTENT.has(name.split('.').pop()!)) return null
+  }
+  return bodies.join('\n')
 }
 
 function textScan(raw: string, file = 'src/seeded.tsx'): string[] {
@@ -406,6 +577,43 @@ describe('series colours stay out of chart text positions', () => {
       'tooltip-content-unresolved',
       "import * as tips from 'some-lib'\n<Tooltip content={tips.revenue} />",
     ],
+    // WR-03: components reached through an inline function, a ternary or an alias.
+    [
+      'tooltip-content-colour',
+      'function SeriesTip(p) { return <p style={{ color: p.payload[0].color }}>x</p> }\n<Tooltip content={(p) => <SeriesTip {...p} />} />',
+    ],
+    ['tooltip-content-unresolved', '<Tooltip content={(p) => <Missing {...p} />} />'],
+    [
+      'tooltip-content-colour',
+      'function TipA() { return <span>x</span> }\nfunction TipB(p) { return <span style={{ color: p.color }}>y</span> }\n<Tooltip content={wide ? <TipA /> : <TipB />} />',
+    ],
+    [
+      'tooltip-content-unresolved',
+      'function TipA() { return <span>x</span> }\n<Tooltip content={wide ? <TipA /> : <Missing />} />',
+    ],
+    [
+      'tooltip-content-colour',
+      'const TipA = () => <span>x</span>\nconst TipB = ({ payload }) => <span style={{ color: payload[0].color }}>y</span>\n<Tooltip content={wide ? TipA : TipB} />',
+    ],
+    [
+      'tooltip-content-unresolved',
+      'const TipA = () => <span>x</span>\n<Tooltip content={wide ? TipA : renderTip} />',
+    ],
+    [
+      'tooltip-content-colour',
+      'function TipA() { return <span>x</span> }\nfunction TipB(p) { return <span style={{ color: p.color }}>y</span> }\n<Tooltip content={(p) => (p.wide ? <TipA /> : <TipB />)} />',
+    ],
+    [
+      'tooltip-content-colour',
+      'function SeriesTip(p) { return <p style={{ color: p.payload[0].color }}>x</p> }\nconst Tip = SeriesTip\n<Tooltip content={Tip} />',
+    ],
+    ['tooltip-content-unresolved', 'const Tip = OtherTip\n<Tooltip content={Tip} />'],
+    [
+      'tooltip-content-colour',
+      'function renderRows(p) { return <i style={{ color: p.color }} /> }\n<Tooltip content={(p) => <div>{renderRows(p)}</div>} />',
+    ],
+    ['tooltip-content-unresolved', '<Tooltip content={(p) => <div>{renderRows(p)}</div>} />'],
+    ['tooltip-content-props', '<Tooltip content={(p) => <DefaultTooltipContent {...p} />} />'],
     ['text-colour', '<PolarAngleAxis tick={{ fill: seriesColors.current }} />'],
     ['axis-stroke', '<PolarRadiusAxis stroke={chartCssVars.chart2} />'],
     ['polar-tick-fill', '<PolarAngleAxis dataKey="category" />'],
@@ -443,6 +651,11 @@ describe('series colours stay out of chart text positions', () => {
     'const renderTip = () => <span style={{ color: chartCssVars.textStrong }}>x</span>\n<Tooltip content={renderTip} />',
     'const tips = {\n  revenue: () => <span style={{ color: chartCssVars.textStrong }}>x</span>,\n}\n<Tooltip content={tips.revenue} />',
     '<Tooltip content={<div style={{ color: chartCssVars.textStrong }}>x</div>} />',
+    'function SeriesTip() { return <p style={{ color: chartCssVars.textStrong }}>x</p> }\n<Tooltip content={(p) => <SeriesTip {...p} />} />',
+    "import { ChartTooltipContent } from '@/components/ui/chart'\n<ChartTooltip content={wide ? <ChartTooltipContent /> : <ChartTooltipContent hideLabel />} />",
+    '<Tooltip content={(p) => <DefaultTooltipContent {...p} {...tooltipProps} />} />',
+    'const Base = () => <span style={{ color: chartCssVars.textStrong }}>x</span>\nconst Tip = Base\n<Tooltip content={Tip} />',
+    '<Tooltip content={({ label }) => <p>{String(label)}: is it? yes</p>} />',
   ])('passes %s', (clean) => {
     expect(textScan(clean)).toEqual([])
   })
@@ -451,8 +664,9 @@ describe('series colours stay out of chart text positions', () => {
     const src =
       "import { ChartTooltipContent } from '@/components/ui/chart'\n<ChartTooltip content={<ChartTooltipContent />} />"
     expect(textScan(src, 'src/app/projects/revenue-kpi/_components/Seeded.tsx')).toEqual([])
+    // The element itself, then the component it renders.
     expect(contentSource('{<ChartTooltipContent />}', src, 'src/seeded.tsx')).toMatch(
-      /^function ChartTooltipContent\b/
+      /^<ChartTooltipContent \/>\nfunction ChartTooltipContent\b/
     )
   })
 
