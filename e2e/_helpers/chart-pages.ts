@@ -85,7 +85,7 @@ function chartRootNames(src: string): string[] {
 }
 
 /** A `<Pie>` draws data labels unless it has no `label` prop or `label={false}`. */
-export function isLabelledPie(tag: string): boolean {
+function isLabelledPie(tag: string): boolean {
   return /\blabel(?=[\s=/>])/.test(tag) && !/\blabel=\{false\}/.test(tag)
 }
 

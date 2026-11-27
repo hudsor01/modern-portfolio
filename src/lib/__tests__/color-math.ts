@@ -153,7 +153,7 @@ export function linearMix(specA: string, specB: string, p: number): RGB {
 export const over = (fg: RGB, bg: RGB, alpha: number): RGB =>
   fg.map((v, i) => v * alpha + bg[i]! * (1 - alpha)) as RGB
 
-export function luminance(rgb: RGB): number {
+function luminance(rgb: RGB): number {
   const [r, g, b] = rgb.map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)) as RGB
   return 0.2126 * r + 0.7152 * g + 0.0722 * b
 }
@@ -202,7 +202,3 @@ export function deltaEOk(a: RGB, b: RGB): number {
  * below it; the closest pair the charts use, chart-3 and its 0.8 tint, is 0.090.
  */
 export const MIN_DELTA_E = 0.08
-
-export function tokenContrast(css: string, fgName: string, bgName: string): number {
-  return contrast(oklchToSrgb(tokenSpec(css, fgName)), oklchToSrgb(tokenSpec(css, bgName)))
-}
