@@ -27,29 +27,6 @@ const calculateGrowthRate = (current: number, previous: number): number => {
   return previous > 0 ? ((current - previous) / previous) * 100 : 0
 }
 
-// Note: This quarterly data is kept for potential future use
-// const quarterlyData: ExtendedRevenueData[] = growthData.map((quarterData, index) => {
-//   const previousQuarter = index > 0 ? growthData[index - 1] : null;
-//   const baseGrowth = previousQuarter ? ((quarterData.revenue - previousQuarter.revenue) / previousQuarter.revenue) * 100 : 0;
-//
-//   return {
-//     name: quarterData.quarter,
-//     value: quarterData.revenue / 1000000,
-//     revenue: quarterData.revenue / 1000000,
-//     period: new Date(quarterData.quarter.replace('Q', '').replace(' ', '-01-')),
-//     growth: baseGrowth,
-//     metadata: {
-//       tooltip: `Revenue: $${(quarterData.revenue / 1000000).toFixed(1)}M`,
-//       source: 'Partner Analytics Data'
-//     }
-//   };
-// });
-
-// Add year-over-year data for additional context
-// Move data calculation inside component to use useMemo
-
-// Using centralized chart colors
-
 // Tooltip rows built from the hovered datum (Growth is not a plotted series, so a
 // formatter alone cannot add it). Rendered through Recharts' DefaultTooltipContent so
 // the rows get the shared neutral tooltipProps text styles.
