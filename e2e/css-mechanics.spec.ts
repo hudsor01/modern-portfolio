@@ -126,4 +126,61 @@ test.describe('css mechanics', () => {
     const css = await servedCss(page)
     expect(css).not.toMatch(/@media[^{]*?\d(?:\.\d+)?px/)
   })
+
+  test('root font size is 14px', async ({ page }) => {
+    await page.goto('/privacy')
+    expect(await page.evaluate(() => getComputedStyle(document.documentElement).fontSize)).toBe(
+      '14px'
+    )
+  })
+
+  test('next/font fallback faces are loaded and wired into the variables', async ({ page }) => {
+    await page.goto('/privacy')
+    await page.evaluate(() => document.fonts.ready)
+    const result = await page.evaluate(() => {
+      const strip = (value: string) => value.replace(/["']/g, '').trim()
+      const families = [...document.fonts].map((face) => strip(face.family))
+      const style = getComputedStyle(document.documentElement)
+      return {
+        families,
+        variables: [
+          strip(style.getPropertyValue('--font-playfair')),
+          strip(style.getPropertyValue('--font-spline')),
+          strip(style.getPropertyValue('--font-roboto-mono')),
+        ],
+      }
+    })
+    const fallbacks = ['Playfair Display Fallback', 'Spline Sans Fallback', 'Roboto Mono Fallback']
+    for (const fallback of fallbacks) expect(result.families, fallback).toContain(fallback)
+    result.variables.forEach((value, i) => {
+      expect(value.endsWith(fallbacks[i] as string), `${value} ends with ${fallbacks[i]}`).toBe(true)
+    })
+  })
+
+  test('served CSS carries one metric-adjusted fallback face per font and swaps the real faces', async ({
+    page,
+    browserName,
+  }) => {
+    test.skip(browserName !== 'chromium', 'stylesheet bytes are engine independent')
+    await page.goto('/privacy')
+    const css = await servedCss(page)
+    const blocks = css.match(/@font-face\s*\{[^}]*\}/g) ?? []
+    for (const family of ['Playfair Display', 'Spline Sans', 'Roboto Mono']) {
+      const fallback = blocks.filter((b) =>
+        new RegExp(`font-family:\\s*["']?${family} Fallback["']?\\s*;`).test(b)
+      )
+      expect(fallback, `${family} Fallback faces`).toHaveLength(1)
+      const face = fallback[0] as string
+      expect(face).toMatch(/src:\s*local\(/)
+      expect(face).toMatch(/size-adjust:\s*[\d.]+%/)
+      expect(face).toMatch(/ascent-override:\s*[\d.]+%/)
+      expect(face).toMatch(/descent-override:\s*[\d.]+%/)
+      expect(face).toMatch(/line-gap-override:\s*[\d.]+%/)
+      const real = blocks.filter((b) => new RegExp(`font-family:\\s*["']?${family}["']?\\s*;`).test(b))
+      expect(real.length, `${family} real faces`).toBeGreaterThan(0)
+      for (const b of real) expect(b).toMatch(/font-display:\s*swap/)
+    }
+    for (const token of ['touch-target', 'input-height', 'button-height'])
+      expect(css).not.toContain(`--size-${token}`)
+  })
 })
