@@ -17,7 +17,7 @@ label[for],
 }
 
 .hover-lift:hover {
-  transform: translateY(-2px);
+  transform: translateY(var(--hover-lift-offset));
   box-shadow: var(--shadow-md);
 }
 
@@ -307,10 +307,10 @@ label[for],
   --icon-stroke-medium: 1.5;
   --icon-stroke-bold: 2;
 
-  --chart-height-sm: 250px;
-  --chart-height-md: 350px;
-  --chart-height-lg: 400px;
-  --chart-height-xl: 450px;
+  --chart-height-sm: calc(250rem / 14);
+  --chart-height-md: calc(350rem / 14);
+  --chart-height-lg: calc(400rem / 14);
+  --chart-height-xl: calc(450rem / 14);
 
   --motion-duration-fast: 150ms;
   --motion-duration-normal: 300ms;
@@ -325,10 +325,6 @@ label[for],
   --layout-max-width: 80rem;
   --layout-content-width: 65ch;
   --layout-sidebar-width: 16rem;
-
-  --size-touch-target: 44px;
-  --size-input-height: 2.5rem;
-  --size-button-height: 2.5rem;
 
   /* Luxury Minimalist Palette - Masculine Colors (Light Mode Only) */
   /* Primary: Deep Navy Blue | Secondary: Forest Green | Accent: Bronze/Copper */
@@ -467,6 +463,13 @@ label[for],
      not @theme: an @theme --transition-property-* token would mint a utility that
      tailwind-merge does not know. */
   --control-transition-property: color, background-color, border-color, border-radius, outline-color, outline-width, outline-offset, text-decoration-color, text-decoration-thickness, fill, stroke, opacity, box-shadow, transform, translate, scale, rotate;
+
+  /* Exact 2px and 20px at the 14px root. The calc lives in a custom property
+     because Lightning CSS keeps custom property values verbatim but rounds a calc
+     inside an ordinary declaration (it emitted translateY(-.142857rem)). Pinned by
+     src/app/__tests__/css-units.test.ts. */
+  --hover-lift-offset: calc(-2rem / 14);
+  --fade-in-up-offset: calc(20rem / 14);
 }
 
 *:focus-visible {
@@ -512,13 +515,13 @@ input, textarea, select {
   padding-inline: 1rem;
 }
 
-@media (min-width: 640px) {
+@variant sm {
   .portfolio-container {
     padding-inline: 1.5rem;
   }
 }
 
-@media (min-width: 1024px) {
+@variant lg {
   .portfolio-container {
     padding-inline: 2rem;
   }
@@ -560,7 +563,7 @@ input, textarea, select {
   color: var(--color-foreground);
 }
 
-@media (min-width: 768px) {
+@variant md {
   .heading-page {
     font-size: var(--font-size-7xl);
   }
@@ -573,7 +576,7 @@ input, textarea, select {
   color: var(--color-muted-foreground);
 }
 
-@media (min-width: 768px) {
+@variant md {
   .text-body {
     font-size: var(--font-size-lg);
   }
@@ -586,7 +589,7 @@ input, textarea, select {
   color: var(--color-muted-foreground);
 }
 
-@media (min-width: 768px) {
+@variant md {
   .text-body-lg {
     font-size: var(--font-size-xl);
   }
@@ -599,7 +602,7 @@ input, textarea, select {
   color: var(--color-muted-foreground);
 }
 
-@media (min-width: 768px) {
+@variant md {
   .text-body-sm {
     font-size: var(--font-size-base);
   }
@@ -622,7 +625,7 @@ input, textarea, select {
 @keyframes fade-in-up {
   from {
     opacity: 0;
-    transform: translateY(20px);
+    transform: translateY(var(--fade-in-up-offset));
   }
   to {
     opacity: 1;
