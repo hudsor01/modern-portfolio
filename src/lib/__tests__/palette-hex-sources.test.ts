@@ -20,6 +20,28 @@ import {
 const ROOTS = ['src/app/api/og', 'src/emails', 'src/lib/og-card.ts', 'src/app/viewport.ts']
 const files = ROOTS.flatMap(walk)
 
+/**
+ * A quoted paint value OG images and email may use: `${palette.key}` references
+ * (resolved hex), alone or in gradients built from them (angles, stops, direction
+ * keywords and `transparent` aside), or `none` / `currentColor` / `inherit`. Satori and
+ * email clients cannot resolve `var(--…)`, so chart tokens are not allowed here.
+ */
+function paletteOnlyPaint(quoted: string): boolean {
+  const raw = quoted.slice(1, -1).trim()
+  const interpolations = [...raw.matchAll(/\$\{([^{}]*)\}/g)].map((m) => m[1]!.trim())
+  if (!interpolations.every((ref) => /^palette\.[\w$]+$/.test(ref))) return false
+  if (/^(?:none|currentColor|inherit)$/.test(raw)) return true
+  // A value with no palette reference is a literal colour, whatever it spells.
+  if (interpolations.length === 0) return false
+  const rest = raw
+    .replace(/\$\{[^{}]*\}/g, '')
+    .replace(/\b(?:repeating-)?(?:linear|radial|conic)-gradient\(/g, '(')
+    .replace(/\bto\s+(?:top|bottom|left|right)(?:\s+(?:top|bottom|left|right))?/g, '')
+    .replace(/\b(?:transparent|circle|ellipse|at|center|top|bottom|left|right)\b/g, '')
+    .replace(/-?\d*\.?\d+(?:deg|turn|rad|%|px|rem|em)?/g, '')
+  return /^[\s(),]*$/.test(rest)
+}
+
 function offenders(entries: Array<{ name: string; src: string }>): string[] {
   const out: string[] = []
   for (const { name, src } of entries) {
@@ -27,7 +49,7 @@ function offenders(entries: Array<{ name: string; src: string }>): string[] {
       ...matchesIn(src, HEX_LITERAL),
       ...matchesIn(src, HEX_ALPHA),
       ...matchesIn(src, COLOR_FUNCTION),
-      ...paintLiterals(src),
+      ...paintLiterals(src, paletteOnlyPaint),
     ]
     if (hits.length > 0) out.push(`${name}: ${hits.join(', ')}`)
   }
@@ -78,6 +100,10 @@ describe('palette.ts is the only hex home for OG, email and viewport', () => {
     "const s = { borderColor: 'gray' }",
     'const s = <p style={{ color: `red` }} />',
     "const s = { borderTop: '1px solid black' }",
+    "const s = { color: 'var(--color-foreground)' }",
+    `const s = { background: \`linear-gradient(\${palette.card}, \${tint})\` }`,
+    "const s = { background: 'linear-gradient(red, blue)' }",
+    "const s = { borderColor: 'transparent' }",
   ])('self-test: reports %s', (src) => {
     expect(offenders([{ name: 'seed', src }])).toHaveLength(1)
   })
@@ -86,6 +112,8 @@ describe('palette.ts is the only hex home for OG, email and viewport', () => {
     `const s = { background: \`linear-gradient(135deg, \${palette.card}, \${palette.background})\` }`,
     `const s = { border: \`1px solid \${palette.border}\` }`,
     "const s = { textDecoration: 'underline' }",
+    `const s = { color: \`\${palette.foreground}\` }`,
+    `const s = { background: \`linear-gradient(to right, \${palette.card}, transparent 80%)\` }`,
   ])('self-test: passes %s', (src) => {
     expect(offenders([{ name: 'seed', src }])).toEqual([])
   })

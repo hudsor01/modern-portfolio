@@ -363,12 +363,23 @@ const SHORTHAND_NAMED_COLOUR = new RegExp(
   'gi'
 )
 
-/** `rule: match` for every literal paint in `src` (comments stripped by the caller or here). */
-export function paintLiterals(src: string): string[] {
+/** The chart rule for a quoted paint value: its CSS is a `tokenColour`. */
+const chartPaint = (quoted: string) => tokenColour(cssOf(quoted))
+
+/**
+ * `rule: match` for every literal paint in `src` (comments stripped by the caller or here):
+ * a quoted value on a paint key that `allowed` rejects (by default the chart rule, the one
+ * the colour-string rule also applies), and a named colour in a shorthand. A medium that
+ * cannot resolve CSS variables (OG images, email) passes its own rule.
+ */
+export function paintLiterals(
+  src: string,
+  allowed: (quoted: string) => boolean = chartPaint
+): string[] {
   const clean = stripComments(src)
   const out: string[] = []
   for (const m of clean.matchAll(PAINT_STRING)) {
-    if (!tokenColour(cssOf(m[1]!))) out.push(`paint-literal: ${m[0]}`)
+    if (!allowed(m[1]!)) out.push(`paint-literal: ${m[0]}`)
   }
   for (const m of clean.matchAll(SHORTHAND_NAMED_COLOUR)) out.push(`named-colour: ${m[0]}`)
   return [...new Set(out)]
