@@ -4,7 +4,11 @@ import { describe, expect, it } from 'vitest'
 import { chartCssVars, chartTints, segmentColors } from '@/lib/charts'
 import {
   deltaEOk,
+  type HueMethod,
+  linearMix,
   MIN_DELTA_E,
+  oklabMix,
+  oklchMix,
   oklchToSrgb,
   over,
   readGlobalsCss,
@@ -27,9 +31,10 @@ import {
  * Series paints are told apart by colour. Several chartCssVars keys are aliases of one
  * colour (success = secondary = chart2, …), so two different key names can still draw
  * two series in the same colour. This guard resolves every series paint to its token's
- * oklch value, a chartTints mix with the card (computed as browsers mix: see srgbMix),
- * and any fillOpacity/strokeOpacity, composites it over --color-card, and requires the paints drawn together to be at
- * least MIN_DELTA_E apart in OKLab:
+ * oklch value, or a color-mix() of two tokens (chartTints, a same-file const, a template
+ * of palette members) computed as browsers mix in srgb, srgb-linear, xyz, oklab or
+ * oklch, and any fillOpacity/strokeOpacity, composites it over --color-card, and requires
+ * the paints drawn together to be at least MIN_DELTA_E apart in OKLab:
  * - colour maps (`seriesColors`, `CHANNEL_PAINTS`, …) and colour arrays (`BAR_COLORS`,
  *   `SLICE_PAINTS`, data rows carrying `color`/`fill`);
  * - the series of one chart (Line/Radar stroke, Bar/Scatter fill, Area stroke or fill),
@@ -40,22 +45,27 @@ import {
  * - the segmentColors groups that are drawn together.
  * No set may hold both chart-1 and chart-5 (aliases included): both are navy and too
  * close to tell apart in one chart. Lists in a conditional initializer
- * (`cond ? [ … ] : []`) are read too, and a colour list with an entry whose paint the
- * guard cannot resolve fails rather than being skipped. An opacity must be a numeric
- * literal, a same-file numeric const (`const ALPHA = 0.6`), or a ternary of those
- * (`hover ? 1 : 0.6`, compared at its worst case); any other opacity on a paint the guard
- * compares (`fillOpacity: 0.6 * k`, `fillOpacity={entry.fillOpacity}`) fails as
- * unresolved, and a distance that is not a number fails too. Only paints that are
- * compared need a readable opacity: a chart with one series is not, while a Cell inside a
- * `.map(` draws one paint per item and is.
+ * (`cond ? [ … ] : []`) are read too. A colour list entry, series or Cell whose paint
+ * the guard cannot resolve fails rather than being skipped, unless it is a data row's own
+ * paint (a member of a callback parameter, `entry.color`) or an indexed same-file list
+ * (`COLORS[i]`, `segmentColors[s]`); those are compared where they are declared. An
+ * opacity must be a numeric literal, a same-file numeric const (`const ALPHA = 0.6`), or
+ * a ternary of those (`hover ? 1 : 0.6`, compared at its worst case); any other opacity
+ * on a paint the guard compares (`fillOpacity: 0.6 * k`, `fillOpacity={entry.fillOpacity}`)
+ * fails as unresolved, and a distance that is not a number fails too. Only paints that
+ * are compared need a readable opacity (or paint): a chart with one series is not, while
+ * a Cell inside a `.map(` draws one paint per item and is.
  */
 
 const css = readGlobalsCss()
 const ROOTS = ['src/app/projects', 'src/components/charts']
 
 const VAR = /^var\((--color-[a-z0-9-]+)\)$/
-const TINT =
-  /^color-mix\(in srgb, var\((--color-[a-z0-9-]+)\) (\d+(?:\.\d+)?)%, var\(--color-card\)\)$/
+/** A color-mix() of two tokens, each optionally weighted (`p% var(…)` or `var(…) p%`). */
+const MIX_OPERAND = String.raw`(?:(\d+(?:\.\d+)?)% )?var\((--color-[a-z0-9-]+)\)(?: (\d+(?:\.\d+)?)%)?`
+const MIX = new RegExp(
+  String.raw`^color-mix\(in ([a-z0-9-]+)(?: (shorter|longer|increasing|decreasing) hue)?, ${MIX_OPERAND}, ${MIX_OPERAND}\)$`
+)
 const CHART_1 = tokenSpec(css, '--color-chart-1')
 const CHART_5 = tokenSpec(css, '--color-chart-5')
 const CARD_SPEC = tokenSpec(css, '--color-card')
@@ -176,11 +186,7 @@ function constLiterals(src: string): Map<string, string> {
   return out
 }
 
-interface Paint {
-  /** oklch spec of the token. */
-  spec: string
-  /** chartTints share of the token in its sRGB mix with the card (1 for a plain token). */
-  mix: number
+interface Paint extends Colour {
   /**
    * Every fill/strokeOpacity it can be drawn at (one value, or both sides of a
    * `cond ? a : b`); pairs are compared at their worst case. Recharts' legend icon drops it.
@@ -189,10 +195,19 @@ interface Paint {
   label: string
 }
 
-/** A resolved colour: a token, or a chartTints mix of one with the card (`mix` < 1). */
+/**
+ * A resolved colour: a token, or a color-mix() of two tokens (chartTints are a token mixed
+ * with the card), as browsers compute it.
+ */
 interface Colour {
+  /** oklch spec of the token, or of a mix's larger share (for the chart-1/chart-5 rule). */
   spec: string
+  /** Share of `spec` in the colour (1 for a plain token, < 1 for any mix). */
   mix: number
+  /** Gamma-encoded sRGB the colour displays as (before any alpha). */
+  rgb: RGB
+  /** Alpha of the colour itself: a mix whose percentages sum below 100% is translucent. */
+  alpha: number
 }
 
 type Lookup = (name: string) => string | undefined
@@ -206,6 +221,21 @@ function numericConsts(src: string): Map<string, number> {
     /\bconst\s+([\w$]+)\s*(?::\s*number\s*)?=\s*(-?(?:\d+(?:\.\d*)?|\.\d+))(?:\s+as\s+const)?\s*(?=[;\n]|$)/g
   for (const m of src.matchAll(decl)) out.set(m[1]!, Number(m[2]))
   return out
+}
+
+/** Same-file string consts: `const TINT = '…'` (a type annotation and `as const` allowed). */
+function stringConsts(src: string): Map<string, string> {
+  const out = new Map<string, string>()
+  const decl =
+    /\b(?:const|let)\s+([\w$]+)\s*(?::[^=\n]+)?=\s*('(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|`(?:[^`\\]|\\.)*`)(?:\s+as\s+const)?\s*(?=[;\n]|$)/g
+  for (const m of src.matchAll(decl)) out.set(m[1]!, m[2]!)
+  return out
+}
+
+/** Same-file `{ … }` / `[ … ]` literals and string consts, by name. */
+function lookupOf(src: string, literals: ReadonlyMap<string, string>): Lookup {
+  const strings = stringConsts(src)
+  return (name) => literals.get(name) ?? strings.get(name)
 }
 
 /**
@@ -278,37 +308,126 @@ function alphasOf(own: number[] | null, element: number[] | null): number[] | nu
   return [...new Set(own.flatMap((o) => element.map((e) => o * e)))]
 }
 
-function fromCss(value: string | undefined): Colour | null {
-  if (!value) return null
-  const token = VAR.exec(value)?.[1]
-  if (token) return { spec: tokenSpec(css, token), mix: 1 }
-  const tint = TINT.exec(value)
-  return tint ? { spec: tokenSpec(css, tint[1]!), mix: Number(tint[2]) / 100 } : null
+/** Interpolates two token specs in a color-mix() space as browsers do (null: not modelled). */
+function mixIn(
+  space: string,
+  hue: HueMethod | undefined,
+  a: string,
+  b: string,
+  p: number
+): RGB | null {
+  if (hue && space !== 'oklch') return null
+  if (space === 'srgb') return srgbMix(a, b, p)
+  if (/^(?:srgb-linear|xyz|xyz-d50|xyz-d65)$/.test(space)) return linearMix(a, b, p)
+  if (space === 'oklab') return oklabMix(a, b, p)
+  if (space === 'oklch') return oklchMix(a, b, p, hue)
+  return null
 }
 
-/** Resolves a paint expression to its token colour (null when it is not a static token). */
+/**
+ * A `var(--color-…)` token, or a color-mix() of two of them in srgb, srgb-linear, xyz
+ * (any white point), oklab or oklch (any hue method). Percentages are normalised as CSS
+ * does: one omitted is 100% minus the other, both omitted are 50% each, and a sum below
+ * 100% makes the result translucent. null for anything else (another space, a non-token
+ * operand), so the caller reports the paint instead of skipping it.
+ */
+function fromCss(value: string | undefined): Colour | null {
+  if (!value) return null
+  const v = value
+    .trim()
+    .replace(/\s+/g, ' ')
+    .replace(/\s*,\s*/g, ', ')
+    .replace(/\(\s+/g, '(')
+    .replace(/\s+\)/g, ')')
+  const token = VAR.exec(v)?.[1]
+  if (token) {
+    const spec = tokenSpec(css, token)
+    return { spec, mix: 1, rgb: oklchToSrgb(spec), alpha: 1 }
+  }
+  const m = MIX.exec(v.replace(/^color-mix\(in [A-Za-z0-9-]+/i, (h) => h.toLowerCase()))
+  if (!m) return null
+  const [, space, hue, preA, tokenA, postA, preB, tokenB, postB] = m
+  if ((preA && postA) || (preB && postB)) return null
+  const given = [preA ?? postA, preB ?? postB].map((x) => (x === undefined ? null : Number(x)))
+  const [pa, pb] =
+    given[0] === null && given[1] === null
+      ? [50, 50]
+      : [given[0] ?? 100 - given[1]!, given[1] ?? 100 - given[0]!]
+  const sum = pa + pb
+  if (!(pa >= 0 && pb >= 0 && pa <= 100 && pb <= 100 && sum > 0)) return null
+  const [specA, specB] = [tokenSpec(css, tokenA!), tokenSpec(css, tokenB!)]
+  const share = pa / sum
+  const rgb = mixIn(space!, hue as HueMethod | undefined, specA, specB, share)
+  if (!rgb) return null
+  return {
+    spec: share >= 0.5 ? specA : specB,
+    mix: specA === specB ? 1 : Math.max(share, 1 - share),
+    rgb,
+    alpha: Math.min(1, sum / 100),
+  }
+}
+
+/** The palette value a `chartCssVars.key` / `chartTints.key` / `segmentColors[…]` names. */
+function paletteValue(obj: string, key: string): string | undefined {
+  if (obj === 'chartCssVars') return chartCssVars[key as keyof typeof chartCssVars]
+  if (obj === 'chartTints') return chartTints[key as keyof typeof chartTints]
+  if (obj === 'segmentColors') return segmentColors[key as keyof typeof segmentColors]
+  return undefined
+}
+
+/** `obj.key` / `obj['key']` / `obj["key"]` as `[obj, key]`, else null. */
+function memberOf(expr: string): [string, string] | null {
+  const m = /^([\w$]+)(?:\.([\w$]+)|\[\s*(?:'([^']*)'|"([^"]*)")\s*\])$/.exec(expr.trim())
+  return m ? [m[1]!, (m[2] ?? m[3] ?? m[4])!] : null
+}
+
+/**
+ * Resolves a paint expression to its colour (null when it is not a static token colour):
+ * a token or token color-mix() string, also as a template whose interpolations are
+ * palette members (`${chartCssVars.chart1}`); a palette member; a member of a same-file
+ * map; or a same-file string const (`stroke={TINT}`).
+ */
 function resolveColour(expr: string, local: Lookup, depth = 0): Colour | null {
+  if (depth > 4) return null
   const e = expr
     .trim()
     .replace(/^\{\s*|\s*\}$/g, '')
     .replace(/\s+as\s+[\w.[\]]+$/, '')
-  const literal = /^['"`]((?:var|color-mix)\(.*\))['"`]$/.exec(e)?.[1]
-  if (literal) return fromCss(literal)
-  const member = /^([\w$]+)(?:\.([\w$]+)|\[\s*(?:'([^']*)'|"([^"]*)")\s*\])$/.exec(e)
+  const quoted = /^(['"`])([\s\S]*)\1$/.exec(e)
+  if (quoted) {
+    let text = quoted[2]!
+    if (quoted[1] === '`') {
+      let unknown = false
+      text = text.replace(/\$\{([^{}]*)\}/g, (_, inner: string) => {
+        const ref = memberOf(inner)
+        const value = ref ? paletteValue(ref[0], ref[1]) : undefined
+        if (value === undefined) unknown = true
+        return value ?? ''
+      })
+      if (unknown) return null
+    }
+    return fromCss(text)
+  }
+  if (/^[A-Za-z_$][\w$]*$/.test(e)) {
+    const target = local(e)
+    return target && /^['"`]/.test(target) ? resolveColour(target, local, depth + 1) : null
+  }
+  const member = memberOf(e)
   if (!member) return null
-  const [, obj, dotKey, singleKey, doubleKey] = member
-  const key = (dotKey ?? singleKey ?? doubleKey)!
-  if (obj === 'chartCssVars') return fromCss(chartCssVars[key as keyof typeof chartCssVars])
-  if (obj === 'chartTints') return fromCss(chartTints[key as keyof typeof chartTints])
-  if (obj === 'segmentColors') return fromCss(segmentColors[key as keyof typeof segmentColors])
-  const target = local(obj!)
-  if (!target || depth > 4 || !target.startsWith('{')) return null
+  const [obj, key] = member
+  const palette = paletteValue(obj, key)
+  if (palette !== undefined || /^(?:chartCssVars|chartTints|segmentColors)$/.test(obj)) {
+    return fromCss(palette)
+  }
+  const target = local(obj)
+  if (!target?.startsWith('{')) return null
   const value = properties(target).get(key)
   return value ? resolveColour(value, local, depth + 1) : null
 }
 
+/** A paint at `alphas`, each scaled by the colour's own alpha. */
 function paintOf(colour: Colour, alphas: readonly number[], label: string): Paint {
-  return { spec: colour.spec, mix: colour.mix, alphas, label }
+  return { ...colour, alphas: alphas.map((a) => a * colour.alpha), label }
 }
 
 /**
@@ -384,7 +503,7 @@ interface Collection {
  */
 function collections(src: string): { found: Collection[]; unresolved: string[] } {
   const literals = constLiterals(src)
-  const local: Lookup = (name) => literals.get(name)
+  const local = lookupOf(src, literals)
   const nums = numericConsts(src)
   const found: Collection[] = []
   const unresolved: string[] = []
@@ -414,6 +533,36 @@ function collections(src: string): { found: Collection[]; unresolved: string[] }
   return { found, unresolved }
 }
 
+/**
+ * Names bound as function or arrow parameters anywhere in `src`, destructured ones
+ * included (`(entry, index) =>`, `([segment, color]) =>`, `function F({ fill })`).
+ */
+function parameterNames(src: string): Set<string> {
+  const out = new Set<string>()
+  const lists: string[] = []
+  for (const m of src.matchAll(/(?<![\w$])([A-Za-z_$][\w$]*)\s*=>/g)) out.add(m[1]!)
+  for (const m of src.matchAll(/\)\s*(?::[^=;{}]+)?=>|\bfunction\b[^(]*\(/g)) {
+    if (m[0].startsWith('function')) {
+      const open = m.index + m[0].length - 1
+      lists.push(src.slice(open, closing(src, open) + 1))
+      continue
+    }
+    // Walk back from the `)` to its `(`.
+    let depth = 0
+    for (let j = m.index; j >= 0; j--) {
+      if (src[j] === ')') depth++
+      else if (src[j] === '(' && --depth === 0) {
+        lists.push(src.slice(j, m.index + 1))
+        break
+      }
+    }
+  }
+  for (const list of lists) {
+    for (const id of list.matchAll(/(?<![\w$.])([A-Za-z_$][\w$]*)(?!\s*:(?!:))/g)) out.add(id[1]!)
+  }
+  return out
+}
+
 /** A paint drawn in one scope, or why the guard could not read it. */
 type Drawn = { paint: Paint } | { problem: string }
 
@@ -434,7 +583,29 @@ function mapRanges(src: string): [number, number][] {
  */
 function drawnTogether(src: string): { found: Collection[]; unresolved: string[] } {
   const literals = constLiterals(src)
-  const local: Lookup = (name) => literals.get(name)
+  const local = lookupOf(src, literals)
+  const params = parameterNames(src)
+  /**
+   * Why a series or Cell paint the guard cannot resolve is not compared, or null when it
+   * must be reported: a member of a callback parameter is a data row's own paint
+   * (`entry.color`, `([segment, color]) => … fill={color}`), and an indexed same-file list
+   * or map (`COLORS[i % COLORS.length]`, `segmentColors[s]`), or one mapped from a
+   * same-file list (`const COLORS = data.map((d) => d.color)`), draws that list's
+   * entries; each is compared where it is declared (collections, SEGMENT_GROUPS).
+   */
+  const comparedElsewhere = (expr: string): boolean => {
+    const e = expr.trim().replace(/^\{\s*|\s*\}$/g, '')
+    const root = /^([A-Za-z_$][\w$]*)/.exec(e)?.[1]
+    if (!root) return false
+    if (params.has(root) && local(root) === undefined) return true
+    if (!/^[A-Za-z_$][\w$]*\s*\[/.test(e)) return false
+    const mappedFrom = new RegExp(
+      `\\bconst\\s+${root.replace(/\$/g, '\\$')}\\s*=\\s*([A-Za-z_$][\\w$]*)\\s*\\.map\\(`
+    ).exec(src)?.[1]
+    return (
+      literals.has(root) || root === 'segmentColors' || (!!mappedFrom && literals.has(mappedFrom))
+    )
+  }
   const nums = numericConsts(src)
   const out: Collection[] = []
   const unresolved: string[] = []
@@ -479,10 +650,16 @@ function drawnTogether(src: string): { found: Collection[]; unresolved: string[]
           const attrs = jsxAttributes(t)
           if (attrs.get('legendType') === '"none"') continue
           const expr = seriesPaint(attrs)
-          const colour = expr ? resolveColour(expr, local) : null
-          if (!colour) continue
+          if (!expr) continue
           const name = (attrs.get('name') ?? attrs.get('dataKey') ?? '').replace(/^["{]|["}]$/g, '')
           const label = `${tag} ${name}`.trim()
+          const colour = resolveColour(expr, local)
+          if (!colour) {
+            if (!comparedElsewhere(expr)) {
+              drawn.push({ problem: `unresolved paint in <${root}> #${i + 1} ${label} ${expr}` })
+            }
+            continue
+          }
           const key =
             strokeless(attrs) || tag === 'Bar' || tag === 'Scatter'
               ? 'fillOpacity'
@@ -509,9 +686,16 @@ function drawnTogether(src: string): { found: Collection[]; unresolved: string[]
         from = at + t.length
         if (maps.some(([a, b]) => at > a && at < b)) mapped = true
         const attrs = jsxAttributes(t)
-        const colour = resolveColour(attrs.get('fill') ?? '', local)
-        if (!colour) continue
-        const label = `Cell ${attrs.get('fill')}`
+        const fill = attrs.get('fill')
+        if (fill === undefined) continue
+        const label = `Cell ${fill}`
+        const colour = resolveColour(fill, local)
+        if (!colour) {
+          if (!comparedElsewhere(fill)) {
+            drawn.push({ problem: `unresolved paint in <${parent}> #${i + 1} ${label}` })
+          }
+          continue
+        }
         const alphas = alphaOf(attrs, 'fillOpacity')
         drawn.push(
           alphas === null
@@ -525,10 +709,13 @@ function drawnTogether(src: string): { found: Collection[]; unresolved: string[]
   return { found: out, unresolved }
 }
 
-/** The colour a paint shows over the card: at `alpha` on the plot, or as a legend icon (no alpha). */
+/**
+ * The colour a paint shows over the card: at `alpha` on the plot, or as a legend icon,
+ * which drops the fill/strokeOpacity but keeps the colour's own alpha.
+ */
 function composite(p: Paint, legend: boolean, alpha = 1): RGB {
-  const base = p.mix < 1 ? srgbMix(p.spec, CARD_SPEC, p.mix) : oklchToSrgb(p.spec)
-  return legend ? base : over(base, CARD, Math.min(1, Math.max(0, alpha)))
+  const shown = legend ? p.alpha : alpha
+  return over(p.rgb, CARD, Math.min(1, Math.max(0, shown)))
 }
 
 /** True when `p` is the file's listed legend exemption (series name and exact paint). */
@@ -757,7 +944,7 @@ describe('the series-paint guard catches what it is meant to', () => {
     // one paint per item, so its unreadable opacity is reported.
     [
       'a hover opacity whose dimmed side is too close to its token',
-      "import { LineChart } from 'recharts'\n<LineChart><Line stroke={chartCssVars.chart3} /><Line stroke={chartCssVars.chart3} strokeOpacity={dim ? 0.95 : 1} /></LineChart>",
+      "import { LineChart } from 'recharts'\n<LineChart><Line stroke={chartCssVars.chart3} /><Line stroke={chartCssVars.chart3} strokeOpacity={dim ? 0.95 : 0.5} /></LineChart>",
     ],
     [
       'a mapped Cell whose opacity the guard cannot read',
@@ -766,6 +953,44 @@ describe('the series-paint guard catches what it is meant to', () => {
     [
       'a series opacity const too close to its token',
       "import { LineChart } from 'recharts'\nconst ALPHA = 0.9\n<LineChart><Line stroke={chartCssVars.chart3} /><Line stroke={chartCssVars.chart3} strokeOpacity={ALPHA} /></LineChart>",
+    ],
+    // WR-02: paints held in consts, templates and two-token mixes are resolved and compared;
+    // a series or Cell paint the guard cannot read fails instead of being skipped.
+    [
+      'a tint const too close to its token',
+      "import { LineChart } from 'recharts'\nconst TINT = 'color-mix(in srgb, var(--color-chart-1) 95%, var(--color-card))'\n<LineChart><Line stroke={chartCssVars.chart1} /><Line stroke={TINT} /></LineChart>",
+    ],
+    [
+      'a two-token oklab mix too close to one of its tokens',
+      '<Pie data={d}><Cell fill={chartCssVars.chart2} /><Cell fill="color-mix(in oklab, var(--color-chart-2) 95%, var(--color-chart-4))" /></Pie>',
+    ],
+    [
+      'a template mix of a palette token too close to that token',
+      `import { LineChart } from 'recharts'\n<LineChart><Line stroke={chartCssVars.chart1} /><Line stroke={\`color-mix(in srgb, \${chartCssVars.chart1} 95%, var(--color-card))\`} /></LineChart>`,
+    ],
+    [
+      'a list entry held in a tint const',
+      "const TINT = 'color-mix(in srgb,var(--color-chart-2) 95%,var(--color-card))'\nconst P = [chartCssVars.chart2, TINT]",
+    ],
+    [
+      'a translucent mix (percentages under 100%) too close to its token',
+      'import { BarChart } from \'recharts\'\n<BarChart><Bar fill={chartCssVars.chart3} /><Bar fill="color-mix(in srgb, var(--color-chart-3) 48%, var(--color-chart-3) 48%)" /></BarChart>',
+    ],
+    [
+      'a series paint returned by a helper',
+      "import { LineChart } from 'recharts'\n<LineChart><Line stroke={chartCssVars.chart1} /><Line stroke={pickColour(2)} /></LineChart>",
+    ],
+    [
+      'a series paint imported from another module',
+      "import { LineChart } from 'recharts'\nimport { TINT } from './tints'\n<LineChart><Line stroke={chartCssVars.chart1} /><Line stroke={TINT} /></LineChart>",
+    ],
+    [
+      'a mix in a space the guard does not model',
+      'import { LineChart } from \'recharts\'\n<LineChart><Line stroke={chartCssVars.chart1} /><Line stroke="color-mix(in hsl, var(--color-chart-1) 60%, var(--color-chart-2))" /></LineChart>',
+    ],
+    [
+      'a Cell paint the guard cannot read',
+      '<Pie data={d}><Cell fill={chartCssVars.chart1} /><Cell fill={shade(2)} /></Pie>',
     ],
   ])('flags %s', (_name, seeded) => {
     expect(scan(seeded)).not.toEqual([])
@@ -807,7 +1032,7 @@ describe('the series-paint guard catches what it is meant to', () => {
     ],
     [
       'an opacity on a Cell whose paint comes from the data',
-      '<Pie data={d}><Cell fill={entry.color} fillOpacity={entry.fillOpacity} /><Cell fill={chartCssVars.chart1} /></Pie>',
+      '<Pie data={d}>{d.map((entry) => <Cell key={entry.name} fill={entry.color} fillOpacity={entry.fillOpacity} />)}<Cell fill={chartCssVars.chart1} /></Pie>',
     ],
     // WR-05: a lone series is never compared, so its hover opacity need not resolve.
     [
@@ -825,6 +1050,24 @@ describe('the series-paint guard catches what it is meant to', () => {
     [
       'a mapped Cell with a hover opacity',
       '<Pie data={d}>{d.map((e, i) => <Cell key={i} fill={chartCssVars.chart1} fillOpacity={i === active ? 1 : 0.5} />)}</Pie>',
+    ],
+    // WR-02: resolved consts and mixes that are distinct, and data paints compared where
+    // their rows are declared.
+    [
+      'a distinct tint const',
+      "import { LineChart } from 'recharts'\nconst TINT = 'color-mix(in srgb, var(--color-chart-1) 60%, var(--color-card))'\n<LineChart><Line stroke={chartCssVars.chart2} /><Line stroke={TINT} /></LineChart>",
+    ],
+    [
+      'a distinct two-token oklch mix',
+      'import { LineChart } from \'recharts\'\n<LineChart><Line stroke={chartCssVars.chart1} /><Line stroke="color-mix(in oklch, var(--color-chart-1) 50%, var(--color-chart-3))" /><Line stroke={chartCssVars.chart2} /></LineChart>',
+    ],
+    [
+      'Scatter paints from a destructured map callback',
+      "import { ScatterChart } from 'recharts'\nconst C = { a: chartCssVars.chart1, b: chartCssVars.chart2 }\n<ScatterChart>{Object.entries(C).map(([segment, color]) => <Scatter key={segment} fill={color} />)}</ScatterChart>",
+    ],
+    [
+      'Cell paints indexed from a list mapped off same-file rows',
+      'const data = [{ color: chartCssVars.chart1 }, { color: chartCssVars.chart2 }]\nconst COLORS = data.map((d) => d.color)\n<Pie data={data}>{data.map((_, index) => <Cell key={index} fill={COLORS[index % COLORS.length]} />)}</Pie>',
     ],
   ])('passes %s', (_name, clean) => {
     expect(scan(clean)).toEqual([])
@@ -861,7 +1104,33 @@ describe('the series-paint guard catches what it is meant to', () => {
     // color(srgb 0.3497 0.5357 0.6758): the out-of-gamut chart-1 is mixed unclipped.
     const rgb = srgbMix(CHART_1, CARD_SPEC, 0.6)
     expect(rgb.map((v) => Math.round(v * 255))).toEqual([89, 137, 172])
-    expect(fromCss(chartTints.chart1)).toEqual({ spec: CHART_1, mix: 0.6 })
+    expect(fromCss(chartTints.chart1)).toEqual({ spec: CHART_1, mix: 0.6, rgb, alpha: 1 })
+  })
+
+  it('models every color-mix space it reads the way browsers compute it', () => {
+    // Chromium, Firefox and WebKit, measured with page.setContent and a 1x1 canvas.
+    const rgb = (value: string) =>
+      fromCss(value)!.rgb.map((v) => Math.round(v * 255)) as [number, number, number]
+    expect(rgb('color-mix(in oklab, var(--color-chart-2) 95%, var(--color-chart-4))')).toEqual([
+      47, 100, 52,
+    ])
+    expect(rgb('color-mix(in oklch, var(--color-chart-1) 50%, var(--color-chart-3))')).toEqual([
+      122, 56, 114,
+    ])
+    expect(
+      rgb('color-mix(in oklch longer hue, var(--color-chart-1) 50%, var(--color-chart-3))')
+    ).toEqual([0, 103, 50])
+    for (const space of ['srgb-linear', 'xyz', 'xyz-d65', 'xyz-d50']) {
+      expect(rgb(`color-mix(in ${space}, var(--color-chart-1) 60%, var(--color-card))`)).toEqual([
+        167, 174, 189,
+      ])
+    }
+    const translucent = fromCss(
+      'color-mix(in srgb, var(--color-chart-1) 40%, var(--color-chart-2) 40%)'
+    )
+    expect(translucent?.alpha).toBeCloseTo(0.8)
+    expect(translucent?.spec).toBe(CHART_1)
+    expect(fromCss('color-mix(in hsl, var(--color-chart-1) 50%, var(--color-chart-3))')).toBeNull()
   })
 
   it('sees the deal-funnel stage bars built in a ternary', () => {
