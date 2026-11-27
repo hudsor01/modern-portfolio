@@ -8,6 +8,7 @@ import {
   oklchToSrgb,
   over,
   readGlobalsCss,
+  srgbMix,
   type RGB,
   tokenSpec,
 } from './color-math'
@@ -17,8 +18,8 @@ import { jsxAttributes, openingTags, rel, stripComments, walk } from './source-s
  * Series paints are told apart by colour. Several chartCssVars keys are aliases of one
  * colour (success = secondary = chart2, …), so two different key names can still draw
  * two series in the same colour. This guard resolves every series paint to its token's
- * oklch value plus its opacity (a fillOpacity/strokeOpacity, or a chartTints mix),
- * composites it over --color-card, and requires the paints drawn together to be at
+ * oklch value, a chartTints mix with the card (computed as browsers mix: see srgbMix),
+ * and any fillOpacity/strokeOpacity, composites it over --color-card, and requires the paints drawn together to be at
  * least MIN_DELTA_E apart in OKLab:
  * - colour maps (`seriesColors`, `CHANNEL_PAINTS`, …) and colour arrays (`BAR_COLORS`,
  *   `SLICE_PAINTS`, data rows carrying `color`/`fill`);
@@ -42,7 +43,8 @@ const TINT =
   /^color-mix\(in srgb, var\((--color-[a-z0-9-]+)\) (\d+(?:\.\d+)?)%, var\(--color-card\)\)$/
 const CHART_1 = tokenSpec(css, '--color-chart-1')
 const CHART_5 = tokenSpec(css, '--color-chart-5')
-const CARD: RGB = oklchToSrgb(tokenSpec(css, '--color-card'))
+const CARD_SPEC = tokenSpec(css, '--color-card')
+const CARD: RGB = oklchToSrgb(CARD_SPEC)
 const PAINT_KEYS = new Set(['color', 'fill'])
 
 /**
@@ -50,14 +52,14 @@ const PAINT_KEYS = new Set(['color', 'fill'])
  * Owner-accepted (IN-05): the confidence band is chart-1 at fillOpacity 0.12 behind its
  * chart-1 line; the legend icon drops the opacity, and the label tells them apart.
  */
-const LEGEND_SAME_SWATCH = new Map<string, { name: string; paint: string }>([
+const LEGEND_SAME_SWATCH = new Map<string, { name: string; spec: string; fillOpacity: number }>([
   [
     'src/app/projects/customer-lifetime-value/_components/CLVTrendChart.tsx',
-    { name: 'Confidence Interval', paint: `${CHART_1}@0.12` },
+    { name: 'Confidence Interval', spec: CHART_1, fillOpacity: 0.12 },
   ],
   [
     'src/app/projects/revenue-operations-center/_components/ForecastAccuracyChart.tsx',
-    { name: 'Confidence Interval', paint: `${CHART_1}@0.12` },
+    { name: 'Confidence Interval', spec: CHART_1, fillOpacity: 0.12 },
   ],
 ])
 
@@ -217,10 +219,10 @@ function constLiterals(src: string): Map<string, string> {
 interface Paint {
   /** oklch spec of the token. */
   spec: string
-  /** Opacity it is drawn at over the card: a tint's mix times any fill/strokeOpacity. */
-  opacity: number
-  /** Opacity its Recharts legend icon shows: a tint's mix only (attributes are dropped). */
-  legendOpacity: number
+  /** chartTints share of the token in its sRGB mix with the card (1 for a plain token). */
+  mix: number
+  /** fill/strokeOpacity it is drawn at; Recharts' legend icon drops it. */
+  alpha: number
   label: string
 }
 
@@ -262,7 +264,7 @@ function resolveColour(expr: string, local: Lookup, depth = 0): Colour | null {
 }
 
 function paintOf(colour: Colour, opacity: number, label: string): Paint {
-  return { spec: colour.spec, opacity: colour.mix * opacity, legendOpacity: colour.mix, label }
+  return { spec: colour.spec, mix: colour.mix, alpha: opacity, label }
 }
 
 /**
@@ -423,14 +425,22 @@ function drawnTogether(src: string): Collection[] {
   return out
 }
 
-/** The colour a paint shows at `opacity` over the card. */
-const composite = (p: Paint, opacity: number): RGB =>
-  over(oklchToSrgb(p.spec), CARD, Math.min(1, Math.max(0, opacity)))
+/** The colour a paint shows over the card: on the plot, or as a legend icon (no alpha). */
+function composite(p: Paint, legend: boolean): RGB {
+  const base = p.mix < 1 ? srgbMix(p.spec, CARD_SPEC, p.mix) : oklchToSrgb(p.spec)
+  return legend ? base : over(base, CARD, Math.min(1, Math.max(0, p.alpha)))
+}
 
 /** True when `p` is the file's listed legend exemption (series name and exact paint). */
 function legendExempt(file: string, p: Paint): boolean {
   const entry = LEGEND_SAME_SWATCH.get(file)
-  return !!entry && p.label.endsWith(` ${entry.name}`) && `${p.spec}@${p.opacity}` === entry.paint
+  return (
+    !!entry &&
+    p.label.endsWith(` ${entry.name}`) &&
+    p.spec === entry.spec &&
+    p.mix === 1 &&
+    p.alpha === entry.fillOpacity
+  )
 }
 
 /**
@@ -443,10 +453,7 @@ function violations(c: Collection, file = 'src/seeded.tsx'): string[] {
   const navy5 = c.paints.find((p) => p.spec === CHART_5)
   if (navy1 && navy5) out.push(`${c.name}: chart-1 with chart-5 ${navy1.label} | ${navy5.label}`)
   const close = (a: Paint, b: Paint, legend: boolean) =>
-    deltaEOk(
-      composite(a, legend ? a.legendOpacity : a.opacity),
-      composite(b, legend ? b.legendOpacity : b.opacity)
-    )
+    deltaEOk(composite(a, legend), composite(b, legend))
   for (let i = 0; i < c.paints.length; i++) {
     for (let j = i + 1; j < c.paints.length; j++) {
       const [a, b] = [c.paints[i]!, c.paints[j]!]
@@ -486,13 +493,13 @@ describe('series paints drawn together are distinct', () => {
   })
 
   it('every legend exemption matches a series in its file', () => {
-    for (const [file, { name, paint }] of LEGEND_SAME_SWATCH) {
+    for (const [file, { name, fillOpacity }] of LEGEND_SAME_SWATCH) {
       const series = drawnTogether(stripComments(readFileSync(file, 'utf8'))).flatMap((c) =>
         c.legend ? c.paints : []
       )
       expect(
         series.some((p) => legendExempt(file, p)),
-        `${file}: no legend series "${name}" painted ${paint}`
+        `${file}: no legend series "${name}" painted chart-1 at fillOpacity ${fillOpacity}`
       ).toBe(true)
     }
   })
@@ -563,7 +570,7 @@ describe('the series-paint guard catches what it is meant to', () => {
       'const P = [{ fill: chartCssVars.chart3, fillOpacity: 1 }, { fill: chartCssVars.chart3, fillOpacity: 0.9 }]',
     ],
     [
-      'a chartTints mix equal to an opacity tint',
+      'a chartTints mix next to the opacity tint it resembles',
       '<Pie data={d}><Cell fill={chartTints.chart1} /><Cell fill={chartCssVars.chart1} fillOpacity={0.6} /></Pie>',
     ],
     [
@@ -623,6 +630,14 @@ describe('the series-paint guard catches what it is meant to', () => {
     ],
   ])('passes %s', (_name, clean) => {
     expect(scan(clean)).toEqual([])
+  })
+
+  it('models a chartTints mix the way browsers compute it', () => {
+    // Chromium, Firefox and WebKit resolve chartTints.chart1 to
+    // color(srgb 0.3497 0.5357 0.6758): the out-of-gamut chart-1 is mixed unclipped.
+    const rgb = srgbMix(CHART_1, CARD_SPEC, 0.6)
+    expect(rgb.map((v) => Math.round(v * 255))).toEqual([89, 137, 172])
+    expect(fromCss(chartTints.chart1)).toEqual({ spec: CHART_1, mix: 0.6 })
   })
 
   it('sees the deal-funnel stage bars built in a ternary', () => {

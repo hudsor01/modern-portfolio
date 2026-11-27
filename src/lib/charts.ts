@@ -69,10 +69,9 @@ export const chartCssVars = {
   mutedForeground: 'var(--color-muted-foreground)',
 } as const
 
-// Opaque tints: a chart token mixed with --color-card in sRGB, which is exactly the
-// colour the token shows at that opacity over the card. A tint is a colour, not an
-// opacity, so it also reaches Recharts' legend icon (which ignores fill/strokeOpacity).
-// chart1 at 60% is 3.63:1 against the card.
+// Opaque tints: a chart token mixed with --color-card in sRGB. A tint is a colour, not
+// an opacity, so it also reaches Recharts' legend icon (which ignores
+// fill/strokeOpacity). chart1 at 60% renders #5989ac, 3.71:1 against the card.
 export const chartTints = {
   chart1: 'color-mix(in srgb, var(--color-chart-1) 60%, var(--color-card))',
 } as const

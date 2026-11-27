@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { chartCssVars, chartTints, segmentColors } from '@/lib/charts'
-import { contrast, oklchToSrgb, over, readGlobalsCss, tokenSpec, type RGB } from './color-math'
+import { contrast, oklchToSrgb, readGlobalsCss, srgbMix, tokenSpec, type RGB } from './color-math'
 import { jsxAttributes, openingTags, rel, stripComments, walk } from './source-scan'
 
 /**
@@ -67,8 +67,7 @@ function rgbOf(value: string): RGB {
   if (name) return oklchToSrgb(tokenSpec(css, name))
   const tint = TINT.exec(value)
   if (!tint) throw new Error(`not a colour token: ${value}`)
-  const card = oklchToSrgb(tokenSpec(css, '--color-card'))
-  return over(oklchToSrgb(tokenSpec(css, tint[1]!)), card, Number(tint[2]) / 100)
+  return srgbMix(tokenSpec(css, tint[1]!), tokenSpec(css, '--color-card'), Number(tint[2]) / 100)
 }
 
 /** `name vs bg = ratio` for every var below `floor` against any of `backgrounds`. */

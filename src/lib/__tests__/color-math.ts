@@ -45,6 +45,36 @@ export function oklchToSrgb(spec: string): RGB {
   }) as RGB
 }
 
+/**
+ * `color-mix(in srgb, A p%, B)` as browsers compute it: both colours converted to sRGB
+ * WITHOUT gamut clipping (an out-of-gamut oklch token keeps its negative channel, with
+ * the sign-preserving transfer function), interpolated, then clipped for display. For
+ * an out-of-gamut token this is not the same as drawing it at opacity p (which
+ * composites the clipped colour): chart-1 at 60% mixes to #5989ac, at fill-opacity 0.6
+ * it shows #6589ac.
+ */
+export function srgbMix(specA: string, specB: string, p: number): RGB {
+  const extended = (spec: string): RGB => {
+    const [L, C, H] = spec.split(/\s+/).map(Number) as [number, number, number]
+    const a = C * Math.cos((H * Math.PI) / 180)
+    const b = C * Math.sin((H * Math.PI) / 180)
+    const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3
+    const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3
+    const s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3
+    return [
+      4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+      -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+      -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s,
+    ].map((v) => {
+      const abs = Math.abs(v)
+      const enc = abs <= 0.0031308 ? 12.92 * abs : 1.055 * abs ** (1 / 2.4) - 0.055
+      return Math.sign(v) * enc
+    }) as RGB
+  }
+  const [x, y] = [extended(specA), extended(specB)]
+  return x.map((v, i) => Math.min(1, Math.max(0, v * p + y[i]! * (1 - p)))) as RGB
+}
+
 export const over = (fg: RGB, bg: RGB, alpha: number): RGB =>
   fg.map((v, i) => v * alpha + bg[i]! * (1 - alpha)) as RGB
 
