@@ -21,7 +21,7 @@ export function PredictionsTab() {
             <div className="flex items-end justify-between">
               <div>
                 <p className="typography-large mb-1">{metric.value}</p>
-                <p className={` ${metric.color} flex items-center gap-1`}>
+                <p className={` ${metric.trendClassName} flex items-center gap-1`}>
                   <TrendingUp className="w-3 h-3" />
                   {metric.trend}
                 </p>
