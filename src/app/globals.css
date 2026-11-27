@@ -19,6 +19,8 @@ label[for],
   transition-property: var(--control-transition-property);
   transition-duration: var(--motion-duration-normal);
   transition-timing-function: var(--motion-ease-in-out);
+  transition-delay: 0s;
+  transition-behavior: normal;
 }
 
 .hover-lift:hover {
@@ -460,7 +462,7 @@ label[for],
 
   /* What an interactive control animates between states: Tailwind's paint and
      compositing list, plus outline-width and outline-offset (*:focus-visible
-     changes them, 3px/0 to 2px/2px, so the focus ring eases in as it always has),
+     sets them, so the focus ring eases in as it always has),
      text-decoration-thickness and border-radius (@utility text-link changes them
      on hover and focus-visible, e.g. the calculator's Fix button). border-radius
      is the shorthand on purpose: one name in the list, and transition events
@@ -494,7 +496,8 @@ main[tabindex="-1"]:focus-visible {
 
 /* Transitions stay unlayered on purpose: unlayered element rules beat every layered
    utility, so these rules, not the transition utilities a control carries, decide what
-   a link, button or field animates. Layering them would hand each control's timing to
+   a link, button or field animates (delay and transition-behavior included: they are
+   reset here, as the old shorthand did). Layering them would hand each control's timing to
    whatever utilities it happens to have. The property list is
    --control-transition-property (:root above); pinned by
    src/lib/__tests__/no-transition-all.test.ts. */
@@ -506,12 +509,16 @@ button {
   transition-property: var(--control-transition-property);
   transition-duration: var(--motion-duration-normal);
   transition-timing-function: var(--motion-ease-out);
+  transition-delay: 0s;
+  transition-behavior: normal;
 }
 
 input, textarea, select {
   transition-property: var(--control-transition-property);
   transition-duration: var(--motion-duration-normal);
   transition-timing-function: var(--motion-ease-out);
+  transition-delay: 0s;
+  transition-behavior: normal;
 }
 
 .portfolio-container {
@@ -541,6 +548,8 @@ input, textarea, select {
   transition-property: var(--control-transition-property);
   transition-duration: var(--motion-duration-normal);
   transition-timing-function: var(--motion-ease-in-out);
+  transition-delay: 0s;
+  transition-behavior: normal;
   box-shadow: var(--shadow-sm);
 }
 
@@ -963,8 +972,8 @@ input, textarea, select {
      * 14px root: 0.875rem of the browser default (16px), so it follows the user's
      * font-size setting. Every rem here and in Tailwind resolves against it (p-4 = 14px,
      * h-10 = 35px). Exact px values use calc(Nrem / 14) kept in a custom property (e.g.
-     * --text-xs). Media queries ignore it (rem in @media uses the 16px initial size), so
-     * md = 48rem = 768px. Pinned by src/app/__tests__/root-font-size.test.ts.
+     * --text-xs). Media queries ignore it: rem in @media resolves against the initial font
+     * size (the browser default, 16px unless the user changed it), so md = 48rem = 768px. Pinned by src/app/__tests__/root-font-size.test.ts.
      */
     font-size: var(--font-size-base, 0.875rem);
     /* Keeps the width constant when the mobile menu locks html overflow. */

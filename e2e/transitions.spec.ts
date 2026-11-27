@@ -241,7 +241,10 @@ test.describe('transitions: built CSS', () => {
     test.skip(testInfo.project.name !== 'chromium', 'the stylesheet is the same in every engine')
     await page.goto('/privacy')
     const css = await servedCss(page)
-    expect(css).not.toMatch(new RegExp(`transition(?:-property)?:\\s*${ALL}\\b`))
+    // `all` as any item of a transition or transition-property value, first or not.
+    expect(css).not.toMatch(
+      new RegExp(`transition(?:-property)?:[^;}]*?(?<![\\w-])${ALL}(?![\\w-])`)
+    )
     // Tailwind scans production src only: class-shaped strings that live only in tests
     // (guard fixtures, palette and chart-hex seeds) must not ship as rules.
     for (const selector of ['.bg-amber-500{', '.text-red-600{', '.mt-32{', '.select-all{']) {

@@ -8,12 +8,13 @@ import { lex, rel, walk } from './source-scan'
 /**
  * MECH-01: nothing animates "all". Controls ease an explicit property list
  * (`--control-transition-property`, one custom property in `:root`) and every utility
- * names what it animates. Guards: G1 the raw token anywhere in src/e2e (Tailwind's scanner
- * reads comments, tests and specs, so a literal one emits the utility into production CSS),
- * G2 inline styles, G3 CSS declarations, G4 two transition utilities in one class string,
- * G5 the unlayered control rules and the pinned list, G6 no dead --transition-* tokens.
+ * names what it animates. Guards: G1 the raw token anywhere in src/e2e (comments, tests and
+ * specs included: Tailwind scans production src only, see tailwind-sources.test.ts, so G1 is
+ * what keeps the token out of the rest), G2 inline styles, G3 CSS declarations, G4 two
+ * transition utilities in one class string, G5 the unlayered control rules and the pinned
+ * list, G6 no --transition-* custom properties.
  *
- * Every fixture here is built by concatenation from ALL: this file is itself scanned.
+ * Fixtures are built by concatenation from ALL so this file never contains the token.
  */
 const ALL = 'all'
 
@@ -42,7 +43,10 @@ const GROUP_SELECTOR =
   'a, button, input[type="button"], input[type="submit"], input[type="reset"], label[for], .portfolio-card, .hover-lift'
 const REDUCED = '@media (prefers-reduced-motion: reduce)'
 
-const RAW_TOKEN = new RegExp(`(?<![\\w-])transition-(?:${ALL}(?![\\w-])|\\[${ALL}(?![a-zA-Z-]))`)
+/** The bare or prefixed utility, or `all` anywhere in an arbitrary `transition-[…]` list. */
+const RAW_TOKEN = new RegExp(
+  `(?<![\\w-])transition-(?:${ALL}(?![\\w-])|\\[[^\\]]*?(?<![a-zA-Z-])${ALL}(?![a-zA-Z-]))`
+)
 const ARBITRARY_PROPERTY = new RegExp(
   `\\[transition(?:-property)?:[^\\]]*?(?<![a-zA-Z-])${ALL}(?![a-zA-Z-])`
 )
@@ -201,6 +205,10 @@ function controlRuleProblems(source: string): string[] {
       problems.push(
         `${selector}: transition-timing-function is ${d.get('transition-timing-function')}`
       )
+    if (d.get('transition-delay') !== '0s')
+      problems.push(`${selector}: transition-delay is ${d.get('transition-delay')}`)
+    if (d.get('transition-behavior') !== 'normal')
+      problems.push(`${selector}: transition-behavior is ${d.get('transition-behavior')}`)
     if (d.has('transition')) problems.push(`${selector}: declares the transition shorthand`)
   }
   if (own(['a']).get('transition') !== 'color var(--motion-duration-fast) var(--motion-ease-out)')
@@ -234,6 +242,8 @@ ${GROUP_SELECTOR} {
   transition-property: var(--control-transition-property);
   transition-duration: var(--motion-duration-normal);
   transition-timing-function: var(--motion-ease-in-out);
+  transition-delay: 0s;
+  transition-behavior: normal;
 }
 @media (prefers-reduced-motion: reduce) { ${GROUP_SELECTOR} { transition: none; animation: none; } }
 a { transition: color var(--motion-duration-fast) var(--motion-ease-out); }
@@ -241,16 +251,22 @@ button {
   transition-property: var(--control-transition-property);
   transition-duration: var(--motion-duration-normal);
   transition-timing-function: var(--motion-ease-out);
+  transition-delay: 0s;
+  transition-behavior: normal;
 }
 input, textarea, select {
   transition-property: var(--control-transition-property);
   transition-duration: var(--motion-duration-normal);
   transition-timing-function: var(--motion-ease-out);
+  transition-delay: 0s;
+  transition-behavior: normal;
 }
 .portfolio-card {
   transition-property: var(--control-transition-property);
   transition-duration: var(--motion-duration-normal);
   transition-timing-function: var(--motion-ease-in-out);
+  transition-delay: 0s;
+  transition-behavior: normal;
 }
 `
 
@@ -262,6 +278,8 @@ describe('G1 raw token', () => {
     expect(rawTokenLines(`<a className="transition-[${ALL}_1s]">`)).toEqual([1])
     expect(rawTokenLines(`<a className="[transition:${ALL}_1s]">`)).toEqual([1])
     expect(rawTokenLines(`<a className="[transition-property:opacity,${ALL}]">`)).toEqual([1])
+    expect(rawTokenLines(`<a className="transition-[color,${ALL}]">`)).toEqual([1])
+    expect(rawTokenLines(`<a className="md:transition-[opacity,${ALL}_1s]">`)).toEqual([1])
   })
 
   it('does not flag lookalikes', () => {
@@ -270,6 +288,7 @@ describe('G1 raw token', () => {
       []
     )
     expect(rawTokenLines('<a className="[transition:opacity_1s]">')).toEqual([])
+    expect(rawTokenLines('<a className="transition-[width,' + 'allow-x]">')).toEqual([])
   })
 
   it('finds none in src or e2e (comments, tests and specs included)', () => {
@@ -364,6 +383,18 @@ describe('G5 control rules and list', () => {
     const shorthand = GOOD_CSS.replace(/(\.portfolio-card \{)/, `$1 transition: ${ALL} 300ms;`)
     expect(controlRuleProblems(shorthand)).toEqual([
       '.portfolio-card: declares the transition shorthand',
+    ])
+  })
+
+  it('rejects a control rule that no longer resets delay or transition-behavior', () => {
+    const noDelay = GOOD_CSS.replace(/(button \{[^}]*?)\s+transition-delay: 0s;\n/, '$1')
+    expect(controlRuleProblems(noDelay)).toEqual(['button: transition-delay is undefined'])
+    const discrete = GOOD_CSS.replace(
+      /(\.portfolio-card \{[^}]*transition-behavior: )normal/,
+      '$1allow-discrete'
+    )
+    expect(controlRuleProblems(discrete)).toEqual([
+      '.portfolio-card: transition-behavior is allow-discrete',
     ])
   })
 
