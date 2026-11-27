@@ -29,6 +29,13 @@ const CHANNEL_TOLERANCE = 2
 const PER_URL_TIMEOUT_MS = 60_000
 const RAW_NUMBER = /^-?\d{5,}(\.\d+)?$/
 
+/** True when any whitespace-separated token of `text` (edge punctuation aside) is a raw number. */
+function showsRawNumber(text: string): boolean {
+  return text
+    .split(/\s+/)
+    .some((token) => RAW_NUMBER.test(token.replace(/^[([{]+|[)\]},;.]+$/g, '')))
+}
+
 const CHART_TEXT = [
   '.recharts-wrapper .recharts-cartesian-axis-tick-value',
   '.recharts-wrapper .recharts-label',
@@ -132,18 +139,21 @@ const TIP_ITEM = '[data-slot="chart-tooltip-item"]'
  * - Recharts' default content: `.recharts-tooltip-item` rows with name and value spans.
  * - ChartTooltipContent (src/components/ui/chart.tsx): one TIP_ITEM per series. A default
  *   item puts its name and value in separate slots, which render on separate lines; a
- *   formatter item is the formatter's one "Name: value" line.
+ *   formatter item is the formatter's one line: "Name: value", or with no colon
+ *   ("Name value", `<span>{name}</span><span>{value}</span>`) the whole line is the value
+ *   and its first word the name checked for a raw dataKey.
  * - Other custom content (LeadSourceTooltip): every rendered line is a whole row.
- * Names must not be raw dataKeys and values not raw numbers. Duplicates compare whole
- * rows (name and value), so two series that share a value are not duplicates.
+ * Names must not be raw dataKeys, and no word of a value may be a raw number; each is
+ * reported once per row. Duplicates compare whole rows (name and value), so two series
+ * that share a value are not duplicates.
  */
 async function tooltipProblems(tipBox: Locator): Promise<string[]> {
   const problems: string[] = []
   const rows: string[] = []
   const names: string[] = []
-  const add = (name: string, value: string, row = `${name}: ${value}`) => {
-    if (RAW_KEY.test(name)) problems.push(`row is named by a raw dataKey "${name}"`)
-    if (RAW_NUMBER.test(value)) problems.push(`row "${row}" shows a raw number`)
+  const add = (name: string, value: string, row = `${name}: ${value}`, key = name) => {
+    if (RAW_KEY.test(key)) problems.push(`row is named by a raw dataKey "${key}"`)
+    if (showsRawNumber(value)) problems.push(`row "${row}" shows a raw number`)
     names.push(name)
     rows.push(row)
   }
@@ -166,13 +176,9 @@ async function tooltipProblems(tipBox: Locator): Promise<string[]> {
         continue
       }
       const line = (await item.innerText()).replace(/\s+/g, ' ').trim()
-      if (RAW_KEY_ROW.test(line)) problems.push(`row "${line}" is named by a raw dataKey`)
       const colon = line.indexOf(':')
-      add(
-        (colon === -1 ? line : line.slice(0, colon)).trim(),
-        colon === -1 ? '' : line.slice(colon + 1).trim(),
-        line,
-      )
+      if (colon === -1) add(line, line, line, line.split(' ')[0] ?? '')
+      else add(line.slice(0, colon).trim(), line.slice(colon + 1).trim(), line)
     }
     for (const label of await tipBox.locator('[data-slot="chart-tooltip-label"]').allTextContents()) {
       if (RAW_NUMBER.test(label.trim())) problems.push(`label "${label.trim()}" is a raw number`)
@@ -508,8 +514,20 @@ test('tooltip row checks read ChartTooltipContent slots and compare whole rows',
   // Formatter rows are one "Name: value" line.
   const formatted = (line: string) => `<div data-slot="chart-tooltip-item"><span>${line}</span></div>`
   expect(await tip(formatted('Revenue: $1M') + formatted('Bronze: 59.2%'))).toEqual([])
-  expect((await tip(formatted('revenue: $1M'))).join(' ')).toMatch(/raw dataKey/)
+  expect(await tip(formatted('revenue: $1M'))).toEqual(['row is named by a raw dataKey "revenue"'])
+  expect(await tip(formatted('Revenue: 1234567 (12%)'))).toEqual([
+    'row "Revenue: 1234567 (12%)" shows a raw number',
+  ])
+  // Formatter rows without a colon: "{name} {value}" or name and value in sibling spans.
+  expect(await tip(formatted('<span>Revenue</span> <span>1234567</span>'))).toEqual([
+    'row "Revenue 1234567" shows a raw number',
+  ])
+  expect(await tip(formatted('revenue $1.2M'))).toEqual(['row is named by a raw dataKey "revenue"'])
+  expect(await tip(formatted('Total Revenue $1.2M') + formatted('Total Cost $0.4M'))).toEqual([])
   // Content without slots: whole lines.
   expect(await tip('<p>Organic Search</p><p>Leads: 1,234</p><p>Share: 25.0%</p>')).toEqual([])
   expect((await tip('<p>Organic</p><p>leads: 12</p>')).join(' ')).toMatch(/raw dataKey/)
+  expect(await tip('<p>Organic</p><p>Leads 1234567</p>')).toEqual([
+    'row "Leads 1234567" shows a raw number',
+  ])
 })
