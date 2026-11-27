@@ -972,8 +972,9 @@ input, textarea, select {
      * 14px root: 0.875rem of the browser default (16px), so it follows the user's
      * font-size setting. Every rem here and in Tailwind resolves against it (p-4 = 14px,
      * h-10 = 35px). Exact px values use calc(Nrem / 14) kept in a custom property (e.g.
-     * --text-xs). Media queries ignore it: rem in @media resolves against the initial font
-     * size (the browser default, 16px unless the user changed it), so md = 48rem = 768px. Pinned by src/app/__tests__/root-font-size.test.ts.
+     * --text-xs). Media queries ignore it: rem in @media resolves against the initial
+     * font size (the browser default), so md = 48rem is 768px at the usual 16px.
+     * Pinned by src/app/__tests__/root-font-size.test.ts.
      */
     font-size: var(--font-size-base, 0.875rem);
     /* Keeps the width constant when the mobile menu locks html overflow. */

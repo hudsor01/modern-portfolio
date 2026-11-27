@@ -245,11 +245,11 @@ test.describe('transitions: built CSS', () => {
     expect(css).not.toMatch(
       new RegExp(`transition(?:-property)?:[^;}]*?(?<![\\w-])${ALL}(?![\\w-])`)
     )
-    // Tailwind scans production src only: class-shaped strings that live only in tests
-    // (guard fixtures, palette and chart-hex seeds) must not ship as rules.
-    for (const selector of ['.bg-amber-500{', '.text-red-600{', '.mt-32{', '.select-all{']) {
-      expect(css).not.toContain(selector)
-    }
+    // Tailwind scans production src only. Two sentinel utilities sit where it must not
+    // look: `order-[987]` in src/app/__tests__/tailwind-sources.test.ts and `order-[986]`
+    // here (e2e/). Checking the declaration, not the selector, is immune to selector
+    // escaping and to the minifier merging rules that share declarations.
+    expect(css).not.toMatch(/order:\s*98[67]\b/)
     expect(css).not.toMatch(/--transition-(?:fast|base|slow|spring)\s*:/)
     expect(css.match(/--control-transition-property\s*:/g)).toHaveLength(1)
   })

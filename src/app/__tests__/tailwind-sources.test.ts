@@ -16,6 +16,14 @@ import { describe, expect, it } from 'vitest'
  * so the scanner sees exactly `sources`).
  */
 
+/**
+ * Scan sentinel. A real arbitrary utility, written literally on purpose: this file sits
+ * under __tests__, so if Tailwind ever scans it again (a config edit, or a Tailwind
+ * release that treats the exclusion differently) the build ships `order: 987`, which
+ * e2e/transitions.spec.ts asserts is absent from the served CSS.
+ */
+const TEST_SCAN_SENTINEL = 'order-[987]'
+
 const ROOT = process.cwd()
 const SRC = join(ROOT, 'src')
 const GLOBALS = join(SRC, 'app', 'globals.css')
@@ -76,6 +84,11 @@ describe('Tailwind sources', () => {
   it('accepts src without its tests', async () => {
     const good = `${IMPORT} source(none);\n@source '../';\n@source not '../**/__tests__';`
     expect(sourceProblems(await resolvedSources(good))).toEqual([])
+  })
+
+  it('keeps the literal scan sentinel in this file', () => {
+    const self = readFileSync(join(SRC, 'app', '__tests__', 'tailwind-sources.test.ts'), 'utf8')
+    expect(self).toContain(`'${TEST_SCAN_SENTINEL}'`)
   })
 
   it('holds for globals.css', async () => {
