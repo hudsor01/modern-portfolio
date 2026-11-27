@@ -19,7 +19,7 @@ import {
   ResponsiveContainer,
   type YAxisProps,
 } from 'recharts'
-import { tooltipStyles, gridStyles, axisStyles } from '@/lib/charts'
+import { tooltipProps, gridStyles, axisStyles } from '@/lib/charts'
 
 // ============================================================================
 // Lazy-loaded Chart Components
@@ -175,7 +175,7 @@ export function ChartYAxis({ tickFormatter, domain, width, ...props }: ChartAxis
 
 // Standard Recharts Tooltip with theme
 export function StandardTooltip(props: Record<string, unknown>) {
-  return <Tooltip contentStyle={tooltipStyles} {...props} />
+  return <Tooltip {...tooltipProps} {...props} />
 }
 
 // Chart wrapper with standard styling and caption

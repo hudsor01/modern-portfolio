@@ -1,25 +1,60 @@
 // @vitest-environment node
 import { describe, it, expect } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import {
-  chartColors,
   chartCssVars,
   segmentColors,
   chartConfig,
+  legendProps,
+  tooltipProps,
+  tooltipStyles,
+  gridStyles,
+  axisStyles,
   formatters,
   formatValue,
 } from '@/lib/charts'
 
-describe('chartColors / chartCssVars / segmentColors', () => {
-  it('exposes hex colors for SVG attributes', () => {
-    expect(chartColors.primary).toMatch(/^#[0-9a-fA-F]{6}$/)
+const globalsCss = readFileSync(join(process.cwd(), 'src/app/globals.css'), 'utf8')
+
+describe('chartCssVars / segmentColors token surface', () => {
+  it('every chartCssVars value is a var(--color-*) reference', () => {
+    for (const value of Object.values(chartCssVars)) {
+      expect(value).toMatch(/^var\(--color-[a-z0-9-]+\)$/)
+    }
   })
 
-  it('exposes CSS var references for component colors', () => {
-    expect(chartCssVars.revenue).toMatch(/^var\(--/)
+  it('every referenced custom property is declared in globals.css', () => {
+    const names = new Set(
+      Object.values(chartCssVars).map((v) => /^var\((--color-[a-z0-9-]+)\)$/.exec(v)?.[1])
+    )
+    for (const name of names) {
+      expect(globalsCss).toContain(`${name}:`)
+    }
   })
 
-  it('maps known segment names to colors', () => {
-    expect(segmentColors.Champions).toBe(chartColors.success)
+  it('maps known segment names to token colors', () => {
+    expect(segmentColors.Champions).toBe(chartCssVars.positive)
+    const allowed = new Set<string>(Object.values(chartCssVars))
+    for (const value of Object.values(segmentColors)) {
+      expect(allowed.has(value)).toBe(true)
+    }
+  })
+
+  it('legend and tooltip props force neutral text', () => {
+    expect(legendProps.labelStyle.color).toBe(chartCssVars.text)
+    expect(tooltipProps.itemStyle.color).toBe(chartCssVars.textStrong)
+    expect(tooltipProps.labelStyle.color).toBe(chartCssVars.textStrong)
+    expect(tooltipProps.contentStyle).toBe(tooltipStyles)
+  })
+
+  it('shared styles carry no raw colour literals and axis line has no opacity', () => {
+    const literal = /#[0-9a-fA-F]{3,8}\b|\b(?:rgba?|hsla?|oklch)\(/
+    for (const style of [tooltipStyles, gridStyles, axisStyles]) {
+      expect(JSON.stringify(style)).not.toMatch(literal)
+    }
+    expect(axisStyles.axisLine).not.toHaveProperty('strokeOpacity')
+    expect(tooltipStyles.boxShadow).toBe('var(--shadow-lg)')
   })
 
   it('chartConfig sane defaults', () => {
