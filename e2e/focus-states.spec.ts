@@ -309,6 +309,8 @@ test.describe('focus states: one outline per control type', () => {
   test('the pagination probe carries the shipped class strings', async ({ page }) => {
     await getOnly(page)
     await page.goto('/')
+    // After hydration, as openTarget does: hydration would otherwise discard the probe.
+    await page.waitForLoadState('networkidle')
     await injectPagination(page)
     for (const kind of PAGINATION_KINDS) {
       await expect(paginationLink(page, kind)).toHaveCount(1)
