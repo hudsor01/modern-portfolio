@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { CONTROL_HOVER } from '@/components/ui/control'
 import { BlogTagFilter } from '../blog-tag-filter'
 
 const tags = ['All', 'RevOps', 'Sales']
@@ -40,6 +41,21 @@ describe('BlogTagFilter', () => {
     for (const b of screen.getAllByRole('button')) expect(b.getAttribute('type')).toBe('button')
     // jsdom concatenates the flex-item spans without a space ("All25"), so no word boundary here
     expect(screen.getByRole('button', { name: /^All/ }).textContent).toBe('All25')
+  })
+
+  // One pill role: unselected chips take CONTROL_HOVER.pill; the selected chip is inert,
+  // matching the current page link and the selected scorecard option.
+  it('hovers only unselected chips', () => {
+    render(<BlogTagFilter tags={tags} selectedTag="RevOps" onTagChange={vi.fn()} />)
+    const hovers = (name: RegExp) =>
+      screen
+        .getByRole('button', { name })
+        .className.split(/\s+/)
+        .filter((t) => t.startsWith('hover:'))
+    expect(hovers(/^RevOps\b/)).toEqual([])
+    for (const name of [/^All\b/, /^Sales\b/]) {
+      expect(hovers(name).sort()).toEqual(CONTROL_HOVER.pill.split(' ').sort())
+    }
   })
 
   // A fixed-height md pill: the label must not wrap inside its 40px box.

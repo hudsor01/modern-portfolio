@@ -22,10 +22,11 @@ export function BlogTagFilter({ tags, selectedTag, tagCounts, onTagChange }: Tag
           className={cn(
             controlVariants({ size: 'md', shape: 'pill' }),
             'inline-flex max-w-full items-center gap-2 whitespace-nowrap px-4 transition-colors duration-300 ease-out',
+            // The selected chip is inert, like the current page link and the selected
+            // scorecard option: only unselected chips take the pill hover.
             selectedTag === tag
               ? 'bg-primary/20 text-primary border border-primary/30'
-              : 'bg-transparent text-muted-foreground border border-border',
-            CONTROL_HOVER.pill
+              : cn('bg-transparent text-muted-foreground border border-border', CONTROL_HOVER.pill)
           )}
         >
           {/* A long DB category name truncates visually; the button text keeps the full name
