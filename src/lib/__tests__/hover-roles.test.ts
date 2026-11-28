@@ -341,7 +341,8 @@ const BACK_LINKS: Array<{ file: string; label: string }> = [
     file: 'src/app/projects/[slug]/_components/project-detail-client-boundary.tsx',
     label: 'Back to Projects',
   },
-  { file: 'src/components/navigation/back-button.tsx', label: 'Navigate back' },
+  // The label is a prop, so the link is located by its test id.
+  { file: 'src/components/navigation/back-button.tsx', label: 'data-testid="back-button"' },
 ]
 
 const BACK_ROLES = new Set(['navText', 'nudge'])

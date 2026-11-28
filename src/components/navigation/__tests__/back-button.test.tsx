@@ -15,7 +15,7 @@ describe('BackButton', () => {
 
   it('forwards href to the underlying anchor', () => {
     render(<BackButton href="/projects" label="Back to Projects" />)
-    const link = screen.getByRole('link', { name: /navigate back: back to projects/i })
+    const link = screen.getByRole('link', { name: 'Back to Projects' })
     expect(link.getAttribute('href')).toBe('/projects')
   })
 
@@ -30,10 +30,10 @@ describe('BackButton', () => {
     expect(container.querySelector('svg')).toBeNull()
   })
 
-  it('builds an aria-label of "Navigate back: <label>"', () => {
+  it('is named by its visible label alone (no aria-label)', () => {
     render(<BackButton href="/foo" label="Home" />)
-    const link = screen.getByRole('link', { name: 'Navigate back: Home' })
-    expect(link.getAttribute('aria-label')).toBe('Navigate back: Home')
+    const link = screen.getByRole('link', { name: 'Home' })
+    expect(link.hasAttribute('aria-label')).toBe(false)
   })
 
   it('forwards a custom className', () => {

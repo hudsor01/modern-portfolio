@@ -47,7 +47,7 @@ describe('ProjectPageLayout', () => {
 
   it('renders the back button with default href and label', () => {
     render(<ProjectPageLayout {...baseProps} />)
-    const link = screen.getByRole('link', { name: /navigate back: back to projects/i })
+    const link = screen.getByRole('link', { name: 'Back to Projects' })
     expect(link.getAttribute('href')).toBe('/projects')
     expect(link.textContent).toMatch(/back to projects/i)
   })
@@ -62,7 +62,7 @@ describe('ProjectPageLayout', () => {
         }}
       />
     )
-    const link = screen.getByRole('link', { name: /navigate back: go back home/i })
+    const link = screen.getByRole('link', { name: 'Go back home' })
     expect(link.getAttribute('href')).toBe('/custom-back')
     expect(link.textContent).toMatch(/go back home/i)
   })

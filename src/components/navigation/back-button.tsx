@@ -9,10 +9,10 @@ import type { BackButtonProps } from '@/types/design-system'
 
 /**
  * Standardized back link for the hard-coded project pages: a plain Next Link, so it is
- * announced as a link and Enter follows it natively (once). Like every other "Back to ..."
- * link it rests in text-muted-foreground and hovers with CONTROL_HOVER.navText, plus the
- * motion nudge; the small control box (height, radius, padding) keeps the focus
- * outline where it was.
+ * announced as a link, named by its visible label, and Enter follows it natively (once).
+ * Like every other "Back to ..." link it rests in text-muted-foreground and hovers with
+ * CONTROL_HOVER.navText, plus the motion nudge; the small control box (height, radius,
+ * padding) keeps the focus outline where it was.
  */
 export const BackButton = React.forwardRef<HTMLAnchorElement, BackButtonProps>(
   ({ href, label = 'Back', className, showIcon = true, style, ...props }, ref) => (
@@ -28,7 +28,6 @@ export const BackButton = React.forwardRef<HTMLAnchorElement, BackButtonProps>(
         className
       )}
       style={style}
-      aria-label={`Navigate back: ${label}`}
       data-testid="back-button"
       {...props}
     >
