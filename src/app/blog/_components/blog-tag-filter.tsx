@@ -21,7 +21,7 @@ export function BlogTagFilter({ tags, selectedTag, tagCounts, onTagChange }: Tag
           onClick={() => onTagChange(tag)}
           className={cn(
             controlVariants({ size: 'md', shape: 'pill' }),
-            'inline-flex items-center gap-2 px-4 transition-colors duration-300 ease-out',
+            'inline-flex items-center gap-2 whitespace-nowrap px-4 transition-colors duration-300 ease-out',
             selectedTag === tag
               ? 'bg-primary/20 text-primary border border-primary/30'
               : 'bg-transparent text-muted-foreground border border-border hover:border-primary/50 hover:text-primary'

@@ -41,4 +41,14 @@ describe('BlogTagFilter', () => {
     // jsdom concatenates the flex-item spans without a space ("All25"), so no word boundary here
     expect(screen.getByRole('button', { name: /^All/ }).textContent).toBe('All25')
   })
+
+  // A fixed-height md pill: the label must not wrap inside its 40px box.
+  it('renders each chip as a fixed md pill that does not wrap', () => {
+    render(<BlogTagFilter tags={tags} selectedTag="All" onTagChange={vi.fn()} />)
+    for (const b of screen.getAllByRole('button')) {
+      expect(b.className.split(/\s+/)).toEqual(
+        expect.arrayContaining(['h-control-md', 'rounded-full', 'whitespace-nowrap'])
+      )
+    }
+  })
 })
