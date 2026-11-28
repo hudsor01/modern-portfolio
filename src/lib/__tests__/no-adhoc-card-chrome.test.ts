@@ -3,7 +3,16 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { parse } from '../../app/__tests__/css-rules'
-import { classRegions, jsxAttributes, openingTags, rel, stripComments, walk } from './source-scan'
+import {
+  classRegions,
+  classTokenList,
+  jsxAttributes,
+  openingTags,
+  rel,
+  screenTokens,
+  stripComments,
+  walk,
+} from './source-scan'
 
 /**
  * Guard for SCALE-03 / audit C-09: one Card provides all card chrome (D-05).
@@ -75,15 +84,17 @@ function adhocChrome(path: string, source: string): string[] {
  */
 const CHILD_CHROME = /^(?:bg-|rounded(?:$|-)|shadow(?:$|-)|border(?:$|-)|p[xytrbl]?-)/
 
-/** Screen tokens of an opening tag's className (`print:` tokens dropped, variants stripped). */
+/** Every class token of an opening tag (or any source) in its class regions. */
+function classTokens(text: string): string[] {
+  return classText(text).flatMap(classTokenList)
+}
+
+/**
+ * Screen tokens of an opening tag's className, through the same bracket-aware splitter
+ * as scales.test.ts (see `screenTokens` in source-scan.ts).
+ */
 function screenClassTokens(open: string): string[] {
-  return classText(open)
-    .flatMap((lit) => lit.replace(/['"`]/g, ' ').split(/\s+/))
-    .filter((t) => t && !t.includes('$'))
-    .flatMap((t) => {
-      const parts = t.split(':')
-      return parts.includes('print') ? [] : [parts[parts.length - 1]!.replace(/^!|!$/g, '')]
-    })
+  return screenTokens(classTokens(open))
 }
 
 /** The opening tag of the first element after `from` (the single child of an asChild Card). */
@@ -359,6 +370,16 @@ describe('no ad-hoc card chrome (SCALE-03)', () => {
       ).toEqual([])
       expect(perSiteLift(FILE, '<Card asChild lift><Link href="/x">x</Link></Card>')).toEqual([])
       expect(perSiteLift(CARD_FILE, "cva('hover:-translate-y-1')")).toEqual([])
+    })
+
+    it('C2 splits variants at top-level colons only (shared splitter)', () => {
+      expect(screenClassTokens('<a className="md:bg-[url(a:b)] print:p-0 hover:p-2!">')).toEqual([
+        'bg-[url(a:b)]',
+        'p-2',
+      ])
+      expect(
+        restatedChrome(FILE, '<Card asChild><Link className="md:bg-[url(a:b)]" href="/x" /></Card>')
+      ).toEqual(['src/app/example.tsx: <Card asChild> child restates bg-[url(a:b)]'])
     })
 
     it('card.tsx itself is exempt from C1', () => {

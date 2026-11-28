@@ -957,3 +957,45 @@ export function classRegions(text: string): Array<{ index: number; literals: str
   }
   return out
 }
+
+/** Class tokens of a region's literals; tokens built from a `${}` interpolation are dropped. */
+export function classTokenList(literals: string): string[] {
+  return literals
+    .replace(/['"`]/g, ' ')
+    .split(/\s+/)
+    .filter((t) => t && !t.includes('$'))
+}
+
+/**
+ * A class token's variant prefixes and its utility, split at top-level colons only
+ * (`md:hover:text-xl` -> md, hover / text-xl; `[&_svg]:size-4` -> [&_svg] / size-4;
+ * `bg-[url(a:b)]` is one utility), with the `!` important marker dropped.
+ */
+export function splitVariants(token: string): { variants: string[]; utility: string } {
+  const variants: string[] = []
+  let depth = 0
+  let last = 0
+  for (let i = 0; i < token.length; i++) {
+    const ch = token[i]
+    if (ch === '[' || ch === '(') depth++
+    else if (ch === ']' || ch === ')') depth--
+    else if (ch === ':' && depth === 0) {
+      variants.push(token.slice(last, i))
+      last = i + 1
+    }
+  }
+  return { variants, utility: token.slice(last).replace(/^!|!$/g, '') }
+}
+
+/**
+ * The utilities a token list renders on screen: every token except `print:` ones,
+ * variant prefixes stripped. Only print has a documented reason to restyle a heading or
+ * a control (the résumé print styles); `md:text-6xl` or `md:rounded-lg` is the same drift
+ * as the unprefixed class (D-02, D-04).
+ */
+export function screenTokens(tokens: string[]): string[] {
+  return tokens.flatMap((t) => {
+    const { variants, utility } = splitVariants(t)
+    return variants.includes('print') ? [] : [utility]
+  })
+}

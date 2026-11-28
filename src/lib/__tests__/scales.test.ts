@@ -5,7 +5,17 @@ import { describe, expect, it } from 'vitest'
 import { CONTROL_PX, controlVariants, RADIUS_PX } from '@/components/ui/control'
 import { MERGE_THEME, cn } from '@/lib/utils'
 import { declarations, parse as parseRules, stripCssComments } from '../../app/__tests__/css-rules'
-import { classRegions, jsxAttributes, openingTags, rel, stripComments, walk } from './source-scan'
+import {
+  classRegions,
+  classTokenList,
+  jsxAttributes,
+  openingTags,
+  rel,
+  screenTokens,
+  splitVariants,
+  stripComments,
+  walk,
+} from './source-scan'
 
 /**
  * Guard for SCALE-02 (audit findings C-05, C-06, C-07): one control height and
@@ -341,40 +351,6 @@ const R3_ALLOW: Allow[] = [
   },
 ]
 
-/**
- * A class token's variant prefixes and its utility, split at top-level colons only
- * (`md:hover:text-xl` -> md, hover / text-xl; `[&_svg]:size-4` -> [&_svg] / size-4),
- * with the `!` important marker dropped.
- */
-function splitVariants(token: string): { variants: string[]; utility: string } {
-  const variants: string[] = []
-  let depth = 0
-  let last = 0
-  for (let i = 0; i < token.length; i++) {
-    const ch = token[i]
-    if (ch === '[' || ch === '(') depth++
-    else if (ch === ']' || ch === ')') depth--
-    else if (ch === ':' && depth === 0) {
-      variants.push(token.slice(last, i))
-      last = i + 1
-    }
-  }
-  return { variants, utility: token.slice(last).replace(/^!|!$/g, '') }
-}
-
-/**
- * The utilities a token list renders on screen: every token except `print:` ones,
- * variant prefixes stripped. Only print has a documented reason to restyle a heading or
- * a control (the résumé print styles); `md:text-6xl` or `md:rounded-lg` is the same drift
- * as the unprefixed class (D-02, D-04).
- */
-function screenTokens(tokens: string[]): string[] {
-  return tokens.flatMap((t) => {
-    const { variants, utility } = splitVariants(t)
-    return variants.includes('print') ? [] : [utility]
-  })
-}
-
 /** Screen class tokens of a tag's className attribute (see screenTokens). */
 function classTokens(tag: string): string[] {
   return screenTokens(allClassTokens(tag))
@@ -639,12 +615,7 @@ function headingTags(src: string, names: readonly string[]): string[] {
 function allClassTokens(tag: string): string[] {
   const value = jsxAttributes(tag).get('className')
   if (!value) return []
-  return classRegions(`className=${value}`).flatMap((r) =>
-    r.literals
-      .replace(/['"`]/g, ' ')
-      .split(/\s+/)
-      .filter((t) => t && !t.includes('$'))
-  )
+  return classRegions(`className=${value}`).flatMap((r) => classTokenList(r.literals))
 }
 
 /** H1: size/weight/leading/legacy token or inline font style on an <h1>. */
