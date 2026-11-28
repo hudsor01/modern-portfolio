@@ -377,17 +377,22 @@ function rawControlHits(file: string, src: string): string[] {
 
 /** R5: raw anchors shaped like a CTA (D-01: every CTA draws from the map). */
 const CTA_TAGS = ['a', 'Link'] as const
-const CTA_FILL = /^bg-primary$/
+const CTA_FILL = /^bg-(?:primary|secondary|accent|destructive|foreground|success)$/
 const CTA_BORDER = /^border(?:-[0-9]+)?$/
 const CONTROL_HEIGHT = /^(?:min-)?h-control-(?:sm|md|lg)$/
 
 /**
- * A CTA-shaped anchor: a solid `bg-primary` fill (a `/` tint is a chip or callout), or a
- * bordered button (`border` plus `px-*`). Read from unprefixed tokens only, so a text
- * link with `hover:bg-primary` is not a CTA.
+ * A CTA-shaped anchor: an opaque brand fill (`bg-primary`, `bg-secondary`, `bg-accent`
+ * — the copper `bg-accent text-white` CTA — `bg-destructive`, `bg-foreground`,
+ * `bg-success`; a `/` tint such as `bg-primary/10` is a chip or callout), or a bordered
+ * button (`border` plus `px-*`, which covers `border px-* py-*`). Read from resting
+ * tokens only (no variant), so a text link with `hover:bg-primary` is not a CTA.
  */
 function isAnchorCta(tokens: string[]): boolean {
-  const resting = tokens.filter((t) => !t.includes(':'))
+  const resting = tokens
+    .map((t) => splitVariants(t))
+    .filter((t) => t.variants.length === 0)
+    .map((t) => t.utility)
   return (
     resting.some((t) => CTA_FILL.test(t)) ||
     (resting.some((t) => CTA_BORDER.test(t)) && resting.some((t) => /^px-/.test(t)))
@@ -522,6 +527,23 @@ describe('S6 seeded negatives', () => {
       'bordered Link without a height',
       '<Link className="border border-border px-4 py-2" href="/x">x</Link>',
     ],
+    [
+      'copper accent anchor on padding with a legacy radius',
+      '<a className="inline-flex px-6 py-3 bg-accent text-white rounded-xl">x</a>',
+    ],
+    [
+      'secondary-filled Link without a height',
+      '<Link className="bg-secondary text-white px-4 py-2" href="/x">x</Link>',
+    ],
+    [
+      'foreground-filled anchor with a legacy radius',
+      "<a className={cn(controlVariants({ size: 'md' }), 'bg-foreground px-4 rounded-lg')}>x</a>",
+    ],
+    ['destructive-filled anchor on a raw height', '<a className="h-10 bg-destructive px-4">x</a>'],
+    [
+      'bordered button shape with px and py',
+      '<a className="border-2 border-primary px-6 py-3 rounded-md">x</a>',
+    ],
     ['filled anchor on a raw height', '<a className="h-12 bg-primary px-8">x</a>'],
     ['filled anchor on min-h-11', '<a className="min-h-11 bg-primary px-8">x</a>'],
     [
@@ -541,6 +563,9 @@ describe('S6 seeded negatives', () => {
     '<a className="h-control-md min-w-10 bg-primary px-3 rounded-control">1</a>',
     '<Link className="text-link hover:underline" href="/x">x</Link>',
     '<a className="bg-primary/10 px-3 py-1 rounded-full">tag</a>',
+    '<a className="bg-accent/10 text-accent-text px-3 py-1 rounded-full">tag</a>',
+    '<Link className="px-4 hover:bg-accent hover:text-white" href="/x">x</Link>',
+    '<a className="bg-muted px-3 py-1 rounded-md">callout</a>',
     '<a className="px-4 hover:bg-primary hover:text-white">x</a>',
     '<a className="border-b border-border pb-2">x</a>',
   ])('R5 passes %s', (src) => {
