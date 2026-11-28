@@ -716,9 +716,29 @@ describe('S6 seeded negatives', () => {
       '[&:has(>svg)]',
       '[&:not(_x)]',
       '[@media(min-width:40rem)]',
+      // REVIEW-3 IN-01: combinator characters inside an attribute selector or a quoted
+      // value, and a selector list with one own-box branch.
+      '[&[data-x=a_b]]',
+      '[&[data-a~=b]]',
+      "[&[data-x='a+b']]",
+      '[&[data-x="a>b"]]',
+      '[&:hover,&_svg]',
+      '[&_svg,&.active]',
     ]) {
       expect(targetsOtherBox(v), v).toBe(false)
     }
+    for (const v of ['[&[data-x=a]_svg]', "[&[data-x='a_b']>li]", '[&_svg,&>li]']) {
+      expect(targetsOtherBox(v), v).toBe(true)
+    }
+  })
+
+  it.each([
+    '<Button className="[&[data-x=a_b]]:h-12">x</Button>',
+    '<Button className="[&[data-a~=b]]:rounded-xl">x</Button>',
+    `<Button className="[&[data-x='a+b']]:h-12">x</Button>`,
+    '<Button className="[&:hover,&_svg]:rounded-xl">x</Button>',
+  ])('R1 reports an own-box override behind an attribute or list selector: %s', (src) => {
+    expect(primitiveHits(src).length).toBeGreaterThan(0)
   })
 
   // IN-01: a child or pseudo-element utility is not the control's or heading's own style.

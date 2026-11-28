@@ -958,11 +958,15 @@ export function classRegions(text: string): Array<{ index: number; literals: str
   return out
 }
 
-/** Class tokens of a region's literals; tokens built from a `${}` interpolation are dropped. */
+/**
+ * Class tokens of a region's literals; tokens built from a `${}` interpolation are dropped.
+ * Only the literals' own delimiters are removed (quotes at a token's edge), so a quote
+ * inside an arbitrary value stays part of its token (`[&[data-x='a+b']]:h-12` is one token).
+ */
 export function classTokenList(literals: string): string[] {
   return literals
-    .replace(/['"`]/g, ' ')
     .split(/\s+/)
+    .map((t) => t.replace(/^['"`]+|['"`]+$/g, ''))
     .filter((t) => t && !t.includes('$'))
 }
 
@@ -1021,17 +1025,25 @@ const OTHER_BOX_VARIANTS = new Set([
  * State and context variants style the element itself and are not other-box:
  * `hover:`, `md:`, `[&:hover]:`, `[.dark_&]:`, `has-[svg]:`, `group-hover:`,
  * `[&:has(>svg)]:` (the parenthesised argument is a condition, not the subject).
+ *
+ * The arbitrary selector is parsed, not pattern-matched: quoted strings, `(...)`
+ * arguments and `[...]` attribute selectors are removed first, so a `_`, `~`, `+` or `>`
+ * inside them (`[&[data-x=a_b]]`, `[&[data-a~=b]]`, `[&[data-x='a+b']]`) is not a
+ * combinator. A selector list (`[&:hover,&_svg]`) is another box only when every branch
+ * is: if any branch targets the element itself, its own style is set.
  */
 export function targetsOtherBox(variant: string): boolean {
   if (OTHER_BOX_VARIANTS.has(variant)) return true
   if (!variant.startsWith('[') || !variant.endsWith(']')) return false
-  let selector = variant.slice(1, -1)
+  let selector = variant.slice(1, -1).replace(/'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"/g, '')
   for (let prev = ''; prev !== selector; ) {
     prev = selector
-    selector = selector.replace(/\([^()]*\)/g, '')
+    selector = selector.replace(/\([^()]*\)|\[[^[\]]*\]/g, '')
   }
-  const amp = selector.lastIndexOf('&')
-  return amp !== -1 && /[_>~+]|::/.test(selector.slice(amp + 1))
+  return selector.split(',').every((branch) => {
+    const amp = branch.lastIndexOf('&')
+    return amp !== -1 && /[_>~+]|::/.test(branch.slice(amp + 1))
+  })
 }
 
 /**
