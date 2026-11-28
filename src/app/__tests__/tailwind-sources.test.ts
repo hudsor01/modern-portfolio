@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { compile } from 'tailwindcss'
 import { describe, expect, it } from 'vitest'
@@ -27,6 +27,14 @@ const TEST_SCAN_SENTINEL = 'order-[987]'
 const ROOT = process.cwd()
 const SRC = join(ROOT, 'src')
 const GLOBALS = join(SRC, 'app', 'globals.css')
+
+function cssFiles(dir: string): string[] {
+  return readdirSync(dir).flatMap((name) => {
+    const full = join(dir, name)
+    if (statSync(full).isDirectory()) return cssFiles(full)
+    return name.endsWith('.css') ? [full] : []
+  })
+}
 
 async function resolvedSources(css: string, base = dirname(GLOBALS)) {
   const compiler = await compile(css, {
@@ -86,9 +94,18 @@ describe('Tailwind sources', () => {
     expect(sourceProblems(await resolvedSources(good))).toEqual([])
   })
 
-  it('keeps the literal scan sentinel in this file', () => {
+  it('keeps the literal scan sentinel in this file, at the value the e2e check expects', () => {
+    expect(TEST_SCAN_SENTINEL).toBe('order-[987]')
     const self = readFileSync(join(SRC, 'app', '__tests__', 'tailwind-sources.test.ts'), 'utf8')
     expect(self).toContain(`'${TEST_SCAN_SENTINEL}'`)
+  })
+
+  it('has globals.css as the only Tailwind entry under src', () => {
+    const entries = cssFiles(SRC).filter((file) => {
+      const css = readFileSync(file, 'utf8')
+      return /@import\s+['"]tailwindcss['"]|@tailwind\b|@source\b/.test(css)
+    })
+    expect(entries).toEqual([GLOBALS])
   })
 
   it('holds for globals.css', async () => {

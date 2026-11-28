@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { getOnly, settleTransitions } from './_helpers/settle'
 import { servedCss } from './_helpers/served-css'
@@ -12,6 +14,9 @@ import { servedCss } from './_helpers/served-css'
  */
 
 const ALL = 'all'
+
+/** Scan sentinel: a literal utility in e2e/, which Tailwind must never generate. */
+const E2E_SCAN_SENTINEL = 'order-[986]'
 const DESKTOP = { width: 1440, height: 900 }
 
 /** `--control-transition-property` as serialised in computed style. */
@@ -246,10 +251,11 @@ test.describe('transitions: built CSS', () => {
       new RegExp(`transition(?:-property)?:[^;}]*?(?<![\\w-])${ALL}(?![\\w-])`)
     )
     // Tailwind scans production src only. Two sentinel utilities sit where it must not
-    // look: `order-[987]` in src/app/__tests__/tailwind-sources.test.ts and `order-[986]`
-    // here (e2e/). Checking the declaration, not the selector, is immune to selector
-    // escaping and to the minifier merging rules that share declarations.
-    expect(css).not.toMatch(/order:\s*98[67]\b/)
+    // look: `order-[987]` in src/app/__tests__/tailwind-sources.test.ts and
+    // E2E_SCAN_SENTINEL here (e2e/). Checking the declaration, not the selector, is immune
+    // to selector escaping and to the minifier merging rules that share declarations.
+    expect(readFileSync(fileURLToPath(import.meta.url), 'utf8')).toContain(`'${E2E_SCAN_SENTINEL}'`)
+    expect(css).not.toMatch(/order:\s*(?:986|987)\b/)
     expect(css).not.toMatch(/--transition-(?:fast|base|slow|spring)\s*:/)
     expect(css.match(/--control-transition-property\s*:/g)).toHaveLength(1)
   })
