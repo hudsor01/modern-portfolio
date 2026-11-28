@@ -1,3 +1,4 @@
+import { SECTION_RHYTHM } from '@/lib/section-rhythm'
 import type { Metadata } from 'next'
 import { cache } from 'react'
 import { notFound } from 'next/navigation'
@@ -200,7 +201,7 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
       <div className="min-h-screen bg-background">
         <Navbar />
         <main id="main-content" tabIndex={-1}>
-          <div className="pt-24 pb-12 lg:pb-16">
+          <div className={SECTION_RHYTHM.top} data-rhythm="top">
             <BlogPostLayout post={post} />
             <div className="portfolio-container">
               <RelatedPosts

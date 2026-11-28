@@ -1,5 +1,6 @@
 'use client'
 
+import { SECTION_RHYTHM } from '@/lib/section-rhythm'
 import * as React from 'react'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
@@ -52,7 +53,7 @@ export const ProjectPageLayout = React.forwardRef<HTMLDivElement, ProjectPageLay
       >
         {/* Global site nav — these hardcoded project pages otherwise had only a
             "Back to Projects" link (the dynamic [slug] route renders Navbar via
-            project-detail-client-boundary). The pt-24 content offset below already
+            project-detail-client-boundary). The SECTION_RHYTHM.top content offset below already
             clears the fixed h-16 navbar. */}
         <Navbar />
 
@@ -60,7 +61,10 @@ export const ProjectPageLayout = React.forwardRef<HTMLDivElement, ProjectPageLay
         <DecorativeBlob position="top-right" />
         <DecorativeBlob position="bottom-left" />
 
-        <div className="relative z-10 max-w-7xl mx-auto px-6 lg:px-8 pt-24 pb-16 lg:pt-32 lg:pb-20">
+        <div
+          className={cn('relative z-10 max-w-7xl mx-auto px-6 lg:px-8', SECTION_RHYTHM.top)}
+          data-rhythm="top"
+        >
           {/* Header Navigation */}
           <div className="flex items-center justify-between mb-12" data-testid="project-header">
             {/* Back Navigation and Breadcrumbs */}

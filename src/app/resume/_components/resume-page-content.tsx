@@ -1,5 +1,7 @@
 'use client'
 
+import { SECTION_RHYTHM } from '@/lib/section-rhythm'
+import { cn } from '@/lib/utils'
 import { RESUME_PDF_DOWNLOAD_NAME, RESUME_PDF_PATH } from '@/lib/resume-pdf'
 import { useEffect, useState, useRef } from 'react'
 
@@ -81,7 +83,13 @@ export default function ResumePageContent() {
         <DecorativeBlob position="top-right" />
         <DecorativeBlob position="bottom-left" />
 
-        <div className="relative max-w-7xl mx-auto px-6 lg:px-8 pt-24 pb-16 lg:pt-32 lg:pb-20 space-y-16 print:max-w-none print:p-0 print:space-y-5">
+        <div
+          className={cn(
+            SECTION_RHYTHM.top,
+            'relative max-w-7xl mx-auto px-6 lg:px-8 space-y-16 print:max-w-none print:p-0 print:space-y-5'
+          )}
+          data-rhythm="top"
+        >
           {/* Hero Header */}
           <div>
             <HeroHeader

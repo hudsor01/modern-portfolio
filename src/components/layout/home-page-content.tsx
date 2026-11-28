@@ -1,5 +1,7 @@
 'use client'
 
+import { SECTION_RHYTHM } from '@/lib/section-rhythm'
+import { cn } from '@/lib/utils'
 import Image from 'next/image'
 import Link from 'next/link'
 import {
@@ -93,7 +95,7 @@ export default function HomePageContent({ featuredProjects }: { featuredProjects
       {/* Skip-link target (layout.tsx). The navbar stays outside the landmark. */}
       <main id="main-content" tabIndex={-1}>
         {/* Hero Section */}
-        <section className="relative pt-24 pb-12 lg:pt-32 lg:pb-16 overflow-clip">
+        <section className={cn('relative overflow-clip', SECTION_RHYTHM.top)} data-rhythm="top">
           {/* Sophisticated Background */}
           <div className="absolute inset-0 -z-10">
             {/* Base surface — solid (palette: no gradients) */}

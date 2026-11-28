@@ -1,3 +1,5 @@
+import { SECTION_RHYTHM } from '@/lib/section-rhythm'
+import { cn } from '@/lib/utils'
 import Link from 'next/link'
 import { Navbar } from '@/components/layout/navbar'
 import { FAQPageJsonLd } from '@/components/seo/json-ld/faq-json-ld'
@@ -73,7 +75,8 @@ export default function RevOpsMaturityScorecardPage() {
         <main
           id="main-content"
           tabIndex={-1}
-          className="max-w-5xl mx-auto px-6 lg:px-8 pt-24 pb-20 lg:pt-32"
+          className={cn('max-w-5xl mx-auto px-6 lg:px-8', SECTION_RHYTHM.top)}
+          data-rhythm="top"
         >
           <header className="mb-10 max-w-3xl">
             <ToolBreadcrumb trail={TRAIL} />

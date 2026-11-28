@@ -1,3 +1,4 @@
+import { SECTION_RHYTHM } from '@/lib/section-rhythm'
 import { generateMetadata } from '@/app/shared-metadata'
 import { BreadcrumbListJsonLd } from '@/components/seo/json-ld/breadcrumb-json-ld'
 import { ProfilePageJsonLd } from '@/components/seo/json-ld/profile-page-json-ld'
@@ -98,7 +99,7 @@ export default function AboutPage() {
 
       <main id="main-content" tabIndex={-1}>
         {/* 1. Hero - Personal Information */}
-        <section aria-label="Introduction" className="pt-24 pb-16 lg:pt-32 lg:pb-20">
+        <section aria-label="Introduction" className={SECTION_RHYTHM.top} data-rhythm="top">
           <div className="max-w-7xl mx-auto px-6 lg:px-8">
             <PersonalInfo personalInfo={PERSONAL_INFO} />
           </div>

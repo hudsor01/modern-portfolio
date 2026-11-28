@@ -1,5 +1,7 @@
 'use client'
 
+import { SECTION_RHYTHM } from '@/lib/section-rhythm'
+import { cn } from '@/lib/utils'
 import { Zap, Shield, CheckCircle } from 'lucide-react'
 import { Navbar } from '@/components/layout/navbar'
 import { ContactForm } from '@/components/contact/contact-form'
@@ -27,7 +29,7 @@ export default function ContactPageClient({
       <Navbar />
       <main id="main-content" tabIndex={-1} className="min-h-screen bg-background">
         {/* Hero Section */}
-        <section className="relative pt-24 pb-8 lg:pt-32 lg:pb-20 overflow-clip">
+        <section className={cn('relative overflow-clip', SECTION_RHYTHM.top)} data-rhythm="top">
           {/* Decorative background elements */}
           <DecorativeBlob position="top-right" />
           <DecorativeBlob position="bottom-left" className="bottom-1/4" />

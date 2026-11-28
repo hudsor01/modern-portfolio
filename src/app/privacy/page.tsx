@@ -1,3 +1,5 @@
+import { SECTION_RHYTHM } from '@/lib/section-rhythm'
+import { cn } from '@/lib/utils'
 import Link from 'next/link'
 import type { ReactNode } from 'react'
 import { Navbar } from '@/components/layout/navbar'
@@ -77,7 +79,8 @@ export default function PrivacyPage() {
         <main
           id="main-content"
           tabIndex={-1}
-          className="max-w-3xl mx-auto px-6 lg:px-8 pt-24 pb-20 lg:pt-32"
+          className={cn('max-w-3xl mx-auto px-6 lg:px-8', SECTION_RHYTHM.top)}
+          data-rhythm="top"
         >
           <header>
             <h1 className="mb-4">Privacy Policy</h1>

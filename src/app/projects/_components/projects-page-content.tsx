@@ -1,5 +1,6 @@
 'use client'
 
+import { SECTION_RHYTHM } from '@/lib/section-rhythm'
 import { useState, useEffect } from 'react'
 import { useQueryState } from 'nuqs'
 import { ProjectCard } from '@/components/projects/project-card'
@@ -77,7 +78,7 @@ export function ProjectsPageContent({ initialProjects }: ProjectsPageContentProp
 
       <div className="w-full relative z-10 px-6 lg:px-8 mx-auto max-w-7xl">
         {/* Hero Section */}
-        <section className="pt-24 pb-16 lg:pt-32 lg:pb-20">
+        <section className={SECTION_RHYTHM.top} data-rhythm="top">
           {/* Eyebrow */}
           <p className="text-center tracking-widest uppercase mb-6 animate-fade-in-up">Portfolio</p>
 
