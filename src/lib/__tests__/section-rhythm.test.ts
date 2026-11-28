@@ -182,13 +182,16 @@ const ALLOWLIST: AllowedSite[] = [
   },
 ]
 
-/** The className tokens of an opening tag, in order, joined by one space. */
+/**
+ * The className tokens of an opening tag, in order, joined by one space. Only the outer
+ * `className=` region is read: it already holds every literal of a nested cn() call, and
+ * `classRegions` also returns that cn() as its own region, which would list each token
+ * twice (`py-16 text-center py-16 text-center`) and make a cn()-built site unpinnable.
+ */
 function tagClasses(open: string): string {
   const value = jsxAttributes(open).get('className')
   if (!value) return ''
-  return classRegions(`className=${value}`)
-    .flatMap((r) => classTokenList(r.literals))
-    .join(' ')
+  return classTokenList(classRegions(`className=${value}`)[0]?.literals ?? '').join(' ')
 }
 
 /** [start, end) of every opening tag named `tag` in `code` whose classes are exactly `classes`. */
@@ -557,6 +560,9 @@ describe('section rhythm (SCALE-04)', () => {
         { file: FILE, tag: 'div', classes: 'py-16 text-center', count: 1, reason: 'empty state' },
       ]
       expect(rawTokens(FILE, '<div className="py-16 text-center">', allow)).toEqual([])
+      // A cn()-built site reads as the same class string, once (IN-03).
+      expect(tagClasses(`<div className={cn('py-16', 'text-center')}>`)).toBe('py-16 text-center')
+      expect(rawTokens(FILE, `<div className={cn('py-16', 'text-center')}>`, allow)).toEqual([])
       expect(rawTokens('src/app/other.tsx', '<div className="py-16 text-center">', allow)).toEqual([
         'src/app/other.tsx: py-16',
       ])
@@ -603,11 +609,12 @@ describe('section rhythm (SCALE-04)', () => {
         ])
       })
 
-      it('the token inside a cn() that is not the site className', () => {
+      it('a cn()-built copy of the site is a second copy (IN-03)', () => {
         const path = 'src/app/blog/_components/blog-list.tsx'
-        expect(plant(path, `<div className={cn('py-16', 'text-center', 'x')} />`)).toContain(
-          `${path}: py-16`
-        )
+        expect(plant(path, `<div className={cn('py-16', 'text-center')} />`)).toEqual([
+          `${path}: allowlisted <div className="py-16 text-center"> x2, want 1`,
+          `${path}: py-16`,
+        ])
       })
     })
 
