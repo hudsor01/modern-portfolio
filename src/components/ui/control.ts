@@ -15,7 +15,7 @@ import { cva, type VariantProps } from 'class-variance-authority'
  * (pinned by src/lib/__tests__/scales.test.ts).
  */
 export const CONTROL_PX = { sm: 32, md: 40, lg: 48 } as const
-export const RADIUS_PX = { control: 7 } as const
+export const RADIUS_PX = { control: 7, card: 14 } as const
 
 export const controlVariants = cva('', {
   variants: {

@@ -78,6 +78,14 @@ describe('S1 tokens', () => {
     expect(consumed(`h-control-${size}`) || consumed(`min-h-control-${size}`)).toBe(true)
   })
 
+  it('--radius-card equals the pixel table', () => {
+    expect(pxOf(tokens.get('--radius-card'))).toBe(RADIUS_PX.card)
+  })
+
+  it('rounded-card has a production consumer', () => {
+    expect(consumed('rounded-card')).toBe(true)
+  })
+
   it('rounded-control has a production consumer', () => {
     expect(consumed('rounded-control')).toBe(true)
   })
@@ -94,7 +102,7 @@ describe('S1 tokens', () => {
   })
 
   it('seeded: an extra role radius token breaks the equality', () => {
-    const planted = `${CSS}\n@theme { --radius-card: calc(14rem / 14); }`
+    const planted = `${CSS}\n@theme { --radius-panel: calc(18rem / 14); }`
     expect(scaleTokenSuffixes(planted).radius).not.toEqual(MERGE_THEME.radius)
   })
 })

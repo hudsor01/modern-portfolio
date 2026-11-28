@@ -179,7 +179,7 @@ export function BlogPostLayout({ post }: PostLayoutProps) {
         </div>
 
         <aside className="space-y-6 lg:sticky lg:top-24 self-start">
-          <Card variant="outline" className="p-6">
+          <Card padding="md">
             <p className="uppercase tracking-wide">Post details</p>
             <div className="mt-3 space-y-3 text-base">
               {detailItems.map((detail) => (
@@ -195,7 +195,7 @@ export function BlogPostLayout({ post }: PostLayoutProps) {
           </Card>
 
           {post.author?.bio && (
-            <Card variant="outline" className="p-6">
+            <Card padding="md">
               <p className="uppercase tracking-wide">About {authorName}</p>
               <p className="mt-3">{post.author.bio}</p>
             </Card>

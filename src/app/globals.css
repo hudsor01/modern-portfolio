@@ -436,7 +436,7 @@ label[for],
   --max-width-prose: 65ch;
 
   /* Control pixel table at the 14px root (sm 32, md 40, lg 48 px; control radius
-     7 px), written as exact rem fractions so the 14px root maps to whole pixels.
+     7 px; card radius 14 px), written as exact rem fractions so the 14px root maps to whole pixels.
      Consumed only through src/components/ui/control.ts; MERGE_THEME in
      src/lib/utils.ts must list the same names; pinned by
      src/lib/__tests__/scales.test.ts. */
@@ -453,6 +453,7 @@ label[for],
   --radius-3xl: 1.5rem;
   --radius-full: 9999px;
   --radius-control: calc(7rem / 14);
+  --radius-card: calc(14rem / 14);
 }
 
 :root {

@@ -28,6 +28,9 @@ describe('cn with the control scale keys', () => {
     [['rounded-control', 'rounded-xl'], 'rounded-xl'],
     [['rounded-xl', 'rounded-control'], 'rounded-control'],
     [['rounded-control', 'rounded-full'], 'rounded-full'],
+    [['rounded-card', 'rounded-xl'], 'rounded-xl'],
+    [['rounded-2xl', 'rounded-card'], 'rounded-card'],
+    [['rounded-card', 'rounded-t-none'], 'rounded-card rounded-t-none'],
   ])('cn(%j) is %s', (input, expected) => {
     expect(cn(...input)).toBe(expected)
   })
