@@ -2,6 +2,7 @@
 
 import { controlVariants } from '@/components/ui/control'
 import { cn } from '@/lib/utils'
+import { Card } from '@/components/ui/card'
 import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
   type AmountKind,
@@ -94,7 +95,7 @@ export function PipelineCoverageCalculator() {
   return (
     <div className="grid gap-8 lg:grid-cols-2">
       {/* Inputs */}
-      <div className="bg-card rounded-2xl p-6 sm:p-8 border border-border shadow-sm">
+      <Card padding="md" className="sm:p-8">
         <h2 className="mb-6">Your numbers</h2>
 
         <div className="space-y-5">
@@ -228,16 +229,12 @@ export function PipelineCoverageCalculator() {
             reflects what can actually close.
           </p>
         </div>
-      </div>
+      </Card>
 
       {/* Results. Every invalid input is a field error (announced once, by the field's
           alert), so the "Fix …" prompt sits outside the live region, which carries only
           the results. computeCoverage is valid whenever no field reports an error. */}
-      <div
-        role="region"
-        aria-label="Your coverage"
-        className="bg-card rounded-2xl p-6 sm:p-8 border border-border shadow-sm lg:self-start"
-      >
+      <Card role="region" aria-label="Your coverage" padding="md" className="sm:p-8 lg:self-start">
         {firstInvalid && (
           <div className="h-full flex items-center justify-center text-center">
             <p>
@@ -318,7 +315,7 @@ export function PipelineCoverageCalculator() {
             </div>
           )}
         </div>
-      </div>
+      </Card>
     </div>
   )
 }

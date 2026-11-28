@@ -1,6 +1,7 @@
 'use client'
 
 import { useId, useMemo, useState } from 'react'
+import { Card } from '@/components/ui/card'
 import {
   PILLARS,
   QUESTIONS,
@@ -54,61 +55,62 @@ export function RevOpsMaturityScorecard() {
       {/* Questions */}
       <div className="lg:col-span-3 space-y-8">
         {PILLARS.map((pillar) => (
-          <fieldset
-            key={pillar.id}
-            className="bg-card rounded-2xl p-6 sm:p-8 border border-border shadow-sm"
-          >
-            <legend className="float-left w-full p-0">
-              <span className="block font-display text-xl font-semibold text-foreground">
-                {pillar.label}
-              </span>
-              <span className="block text-sm text-muted-foreground mt-0.5">{pillar.blurb}</span>
-            </legend>
+          <Card asChild key={pillar.id} padding="md" className="sm:p-8">
+            <fieldset>
+              <legend className="float-left w-full p-0">
+                <span className="block font-display text-xl font-semibold text-foreground">
+                  {pillar.label}
+                </span>
+                <span className="block text-sm text-muted-foreground mt-0.5">{pillar.blurb}</span>
+              </legend>
 
-            <div className="clear-both pt-6 space-y-6">
-              <p className="text-xs text-muted-foreground sm:hidden">{SCALE_KEY}</p>
-              {QUESTIONS.filter((q) => q.pillar === pillar.id).map((q) => (
-                <div key={q.id}>
-                  <p id={`${groupName}-${q.id}-label`} className="mb-2.5">
-                    {q.text}
-                  </p>
-                  <div
-                    role="radiogroup"
-                    aria-labelledby={`${groupName}-${q.id}-label`}
-                    className="grid grid-cols-5 gap-1.5"
-                  >
-                    {SCALE.map((opt) => {
-                      const selected = answers[q.id] === opt.value
-                      return (
-                        <label
-                          key={opt.value}
-                          className={`flex flex-col items-center justify-center rounded-lg border px-1 py-2 cursor-pointer text-center transition-colors has-focus-visible:ring-2 has-focus-visible:ring-ring has-focus-visible:ring-offset-2 has-focus-visible:ring-offset-background ${
-                            selected
-                              ? 'border-primary bg-primary/10 text-primary'
-                              : 'border-border bg-background text-muted-foreground hover:border-primary/50'
-                          }`}
-                        >
-                          <input
-                            type="radio"
-                            name={`${groupName}-${q.id}`}
-                            value={opt.value}
-                            aria-label={`${opt.value} ${opt.label}`}
-                            checked={selected}
-                            onChange={() => setAnswer(q.id, opt.value)}
-                            className="sr-only"
-                          />
-                          <span className="text-base font-semibold leading-none">{opt.value}</span>
-                          <span className="mt-1 hidden text-xs leading-tight sm:block">
-                            {opt.label}
-                          </span>
-                        </label>
-                      )
-                    })}
+              <div className="clear-both pt-6 space-y-6">
+                <p className="text-xs text-muted-foreground sm:hidden">{SCALE_KEY}</p>
+                {QUESTIONS.filter((q) => q.pillar === pillar.id).map((q) => (
+                  <div key={q.id}>
+                    <p id={`${groupName}-${q.id}-label`} className="mb-2.5">
+                      {q.text}
+                    </p>
+                    <div
+                      role="radiogroup"
+                      aria-labelledby={`${groupName}-${q.id}-label`}
+                      className="grid grid-cols-5 gap-1.5"
+                    >
+                      {SCALE.map((opt) => {
+                        const selected = answers[q.id] === opt.value
+                        return (
+                          <label
+                            key={opt.value}
+                            className={`flex flex-col items-center justify-center rounded-lg border px-1 py-2 cursor-pointer text-center transition-colors has-focus-visible:ring-2 has-focus-visible:ring-ring has-focus-visible:ring-offset-2 has-focus-visible:ring-offset-background ${
+                              selected
+                                ? 'border-primary bg-primary/10 text-primary'
+                                : 'border-border bg-background text-muted-foreground hover:border-primary/50'
+                            }`}
+                          >
+                            <input
+                              type="radio"
+                              name={`${groupName}-${q.id}`}
+                              value={opt.value}
+                              aria-label={`${opt.value} ${opt.label}`}
+                              checked={selected}
+                              onChange={() => setAnswer(q.id, opt.value)}
+                              className="sr-only"
+                            />
+                            <span className="text-base font-semibold leading-none">
+                              {opt.value}
+                            </span>
+                            <span className="mt-1 hidden text-xs leading-tight sm:block">
+                              {opt.label}
+                            </span>
+                          </label>
+                        )
+                      })}
+                    </div>
                   </div>
-                </div>
-              ))}
-            </div>
-          </fieldset>
+                ))}
+              </div>
+            </fieldset>
+          </Card>
         ))}
 
         <button
@@ -124,10 +126,11 @@ export function RevOpsMaturityScorecard() {
       <div className="lg:col-span-2">
         {/* Only the level is a live region: it changes when the result does, while the
             answered count and scores change on every click and are read on demand. */}
-        <div
+        <Card
           role="region"
           aria-label="Your result"
-          className="lg:sticky lg:top-28 bg-card rounded-2xl p-6 sm:p-8 border border-border shadow-sm"
+          padding="md"
+          className="lg:sticky lg:top-28 sm:p-8"
         >
           <p className="text-sm text-muted-foreground">
             {result.answered} of {result.total} answered
@@ -212,7 +215,7 @@ export function RevOpsMaturityScorecard() {
               </div>
             )}
           </div>
-        </div>
+        </Card>
       </div>
     </div>
   )

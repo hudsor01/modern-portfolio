@@ -1,6 +1,7 @@
 'use client'
 
 import { ArrowRight, MessageSquare } from 'lucide-react'
+import { Card } from '@/components/ui/card'
 import { Github, Linkedin } from '@/components/ui/brand-icons'
 import { CONTACT } from '@/lib/contact-info'
 
@@ -19,7 +20,7 @@ const socialLinks = {
 
 export function ContactInfo() {
   return (
-    <div className="bg-card border border-border rounded-2xl p-8">
+    <Card padding="lg">
       <h3 className="look-h3 mb-6 flex items-center gap-2">
         <MessageSquare className="w-5 h-5 text-primary" />
         Connect Socially
@@ -56,6 +57,6 @@ export function ContactInfo() {
           <ArrowRight className="w-4 h-4 ml-auto text-muted-foreground group-hover:translate-x-1 transition-transform" />
         </a>
       </div>
-    </div>
+    </Card>
   )
 }

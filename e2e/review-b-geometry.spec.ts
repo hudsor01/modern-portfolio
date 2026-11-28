@@ -45,8 +45,8 @@ test.describe('review B geometry', () => {
       const icon = await page.locator(`#${id}`).locator('xpath=./preceding-sibling::div[1]//*[local-name()="svg"]').boundingBox()
       expect(Math.abs(icon!.y + icon!.height / 2 - (input!.y + input!.height / 2))).toBeLessThanOrEqual(1)
     }
-    const form = await page.locator('form').locator('xpath=ancestor::div[contains(@class,"rounded-2xl")][1]').boundingBox()
-    const featured = await page.getByRole('heading', { name: 'Featured Work' }).locator('xpath=ancestor::div[contains(@class,"rounded-2xl")][1]').boundingBox()
+    const form = await page.locator('form').locator('xpath=ancestor::*[@data-slot="card"][1]').boundingBox()
+    const featured = await page.getByRole('heading', { name: 'Featured Work' }).locator('xpath=ancestor::*[@data-slot="card"][1]').boundingBox()
     expect(Math.abs(form!.y + form!.height - (featured!.y + featured!.height))).toBeLessThanOrEqual(1)
   })
 

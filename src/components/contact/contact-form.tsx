@@ -1,6 +1,7 @@
 'use client'
 
 import { CONTACT, mailtoHref } from '@/lib/contact-info'
+import { Card } from '@/components/ui/card'
 import {
   Mail,
   Send,
@@ -79,7 +80,7 @@ export function ContactForm({ form: formHook }: ContactFormProps) {
     : {}
 
   return (
-    <div className="relative flex h-full flex-col bg-card rounded-2xl p-8 border border-border shadow-sm">
+    <Card padding="lg" className="relative flex h-full flex-col">
       <h2 className="look-h3 mb-6">Send a Message</h2>
 
       <form
@@ -383,6 +384,6 @@ export function ContactForm({ form: formHook }: ContactFormProps) {
           </div>
         )}
       </form>
-    </div>
+    </Card>
   )
 }
