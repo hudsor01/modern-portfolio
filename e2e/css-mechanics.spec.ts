@@ -255,10 +255,17 @@ test.describe('css mechanics', () => {
         await page.locator('a[href^="/projects/"] [data-slot="card"]').first().hover()
       }
       if (canHover && width === 1440 && url === '/projects/lead-attribution') {
-        const pie = page.locator('.recharts-pie-sector').first()
-        await pie.scrollIntoViewIfNeeded()
-        await pie.hover()
-        await expect(page.locator('.recharts-tooltip-wrapper')).toBeVisible()
+        // Recharts re-mounts its sectors while the entrance animation runs, so re-resolve the
+        // locator on every attempt instead of holding a handle that detaches mid-scroll.
+        await expect(async () => {
+          const pie = page.locator('.recharts-pie-sector').first()
+          await pie.scrollIntoViewIfNeeded({ timeout: 2000 })
+          await pie.hover({ timeout: 2000 })
+          // Two charts mount a tooltip wrapper; the hovered one is the one with content.
+          await expect(
+            page.locator('.recharts-tooltip-wrapper').filter({ hasText: /\S/ }).first()
+          ).toBeVisible({ timeout: 1000 })
+        }).toPass({ timeout: 15000 })
       }
 
       expect(await filtered(), `${url} at ${width}px`).toEqual(['header'])

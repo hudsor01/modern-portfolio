@@ -517,7 +517,8 @@ test.describe('Blog post layout (UI-10)', () => {
 
     const box = await page.getByRole('link', { name: 'Back to Blog' }).boundingBox()
     expect(box).not.toBeNull()
-    expect(box?.y ?? Infinity).toBeLessThanOrEqual(86)
+    // The top block is SECTION_RHYTHM.top: 112px of padding at >=1024px (was pt-24 = 84px).
+    expect(box?.y ?? Infinity).toBeLessThanOrEqual(114)
 
     const aside = page.locator('article aside')
     await expect(aside.getByText('Published')).toHaveCount(0)
