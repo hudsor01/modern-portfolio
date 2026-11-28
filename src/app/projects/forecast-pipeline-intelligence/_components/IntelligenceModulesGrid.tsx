@@ -66,7 +66,6 @@ export function IntelligenceModulesGrid({ modules }: IntelligenceModulesGridProp
       <SectionCard
         title="Business Impact"
         description="Measurable improvements in forecasting accuracy and pipeline management"
-        variant="gradient"
         className="mb-8"
       >
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">

@@ -22,7 +22,6 @@ export function OverviewTab() {
         title="Commission Structure & Payout Analysis"
         description="Tier-based commission optimization with automated calculations and performance tracking"
         size="sm"
-        variant="glass"
       >
         <CommissionStructureChart />
       </ChartContainer>
@@ -32,7 +31,6 @@ export function OverviewTab() {
         title="ROI Optimization & Performance Impact"
         description="Commission ROI analysis showing investment efficiency across partner tiers"
         size="sm"
-        variant="glass"
       >
         <ROIOptimizationChart />
       </ChartContainer>

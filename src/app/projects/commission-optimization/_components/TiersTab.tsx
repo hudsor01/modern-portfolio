@@ -19,7 +19,6 @@ export function TiersTab() {
       <ChartContainer
         title="Commission Tier Performance & ROI Analysis"
         description="Multi-tier commission structure optimization with performance-based adjustments"
-        variant="glass"
         padding="lg"
       >
         <CommissionTierChart />
@@ -29,7 +28,6 @@ export function TiersTab() {
       <SectionCard
         title="Partner Commission Tier Structure & Requirements"
         description="Detailed commission tier analysis with earnings, requirements, and ROI metrics"
-        variant="glass"
         padding="lg"
       >
         <div className="overflow-x-auto">

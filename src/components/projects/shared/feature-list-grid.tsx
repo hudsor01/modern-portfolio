@@ -79,12 +79,7 @@ export function FeatureListGrid({
         </div>
       </SectionCard>
 
-      <SectionCard
-        title={impactTitle}
-        description={impactDescription}
-        variant="gradient"
-        className="mb-8"
-      >
+      <SectionCard title={impactTitle} description={impactDescription} className="mb-8">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {impactStats.map((stat) => (
             <div key={stat.label} className="text-center p-4">

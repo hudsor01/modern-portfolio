@@ -13,7 +13,7 @@ export function NarrativeSections({ revenueSaved }: NarrativeSectionsProps) {
   return (
     <div className="space-y-12 mt-12">
       {/* Situation */}
-      <SectionCard title="Situation" variant="glass" padding="lg">
+      <SectionCard title="Situation" padding="lg">
         <div className="space-y-4 text-muted-foreground">
           <p className="max-w-prose text-base">
             When I took ownership of partner success operations, I discovered we had a critical
@@ -31,7 +31,7 @@ export function NarrativeSections({ revenueSaved }: NarrativeSectionsProps) {
       </SectionCard>
 
       {/* Task */}
-      <SectionCard title="Task" variant="glass" padding="lg">
+      <SectionCard title="Task" padding="lg">
         <div className="space-y-4 text-muted-foreground">
           <p className="max-w-prose text-base">
             I was tasked with building a predictive churn analysis system that would transform
@@ -53,7 +53,7 @@ export function NarrativeSections({ revenueSaved }: NarrativeSectionsProps) {
       </SectionCard>
 
       {/* Action */}
-      <SectionCard title="Action" variant="glass" padding="lg">
+      <SectionCard title="Action" padding="lg">
         <div className="space-y-4 text-muted-foreground">
           <p className="max-w-prose text-base">
             I designed and built a comprehensive churn prediction and retention analytics platform
@@ -90,7 +90,7 @@ export function NarrativeSections({ revenueSaved }: NarrativeSectionsProps) {
       </SectionCard>
 
       {/* Result */}
-      <SectionCard title="Result" variant="glass" padding="lg">
+      <SectionCard title="Result" padding="lg">
         <div className="space-y-6 text-muted-foreground">
           <p className="max-w-prose text-base">
             The churn prediction system I built transformed partner retention from reactive
@@ -126,7 +126,7 @@ export function NarrativeSections({ revenueSaved }: NarrativeSectionsProps) {
       </SectionCard>
 
       {/* Key Learnings */}
-      <SectionCard title="Key Learnings" variant="glass" padding="lg">
+      <SectionCard title="Key Learnings" padding="lg">
         <div className="space-y-4 text-muted-foreground">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div className="space-y-3">
@@ -201,33 +201,18 @@ export function NarrativeSections({ revenueSaved }: NarrativeSectionsProps) {
 
       {/* Insights Section */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <SectionCard
-          title="Key Insight"
-          variant="glass"
-          padding="md"
-          className="bg-primary/5 border-border"
-        >
+        <SectionCard title="Key Insight" padding="md" className="bg-primary/5 border-border">
           <p className="max-w-prose text-base">
             Partners with less than 3 months tenure show 2x higher churn risk. Focus onboarding
             efforts here.
           </p>
         </SectionCard>
-        <SectionCard
-          title="Opportunity"
-          variant="glass"
-          padding="md"
-          className="bg-secondary/5 border-border"
-        >
+        <SectionCard title="Opportunity" padding="md" className="bg-secondary/5 border-border">
           <p className="max-w-prose text-base">
             Implementing proactive engagement for at-risk segments could reduce churn by up to 15%.
           </p>
         </SectionCard>
-        <SectionCard
-          title="Action Required"
-          variant="glass"
-          padding="md"
-          className="bg-accent/5 border-border"
-        >
+        <SectionCard title="Action Required" padding="md" className="bg-accent/5 border-border">
           <p className="max-w-prose text-base">
             Schedule quarterly business reviews with top 20% of partners to maintain retention
             rates.

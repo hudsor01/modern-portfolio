@@ -6,12 +6,7 @@ import { commissionCalculationMetrics } from '../data/constants'
 
 export function ProcessingMetrics() {
   return (
-    <SectionCard
-      title="Commission Processing & Automation Metrics"
-      variant="glass"
-      padding="lg"
-      className="mb-12"
-    >
+    <SectionCard title="Commission Processing & Automation Metrics" padding="lg" className="mb-12">
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
         {commissionCalculationMetrics.map((metric, index) => (
           <div key={index} className="bg-white/5 rounded-xl p-4 border border-white/10">
