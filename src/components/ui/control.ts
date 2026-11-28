@@ -1,4 +1,4 @@
-import { cva, type VariantProps } from 'class-variance-authority'
+import { cva } from 'class-variance-authority'
 
 /**
  * The one height/radius map shared by Button, Input, SelectTrigger, textarea
@@ -34,8 +34,6 @@ export const controlVariants = cva('', {
   ],
   defaultVariants: { size: 'md', shape: 'control', fit: 'fixed' },
 })
-
-export type ControlProps = VariantProps<typeof controlVariants>
 
 /**
  * The one field role: resting border-input (3.49:1, WCAG 1.4.11, guarded by

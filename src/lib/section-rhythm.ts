@@ -16,5 +16,3 @@ export const SECTION_RHYTHM = {
   band: 'py-16 lg:py-20',
   cta: 'py-16 lg:py-20',
 } as const
-
-export type SectionRhythm = keyof typeof SECTION_RHYTHM
