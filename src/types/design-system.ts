@@ -38,8 +38,6 @@ export interface BackButtonProps {
   href: string
   label?: string
   className?: string
-  variant?: 'ghost' | 'outline' | 'secondary'
-  size?: 'sm' | 'default' | 'lg'
   showIcon?: boolean
   disabled?: boolean
   style?: React.CSSProperties

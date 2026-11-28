@@ -10,6 +10,7 @@ import { BlogFeaturedImage } from '@/components/blog/blog-featured-image'
 import { BlogCategoryJsonLd } from '@/components/seo/blog-json-ld'
 import { BreadcrumbListJsonLd } from '@/components/seo/json-ld/breadcrumb-json-ld'
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card'
+import { CONTROL_HOVER } from '@/components/ui/control'
 import { and, desc, eq, isNull } from 'drizzle-orm'
 import { db } from '@/lib/db'
 import { blogPosts, categories } from '@/db/schema'
@@ -211,7 +212,10 @@ export default async function BlogCategoryPage({ params }: BlogCategoryPageProps
               <div className="mb-12">
                 <Link
                   href="/blog"
-                  className="text-sm text-muted-foreground hover:text-primary transition-colors"
+                  className={cn(
+                    'text-sm text-muted-foreground transition-colors',
+                    CONTROL_HOVER.navText
+                  )}
                 >
                   ← All articles
                 </Link>

@@ -3,29 +3,20 @@
 import * as React from 'react'
 import Link from 'next/link'
 import { ArrowLeft } from 'lucide-react'
-import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
-import { CONTROL_HOVER } from '@/components/ui/control'
+import { CONTROL_HOVER, controlVariants } from '@/components/ui/control'
 import { useKeyboardNavigation } from './keyboard-navigation'
 import type { BackButtonProps } from '@/types/design-system'
 
 /**
- * Standardized back button component with consistent styling and behavior
- * Used across all project pages for navigation consistency with enhanced accessibility
+ * Standardized back link for the hard-coded project pages. It shares the back-link
+ * hover role (CONTROL_HOVER.navText) with every other "Back to ..." link, plus the
+ * motion nudge; the small control box (height, radius, padding) keeps the focus
+ * outline where it was.
  */
 export const BackButton = React.forwardRef<HTMLAnchorElement, BackButtonProps>(
   (
-    {
-      href,
-      label = 'Back',
-      className,
-      variant = 'ghost',
-      size = 'sm',
-      showIcon = true,
-      disabled = false,
-      style,
-      ...props
-    },
+    { href, label = 'Back', className, showIcon = true, disabled = false, style, ...props },
     ref
   ) => {
     const linkRef = React.useRef<HTMLAnchorElement>(null)
@@ -40,43 +31,35 @@ export const BackButton = React.forwardRef<HTMLAnchorElement, BackButtonProps>(
       preventDefault: false, // Let default link behavior work
     })
 
-    const baseStyles = cn(
-      'w-fit transition duration-150 ease-out',
-      CONTROL_HOVER.nudge,
-      'focus-visible:translate-x-[-2px]',
-      className
-    )
-
     return (
-      <Button
-        variant={variant}
-        size={size}
-        asChild
-        disabled={disabled}
-        className={baseStyles}
+      <Link
+        href={href}
+        ref={(node) => {
+          linkRef.current = node
+          if (typeof ref === 'function') {
+            ref(node)
+          } else if (ref) {
+            ref.current = node
+          }
+        }}
+        className={cn(
+          controlVariants({ size: 'sm' }),
+          'inline-flex w-fit shrink-0 items-center justify-center gap-2 whitespace-nowrap px-3 has-[>svg]:px-2.5 text-sm font-medium transition duration-150 ease-out',
+          CONTROL_HOVER.navText,
+          CONTROL_HOVER.nudge,
+          'focus-visible:translate-x-[-2px]',
+          className
+        )}
+        style={style}
+        onKeyDown={handleKeyDown}
+        aria-label={`Navigate back: ${label}`}
+        role="button"
         data-testid="back-button"
+        {...props}
       >
-        <Link
-          href={href}
-          ref={(node) => {
-            linkRef.current = node
-            if (typeof ref === 'function') {
-              ref(node)
-            } else if (ref) {
-              ref.current = node
-            }
-          }}
-          className="flex items-center gap-2"
-          style={style}
-          onKeyDown={handleKeyDown}
-          aria-label={`Navigate back: ${label}`}
-          role="button"
-          {...props}
-        >
-          {showIcon && <ArrowLeft className="size-4" aria-hidden="true" />}
-          <span>{label}</span>
-        </Link>
-      </Button>
+        {showIcon && <ArrowLeft className="size-4 shrink-0" aria-hidden="true" />}
+        <span>{label}</span>
+      </Link>
     )
   }
 )

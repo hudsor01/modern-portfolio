@@ -54,7 +54,10 @@ export function BlogPostLayout({ post }: PostLayoutProps) {
       {/* Back Link */}
       <Link
         href="/blog"
-        className="inline-flex items-center gap-2 text-muted-foreground hover:text-primary transition-colors"
+        className={cn(
+          'inline-flex items-center gap-2 text-muted-foreground transition-colors',
+          CONTROL_HOVER.navText
+        )}
       >
         <ArrowLeft className="icon-sm" />
         Back to Blog

@@ -183,8 +183,12 @@ const PINS: Pin[] = [
   ...pin('src/components/projects/project-page-layout.tsx', { muted: 1 }),
   ...pin('src/components/ui/card.tsx', { card: 1 }),
   ...pin('src/app/resume/_components/HeroHeader.tsx', { iconLink: 1 }),
-  ...pin('src/components/navigation/back-button.tsx', { nudge: 1 }),
-  ...pin('src/app/blog/_components/blog-post-layout.tsx', { pill: 1, primaryText: 1 }),
+  ...pin('src/components/navigation/back-button.tsx', { navText: 1, nudge: 1 }),
+  ...pin('src/app/blog/_components/blog-post-layout.tsx', { pill: 1, primaryText: 1, navText: 1 }),
+  ...pin('src/app/blog/category/[slug]/page.tsx', { navText: 1 }),
+  ...pin('src/app/projects/[slug]/_components/project-detail-client-boundary.tsx', {
+    navText: 1,
+  }),
   ...pin('src/app/blog/_components/blog-post-article.tsx', { overlay: 1 }),
   ...pin('src/components/ui/input.tsx', { field: 1 }),
   ...pin('src/components/ui/select.tsx', { field: 1 }),
@@ -228,6 +232,57 @@ function pinProblems(pins: Pin[], files: Map<string, string>): string[] {
   return [...new Set(out)].sort()
 }
 
+/**
+ * Back links are one role: every "Back to ..." link at the top of a page (blog post,
+ * blog category, project detail, and BackButton on the hard-coded case studies) hovers
+ * with CONTROL_HOVER.navText (BackButton adds .nudge), writes no hover literal of its
+ * own and is not a Button (whose variants each carry a fill hover). `label` locates the
+ * link: the nearest `<Link` opening tag before its first occurrence. The end-of-article
+ * "Back to all posts" link rests in primary and is the primaryText role, pinned above.
+ */
+const BACK_LINKS: Array<{ file: string; label: string }> = [
+  { file: 'src/app/blog/_components/blog-post-layout.tsx', label: 'Back to Blog' },
+  { file: 'src/app/blog/category/[slug]/page.tsx', label: '← All articles' },
+  {
+    file: 'src/app/projects/[slug]/_components/project-detail-client-boundary.tsx',
+    label: 'Back to Projects',
+  },
+  { file: 'src/components/navigation/back-button.tsx', label: 'Navigate back' },
+]
+
+const BACK_ROLES = new Set(['navText', 'nudge'])
+
+/** Problems with the back link labelled `label` in `source`. */
+function backLinkProblems(file: string, source: string, label: string): string[] {
+  const code = stripComments(source)
+  const at = code.indexOf(label)
+  if (at < 0) return [`${file}: "${label}" not found`]
+  const start = code.lastIndexOf('<Link', at)
+  if (start < 0) return [`${file}: no <Link before "${label}"`]
+  const open = openingTags(code.slice(start), 'Link')[0] ?? ''
+  const out: string[] = []
+  const roles = [...open.matchAll(/\bCONTROL_HOVER\.(\w+)/g)].map((m) => m[1]!)
+  if (!roles.includes('navText')) out.push(`${file}: "${label}" does not use CONTROL_HOVER.navText`)
+  for (const role of roles) {
+    if (!BACK_ROLES.has(role)) out.push(`${file}: "${label}" uses CONTROL_HOVER.${role}`)
+  }
+  const attrs = jsxAttributes(open)
+  const own = classRegions(`className=${attrs.get('className') ?? '""'}`).flatMap((r) =>
+    classTokenList(r.literals)
+  )
+  for (const t of own) {
+    if (isOwnHover(splitVariants(t).variants)) out.push(`${file}: "${label}" writes hover ${t}`)
+  }
+  const wrapper = code.lastIndexOf('<Button', start)
+  if (wrapper >= 0) {
+    const tag = openingTags(code.slice(wrapper), 'Button')[0] ?? ''
+    const gap = code.slice(wrapper + tag.length, start)
+    if (jsxAttributes(tag).has('asChild') && gap.trim() === '')
+      out.push(`${file}: "${label}" renders through Button asChild`)
+  }
+  return out
+}
+
 const sources = () => walk('src').map((f) => ({ path: rel(f), source: readFileSync(f, 'utf8') }))
 const scanned = () => sources().filter((s) => !/(?:__tests__\/|\.test\.tsx?$)/.test(s.path))
 
@@ -244,6 +299,44 @@ describe('hover roles (STATE-01, D-H1, D-H3)', () => {
   it('H3: role pins match, and no unpinned file uses the control map', () => {
     const files = new Map(scanned().map((s) => [s.path, s.source]))
     expect(pinProblems(PINS, files), WHY).toEqual([])
+  })
+
+  it('back links: one role (navText), no own hover literal, not a Button', () => {
+    const problems = BACK_LINKS.flatMap(({ file, label }) =>
+      backLinkProblems(file, readFileSync(file, 'utf8'), label)
+    )
+    expect(problems, WHY).toEqual([])
+  })
+
+  describe('back-link seeded negatives (each is reported)', () => {
+    const at = 'src/components/x.tsx'
+    const cases: Array<[string, string]> = [
+      [
+        'a raw breadcrumb-style hover',
+        `<Link href="/p" className="text-muted-foreground hover:text-foreground">Back to Projects</Link>`,
+      ],
+      [
+        'the breadcrumb role instead of navText',
+        `<Link href="/p" className={cn('text-muted-foreground', CONTROL_HOVER.breadcrumb)}>Back to Projects</Link>`,
+      ],
+      [
+        'navText plus a raw fill hover',
+        `<Link href="/p" className={cn('hover:bg-accent', CONTROL_HOVER.navText)}>Back to Projects</Link>`,
+      ],
+      [
+        'a ghost Button wrapping the link',
+        `<Button variant="ghost" asChild>\n  <Link href="/p" className={CONTROL_HOVER.navText}>Back to Projects</Link>\n</Button>`,
+      ],
+    ]
+    for (const [name, source] of cases) {
+      it(name, () => {
+        expect(backLinkProblems(at, source, 'Back to Projects').length).toBeGreaterThan(0)
+      })
+    }
+    it('the shared role is clean', () => {
+      const ok = `<Link href="/p" className={cn('text-muted-foreground', CONTROL_HOVER.navText)}>Back to Projects</Link>`
+      expect(backLinkProblems(at, ok, 'Back to Projects')).toEqual([])
+    })
   })
 
   it('the vocabulary is exactly the utilities of CONTROL_HOVER and FIELD_STATE', () => {

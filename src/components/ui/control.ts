@@ -70,7 +70,7 @@ export const FOCUS_PROXY =
  * - overlay: the copy-code button over dark code blocks
  * - muted: nav/menu items, the mobile menu toggle, quiet buttons
  * - iconLink: résumé hero icon links
- * - navText: muted inline navigation text links
+ * - navText: muted inline navigation text links, and every back link (BackButton included)
  * - breadcrumb: breadcrumbs
  * - primaryText: primary-coloured standalone text links
  * - tile: tinted link tiles

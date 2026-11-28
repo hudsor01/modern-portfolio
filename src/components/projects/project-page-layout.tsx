@@ -74,8 +74,6 @@ export const ProjectPageLayout = React.forwardRef<HTMLDivElement, ProjectPageLay
               <BackButton
                 href={navigation?.backUrl || '/projects'}
                 label={navigation?.backLabel || 'Back to Projects'}
-                variant="ghost"
-                size="sm"
                 className="transition duration-150 ease-out"
                 style={{
                   transitionDuration: designTokens.animations.duration.normal,

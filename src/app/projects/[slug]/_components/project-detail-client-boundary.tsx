@@ -5,6 +5,7 @@ import { cn } from '@/lib/utils'
 import { Navbar } from '@/components/layout/navbar'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
+import { CONTROL_HOVER } from '@/components/ui/control'
 import { SectionCard } from '@/components/ui/section-card'
 import { ExternalLink, ArrowRight } from 'lucide-react'
 import { Github } from '@/components/ui/brand-icons'
@@ -49,7 +50,10 @@ export default function ProjectDetailClientBoundary({
             <div className="max-w-4xl mx-auto">
               <Link
                 href="/projects"
-                className="inline-flex items-center text-base text-muted-foreground hover:text-foreground transition-colors mb-8"
+                className={cn(
+                  'inline-flex items-center text-base text-muted-foreground transition-colors mb-8',
+                  CONTROL_HOVER.navText
+                )}
               >
                 <ArrowRight className="mr-2 h-4 w-4 rotate-180" />
                 Back to Projects
