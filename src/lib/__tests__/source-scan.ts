@@ -987,15 +987,54 @@ export function splitVariants(token: string): { variants: string[]; utility: str
   return { variants, utility: token.slice(last).replace(/^!|!$/g, '') }
 }
 
+/** Variants that style a pseudo-element or the element's children, not the element's own box. */
+const OTHER_BOX_VARIANTS = new Set([
+  '*',
+  '**',
+  'before',
+  'after',
+  'placeholder',
+  'file',
+  'marker',
+  'selection',
+  'first-letter',
+  'first-line',
+  'backdrop',
+  'details-content',
+])
+
 /**
- * The utilities a token list renders on screen: every token except `print:` ones,
- * variant prefixes stripped. Only print has a documented reason to restyle a heading or
- * a control (the résumé print styles); `md:text-6xl` or `md:rounded-lg` is the same drift
- * as the unprefixed class (D-02, D-04).
+ * True when a variant moves the utility onto another box: a named pseudo-element or
+ * child variant (`after:`, `file:`, `*:`), or an arbitrary selector whose subject is past
+ * a combinator or a `::` pseudo-element (`[&_svg]:`, `[&>li]:`, `[&+p]:`, `[&::after]:`).
+ * State and context variants style the element itself and are not other-box:
+ * `hover:`, `md:`, `[&:hover]:`, `[.dark_&]:`, `has-[svg]:`, `group-hover:`,
+ * `[&:has(>svg)]:` (the parenthesised argument is a condition, not the subject).
+ */
+export function targetsOtherBox(variant: string): boolean {
+  if (OTHER_BOX_VARIANTS.has(variant)) return true
+  if (!variant.startsWith('[') || !variant.endsWith(']')) return false
+  let selector = variant.slice(1, -1)
+  for (let prev = ''; prev !== selector; ) {
+    prev = selector
+    selector = selector.replace(/\([^()]*\)/g, '')
+  }
+  const amp = selector.lastIndexOf('&')
+  return amp !== -1 && /[_>~+]|::/.test(selector.slice(amp + 1))
+}
+
+/**
+ * The utilities a token list renders on the element's own screen box: every token except
+ * `print:` ones and those whose variant targets another box (`targetsOtherBox`), variant
+ * prefixes stripped. Only print has a documented reason to restyle a heading or a
+ * control (the résumé print styles); `md:text-6xl` or `md:rounded-lg` is the same drift
+ * as the unprefixed class (D-02, D-04). `[&_svg]:h-4`, `file:rounded-md` and
+ * `placeholder:text-sm` style an icon, the file button and the placeholder text, so they
+ * are not the element's height, radius or size.
  */
 export function screenTokens(tokens: string[]): string[] {
   return tokens.flatMap((t) => {
     const { variants, utility } = splitVariants(t)
-    return variants.includes('print') ? [] : [utility]
+    return variants.includes('print') || variants.some(targetsOtherBox) ? [] : [utility]
   })
 }

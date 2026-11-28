@@ -337,6 +337,7 @@ describe('no ad-hoc card chrome (SCALE-03)', () => {
       '<Card asChild lift padding="md"><Link className="group flex h-full flex-col" href="/x">x</Link></Card>',
       '<Card asChild><fieldset className="print:p-0 print:border-0">x</fieldset></Card>',
       '<Card asChild><Link href="/x"><div className="rounded-xl bg-primary/5 p-3">x</div></Link></Card>',
+      '<Card asChild><Link className="[&_svg]:rounded-full *:p-2 after:bg-primary" href="/x">x</Link></Card>',
       '<span className="bg-accent rounded-full px-3">x</span>',
       '<div className="bg-card/50 rounded-lg">x</div>',
       '<div className="rounded-xl bg-muted p-4">x</div>',

@@ -14,6 +14,7 @@ import {
   screenTokens,
   splitVariants,
   stripComments,
+  targetsOtherBox,
   walk,
 } from './source-scan'
 
@@ -577,6 +578,69 @@ describe('S6 seeded negatives', () => {
     expect(splitVariants('print:text-sm!')).toEqual({ variants: ['print'], utility: 'text-sm' })
     expect(screenTokens(['print:text-xl', 'md:text-xl', 'mb-2'])).toEqual(['text-xl', 'mb-2'])
   })
+
+  it('targetsOtherBox: child and pseudo-element variants only', () => {
+    for (const v of [
+      '[&_svg]',
+      '[&>li]',
+      '[&+p]',
+      '[&~span]',
+      '[&::after]',
+      '[&:hover_svg]',
+      '*',
+      '**',
+      'file',
+      'placeholder',
+      'before',
+      'after',
+      'marker',
+      'selection',
+      'first-letter',
+      'first-line',
+      'backdrop',
+    ]) {
+      expect(targetsOtherBox(v), v).toBe(true)
+    }
+    for (const v of [
+      'md',
+      'hover',
+      'print',
+      'group-hover',
+      '[&:hover]',
+      '[.dark_&]',
+      'has-[svg]',
+      'has-[>svg]',
+      '[&:has(>svg)]',
+      '[&:not(_x)]',
+      '[@media(min-width:40rem)]',
+    ]) {
+      expect(targetsOtherBox(v), v).toBe(false)
+    }
+  })
+
+  // IN-01: a child or pseudo-element utility is not the control's or heading's own style.
+  it.each([
+    ['<Button className="[&_svg]:h-4 [&>svg]:rounded-sm">x</Button>', primitiveHits],
+    ['<Input className="file:rounded-md file:h-8 placeholder:text-sm" />', primitiveHits],
+    ['<SelectTrigger className="*:rounded-lg before:h-2" />', primitiveHits],
+  ])('R1 passes other-box variants: %s', (src, fn) => {
+    expect(fn(src)).toEqual([])
+  })
+
+  it.each([
+    '<input className="file:rounded-md placeholder:text-sm" />',
+    '<button className="[&_svg]:h-4 after:rounded-full">x</button>',
+    '<textarea className="placeholder:rounded-lg" />',
+  ])('R2 passes other-box variants: %s', (src) => {
+    expect(rawControlHits(planted, src)).toEqual([])
+  })
+
+  it('an other-box token does not hide an own-box override beside it', () => {
+    expect(primitiveHits('<Button className="[&_svg]:h-4 md:h-12">x</Button>')).toEqual(['h-12'])
+    expect(rawControlHits(planted, '<input className="file:rounded-md md:rounded-lg" />')).toEqual([
+      'rounded-lg',
+    ])
+  })
 })
 
 /*
@@ -703,6 +767,7 @@ describe('H1 one definition', () => {
     for (const src of [
       '<h1 className="hero-title">x</h1>',
       '<h1 className="print:text-4xl mb-2">x</h1>',
+      '<h1 className="after:text-xs [&_span]:font-bold placeholder:text-sm">x</h1>',
       "<h1 style={{ animationDelay: '80ms' }}>x</h1>",
     ]) {
       expect(h1Hits('src/planted.tsx', src), src).toEqual([])
@@ -771,5 +836,11 @@ describe('H2/H3 scale', () => {
     expect(h23Hits('src/planted.tsx', '<h2 className="look-h3 mb-4">x</h2>')).toEqual([])
     expect(legacyHeadingHits('<h2 className="look-h3 mb-4">x</h2>')).toEqual([])
     expect(h23Hits('src/planted.tsx', '<h3 className="print:text-xl mb-2">x</h3>')).toEqual([])
+    expect(
+      h23Hits('src/planted.tsx', '<h2 className="after:text-xs [&>span]:font-semibold">x</h2>')
+    ).toEqual([])
+    expect(h23Hits('src/planted.tsx', '<h2 className="after:text-xs md:text-xl">x</h2>')).toEqual([
+      'text-xl',
+    ])
   })
 })
