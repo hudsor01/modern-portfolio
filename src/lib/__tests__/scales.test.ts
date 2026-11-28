@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { CONTROL_HOVER, CONTROL_PX, controlVariants, RADIUS_PX } from '@/components/ui/control'
+import { paginationLinkClass } from '@/lib/blog-pagination'
 import { MERGE_THEME, cn } from '@/lib/utils'
 import { declarations, parse as parseRules, stripCssComments } from '../../app/__tests__/css-rules'
 import {
@@ -479,7 +480,7 @@ interface ClassConst {
 /**
  * Module-level class-list consts of a source (column 0, as Biome formats every file):
  * `const NAME = '…'` (or a template), `cn(…)`, `clsx(…)`, `twMerge(…)` or
- * `controlVariants(…)` (`PAGE_LINK` in blog-list.tsx). R5 reads them where a className
+ * `controlVariants(…)` (`PAGE_LINK` in src/lib/blog-pagination.ts). R5 reads them where a className
  * names them (`className={NAME}`, `` `${NAME} …` ``, `cn(NAME, …)`). Blind spot: a
  * class list imported from another file or declared inside a function is not resolved.
  */
@@ -595,23 +596,25 @@ describe('S5 legacy control classes', () => {
     expect(bad).toEqual([])
   })
 
-  it('R5 checks every blog pagination link through PAGE_LINK, numbered ones included', () => {
+  it('R5 checks every blog pagination link through paginationLinkClass, numbered ones included', () => {
     const src = readFileSync(join(process.cwd(), 'src/app/blog/_components/blog-list.tsx'), 'utf8')
-    const consts = classConsts(src)
-    expect(consts.get('PAGE_LINK')?.sized).toBe(true)
-    const held = tagsOf(src, CTA_TAGS).filter((t) => {
-      const value = jsxAttributes(t).get('className') ?? ''
-      const lists = heldClassLists(value, consts)
-      return (
-        lists.length > 0 && isAnchorCta([...allClassTokens(t), ...lists.flatMap((h) => h.tokens)])
-      )
-    })
-    // Previous, the numbered link (aria-current + PAGE_LINK: not exempt) and Next, each
-    // CTA-shaped (bordered, padded) only once PAGE_LINK is resolved.
-    expect(held).toHaveLength(3)
-    expect(held.filter((t) => jsxAttributes(t).has('aria-current'))).toHaveLength(1)
-    expect(held.every((t) => !isAnchorCta(allClassTokens(t)))).toBe(true)
-    expect(anchorCtaHits('src/app/blog/_components/blog-list.tsx', src)).toEqual([])
+    const links = tagsOf(src, CTA_TAGS).filter((t) =>
+      /\bpaginationLinkClass\(/.test(jsxAttributes(t).get('className') ?? '')
+    )
+    // Previous, the numbered link (aria-current) and Next all take their classes from
+    // paginationLinkClass (src/lib/blog-pagination.ts), whose PAGE_LINK calls controlVariants.
+    expect(links).toHaveLength(3)
+    expect(links.filter((t) => jsxAttributes(t).has('aria-current'))).toHaveLength(1)
+    const helper = readFileSync(join(process.cwd(), 'src/lib/blog-pagination.ts'), 'utf8')
+    expect(classConsts(helper).get('PAGE_LINK')?.sized).toBe(true)
+    for (const kind of ['step', 'page', 'current'] as const) {
+      const classes = paginationLinkClass(kind)
+      expect(isAnchorCta(classes.split(' ')), kind).toBe(true)
+      expect(classes.split(' '), kind).toContain('h-control-md')
+      // No aria-current on the probe: it would exempt a literal className from R5.
+      const probe = `<Link className="${classes}" href="/x">2</Link>`
+      expect(anchorCtaHits('src/components/x.tsx', probe), kind).toEqual([])
+    }
   })
 
   it('R5 still reads both navbar "Let\'s Talk" CTAs (aria-current exempts only nav links)', () => {

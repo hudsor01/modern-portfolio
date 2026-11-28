@@ -5,7 +5,12 @@ import { useTransition } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { debounce, useQueryState } from 'nuqs'
 import type { BlogListPost } from '@/types/blog'
-import { ALL_CATEGORIES, blogIndexHref, paginationItems } from '@/lib/blog-pagination'
+import {
+  ALL_CATEGORIES,
+  blogIndexHref,
+  paginationItems,
+  paginationLinkClass,
+} from '@/lib/blog-pagination'
 import { BlogTagFilter } from './blog-tag-filter'
 import { InlineMarkdown } from './inline-markdown'
 import { BlogFeaturedImage } from '@/components/blog/blog-featured-image'
@@ -248,11 +253,6 @@ export function BlogList({
   )
 }
 
-const PAGE_LINK = cn(
-  controlVariants({ size: 'md' }),
-  'inline-flex items-center justify-center min-w-(--height-control-md) px-3 border text-sm font-normal transition-colors'
-)
-
 function BlogPagination({
   page,
   totalPages,
@@ -270,11 +270,7 @@ function BlogPagination({
   return (
     <nav aria-label="Blog pages" className="mt-12 flex flex-wrap items-center justify-center gap-2">
       {page > 1 && (
-        <Link
-          href={href(page - 1)}
-          rel="prev"
-          className={`${PAGE_LINK} gap-1 border-border text-foreground ${CONTROL_HOVER.pill}`}
-        >
+        <Link href={href(page - 1)} rel="prev" className={paginationLinkClass('step')}>
           <ChevronLeft className="size-4" aria-hidden="true" />
           Previous
         </Link>
@@ -290,22 +286,14 @@ function BlogPagination({
             href={href(item)}
             aria-label={`Page ${item}`}
             aria-current={item === page ? 'page' : undefined}
-            className={`${PAGE_LINK} ${
-              item === page
-                ? 'border-primary/30 bg-primary/20 text-primary'
-                : `border-border text-muted-foreground ${CONTROL_HOVER.pill}`
-            }`}
+            className={paginationLinkClass(item === page ? 'current' : 'page')}
           >
             {item}
           </Link>
         )
       )}
       {page < totalPages && (
-        <Link
-          href={href(page + 1)}
-          rel="next"
-          className={`${PAGE_LINK} gap-1 border-border text-foreground ${CONTROL_HOVER.pill}`}
-        >
+        <Link href={href(page + 1)} rel="next" className={paginationLinkClass('step')}>
           Next
           <ChevronRight className="size-4" aria-hidden="true" />
         </Link>

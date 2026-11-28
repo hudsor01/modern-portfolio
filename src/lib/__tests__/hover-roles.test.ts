@@ -263,7 +263,8 @@ const PINS: Pin[] = [
   ...pin('src/components/contact/contact-info.tsx', { tile: 2 }),
   ...pin('src/components/contact/featured-projects.tsx', { tile: 1 }),
   ...pin('src/app/blog/_components/blog-tag-filter.tsx', { pill: 1 }),
-  ...pin('src/app/blog/_components/blog-list.tsx', { pill: 3, muted: 1, field: 1 }),
+  ...pin('src/app/blog/_components/blog-list.tsx', { muted: 1, field: 1 }),
+  ...pin('src/lib/blog-pagination.ts', { pill: 2 }),
   ...pin(
     'src/app/tools/pipeline-coverage-calculator/_components/pipeline-coverage-calculator.tsx',
     {

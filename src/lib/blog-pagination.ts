@@ -1,7 +1,12 @@
 /**
  * Pagination helpers for the /blog index. Pure, so they run on the server
  * page and in the client list alike, and are unit-tested without a database.
+ * Relative imports only: e2e/focus-states.spec.ts loads this module under
+ * Playwright to probe the pagination link's focus contract.
  */
+
+import { CONTROL_HOVER, controlVariants } from '../components/ui/control'
+import { cn } from './utils'
 
 /** Posts per /blog page. Divisible by the 2- and 3-column grid widths. */
 export const BLOG_PAGE_SIZE = 24
@@ -112,4 +117,27 @@ export function paginationItems(current: number, total: number): Array<number | 
     items.push(p)
   }
   return items
+}
+
+/** The shared pagination link box: control height and radius, border, label type. */
+const PAGE_LINK = cn(
+  controlVariants({ size: 'md' }),
+  'inline-flex items-center justify-center min-w-(--height-control-md) px-3 border text-sm font-normal transition-colors'
+)
+
+/**
+ * Pagination link kinds: `step` (Previous / Next), `page` (another page number) and
+ * `current` (the page shown, `aria-current="page"`, no hover). Focus is the global
+ * `*:focus-visible` outline only; e2e/focus-states.spec.ts probes these exact strings,
+ * because the e2e database holds fewer posts than BLOG_PAGE_SIZE and the real nav never renders.
+ */
+export type PaginationLinkKind = 'step' | 'page' | 'current'
+
+/** Class list of a /blog pagination link of `kind`. */
+export function paginationLinkClass(kind: PaginationLinkKind): string {
+  if (kind === 'current') return cn(PAGE_LINK, 'border-primary/30 bg-primary/20 text-primary')
+  if (kind === 'step') {
+    return cn(PAGE_LINK, 'gap-1 border-border text-foreground', CONTROL_HOVER.pill)
+  }
+  return cn(PAGE_LINK, 'border-border text-muted-foreground', CONTROL_HOVER.pill)
 }

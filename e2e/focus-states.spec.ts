@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
+import { paginationLinkClass, type PaginationLinkKind } from '../src/lib/blog-pagination'
 import { databaseAvailable, NEEDS_DATABASE } from './_helpers/database'
 import { getOnly, settleTransitions } from './_helpers/settle'
 
@@ -15,6 +16,12 @@ import { getOnly, settleTransitions } from './_helpers/settle'
  * fields take it), so there a non-text control is reached with Shift then `focus()`, which
  * yields `:focus-visible` there (25-01 gating). Nothing is submitted: every page goes
  * through getOnly.
+ *
+ * Pagination: /blog renders its nav only above BLOG_PAGE_SIZE (24) posts, and the e2e
+ * database holds fewer, so the real nav never renders here. The page-link cases inject a
+ * `nav[aria-label="Blog pages"]` probe whose links carry paginationLinkClass's exact
+ * strings (src/lib/blog-pagination.ts) into a route with the same global stylesheet;
+ * blog-list.test.tsx pins that BlogList renders every pagination link with those strings.
  */
 
 const DESKTOP = { width: 1440, height: 900 }
@@ -33,7 +40,37 @@ interface FocusTarget {
   needsDatabase?: boolean
   /** Scroll to the bottom first so a scroll-gated control renders. */
   scrollToBottom?: boolean
+  /** Runs after load, before the rest read (the pagination probe). */
+  prepare?: (page: Page) => Promise<void>
 }
+
+const PAGINATION_KINDS: PaginationLinkKind[] = ['step', 'page', 'current']
+
+/** Insert the pagination probe as main's first child, so Tab reaches it right after the header. */
+async function injectPagination(page: Page): Promise<void> {
+  const classes = Object.fromEntries(PAGINATION_KINDS.map((k) => [k, paginationLinkClass(k)]))
+  await page.evaluate((classes) => {
+    const nav = document.createElement('nav')
+    nav.setAttribute('aria-label', 'Blog pages')
+    nav.className = 'mt-12 flex flex-wrap items-center justify-center gap-2'
+    const link = (kind: string, text: string, attrs: Record<string, string>) => {
+      const a = document.createElement('a')
+      a.href = '/blog?page=2'
+      a.className = classes[kind] ?? ''
+      a.dataset.kind = kind
+      a.textContent = text
+      for (const [k, v] of Object.entries(attrs)) a.setAttribute(k, v)
+      nav.append(a)
+    }
+    link('step', 'Previous', { rel: 'prev' })
+    link('page', '1', { 'aria-label': 'Page 1' })
+    link('current', '2', { 'aria-label': 'Page 2', 'aria-current': 'page' })
+    document.querySelector('main#main-content')?.prepend(nav)
+  }, classes)
+}
+
+const paginationLink = (page: Page, kind: PaginationLinkKind) =>
+  page.locator(`nav[aria-label="Blog pages"] a[data-kind="${kind}"]`)
 
 const FOCUS_TARGETS: FocusTarget[] = [
   {
@@ -126,12 +163,14 @@ const FOCUS_TARGETS: FocusTarget[] = [
     needsDatabase: true,
     locate: (page) => page.locator('main button[aria-pressed="false"]').first(),
   },
-  {
-    id: 'page-link',
-    route: '/blog',
-    needsDatabase: true,
-    locate: (page) => page.locator('nav[aria-label="Blog pages"] a').first(),
-  },
+  ...PAGINATION_KINDS.map(
+    (kind): FocusTarget => ({
+      id: kind === 'page' ? 'page-link' : `page-link-${kind}`,
+      route: '/',
+      prepare: injectPagination,
+      locate: (page) => paginationLink(page, kind),
+    }),
+  ),
   {
     id: 'back-button',
     route: '/projects/revenue-kpi',
@@ -222,6 +261,7 @@ async function openTarget(page: Page, target: FocusTarget): Promise<void> {
   await page.setViewportSize(DESKTOP)
   await page.goto(target.route)
   await page.waitForLoadState('networkidle')
+  if (target.prepare) await target.prepare(page)
   if (target.scrollToBottom) {
     await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight }))
     await expect(target.locate(page)).toBeVisible()
@@ -246,12 +286,6 @@ test.describe('focus states: one outline per control type', () => {
     }, testInfo) => {
       if (target.needsDatabase) test.skip(!(await databaseAvailable(request)), NEEDS_DATABASE)
       await openTarget(page, target)
-      if (target.id === 'page-link') {
-        test.skip(
-          (await target.locate(page).count()) === 0,
-          'pagination renders only above one page of posts (BLOG_PAGE_SIZE); the seeded set fits on one',
-        )
-      }
       const focusable = (target.focusable ?? target.locate)(page)
       const outlined = target.locate(page)
       // The scorecard proxy only exists once its radio is focused, so rest comes from the radio's label.
@@ -267,7 +301,19 @@ test.describe('focus states: one outline per control type', () => {
   }
 
   test('every id in the plan table has a case', () => {
-    expect(FOCUS_TARGETS.map((target) => target.id)).toHaveLength(23)
+    // The 23 plan-table ids, with the pagination link split into its three kinds.
+    expect(FOCUS_TARGETS.map((target) => target.id)).toHaveLength(25)
+    expect(new Set(FOCUS_TARGETS.map((target) => target.id)).size).toBe(FOCUS_TARGETS.length)
+  })
+
+  test('the pagination probe carries the shipped class strings', async ({ page }) => {
+    await getOnly(page)
+    await page.goto('/')
+    await injectPagination(page)
+    for (const kind of PAGINATION_KINDS) {
+      await expect(paginationLink(page, kind)).toHaveCount(1)
+      expect(await paginationLink(page, kind).getAttribute('class')).toBe(paginationLinkClass(kind))
+    }
   })
 })
 
