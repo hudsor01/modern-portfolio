@@ -36,7 +36,7 @@ export function ScrollToTop() {
       type="button"
       onClick={scrollToTop}
       className={cn(
-        'fixed bottom-8 right-8 p-3 bg-primary text-foreground rounded-full shadow-lg transition duration-300 ease-out z-50 animate-scale-in print:hidden',
+        'fixed bottom-8 right-8 p-3 bg-primary text-primary-foreground rounded-full shadow-lg transition duration-300 ease-out z-50 animate-scale-in print:hidden',
         CONTROL_HOVER.primary
       )}
       aria-label="Scroll to top"
