@@ -36,7 +36,7 @@ export default function ContactPageClient({
 
           <div className="relative max-w-7xl mx-auto px-6 lg:px-8">
             {/* Header */}
-            <div className="text-center mb-12">
+            <div className="text-center">
               <AvailabilityBadge className="mx-auto mb-6" />
               <h1 className="mb-6">
                 Let's <span className="text-primary">Connect</span>
