@@ -208,20 +208,40 @@ function cardWrappers(src: string): string[] {
  * structural, not a list of spellings: a token is a lift when
  * (a) its variant chain holds a hover condition in any form (`isOwnHover`): a `hover`
  *     variant at any position (`hover:`, `md:hover:`, `hover:md:`, `*:hover:`), or an
- *     arbitrary variant whose selector contains `:hover` in any letter case
+ *     arbitrary variant whose selector holds a positive `:hover` in any letter case
  *     (`[&:hover]:`, `[&:is(:hover)]:`, `[&:where(:hover)]:`,
- *     `[@media(hover:hover)]:[&:hover]:`, `has-[a:hover]:`); and
- * (b) its utility moves or transforms the box upward in any form (`movesBox`): any
- *     `transform*` utility (`transform-[translateY(-2px)]`) or arbitrary property whose
- *     name holds `transform` (`[transform:…]`); and every translate or block-start offset
- *     whose value can be negative: the `-` prefix (`-translate-y-1`, `-translate-1`,
- *     `-mt-1`, `-top-1`), or a bracket/parenthesis value or arbitrary property value
- *     holding a `-` (`translate-y-[-2px]`, `translate-y-[calc(-1*2px)]`,
- *     `translate-[0_calc(-2px)]`, `[translate:0_-2px]`, `[top:-2px]`,
- *     `[margin-top:-2px]`, `top-[-2px]`). A CSS variable (`translate-y-(--x)`,
- *     `[translate:var(--x)]`) has no readable sign and counts as a lift. Only a
- *     horizontal or depth translate (`-translate-x-1`, `translate-x-[-2px]`) and a
- *     literal positive value (`translate-y-1`, `translate-y-1/2`) do not move the box up.
+ *     `[@media(hover:hover)]:[&:hover]:`, `has-[a:hover]:`). A `:hover` under an odd
+ *     number of `:not(…)` is the inverse condition (`[&:not(:hover)]:` applies at rest)
+ *     and is not a hover; and
+ * (b) its utility moves the box upward (`movesBox`). The move itself is read, not the
+ *     property name: the vertical component of a translate, or the block-start offset,
+ *     must be negative.
+ *     - Translate: `-translate-y-*` / `-translate-*` (a named value other than 0, or a
+ *       negated bracket value), `translate-y-[v]` with v negative, `translate-[x_y]` with
+ *       y negative (a one-value `translate-[v]` moves both axes, so v), and the
+ *       arbitrary property `[translate:x_y]` (a one-value CSS `translate` moves x only).
+ *     - Transform: `[transform:…]` and `transform-[…]` are parsed for their translate
+ *       functions: `translateY(y)`, `translate(x, y)`, `translate3d(x, y, z)`,
+ *       `matrix(…, ty)`, `matrix3d(…)`, each a lift when y is negative. `scale()`,
+ *       `rotate()`, `skew()`, `perspective()` and `none` move nothing, nor do
+ *       `transform-none`, `transform-gpu`, `transform-cpu`, `scale-*`, `rotate-*` (so the
+ *       reduced-motion reset `motion-reduce:hover:transform-none` is clean).
+ *     - Block-start offsets: `-mt-*`, `-my-*`, `-m-*`, `-top-*`, `-inset-y-*`,
+ *       `-inset-*`, a negative bracket value (`top-[-2px]`, `mt-[-2px]`), and the
+ *       arbitrary properties `[top:…]`, `[margin-top:…]`, `[margin-block-start:…]`,
+ *       `[inset-block-start:…]` and the first (block-start) component of `[margin:…]`,
+ *       `[inset:…]`, `[margin-block:…]`, `[inset-block:…]` (so `[margin:0_-1rem]` is
+ *       horizontal only).
+ *     A value's sign is computed (`lengthSign`), not guessed from a `-`: `calc()` is
+ *     evaluated as a sum of per-unit terms, so `calc(-1*2px)` is negative and
+ *     `calc(100%-2px)`, `calc(1rem-2px)` have no determinable sign. A move whose sign is
+ *     not determinable is not reported (known limit: a calc() that is negative only at
+ *     some sizes is missed). A CSS variable (`translate-y-(--x)`, `[translate:var(--x)]`,
+ *     `[transform:var(--t)]`, a `var()` in any component, since one variable can expand
+ *     to several) has no readable sign and counts as a lift (conservative). A horizontal
+ *     or depth translate (`-translate-x-1`, `translate-x-[-2px]`, `translate-[-2px_0]`)
+ *     and a positive or zero value (`translate-y-1`, `translate-y-1/2`, `-top-0`) do not
+ *     move the box up.
  *
  * Group and peer hover (`group-hover:`, `group-hover/name:`, `group-[…:hover]:`,
  * `peer-hover:`, `in-hover:`) moves an element because something else is hovered. The
@@ -236,25 +256,170 @@ function cardWrappers(src: string): string[] {
  */
 /** Offset/margin utilities whose value moves the block-start edge (named form). */
 const BLOCK_START_OFFSET = '(?:mt|my|m|top|inset-y|inset(?!-[xse]-))'
-/** Arbitrary CSS properties that move the block-start edge. */
-const BLOCK_START_PROPERTY =
-  /^(?:top|inset|inset-block|inset-block-start|margin|margin-top|margin-block|margin-block-start)$/
+/** Arbitrary CSS properties -> index of the component that moves the block-start edge. */
+const BLOCK_START_PROPERTY = new Map([
+  ['top', 0],
+  ['margin-top', 0],
+  ['margin-block-start', 0],
+  ['inset-block-start', 0],
+  ['margin', 0],
+  ['inset', 0],
+  ['margin-block', 0],
+  ['inset-block', 0],
+  ['--tw-translate-y', 0],
+  // CSS `translate: x y z`: the second component is vertical (one value moves x only).
+  ['translate', 1],
+])
 
-/** True when a utility moves or transforms the box upward, or its sign cannot be read. */
+/** A value's sign: -1, 0, 1, 'var' (a CSS variable: unreadable), or null (not determinable). */
+type Sign = -1 | 0 | 1 | 'var' | null
+
+/** Top-level parts of a CSS value split at `sep` (whitespace or a comma), parentheses respected. */
+function cssParts(value: string, sep: ' ' | ','): string[] {
+  const out: string[] = []
+  let depth = 0
+  let part = ''
+  for (const ch of value) {
+    if (ch === '(') depth++
+    else if (ch === ')') depth--
+    if (depth === 0 && (sep === ' ' ? /\s/.test(ch) : ch === sep)) {
+      out.push(part)
+      part = ''
+    } else part += ch
+  }
+  out.push(part)
+  return out.map((p) => p.trim()).filter(Boolean)
+}
+
+/** A length expression as per-unit coefficients (`calc(1rem - 2px)` -> rem 1, px -2), or null. */
+function linearTerms(expr: string): Map<string, number> | null {
+  const tokens = expr.match(/\d*\.?\d+[a-z%]*|calc\(|[-+*/()]|\S/gi) ?? []
+  let i = 0
+  const scale = (m: Map<string, number>, k: number) =>
+    new Map([...m].map(([u, c]) => [u, c * k] as [string, number]))
+  const scalar = (m: Map<string, number>) =>
+    [...m.keys()].every((u) => u === '') ? (m.get('') ?? 0) : null
+  const factor = (): Map<string, number> | null => {
+    const t = tokens[i++]
+    if (t === undefined) return null
+    if (t === '-' || t === '+') {
+      const f = factor()
+      return f && (t === '-' ? scale(f, -1) : f)
+    }
+    if (t === '(' || t.toLowerCase() === 'calc(') {
+      const e = sum()
+      return tokens[i++] === ')' ? e : null
+    }
+    const n = /^(\d*\.?\d+)([a-z%]*)$/i.exec(t)
+    return n ? new Map([[n[2]!.toLowerCase(), Number(n[1])]]) : null
+  }
+  const product = (): Map<string, number> | null => {
+    let left = factor()
+    while (left && (tokens[i] === '*' || tokens[i] === '/')) {
+      const op = tokens[i++]
+      const right = factor()
+      if (!right) return null
+      const k = scalar(right)
+      if (op === '/') left = k ? scale(left, 1 / k) : null
+      else if (k !== null) left = scale(left, k)
+      else {
+        const l = scalar(left)
+        left = l === null ? null : scale(right, l)
+      }
+    }
+    return left
+  }
+  const sum = (): Map<string, number> | null => {
+    let left = product()
+    while (left && (tokens[i] === '+' || tokens[i] === '-')) {
+      const op = tokens[i++]
+      const right = product()
+      if (!right) return null
+      const next = new Map(left)
+      for (const [u, c] of right) next.set(u, (next.get(u) ?? 0) + (op === '-' ? -c : c))
+      left = next
+    }
+    return left
+  }
+  const result = sum()
+  return result && i === tokens.length ? result : null
+}
+
+/**
+ * The sign of one CSS length (a Tailwind `_` reads as a space). A `calc()` is a sum of
+ * per-unit terms: its sign is determinable only when every non-zero term has the same
+ * sign (`calc(-1*2px)` -1, `calc(100%-2px)` null).
+ */
+function lengthSign(raw: string): Sign {
+  const v = raw.replace(/_/g, ' ').trim()
+  if (/var\(|^--/.test(v)) return 'var'
+  const terms = linearTerms(v)
+  if (!terms) return null
+  const coefficients = [...terms.values()].filter((c) => c !== 0)
+  if (coefficients.length === 0) return 0
+  if (coefficients.every((c) => c < 0)) return -1
+  return coefficients.every((c) => c > 0) ? 1 : null
+}
+
+const lifts = (sign: Sign) => sign === -1 || sign === 'var'
+const negate = (sign: Sign): Sign => (sign === 1 ? -1 : sign === -1 ? 1 : sign)
+
+/** The y argument index of each translating transform function. */
+const TRANSFORM_Y = new Map([
+  ['translatey', 0],
+  ['translate', 1],
+  ['translate3d', 1],
+  ['matrix', 5],
+  ['matrix3d', 13],
+])
+
+/** True when a CSS transform value moves the box up: a translate function with a negative y. */
+function transformLifts(value: string): boolean {
+  return cssParts(value.replace(/_/g, ' '), ' ').some((call) => {
+    const fn = /^([\w-]+)\((.*)\)$/s.exec(call)
+    if (!fn) return false
+    const name = fn[1]!.toLowerCase()
+    if (name === 'var') return true
+    const at = TRANSFORM_Y.get(name)
+    if (at === undefined) return false
+    const args = cssParts(fn[2]!, ',')
+    if (args.some((a) => /var\(/.test(a))) return true
+    return args[at] !== undefined && lifts(lengthSign(args[at]!))
+  })
+}
+
+/** True when a utility moves the box upward, or moves it by a CSS variable. */
 function movesBox(utility: string): boolean {
   const property = /^\[([\w-]+):(.+)\]$/.exec(utility)
   if (property) {
     const name = property[1]!.toLowerCase()
-    if (name.includes('transform')) return true
-    return (
-      (name.includes('translate') || BLOCK_START_PROPERTY.test(name)) && property[2]!.includes('-')
-    )
+    if (name === 'transform') return transformLifts(property[2]!)
+    const at = BLOCK_START_PROPERTY.get(name)
+    if (at === undefined) return false
+    const parts = cssParts(property[2]!.replace(/_/g, ' '), ' ')
+    if (parts.some((p) => /var\(/.test(p))) return true
+    return parts[at] !== undefined && lifts(lengthSign(parts[at]!))
   }
-  if (/^transform(?:$|-)/.test(utility)) return true
-  if (/^-translate-[xz]-/.test(utility)) return false
-  if (new RegExp(`^-(?:translate|${BLOCK_START_OFFSET})-`).test(utility)) return true
-  const value = new RegExp(`^(?:translate(?:-y)?|${BLOCK_START_OFFSET})-(.+)$`).exec(utility)?.[1]
-  return value !== undefined && /^[[(]/.test(value) && value.includes('-')
+  if (/^transform(?:-(?:none|gpu|cpu))?$/.test(utility)) return false
+  const tf = /^transform-(?:\[(.+)\]|\((.+)\))$/.exec(utility)
+  if (tf) return tf[1] === undefined || transformLifts(tf[1])
+  const m = new RegExp(`^(-?)(translate-y|translate|${BLOCK_START_OFFSET})-(.+)$`).exec(utility)
+  if (!m) return false
+  const [, negative, kind, raw] = m as unknown as [string, string, string, string]
+  if (kind === 'translate' && /^(?:x|z|3d|none)(?:-|$)/.test(raw)) return false
+  let sign: Sign
+  if (raw.startsWith('[') && raw.endsWith(']')) {
+    const parts = cssParts(raw.slice(1, -1).replace(/_/g, ' '), ' ')
+    if (parts.some((p) => /var\(/.test(p))) return true
+    // `translate-[x_y]` moves y by the second value; one value moves both axes.
+    const y = kind === 'translate' && parts.length > 1 ? parts[1] : parts[0]
+    sign = y === undefined ? null : lengthSign(y)
+  } else if (raw.startsWith('(')) {
+    sign = 'var'
+  } else {
+    sign = raw === '0' ? 0 : raw === 'auto' ? null : 1
+  }
+  return lifts(negative ? negate(sign) : sign)
 }
 
 /** Hover relayed from an ancestor or sibling: `group-hover`, `peer-hover/x`, `in-hover`. */
@@ -263,14 +428,36 @@ function isRelayedHover(variant: string): boolean {
 }
 
 /**
+ * True when a selector holds a positive `:hover`: one under an even number of `:not(…)`
+ * (`[&:not(:hover)]` is the element at rest; `[&:not(:not(:hover))]` is hovered).
+ */
+function positiveHover(selector: string): boolean {
+  const nots: boolean[] = []
+  let negations = 0
+  for (let i = 0; i < selector.length; i++) {
+    const ch = selector[i]
+    if (ch === '(') {
+      const isNot = /:not$/i.test(selector.slice(0, i))
+      nots.push(isNot)
+      if (isNot) negations++
+    } else if (ch === ')') {
+      if (nots.pop()) negations--
+    } else if (ch === ':' && /^:hover(?![\w-])/i.test(selector.slice(i)) && negations % 2 === 0) {
+      return true
+    }
+  }
+  return false
+}
+
+/**
  * The element's own hover: `hover` at any position of the chain, or an arbitrary
- * (`[…]`) or `has-[…]` variant whose selector contains `:hover` (CSS pseudo-classes are
- * case-insensitive, so `:HOVER` too).
+ * (`[…]`) or `has-[…]` variant whose selector holds a positive `:hover`
+ * (`positiveHover`; CSS pseudo-classes are case-insensitive, so `:HOVER` too).
  */
 function isOwnHover(variant: string): boolean {
   if (variant === 'hover') return true
   if (isRelayedHover(variant)) return false
-  return /^(?:\[|has-\[)/.test(variant) && /:hover/i.test(variant)
+  return /^(?:\[|has-\[)/.test(variant) && positiveHover(variant)
 }
 
 /** Lift tokens of a token list: `own` = own-hover lifts, `relayed` = group/peer nudges. */
@@ -579,6 +766,47 @@ describe('no ad-hoc card chrome (SCALE-03)', () => {
       ['arbitrary top property', perSiteLift, '<div className="relative hover:[top:-2px]" />'],
       ['arbitrary margin-top property', perSiteLift, '<div className="hover:[margin-top:-2px]" />'],
       ['variable translate', perSiteLift, '<div className="hover:translate-y-(--lift)" />'],
+      // REVIEW-4 WR-02: the move is read from the transform function and the component.
+      [
+        'translate() with a negative y',
+        perSiteLift,
+        '<div className="hover:[transform:translate(0,-2px)]" />',
+      ],
+      [
+        'translate3d() with a negative y',
+        perSiteLift,
+        '<div className="hover:[transform:translate3d(0,-2px,0)]" />',
+      ],
+      [
+        'translateY() after scale()',
+        perSiteLift,
+        '<div className="hover:[transform:scale(1.02)_translateY(-1px)]" />',
+      ],
+      [
+        'matrix() with a negative ty',
+        perSiteLift,
+        '<div className="hover:[transform:matrix(1,0,0,1,0,-2)]" />',
+      ],
+      ['variable transform', perSiteLift, '<div className="hover:[transform:var(--t)]" />'],
+      ['variable transform utility', perSiteLift, '<div className="hover:transform-(--t)" />'],
+      [
+        'negated positive calc()',
+        perSiteLift,
+        '<div className="hover:-translate-y-[calc(2px)]" />',
+      ],
+      [
+        'one-value translate moves both axes',
+        perSiteLift,
+        '<div className="hover:translate-[-2px]" />',
+      ],
+      ['block-start margin shorthand', perSiteLift, '<div className="hover:[margin:-1rem_0]" />'],
+      ['negative block margin', perSiteLift, '<div className="hover:-my-1" />'],
+      ['negative inset-y', perSiteLift, '<div className="relative hover:-inset-y-1" />'],
+      [
+        'hover under two :not()',
+        perSiteLift,
+        '<div className="[&:not(:not(:hover))]:-translate-y-1" />',
+      ],
       // REVIEW-4 WR-01: a lift in a template interpolation beside a second interpolation.
       [
         'lift in a template ternary',
@@ -679,6 +907,19 @@ describe('no ad-hoc card chrome (SCALE-03)', () => {
         '<button className="hover:translate-x-[-2px] hover:translate-y-0.5 hover:mt-1" />',
         '<div className="hover:[translate:2px_0] hover:-translate-z-1 hover:top-1/2" />',
         "cn('[@media(min-width:40rem)]:-translate-y-1', 'focus-visible:-mt-1')",
+        // REVIEW-4 WR-02: transforms that move nothing up, and the inverse hover condition.
+        '<div className="motion-reduce:hover:transform-none" />',
+        '<div className="-rotate-2 hover:transform-none hover:[transform:none]" />',
+        '<div className="hover:transform-gpu hover:transform-cpu hover:scale-105" />',
+        '<div className="hover:[transform:scale(1.02)] hover:[transform:rotate(-2deg)]" />',
+        '<div className="hover:[transform:translateX(-2px)] hover:[transform:scale(var(--s))]" />',
+        '<div className="hover:translate-x-[-2px] hover:translate-[-2px_0] hover:[translate:-2px]" />',
+        '<div className="[&:not(:hover)]:-translate-y-1" />',
+        '<div className="hover:-top-0 hover:[transform-origin:-1px] hover:inset-shadow-sm" />',
+        // REVIEW-4 IN-01: subtraction is not a sign; horizontal-only shorthand components.
+        '<div className="hover:translate-y-[calc(100%-2px)] hover:-translate-y-[calc(100%-2px)]" />',
+        '<div className="hover:mt-[calc(1rem-2px)] hover:top-[calc(50%-1px)]" />',
+        '<div className="hover:[margin:0_-1rem] hover:[inset:auto_-1px]" />',
       ]) {
         expect(perSiteLift(FILE, code), code).toEqual([])
       }
