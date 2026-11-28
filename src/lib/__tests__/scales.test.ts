@@ -9,6 +9,7 @@ import {
   alphaPercent,
   classRegions,
   classTokenList,
+  closing,
   jsxAttributes,
   openingTags,
   rel,
@@ -317,7 +318,8 @@ describe('S4 primitives use the map', () => {
  * S5/S6: legacy control classes. Blind spot (same as the copper guard): class lists
  * assembled outside a className/cn() expression (for example the calculator's
  * `inputClass` const used through a template) are covered by the R4 consumer pin and
- * by e2e/control-scale.spec.ts, not by R1/R2.
+ * by e2e/control-scale.spec.ts, not by R1/R2. R5 resolves module-level class-list
+ * consts (`classConsts`), so a CTA's `PAGE_LINK` height and classes are read.
  */
 const PRIMITIVE_TAGS = ['Button', 'Input', 'SelectTrigger'] as const
 const RAW_TAGS = ['button', 'input', 'textarea', 'select'] as const
@@ -387,12 +389,15 @@ const HORIZONTAL_PADDING = /^p[xselr]?-(?!0$|\[0(?:px|rem)?\]$)/
 /** Inline-axis-only padding (`px-*`, `ps-*`, `pe-*`, `pl-*`, `pr-*`): the bordered-button shape. */
 const INLINE_PADDING = /^p[xselr]-(?!0$|\[0(?:px|rem)?\]$)/
 /**
- * `bg-*` utilities that paint no colour: `bg-transparent`, `bg-none`, `bg-inherit`, and
- * the background-layer utilities (clip, origin, blend, size, position, repeat,
- * attachment), including their typed arbitrary forms (`bg-[length:…]`, `bg-(position:…)`).
+ * `bg-*` utilities that paint no colour: `bg-transparent`, `bg-none`, `bg-inherit`, the
+ * background-layer utilities (clip, origin, blend, size, position, repeat, attachment),
+ * including their typed arbitrary forms (`bg-[length:…]`, `bg-(position:…)`), and image
+ * backgrounds (`bg-[url(…)]`, `bg-[image:url(…)]`, `bg-(image:--x)`): an image surface,
+ * not a colour fill. A gradient written as an image (`bg-[image:linear-gradient(…)]`) is
+ * still a fill, like `bg-linear-*`.
  */
 const NON_FILL_BG =
-  /^bg-(?:transparent|none|inherit|(?:clip|origin|blend|size|position|attachment|repeat)(?:-.+)?|no-repeat|cover|contain|auto|fixed|local|scroll|(?:top|bottom|left|right|center)(?:-(?:top|bottom|left|right))?|[[(](?:length|size|position|percentage):.+[\])])$/
+  /^bg-(?:transparent|none|inherit|(?:clip|origin|blend|size|position|attachment|repeat)(?:-.+)?|no-repeat|cover|contain|auto|fixed|local|scroll|(?:top|bottom|left|right|center)(?:-(?:top|bottom|left|right))?|[[(](?:length|size|position|percentage):.+[\])]|\[url\(.+\)\]|[[(]image:(?!.*gradient\().+[\])])$/
 /** Alpha below which a tint reads as a chip or callout, not a filled CTA. */
 const CTA_TINT_MAX_PCT = 40
 /** Variants under which a class still applies at rest: breakpoints and container/media queries. */
@@ -439,6 +444,47 @@ function isAnchorCta(tokens: string[]): boolean {
   )
 }
 
+/** A module-level class list: its tokens, and whether it calls `controlVariants`. */
+interface ClassConst {
+  tokens: string[]
+  sized: boolean
+}
+
+/**
+ * Module-level class-list consts of a source (column 0, as Biome formats every file):
+ * `const NAME = '…'` (or a template), `cn(…)`, `clsx(…)`, `twMerge(…)` or
+ * `controlVariants(…)` (`PAGE_LINK` in blog-list.tsx). R5 reads them where a className
+ * names them (`className={NAME}`, `` `${NAME} …` ``, `cn(NAME, …)`). Blind spot: a
+ * class list imported from another file or declared inside a function is not resolved.
+ */
+function classConsts(src: string): Map<string, ClassConst> {
+  const code = stripComments(src)
+  const out = new Map<string, ClassConst>()
+  for (const m of code.matchAll(
+    /^(?:export\s+)?const\s+([A-Za-z_$][\w$]*)\s*(?::[^=\n]+)?=\s*/gm
+  )) {
+    const rest = code.slice(m.index + m[0].length)
+    let init = /^(['"`])(?:[^\\]|\\.)*?\1/.exec(rest)?.[0]
+    const call = /^(?:cn|clsx|twMerge|controlVariants)\s*\(/.exec(rest)
+    if (!init && call) init = rest.slice(0, closing(rest, call[0].length - 1) + 1)
+    if (!init) continue
+    out.set(m[1]!, {
+      tokens: classRegions(`className={${init}}`).flatMap((r) => classTokenList(r.literals)),
+      sized: /controlVariants\(/.test(init),
+    })
+  }
+  return out
+}
+
+/** The module-level class lists (`classConsts`) a className value names outside its strings. */
+function heldClassLists(value: string, consts: ReadonlyMap<string, ClassConst>): ClassConst[] {
+  const code = value.replace(/'[^'\n]*'|"[^"\n]*"/g, ' ')
+  const names = new Set(
+    [...code.matchAll(/(?<![\w$.-])([A-Za-z_$][\w$]*)(?![\w$])/g)].map((m) => m[1]!)
+  )
+  return [...names].flatMap((n) => consts.get(n) ?? [])
+}
+
 /**
  * R5: a CTA-shaped a/Link without a control height, or with a legacy radius or height.
  * An anchor that declares `aria-current` (a literal or an expression, so every link of a
@@ -450,12 +496,18 @@ function isAnchorCta(tokens: string[]): boolean {
  */
 function anchorCtaHits(file: string, src: string): string[] {
   if (R2_FILES.has(file)) return []
+  const consts = classConsts(src)
   return tagsOf(src, CTA_TAGS).flatMap((tag) => {
     if (jsxAttributes(tag).has('aria-current')) return []
-    if (!isAnchorCta(allClassTokens(tag))) return []
-    const tokens = classTokens(tag)
     const value = jsxAttributes(tag).get('className') ?? ''
-    const sized = /controlVariants\(/.test(value) || tokens.some((t) => CONTROL_HEIGHT.test(t))
+    const held = heldClassLists(value, consts)
+    const all = [...allClassTokens(tag), ...held.flatMap((h) => h.tokens)]
+    if (!isAnchorCta(all)) return []
+    const tokens = screenTokens(all)
+    const sized =
+      /controlVariants\(/.test(value) ||
+      held.some((h) => h.sized) ||
+      tokens.some((t) => CONTROL_HEIGHT.test(t))
     const bad = tokens.filter((t) => R2_BAD.test(t) || /^(?:min-)?h-(?!control-)/.test(t))
     return [...(sized ? [] : ['no control height']), ...bad]
   })
@@ -503,6 +555,24 @@ describe('S5 legacy control classes', () => {
   it('R5: CTA-shaped a/Link carry a control height and no legacy radius', () => {
     const bad = files.flatMap((f) => anchorCtaHits(f.file, f.src).map((t) => `${f.file}: ${t}`))
     expect(bad).toEqual([])
+  })
+
+  it('R5 reads the blog pagination Previous/Next links through PAGE_LINK', () => {
+    const src = readFileSync(join(process.cwd(), 'src/app/blog/_components/blog-list.tsx'), 'utf8')
+    const consts = classConsts(src)
+    expect(consts.get('PAGE_LINK')?.sized).toBe(true)
+    const held = tagsOf(src, CTA_TAGS).filter((t) => {
+      const value = jsxAttributes(t).get('className') ?? ''
+      const lists = heldClassLists(value, consts)
+      return (
+        !jsxAttributes(t).has('aria-current') &&
+        lists.length > 0 &&
+        isAnchorCta([...allClassTokens(t), ...lists.flatMap((h) => h.tokens)])
+      )
+    })
+    // Previous and Next: CTA-shaped (bordered, padded) only once PAGE_LINK is resolved.
+    expect(held).toHaveLength(2)
+    expect(held.every((t) => !isAnchorCta(allClassTokens(t)))).toBe(true)
   })
 
   it('R5 still reads both navbar "Let\'s Talk" CTAs (aria-current exempts only nav links)', () => {
@@ -667,6 +737,19 @@ describe('S6 seeded negatives', () => {
       'muted anchor with a legacy radius and no aria-current',
       '<Link className="px-6 bg-muted rounded-xl" href="/x">x</Link>',
     ],
+    // REVIEW-4 IN-04: a class list held in a module-level const, and a gradient image.
+    [
+      'module-level const class list without a height',
+      "const LINK = 'px-6 py-3 bg-primary text-white rounded-xl'\n<a className={LINK}>x</a>",
+    ],
+    [
+      'module-level cn() const interpolated into a template',
+      `const LINK = cn('inline-flex px-4', 'border')\n<Link className={\`\${LINK} rounded-lg\`} href="/x">x</Link>`,
+    ],
+    [
+      'gradient written as an image',
+      '<a className="px-6 py-3 bg-[image:linear-gradient(to_right,red,blue)] rounded-xl">x</a>',
+    ],
   ])('R5 reports %s', (_name, src) => {
     expect(anchorCtaHits(planted, src).length).toBeGreaterThan(0)
   })
@@ -691,6 +774,11 @@ describe('S6 seeded negatives', () => {
     `<Link href="/x" aria-current={current} className={\`relative text-sm px-2 lg:text-base lg:px-4 py-2 rounded-lg \${isActive ? 'text-primary bg-muted' : 'text-muted-foreground hover:bg-muted'}\`}>x</Link>`,
     `<Link href="/x" aria-current={current} className={\`w-full text-left px-4 py-3 rounded-lg text-base min-h-[44px] flex items-center \${current ? 'text-primary bg-primary/40' : 'hover:bg-muted'}\`}>x</Link>`,
     '<a href="/x" aria-current="page" className="px-4 py-2 bg-primary rounded-lg">x</a>',
+    // REVIEW-4 IN-04: image backgrounds are not fills; a mapped const is a control height.
+    '<a className="px-4 py-2 bg-[url(/a.png)] bg-cover">x</a>',
+    '<a className="px-4 py-2 bg-[image:url(/a.png)] bg-(image:--hero)">x</a>',
+    `const PAGE_LINK = cn(\n  controlVariants({ size: 'md' }),\n  'inline-flex px-3 border text-sm'\n)\n<Link className={\`\${PAGE_LINK} bg-primary text-white\`} href="/x">Next</Link>`,
+    "const LINK = controlVariants({ size: 'lg' })\n<a className={cn(LINK, 'bg-primary px-6')}>x</a>",
   ])('R5 passes %s', (src) => {
     expect(anchorCtaHits(planted, src)).toEqual([])
   })
