@@ -30,6 +30,12 @@ import {
  * `cn()` / `cva()` expression, or a transparent bordered box without
  * `bg-card`, is not seen. The phase-24 computed-style screenshot diff is the
  * runtime backstop.
+ *
+ * C6 finds card elements by tag name only: the Card primitives (`CARD_TAGS`) and the
+ * top-level components in src that render one, derived to a fixed point
+ * (`cardComponentNames`: `ProjectCard`, `ToolCard`, the grids and pages that render
+ * them). A card reached any other way (a component declared inside another, a render
+ * prop, `{children}`, an element in a variable, a dynamic tag) is not recognised.
  */
 
 const CARD_FILE = 'src/components/ui/card.tsx'
@@ -150,10 +156,68 @@ function legacyCardSurface(path: string, source: string): string[] {
   return out
 }
 
-/** Opening tags that render a card box: the card components and every `<Card asChild>` child. */
-function cardElementTags(src: string): string[] {
+/** A component name: PascalCase with a lowercase letter (`ToolCard`, `KPIAlerts`, not `PAGE_LINK`). */
+const COMPONENT_NAME = /^[A-Z](?=[\w$]*[a-z])[A-Za-z0-9$]*$/
+/**
+ * A top-level statement start (column 0, as Biome formats every file): group 1 or 2 is
+ * the declared name of `function Name` / `const Name =` (arrow, `React.memo`, `forwardRef`).
+ */
+const TOP_LEVEL =
+  /^(?:export\s+)?(?:default\s+)?(?:async\s+)?(?:function\s*\*?\s*([\w$]+)?|(?:const|let|var)\s+([\w$]+)|class\b|type\b|interface\b|enum\b)/gm
+
+/**
+ * Names of the components that render a card element: the card primitives (`CARD_TAGS`)
+ * plus every top-level component in `files` whose declaration renders one of them, to a
+ * fixed point (`ToolCard` renders `<Card>`, `ProjectCard` renders `<Card asChild>` inside
+ * its link, a grid that renders `<ProjectCard>` renders a card too). A declaration runs
+ * from its name to the next top-level statement. Recognised by tag name only: a card
+ * reached another way (a component declared inside another, a render prop,
+ * `{children}`, an element held in a variable, a dynamic `<Component>`) is not seen.
+ */
+function cardComponentNames(files: ReadonlyArray<{ source: string }>): Set<string> {
+  const declarations: Array<{ name: string; body: string }> = []
+  for (const { source } of files) {
+    const src = stripComments(source)
+    const found = [...src.matchAll(TOP_LEVEL)]
+    found.forEach((m, i) => {
+      const name = m[1] ?? m[2]
+      if (!name || !COMPONENT_NAME.test(name)) return
+      declarations.push({ name, body: src.slice(m.index, found[i + 1]?.index ?? src.length) })
+    })
+  }
+  const names = new Set<string>(CARD_TAGS)
+  for (let grew = true; grew; ) {
+    grew = false
+    const opening = tagPattern(names)
+    for (const { name, body } of declarations) {
+      if (!names.has(name) && opening.test(body)) {
+        names.add(name)
+        grew = true
+      }
+    }
+  }
+  return names
+}
+
+/** An opening tag of any of `names`. */
+function tagPattern(names: Iterable<string>): RegExp {
+  return new RegExp(`<(?:${[...names].map((n) => n.replace(/\$/g, '\\$')).join('|')})(?=[\\s/>])`)
+}
+
+let productionCardNames: Set<string> | undefined
+/** `cardComponentNames` over every production source, computed once. */
+function cardNames(): Set<string> {
+  productionCardNames ??= cardComponentNames(sources())
+  return productionCardNames
+}
+
+/**
+ * Opening tags that render a card box: the card primitives, the components that render
+ * one (`cardNames`), and every `<Card asChild>` child.
+ */
+function cardElementTags(src: string, names: ReadonlySet<string>): string[] {
   const children = asChildSites(src).flatMap(({ child }) => (child ? [child] : []))
-  return [...CARD_TAGS.flatMap((tag) => openingTags(src, tag)), ...children]
+  return [...[...names].flatMap((tag) => openingTags(src, tag.replace(/\$/g, '\\$'))), ...children]
 }
 
 /**
@@ -181,22 +245,20 @@ function elementBody(src: string, at: number, open: string): string {
   return src.slice(start)
 }
 
-const CARD_OPENING = new RegExp(`<(?:${CARD_TAGS.join('|')})(?=[\\s/>])`)
-
-/** Opening tags of non-card elements whose children contain a card element, at any depth. */
-function cardWrappers(src: string): string[] {
+/**
+ * Opening tags of non-card elements whose children contain a card element (a card
+ * primitive or a component that renders one, `cardNames`), at any depth.
+ */
+function cardWrappers(src: string, names: ReadonlySet<string>): string[] {
   const out: string[] = []
+  const opening = tagPattern(names)
   let from = 0
   for (const open of openingTags(src, '[A-Za-z][\\w.]*')) {
     const at = src.indexOf(open, from)
     from = at + open.length
-    if (
-      CARD_TAGS.some((tag) => open.startsWith(`<${tag}`) && /[\s/>]/.test(open[tag.length + 1]!))
-    ) {
-      continue
-    }
+    if (names.has(/^<([A-Za-z][\w.]*)/.exec(open)?.[1] ?? '')) continue
     if (liftTokens(classTokens(open)).relayed.length === 0) continue
-    if (CARD_OPENING.test(elementBody(src, at, open))) out.push(open)
+    if (opening.test(elementBody(src, at, open))) out.push(open)
   }
   return out
 }
@@ -473,12 +535,20 @@ function liftTokens(tokens: string[]): { own: string[]; relayed: string[] } {
   return { own, relayed }
 }
 
-function perSiteLift(path: string, source: string): string[] {
+function perSiteLift(
+  path: string,
+  source: string,
+  names: ReadonlySet<string> = cardNames()
+): string[] {
   if (path === CARD_FILE) return []
   const src = stripComments(source)
   const own = liftTokens(classTokens(src)).own
-  const onCard = cardElementTags(src).flatMap((open) => liftTokens(classTokens(open)).relayed)
-  const aroundCard = cardWrappers(src).flatMap((open) => liftTokens(classTokens(open)).relayed)
+  const onCard = cardElementTags(src, names).flatMap(
+    (open) => liftTokens(classTokens(open)).relayed
+  )
+  const aroundCard = cardWrappers(src, names).flatMap(
+    (open) => liftTokens(classTokens(open)).relayed
+  )
   return [
     ...own,
     ...onCard.map((t) => `${t} on a card element`),
@@ -858,6 +928,22 @@ describe('no ad-hoc card chrome (SCALE-03)', () => {
         perSiteLift,
         '<div className="group-hover/row:translate-y-[-2px]">{items.map((i) => <ChartContainer key={i} title="t">x</ChartContainer>)}</div>',
       ],
+      // REVIEW-4 IN-02: a card reached through a component that renders one.
+      [
+        'group-hover lift on a wrapper around mapped ProjectCards',
+        perSiteLift,
+        '<div className="grid group-hover:-translate-y-1">{items.map((i) => <ProjectCard key={i.id} project={i} />)}</div>',
+      ],
+      [
+        'group-hover lift on a wrapper around a ToolCard',
+        perSiteLift,
+        '<li className="group-hover/row:translate-y-[-2px]"><ToolCard tool={t} /></li>',
+      ],
+      [
+        'group-hover lift on a ToolCard element',
+        perSiteLift,
+        '<ToolCard className="group-hover:-translate-y-1" tool={t} />',
+      ],
       [
         'group-hover lift on the asChild child',
         perSiteLift,
@@ -956,6 +1042,38 @@ describe('no ad-hoc card chrome (SCALE-03)', () => {
         expect(perSiteLift(FILE, code), code).toEqual([])
       }
       expect(perSiteLift(CARD_FILE, "cva('hover:-translate-y-1')")).toEqual([])
+    })
+
+    it('C6 derives the components that render a card, to a fixed point', () => {
+      const names = cardComponentNames([
+        { source: 'export function Tile() {\n  return <Card>x</Card>\n}\n' },
+        { source: 'const Grid = () => (\n  <div>\n    <Tile />\n  </div>\n)\n' },
+        {
+          source:
+            'export function Plain() {\n  const Icon = icon\n  return <div><Icon /></div>\n}\nfunction Other() {\n  return <SectionCard title="t">x</SectionCard>\n}\n',
+        },
+      ])
+      expect([...names].filter((n) => !CARD_TAGS.includes(n)).sort()).toEqual([
+        'Grid',
+        'Other',
+        'Tile',
+      ])
+      const wrap = (inner: string) => `<li className="group-hover:-translate-y-1">${inner}</li>`
+      expect(perSiteLift(FILE, wrap('<Grid />'), names).length).toBeGreaterThan(0)
+      expect(perSiteLift(FILE, wrap('<Plain />'), names)).toEqual([])
+      expect(perSiteLift(FILE, '<Icon className="group-hover:-translate-y-0.5" />', names)).toEqual(
+        []
+      )
+    })
+
+    it('C6 recognises the production card components (staleness pin)', () => {
+      // Each must still render a Card; if one stops, this fails and the list moves on purpose.
+      for (const name of ['ProjectCard', 'ToolCard', 'CaseStudyFooter', 'RelatedPosts']) {
+        expect(cardNames().has(name), name).toBe(true)
+      }
+      for (const name of ['ArrowUpRight', 'Link', 'Icon', 'Badge']) {
+        expect(cardNames().has(name), name).toBe(false)
+      }
     })
 
     it('C2 splits variants at top-level colons only (shared splitter)', () => {
