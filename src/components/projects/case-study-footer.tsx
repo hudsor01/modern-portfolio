@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { ArrowRight } from 'lucide-react'
 import { controlVariants } from '@/components/ui/control'
+import { Card } from '@/components/ui/card'
 import { cn } from '@/lib/utils'
 import { showcaseProjects, type ShowcaseProject } from '@/data/projects'
 
@@ -46,19 +47,20 @@ export function CaseStudyFooter() {
       <ul className="grid gap-4 md:grid-cols-3">
         {related.map((project) => (
           <li key={project.slug}>
-            <Link
-              data-track="Project Click"
-              data-track-location="case-study-related"
-              href={`/projects/${project.slug}`}
-              className="group flex h-full flex-col rounded-xl border border-border bg-card p-5 transition-colors hover:border-primary/40"
-            >
-              <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                {project.client}
-              </span>
-              <span className="mt-2 font-semibold text-foreground group-hover:text-primary">
-                {project.title}
-              </span>
-            </Link>
+            <Card asChild variant="interactive" padding="md" className="group flex h-full flex-col">
+              <Link
+                data-track="Project Click"
+                data-track-location="case-study-related"
+                href={`/projects/${project.slug}`}
+              >
+                <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  {project.client}
+                </span>
+                <span className="mt-2 font-semibold text-foreground group-hover:text-primary">
+                  {project.title}
+                </span>
+              </Link>
+            </Card>
           </li>
         ))}
       </ul>

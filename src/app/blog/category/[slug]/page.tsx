@@ -230,7 +230,7 @@ export default async function BlogCategoryPage({ params }: BlogCategoryPageProps
                       href={`/blog/${post.slug}`}
                       className="group block h-full"
                     >
-                      <Card className="hover-lift hover:border-primary/50 transition h-full overflow-hidden">
+                      <Card lift className="h-full overflow-hidden">
                         {post.featuredImage && (
                           <div className="relative aspect-16/10 overflow-hidden">
                             <BlogFeaturedImage

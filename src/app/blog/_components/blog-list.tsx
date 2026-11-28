@@ -173,11 +173,7 @@ export function BlogList({
               href={`/blog/${post.slug}`}
               className="group block h-full"
             >
-              <Card
-                className={`hover-lift hover:border-primary/50 transition h-full overflow-hidden ${
-                  post.featuredImage ? 'pt-0' : ''
-                }`}
-              >
+              <Card lift className={cn('h-full overflow-hidden', post.featuredImage && 'pt-0')}>
                 {post.featuredImage && (
                   <div className="relative aspect-16/10 overflow-hidden">
                     <BlogFeaturedImage
