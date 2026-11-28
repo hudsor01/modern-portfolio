@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { parse } from '../../app/__tests__/css-rules'
 import {
+  alphaPercent,
   classRegions,
   classTokenList,
   jsxAttributes,
@@ -289,13 +290,6 @@ function perSiteLift(path: string, source: string): string[] {
 const GHOST_UTILITY =
   /^(bg|border(?:-[trblxyse])?|divide|outline|from|via|to|ring)-white\/(\d*\.?\d+|\[\d*\.?\d+%?\])$/
 const GHOST_MAX_PCT = 40
-
-/** A Tailwind alpha modifier as a percentage: `10` -> 10, `[0.2]` -> 20, `[5%]` -> 5. */
-function alphaPercent(alpha: string): number {
-  const bare = alpha.replace(/^\[|\]$/g, '')
-  if (bare.endsWith('%')) return Number(bare.slice(0, -1))
-  return alpha.startsWith('[') ? Math.min(Number(bare), 1) * 100 : Number(bare)
-}
 
 function ghostTokens(path: string, source: string): string[] {
   return classText(stripComments(source)).flatMap((lit) => {

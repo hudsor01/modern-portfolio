@@ -6,6 +6,7 @@ import { CONTROL_PX, controlVariants, RADIUS_PX } from '@/components/ui/control'
 import { MERGE_THEME, cn } from '@/lib/utils'
 import { declarations, parse as parseRules, stripCssComments } from '../../app/__tests__/css-rules'
 import {
+  alphaPercent,
   classRegions,
   classTokenList,
   jsxAttributes,
@@ -377,25 +378,64 @@ function rawControlHits(file: string, src: string): string[] {
 
 /** R5: raw anchors shaped like a CTA (D-01: every CTA draws from the map). */
 const CTA_TAGS = ['a', 'Link'] as const
-const CTA_FILL = /^bg-(?:primary|secondary|accent|destructive|foreground|success)$/
 const CTA_BORDER = /^border(?:-[0-9]+)?$/
 const CONTROL_HEIGHT = /^(?:min-)?h-control-(?:sm|md|lg)$/
+/** Opaque brand fills that make an anchor a CTA even with no horizontal padding (kept from iteration 2). */
+const OPAQUE_BRAND_FILL = /^bg-(?:primary|secondary|accent|destructive|foreground|success)$/
+/** Horizontal padding: `px-*`, `ps-*`, `pe-*`, `pl-*`, `pr-*` or `p-*`, other than zero. */
+const HORIZONTAL_PADDING = /^p[xselr]?-(?!0$|\[0(?:px|rem)?\]$)/
+/** Inline-axis-only padding (`px-*`, `ps-*`, `pe-*`, `pl-*`, `pr-*`): the bordered-button shape. */
+const INLINE_PADDING = /^p[xselr]-(?!0$|\[0(?:px|rem)?\]$)/
+/**
+ * `bg-*` utilities that paint no colour: `bg-transparent`, `bg-none`, `bg-inherit`, and
+ * the background-layer utilities (clip, origin, blend, size, position, repeat,
+ * attachment), including their typed arbitrary forms (`bg-[length:…]`, `bg-(position:…)`).
+ */
+const NON_FILL_BG =
+  /^bg-(?:transparent|none|inherit|(?:clip|origin|blend|size|position|attachment|repeat)(?:-.+)?|no-repeat|cover|contain|auto|fixed|local|scroll|(?:top|bottom|left|right|center)(?:-(?:top|bottom|left|right))?|[[(](?:length|size|position|percentage):.+[\])])$/
+/** Alpha below which a tint reads as a chip or callout, not a filled CTA. */
+const CTA_TINT_MAX_PCT = 40
+/** Variants under which a class still applies at rest: breakpoints and container/media queries. */
+const RESTING_VARIANT =
+  /^(?:sm|md|lg|xl|2xl|(?:min|max)-.+|@.*|\[@(?:media|container|supports)(?!.*hover).*\])$/
 
 /**
- * A CTA-shaped anchor: an opaque brand fill (`bg-primary`, `bg-secondary`, `bg-accent`
- * — the copper `bg-accent text-white` CTA — `bg-destructive`, `bg-foreground`,
- * `bg-success`; a `/` tint such as `bg-primary/10` is a chip or callout), or a bordered
- * button (`border` plus `px-*`, which covers `border px-* py-*`). Read from resting
- * tokens only (no variant), so a text link with `hover:bg-primary` is not a CTA.
+ * True when a `bg-*` utility paints a visible fill: any colour, theme or not, opaque or
+ * not, unless it is a non-colour `bg-*` utility (`NON_FILL_BG`) or a tint below 40% alpha
+ * (`/N` with N<40, `/[0.N]` below 0.4, `/[N%]` below 40). Gradients (`bg-linear-*`,
+ * `bg-gradient-*`, `bg-radial-*`, `bg-conic-*`) and arbitrary or variable fills
+ * (`bg-[…]`, `bg-(--…)`) are fills; a CSS-variable alpha (`/(--a)`) has no readable value
+ * and counts as a fill.
+ */
+function isFill(utility: string): boolean {
+  if (!utility.startsWith('bg-') || NON_FILL_BG.test(utility)) return false
+  const alpha = /^bg-.+?\/(\d*\.?\d+|\[[^\]]+\]|\([^)]+\))$/.exec(utility)?.[1]
+  if (alpha === undefined) return true
+  const pct = alphaPercent(alpha)
+  return Number.isNaN(pct) || pct >= CTA_TINT_MAX_PCT
+}
+
+/**
+ * A CTA-shaped anchor, read structurally from the classes that apply at rest (no variant,
+ * or only breakpoint/container variants; a `hover:bg-primary` text link is not a CTA):
+ * - horizontal padding (`HORIZONTAL_PADDING`) plus any visible fill (`isFill`): theme
+ *   fills (`bg-primary/90`, `bg-warning`, `bg-growth`, `bg-muted`), gradients and
+ *   variable fills all count; `bg-transparent` and a `/10` chip tint do not;
+ * - a bordered button: `border` plus inline padding (`px-*`, `ps-*`, `pe-*`). A bordered
+ *   `p-4` row tile with a `/30` tint (the contact social and featured-work rows) is a
+ *   list row, not a button, and is not matched;
+ * - an opaque brand fill alone (`bg-primary`, `bg-accent`, … with no padding), as before.
  */
 function isAnchorCta(tokens: string[]): boolean {
   const resting = tokens
     .map((t) => splitVariants(t))
-    .filter((t) => t.variants.length === 0)
+    .filter((t) => t.variants.every((v) => RESTING_VARIANT.test(v)))
     .map((t) => t.utility)
+  const padded = resting.some((t) => HORIZONTAL_PADDING.test(t))
   return (
-    resting.some((t) => CTA_FILL.test(t)) ||
-    (resting.some((t) => CTA_BORDER.test(t)) && resting.some((t) => /^px-/.test(t)))
+    (padded && resting.some(isFill)) ||
+    (resting.some((t) => INLINE_PADDING.test(t)) && resting.some((t) => CTA_BORDER.test(t))) ||
+    resting.some((t) => OPAQUE_BRAND_FILL.test(t))
   )
 }
 
@@ -554,6 +594,38 @@ describe('S6 seeded negatives', () => {
       'mapped anchor with a breakpoint radius',
       "<a className={cn(controlVariants({ size: 'lg' }), 'bg-primary px-6 md:rounded-xl')}>x</a>",
     ],
+    // REVIEW-3 WR-02: any visible fill with horizontal padding is a CTA, not six names.
+    ...[
+      'bg-primary/90',
+      'bg-warning',
+      'bg-growth',
+      'bg-revenue',
+      'bg-primary-hover',
+      'bg-secondary-hover',
+      'bg-linear-to-r from-primary to-accent',
+      'bg-(--color-primary)',
+      'bg-gradient-to-r from-primary to-accent',
+      'bg-radial from-primary to-accent',
+      'bg-conic from-primary to-accent',
+      'bg-[var(--color-primary)]',
+      'bg-primary/[0.9]',
+      'bg-primary/[90%]',
+      'bg-primary/(--alpha)',
+      'bg-primary/40',
+      'md:bg-primary/90',
+      // A muted fill is still a fill (iteration 2 passed this as a callout).
+      'bg-muted',
+    ].map((fill) => [
+      `${fill} anchor with a legacy radius`,
+      `<a className="inline-flex px-6 py-3 ${fill} text-white rounded-xl">x</a>`,
+    ]),
+    ['muted callout anchor', '<a className="bg-muted px-3 py-1 rounded-md">callout</a>'],
+    [
+      'filled anchor on logical padding',
+      '<a className="ps-6 pe-6 py-3 bg-warning rounded-lg">x</a>',
+    ],
+    ['filled anchor on p-*', '<Link className="p-4 bg-growth text-white" href="/x">x</Link>'],
+    ['bordered anchor on ps-*', '<a className="border ps-4 py-2 rounded-md">x</a>'],
   ])('R5 reports %s', (_name, src) => {
     expect(anchorCtaHits(planted, src).length).toBeGreaterThan(0)
   })
@@ -565,8 +637,14 @@ describe('S6 seeded negatives', () => {
     '<a className="bg-primary/10 px-3 py-1 rounded-full">tag</a>',
     '<a className="bg-accent/10 text-accent-text px-3 py-1 rounded-full">tag</a>',
     '<Link className="px-4 hover:bg-accent hover:text-white" href="/x">x</Link>',
-    '<a className="bg-muted px-3 py-1 rounded-md">callout</a>',
     '<a className="px-4 hover:bg-primary hover:text-white">x</a>',
+    '<a className="bg-muted/30 px-3 py-1 rounded-md">callout</a>',
+    '<a className="bg-primary/[0.1] bg-accent/[10%] bg-primary/39 px-3 rounded-full">tag</a>',
+    '<a className="bg-transparent bg-none bg-inherit px-4 rounded-lg">x</a>',
+    '<a className="bg-cover bg-center bg-no-repeat bg-clip-text bg-size-[auto_100%] px-4 rounded-lg">x</a>',
+    '<a className="px-4 hover:bg-warning focus-visible:bg-primary rounded-lg">x</a>',
+    '<a className="bg-primary/0 px-4 rounded-lg">x</a>',
+    '<a className="flex gap-4 p-4 bg-muted/30 border border-border rounded-xl">row</a>',
     '<a className="border-b border-border pb-2">x</a>',
   ])('R5 passes %s', (src) => {
     expect(anchorCtaHits(planted, src)).toEqual([])

@@ -987,6 +987,17 @@ export function splitVariants(token: string): { variants: string[]; utility: str
   return { variants, utility: token.slice(last).replace(/^!|!$/g, '') }
 }
 
+/**
+ * A Tailwind alpha modifier as a percentage: `10` -> 10, `[0.2]` -> 20, `[.05]` -> 5,
+ * `[5%]` -> 5. A CSS-variable alpha (`(--a)`) has no readable value: NaN.
+ */
+export function alphaPercent(alpha: string): number {
+  if (!/^(?:\d*\.?\d+|\[\d*\.?\d+%?\])$/.test(alpha)) return Number.NaN
+  const bare = alpha.replace(/^\[|\]$/g, '')
+  if (bare.endsWith('%')) return Number(bare.slice(0, -1))
+  return alpha.startsWith('[') ? Math.min(Number(bare), 1) * 100 : Number(bare)
+}
+
 /** Variants that style a pseudo-element or the element's children, not the element's own box. */
 const OTHER_BOX_VARIANTS = new Set([
   '*',
