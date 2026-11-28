@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import {
+  classRegions,
   COLOR_FUNCTION,
   HEX_LITERAL,
   jsxAttributes,
@@ -196,5 +197,44 @@ describe('jsxAttributes', () => {
     const attrs = jsxAttributes(`<Bar label={{ value: '}', fill: c }} dataKey="y" />`)
     expect(attrs.get('label')).toBe(`{{ value: '}', fill: c }}`)
     expect(attrs.get('dataKey')).toBe('"y"')
+  })
+})
+
+describe('classRegions', () => {
+  const has = (literals: string | undefined, ...tokens: string[]) =>
+    tokens.every((t) => (literals ?? '').split(/[\s'"`]+/).includes(t))
+
+  it('joins classes split across literals of one cn() call', () => {
+    const r = classRegions(`const a = cn('bg-accent/10', cond && 'text-accent')`)
+    expect(r).toHaveLength(1)
+    expect(has(r[0]?.literals, 'bg-accent/10', 'text-accent')).toBe(true)
+  })
+
+  it('joins both branches of a ternary inside className', () => {
+    const r = classRegions(`<a className={on ? 'bg-warning/10 p-2' : 'text-warning'}>x</a>`)
+    expect(r).toHaveLength(1)
+    expect(has(r[0]?.literals, 'bg-warning/10', 'p-2', 'text-warning')).toBe(true)
+  })
+
+  it('keeps two separate className values as two regions', () => {
+    const r = classRegions(
+      `<a className="bg-accent/10 text-accent-text">x</a><b className="text-accent">y</b>`
+    )
+    expect(r).toHaveLength(2)
+    expect(has(r[0]?.literals, 'text-accent')).toBe(false)
+    expect(has(r[1]?.literals, 'text-accent')).toBe(true)
+  })
+
+  it('treats a cva() call with nested variants as one region', () => {
+    const r = classRegions(
+      `const v = cva('base', { variants: { a: { x: 'bg-card rounded-xl' } } })`
+    )
+    expect(r).toHaveLength(1)
+    expect(has(r[0]?.literals, 'base', 'bg-card', 'rounded-xl')).toBe(true)
+  })
+
+  it('reports the index of the region start', () => {
+    const src = `x\n<a className="p-2">`
+    expect(classRegions(src)[0]?.index).toBe(src.indexOf('className'))
   })
 })
