@@ -19,7 +19,6 @@ interface ColorTokens {
   muted: string
   'muted-foreground': string
   destructive: string
-  'destructive-foreground': string
   success: string
   warning: string
   background: string
@@ -187,7 +186,6 @@ export const designTokens: DesignTokens = {
     muted: 'var(--color-muted)',
     'muted-foreground': 'var(--color-muted-foreground)',
     destructive: 'var(--color-destructive)',
-    'destructive-foreground': 'var(--color-destructive-foreground)',
     success: 'var(--color-success)',
     warning: 'var(--color-warning)',
     background: 'var(--color-background)',
