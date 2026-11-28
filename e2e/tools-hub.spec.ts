@@ -307,17 +307,16 @@ test.describe('scorecard geometry', () => {
     const ring = async () =>
       focusedLabel.evaluate((el) => {
         const s = getComputedStyle(el)
-        return { shadow: s.boxShadow, outline: s.outlineStyle }
+        return { style: s.outlineStyle, width: s.outlineWidth, offset: s.outlineOffset }
       })
-    const before = await ring()
-    expect(before.shadow).not.toBe('none')
-    expect(before.shadow).toMatch(/\b2px\b/)
+    const proxy = { style: 'solid', width: '2px', offset: '2px' }
+    expect(await ring()).toEqual(proxy)
 
     const first = await focusedLabel.textContent()
     await page.keyboard.press('ArrowRight')
     await expect(focusedLabel).toHaveCount(1)
     expect(await focusedLabel.textContent()).not.toBe(first)
-    expect((await ring()).shadow).not.toBe('none')
+    expect(await ring()).toEqual(proxy)
   })
 
   test('rating options show the word label at 640px and up', async ({ page }) => {
