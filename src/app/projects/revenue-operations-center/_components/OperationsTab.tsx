@@ -24,7 +24,9 @@ export function OperationsTab() {
             {dept.metrics.map((metric, metricIndex) => (
               <div key={metricIndex} className="bg-white/5 rounded-xl p-4 border border-white/10">
                 <p className="typography-small mb-2">{metric.name}</p>
-                <p className="typography-h3 mb-1">{metric.value}</p>
+                <p className="text-(length:--font-size-2xl) font-semibold tracking-(--letter-spacing-tight) mb-1">
+                  {metric.value}
+                </p>
                 <p className={`flex items-center gap-1 ${metric.positive ? '' : ''}`}>
                   {metric.positive ? (
                     <TrendingUp className="w-4 h-4" />

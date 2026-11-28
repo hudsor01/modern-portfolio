@@ -86,7 +86,9 @@ export default function DealStageFunnelChart({ stages }: DealStageFunnelChartPro
                   backgroundColor: FUNNEL_COLORS[index % FUNNEL_COLORS.length],
                 }}
               >
-                <span className="typography-h4">{formatNumber(stage.count)}</span>
+                <span className="text-(length:--font-size-xl) font-semibold tracking-(--letter-spacing-tight)">
+                  {formatNumber(stage.count)}
+                </span>
                 <span className="text-xs">deals</span>
               </div>
             </li>
@@ -114,7 +116,9 @@ export default function DealStageFunnelChart({ stages }: DealStageFunnelChartPro
               />
               <p>{stage.stage}</p>
             </div>
-            <p className="typography-h4">{stage.share}</p>
+            <p className="text-(length:--font-size-xl) font-semibold tracking-(--letter-spacing-tight)">
+              {stage.share}
+            </p>
             <p className="typography-small">{formatNumber(stage.count)} deals</p>
           </div>
         ))}

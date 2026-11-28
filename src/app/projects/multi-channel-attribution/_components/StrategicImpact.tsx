@@ -11,11 +11,13 @@ export function StrategicImpact() {
       </h2>
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div className="bg-card border border-border rounded-2xl p-4 text-center">
-          <div className="typography-h3 text-accent mb-1">92.4%</div>
+          <div className="text-(length:--font-size-2xl) font-semibold tracking-(--letter-spacing-tight) text-accent mb-1">
+            92.4%
+          </div>
           <div className="typography-small text-muted-foreground">ML Attribution Accuracy</div>
         </div>
         <div className="bg-card border border-border rounded-2xl p-4 text-center">
-          <div className="typography-h3 text-primary mb-1">
+          <div className="text-(length:--font-size-2xl) font-semibold tracking-(--letter-spacing-tight) text-primary mb-1">
             {formatCurrency(attributionMetrics.totalROI)}
           </div>
           <div className="typography-small text-muted-foreground">
@@ -23,7 +25,9 @@ export function StrategicImpact() {
           </div>
         </div>
         <div className="bg-card border border-border rounded-2xl p-4 text-center">
-          <div className="typography-h3 text-secondary mb-1">+47.8%</div>
+          <div className="text-(length:--font-size-2xl) font-semibold tracking-(--letter-spacing-tight) text-secondary mb-1">
+            +47.8%
+          </div>
           <div className="typography-small text-muted-foreground">
             Conversion Lift Through Attribution Insights
           </div>

@@ -9,13 +9,15 @@ export function StrategicImpact() {
       <h2 className="look-h3 mb-4">Advanced CLV Analytics & Predictive Intelligence Impact</h2>
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div className="bg-card border border-border rounded-2xl p-4 text-center">
-          <div className="typography-h3 text-secondary mb-1">94.3%</div>
+          <div className="text-(length:--font-size-2xl) font-semibold tracking-(--letter-spacing-tight) text-secondary mb-1">
+            94.3%
+          </div>
           <div className="typography-small text-muted-foreground">
             Machine Learning Prediction Accuracy
           </div>
         </div>
         <div className="bg-card border border-border rounded-2xl p-4 text-center">
-          <div className="typography-h3 text-accent mb-1">
+          <div className="text-(length:--font-size-2xl) font-semibold tracking-(--letter-spacing-tight) text-accent mb-1">
             {formatCompactCurrency(clvMetrics.revenueImpact)}
           </div>
           <div className="typography-small text-muted-foreground">
@@ -23,7 +25,9 @@ export function StrategicImpact() {
           </div>
         </div>
         <div className="bg-card border border-border rounded-2xl p-4 text-center">
-          <div className="typography-h3 text-primary mb-1">5</div>
+          <div className="text-(length:--font-size-2xl) font-semibold tracking-(--letter-spacing-tight) text-primary mb-1">
+            5
+          </div>
           <div className="typography-small text-muted-foreground">
             Customer Segments (RFM + Behavioral Analysis)
           </div>
