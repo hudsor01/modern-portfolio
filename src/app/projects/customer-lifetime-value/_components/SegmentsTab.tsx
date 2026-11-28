@@ -45,7 +45,7 @@ export function SegmentsTab() {
         <div className="overflow-x-auto">
           <table className="w-full">
             <thead>
-              <tr className="border-b border-white/10">
+              <tr>
                 <th className="text-left py-3 px-4 font-semibold">Segment</th>
                 <th className="text-left py-3 px-4 font-semibold">Customers</th>
                 <th className="text-left py-3 px-4 font-semibold">Avg CLV</th>
@@ -55,10 +55,7 @@ export function SegmentsTab() {
             </thead>
             <tbody>
               {customerSegments.map((segment, index) => (
-                <tr
-                  key={index}
-                  className="border-b border-white/5 hover:bg-white/5 transition-colors"
-                >
+                <tr key={index}>
                   <td className="py-4 px-4">
                     <div className="flex items-center gap-3">
                       <div

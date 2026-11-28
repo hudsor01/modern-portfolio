@@ -9,7 +9,7 @@ export function ProcessingMetrics() {
     <SectionCard title="Commission Processing & Automation Metrics" padding="lg" className="mb-12">
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
         {commissionCalculationMetrics.map((metric, index) => (
-          <div key={index} className="bg-white/5 rounded-xl p-4 border border-white/10">
+          <div key={index} className="p-4">
             <p className="mb-2">{metric.metric}</p>
             <p className="mb-1">{metric.value}</p>
             <p className="flex items-center gap-1">

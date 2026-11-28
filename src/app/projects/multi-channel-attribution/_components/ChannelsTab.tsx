@@ -40,7 +40,7 @@ export function ChannelsTab() {
         <div className="overflow-x-auto">
           <table className="w-full">
             <thead>
-              <tr className="border-b border-white/10">
+              <tr>
                 <th className="text-left py-3 px-4 font-semibold">Channel</th>
                 <th className="text-left py-3 px-4 font-semibold">Touchpoints</th>
                 <th className="text-left py-3 px-4 font-semibold">Conversions</th>
@@ -52,10 +52,7 @@ export function ChannelsTab() {
             </thead>
             <tbody>
               {channelPerformance.map((channel, index) => (
-                <tr
-                  key={index}
-                  className="border-b border-white/5 hover:bg-white/5 transition-colors"
-                >
+                <tr key={index}>
                   <td className="py-4 px-4 font-medium">{channel.channel}</td>
                   <td className="py-4 px-4">{channel.touchpoints.toLocaleString()}</td>
                   <td className="py-4 px-4">{channel.conversions.toLocaleString()}</td>

@@ -125,10 +125,7 @@ const LeadSourcePieChart = memo(function LeadSourcePieChart({ data }: LeadSource
           const percentage = ((source.value / total) * 100).toFixed(1)
 
           return (
-            <div
-              key={source.name}
-              className="flex items-center gap-3 p-3 bg-white/5 rounded-xl hover:bg-white/10 transition-colors duration-300 ease-out"
-            >
+            <div key={source.name} className="flex items-center gap-3 p-3">
               <div
                 className="w-4 h-4 rounded-full shrink-0"
                 style={{ backgroundColor: source.color, opacity: source.fillOpacity }}

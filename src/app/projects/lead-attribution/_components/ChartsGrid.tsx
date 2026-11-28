@@ -59,12 +59,9 @@ export function ChartsGrid({ bestSource, leadSources, conversionSources }: Chart
           {conversionSources.map((source) => {
             const Icon = source.icon
             return (
-              <div
-                key={source.source}
-                className="flex items-center justify-between p-3 bg-white/5 rounded-xl hover:bg-white/10 transition-colors duration-300 ease-out"
-              >
+              <div key={source.source} className="flex items-center justify-between p-3">
                 <div className="flex items-center gap-3">
-                  <div className="p-2 bg-white/10 rounded-lg">
+                  <div className="p-2">
                     <Icon className="h-5 w-5 text-foreground" />
                   </div>
                   <div>

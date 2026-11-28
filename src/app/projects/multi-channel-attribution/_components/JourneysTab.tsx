@@ -39,7 +39,7 @@ export function JourneysTab() {
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {customerJourneyStages.map((stage, index) => (
-            <div key={index} className="bg-white/5 rounded-xl p-4 border border-white/10">
+            <div key={index} className="p-4">
               <h3 className="mb-3">{stage.stage}</h3>
               <div className="space-y-2">
                 <div className="flex justify-between">

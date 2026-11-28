@@ -16,7 +16,7 @@ export function PredictionsTab() {
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         {predictiveMetrics.map((metric, index) => (
-          <div key={index} className="bg-white/5 rounded-xl p-4 border border-white/10">
+          <div key={index} className="p-4">
             <h3 className="mb-2">{metric.metric}</h3>
             <div className="flex items-end justify-between">
               <div>

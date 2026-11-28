@@ -19,7 +19,7 @@ export function OperationsTab() {
           />
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
             {dept.metrics.map((metric, metricIndex) => (
-              <div key={metricIndex} className="bg-white/5 rounded-xl p-4 border border-white/10">
+              <div key={metricIndex} className="p-4">
                 <p className="typography-small mb-2">{metric.name}</p>
                 <p className="text-(length:--font-size-2xl) font-semibold tracking-(--letter-spacing-tight) mb-1">
                   {metric.value}

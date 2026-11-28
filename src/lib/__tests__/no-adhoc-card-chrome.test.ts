@@ -160,6 +160,23 @@ function perSiteLift(path: string, source: string): string[] {
   )
 }
 
+/**
+ * C7: dark-theme ghost chrome. A 5-20% white fill or border (`bg-white/5`,
+ * `border-white/10`, `hover:bg-white/10`) only shows on a dark surface; on this
+ * light-only site it renders nothing, so a tile built from it has no boundary and
+ * looks like card chrome in source while drawing none (B-WR-05). Overlays that do
+ * show stay legal: `bg-black/50`, `text-white` on a dark fill, `bg-white/90` badges
+ * and an image's `ring-white/10` inset.
+ */
+const GHOST =
+  /(?<![\w:/-])(?:[\w-]+:)*(?:bg|border(?:-[trblxy])?)-white\/(?:5|10|15|20|\[0?\.[01]\d*\])(?![\w/-])/g
+
+function ghostTokens(path: string, source: string): string[] {
+  return classText(stripComments(source)).flatMap((lit) =>
+    [...lit.matchAll(GHOST)].map((m) => `${path}: ${m[0]}`)
+  )
+}
+
 function sources(): Array<{ path: string; source: string }> {
   return walk('src').map((f) => ({ path: rel(f), source: readFileSync(f, 'utf8') }))
 }
@@ -197,6 +214,11 @@ describe('no ad-hoc card chrome (SCALE-03)', () => {
 
   it('C6: no per-site hover lift outside card.tsx (.hover-lift is the one lift)', () => {
     const hits = sources().flatMap((s) => perSiteLift(s.path, s.source))
+    expect(hits).toEqual([])
+  })
+
+  it('C7: no dark-theme ghost fills or borders (bg/border-white at 5-20%)', () => {
+    const hits = sources().flatMap((s) => ghostTokens(s.path, s.source))
     expect(hits).toEqual([])
   })
 
@@ -266,6 +288,18 @@ describe('no ad-hoc card chrome (SCALE-03)', () => {
       ],
       ['portfolio-card', legacyCardSurface, '<div className="portfolio-card">x</div>'],
       [
+        'ghost tile',
+        ghostTokens,
+        '<div className="bg-white/5 rounded-xl p-4 border border-white/10">x</div>',
+      ],
+      [
+        'ghost row hover',
+        ghostTokens,
+        '<tr className="border-b border-white/5 hover:bg-white/5 transition-colors">',
+      ],
+      ['ghost arbitrary alpha', ghostTokens, "cn('p-6', 'hover:bg-white/[0.07]')"],
+      ['ghost side border', ghostTokens, '<div className="border-t border-t-white/20">x</div>'],
+      [
         'per-site lift on a tinted link',
         perSiteLift,
         '<Link className="p-8 bg-primary/5 border-2 rounded-2xl hover:-translate-y-1" href="/x">x</Link>',
@@ -302,8 +336,22 @@ describe('no ad-hoc card chrome (SCALE-03)', () => {
         expect(restatedChrome(FILE, code)).toEqual([])
         expect(legacyCardSurface(FILE, code)).toEqual([])
         expect(perSiteLift(FILE, code)).toEqual([])
+        expect(ghostTokens(FILE, code)).toEqual([])
       })
     }
+
+    it('C7 passes visible overlays', () => {
+      for (const code of [
+        '<div className="absolute inset-0 bg-black/50">x</div>',
+        '<span className="bg-primary text-white">x</span>',
+        '<div className="bg-white/90 backdrop-blur-sm">x</div>',
+        '<div className="absolute inset-0 ring-1 ring-inset ring-white/10" />',
+        '<div className="bg-white border-border">x</div>',
+        '<p className="text-white/80">x</p>',
+      ]) {
+        expect(ghostTokens(FILE, code), code).toEqual([])
+      }
+    })
 
     it('C6 passes an icon nudge and the shared lift', () => {
       expect(
