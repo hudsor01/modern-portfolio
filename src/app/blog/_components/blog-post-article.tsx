@@ -220,7 +220,7 @@ export function BlogPostArticle({
   const sanitizedContent = sanitizeHtml(processedContent, DOMPURIFY_CONFIG)
 
   return (
-    <div className={cn('blog-content animate-fade-in-up max-w-none', className)}>
+    <div className={cn('blog-content animate-fade-in-up', className)}>
       {contentType === 'MARKDOWN' ? (
         renderMarkdownWithCodeBlocks(processedContent)
       ) : (

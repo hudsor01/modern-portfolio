@@ -95,8 +95,7 @@ label[for],
   }
 
   /* Reading column: 42rem (588px at the 14px root) holds ~80 characters per line of the
-     15.75px body (--font-size-xl). It beats the article's max-w-none: both sit in
-     @layer utilities and this rule comes later. Body larger than UI text, and a
+     15.75px body (--font-size-xl). Body larger than UI text, and a
      three-step heading scale (h2 > h3 > h4) in the serif, none of it caps. */
   .blog-content {
     max-width: 42rem;
