@@ -59,7 +59,7 @@ export function BlogPostLayout({ post }: PostLayoutProps) {
           CONTROL_HOVER.navText
         )}
       >
-        <ArrowLeft className="icon-sm" />
+        <ArrowLeft className="size-4" />
         Back to Blog
       </Link>
 
@@ -85,13 +85,13 @@ export function BlogPostLayout({ post }: PostLayoutProps) {
                   )}
                   {publishedDate && (
                     <span className="inline-flex items-center gap-2">
-                      <CalendarDays className="icon-sm" />
+                      <CalendarDays className="size-4" />
                       <time dateTime={post.publishedAt}>{publishedDate}</time>
                     </span>
                   )}
                   {readingTime > 0 && (
                     <span className="inline-flex items-center gap-2">
-                      <Clock className="icon-sm" />
+                      <Clock className="size-4" />
                       {readingTime} min read
                     </span>
                   )}
@@ -182,7 +182,7 @@ export function BlogPostLayout({ post }: PostLayoutProps) {
               href="/blog"
               className={`inline-flex items-center gap-2 text-primary transition-colors ${CONTROL_HOVER.primaryText}`}
             >
-              <ArrowLeft className="icon-sm" />
+              <ArrowLeft className="size-4" />
               Back to all posts
             </Link>
           </div>
