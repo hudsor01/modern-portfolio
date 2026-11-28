@@ -491,23 +491,23 @@ function heldClassLists(value: string, consts: ReadonlyMap<string, ClassConst>):
  * mapped nav list) is navigation state, not a CTA (D-05: nav links are not controls), so
  * the navbar's desktop and mobile links may take any active fill. The exemption is the
  * attribute, never the file: the navbar's "Let's Talk" CTAs carry no `aria-current` and
- * are still checked. Blog pagination's numbered links carry it too and are exempt; their
- * height comes from `PAGE_LINK` (`controlVariants`), which the prev/next links share.
+ * are still checked. The exemption covers only anchors that do not draw their classes
+ * from the control map: an `aria-current` anchor whose className calls
+ * `controlVariants(` or names a class const that does (`PAGE_LINK`) is a D-03 control
+ * (the numbered blog pagination links) and is checked like the prev/next links.
  */
 function anchorCtaHits(file: string, src: string): string[] {
   if (R2_FILES.has(file)) return []
   const consts = classConsts(src)
   return tagsOf(src, CTA_TAGS).flatMap((tag) => {
-    if (jsxAttributes(tag).has('aria-current')) return []
     const value = jsxAttributes(tag).get('className') ?? ''
     const held = heldClassLists(value, consts)
+    const mapped = /controlVariants\(/.test(value) || held.some((h) => h.sized)
+    if (jsxAttributes(tag).has('aria-current') && !mapped) return []
     const all = [...allClassTokens(tag), ...held.flatMap((h) => h.tokens)]
     if (!isAnchorCta(all)) return []
     const tokens = screenTokens(all)
-    const sized =
-      /controlVariants\(/.test(value) ||
-      held.some((h) => h.sized) ||
-      tokens.some((t) => CONTROL_HEIGHT.test(t))
+    const sized = mapped || tokens.some((t) => CONTROL_HEIGHT.test(t))
     const bad = tokens.filter((t) => R2_BAD.test(t) || /^(?:min-)?h-(?!control-)/.test(t))
     return [...(sized ? [] : ['no control height']), ...bad]
   })
@@ -557,7 +557,7 @@ describe('S5 legacy control classes', () => {
     expect(bad).toEqual([])
   })
 
-  it('R5 reads the blog pagination Previous/Next links through PAGE_LINK', () => {
+  it('R5 checks every blog pagination link through PAGE_LINK, numbered ones included', () => {
     const src = readFileSync(join(process.cwd(), 'src/app/blog/_components/blog-list.tsx'), 'utf8')
     const consts = classConsts(src)
     expect(consts.get('PAGE_LINK')?.sized).toBe(true)
@@ -565,14 +565,15 @@ describe('S5 legacy control classes', () => {
       const value = jsxAttributes(t).get('className') ?? ''
       const lists = heldClassLists(value, consts)
       return (
-        !jsxAttributes(t).has('aria-current') &&
-        lists.length > 0 &&
-        isAnchorCta([...allClassTokens(t), ...lists.flatMap((h) => h.tokens)])
+        lists.length > 0 && isAnchorCta([...allClassTokens(t), ...lists.flatMap((h) => h.tokens)])
       )
     })
-    // Previous and Next: CTA-shaped (bordered, padded) only once PAGE_LINK is resolved.
-    expect(held).toHaveLength(2)
+    // Previous, the numbered link (aria-current + PAGE_LINK: not exempt) and Next, each
+    // CTA-shaped (bordered, padded) only once PAGE_LINK is resolved.
+    expect(held).toHaveLength(3)
+    expect(held.filter((t) => jsxAttributes(t).has('aria-current'))).toHaveLength(1)
     expect(held.every((t) => !isAnchorCta(allClassTokens(t)))).toBe(true)
+    expect(anchorCtaHits('src/app/blog/_components/blog-list.tsx', src)).toEqual([])
   })
 
   it('R5 still reads both navbar "Let\'s Talk" CTAs (aria-current exempts only nav links)', () => {
@@ -737,6 +738,15 @@ describe('S6 seeded negatives', () => {
       'muted anchor with a legacy radius and no aria-current',
       '<Link className="px-6 bg-muted rounded-xl" href="/x">x</Link>',
     ],
+    // Follow-up: aria-current does not exempt an anchor drawn from the control map.
+    [
+      'aria-current pagination link on PAGE_LINK with a legacy radius',
+      `const PAGE_LINK = cn(controlVariants({ size: 'md' }), 'inline-flex px-3 border')\n<Link aria-current="page" className={\`\${PAGE_LINK} bg-primary/20 rounded-lg\`} href="/x">2</Link>`,
+    ],
+    [
+      'aria-current anchor calling controlVariants with a raw height',
+      "<a aria-current={cur} className={cn(controlVariants({ size: 'sm' }), 'bg-primary px-3 h-10')}>1</a>",
+    ],
     // REVIEW-4 IN-04: a class list held in a module-level const, and a gradient image.
     [
       'module-level const class list without a height',
@@ -774,6 +784,8 @@ describe('S6 seeded negatives', () => {
     `<Link href="/x" aria-current={current} className={\`relative text-sm px-2 lg:text-base lg:px-4 py-2 rounded-lg \${isActive ? 'text-primary bg-muted' : 'text-muted-foreground hover:bg-muted'}\`}>x</Link>`,
     `<Link href="/x" aria-current={current} className={\`w-full text-left px-4 py-3 rounded-lg text-base min-h-[44px] flex items-center \${current ? 'text-primary bg-primary/40' : 'hover:bg-muted'}\`}>x</Link>`,
     '<a href="/x" aria-current="page" className="px-4 py-2 bg-primary rounded-lg">x</a>',
+    // Follow-up: a numbered pagination link (aria-current + PAGE_LINK) is checked and passes.
+    `const PAGE_LINK = cn(controlVariants({ size: 'md' }), 'inline-flex px-3 border text-sm')\n<Link aria-current={item === page ? 'page' : undefined} className={\`\${PAGE_LINK} \${item === page ? 'border-primary/30 bg-primary/20 text-primary' : 'border-border'}\`} href="/x">2</Link>`,
     // REVIEW-4 IN-04: image backgrounds are not fills; a mapped const is a control height.
     '<a className="px-4 py-2 bg-[url(/a.png)] bg-cover">x</a>',
     '<a className="px-4 py-2 bg-[image:url(/a.png)] bg-(image:--hero)">x</a>',
