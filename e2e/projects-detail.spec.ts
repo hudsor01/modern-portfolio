@@ -56,7 +56,7 @@ test.describe('Project detail pages — basic load + nav', () => {
       const h1Text = (await h1.textContent())?.trim() ?? ''
       expect(h1Text.length).toBeGreaterThan(0)
 
-      // Back button links back to /projects (BackButton wraps a Next Link).
+      // Back button links back to /projects (BackButton is a plain Next Link).
       //
       // Target the BackButton by its own test id, NOT `a[href="/projects"]`.
       // Four elements match that href on a detail page, in DOM order:
@@ -69,9 +69,8 @@ test.describe('Project detail pages — basic load + nav', () => {
       // correctly hidden at the Pixel 5 viewport — so this assertion failed on
       // mobile-chrome for every project slug while passing on desktop by
       // coincidence of ordering. The test id is unique (count 1) and
-      // viewport-independent. Note the button lives in `<header>`, not `<main>`,
-      // and carries role="button", so neither a main-scoped locator nor
-      // getByRole('link') can reach it.
+      // viewport-independent. Note the back link lives in `<header>`, not
+      // `<main>`, so a main-scoped locator cannot reach it.
       const backLink = page.getByTestId('back-button')
       await expect(backLink).toBeVisible()
       await expect(backLink).toHaveAttribute('href', '/projects')

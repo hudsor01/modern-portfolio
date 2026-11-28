@@ -39,7 +39,6 @@ export interface BackButtonProps {
   label?: string
   className?: string
   showIcon?: boolean
-  disabled?: boolean
   style?: React.CSSProperties
 }
 
