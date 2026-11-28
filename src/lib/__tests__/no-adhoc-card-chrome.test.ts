@@ -98,11 +98,16 @@ function screenClassTokens(open: string): string[] {
   return screenTokens(classTokens(open))
 }
 
-/** The opening tag of the first element after `from` (the single child of an asChild Card). */
+/**
+ * The opening tag of the first element after `from` (the single child of an asChild
+ * Card). The search stops at the Card's own `</Card>`: when the next tag is a closing
+ * one, the child is an expression (`{children}`, `{render()}`) and there is no element to
+ * read, so null is returned instead of an unrelated element after the Card.
+ */
 function firstChildTag(src: string, from: number): string | null {
-  const m = /<([A-Za-z][\w.]*)(?=[\s/>])/.exec(src.slice(from))
-  if (!m) return null
-  return openingTags(src.slice(from + m.index), m[1]!.replace(/\./g, '\\.'))[0] ?? null
+  const m = /<(\/?)([A-Za-z][\w.]*)(?=[\s/>])/.exec(src.slice(from))
+  if (!m || m[1]) return null
+  return openingTags(src.slice(from + m.index), m[2]!.replace(/\./g, '\\.'))[0] ?? null
 }
 
 /** C2: chrome restated on the card components, or on the child of `<Card asChild>`. */
@@ -297,7 +302,9 @@ describe('no ad-hoc card chrome (SCALE-03)', () => {
       })
     })
     expect(children.filter((c) => c.endsWith(': none'))).toEqual([])
-    expect(children.length).toBeGreaterThanOrEqual(9)
+    // Exact: the 11 asChild sites as of phase 24. A lost site (refactored to an expression
+    // child, or off asChild) must change this number on purpose, not slip under a floor.
+    expect(children, children.join('\n')).toHaveLength(11)
   })
 
   it('C3: no portfolio-card, bare glass, glass/gradient/outline variants or inline radius', () => {
@@ -523,6 +530,22 @@ describe('no ad-hoc card chrome (SCALE-03)', () => {
       expect(
         restatedChrome(FILE, '<Card asChild><Link className="md:bg-[url(a:b)]" href="/x" /></Card>')
       ).toEqual(['src/app/example.tsx: <Card asChild> child restates bg-[url(a:b)]'])
+    })
+
+    it('C2 child lookup stops at </Card> when the child is an expression', () => {
+      const code =
+        '<Card asChild lift>{children}</Card>\n<div className="rounded-xl shadow-lg p-8">x</div>'
+      expect(firstChildTag(code, code.indexOf('>') + 1)).toBeNull()
+      expect(restatedChrome(FILE, code)).toEqual([])
+      expect(
+        restatedChrome(FILE, '<Card asChild>{render()}</Card><Link className="rounded-2xl" />')
+      ).toEqual([])
+      expect(
+        restatedChrome(
+          FILE,
+          '<Card asChild>\n  <Link className="rounded-2xl" href="/x" />\n</Card>'
+        )
+      ).toEqual(['src/app/example.tsx: <Card asChild> child restates rounded-2xl'])
     })
 
     it('card.tsx itself is exempt from C1', () => {
