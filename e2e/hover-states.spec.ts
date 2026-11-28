@@ -213,11 +213,13 @@ test.describe('hover states: static elements stay inert', () => {
 
   test('certification badges do not react', async ({ page }) => {
     await open(page, '/about')
-    const section = page.locator('section', {
-      has: page.getByRole('heading', { name: 'Certifications & Recognition' }),
-    })
-    // Three certifications x four skills each (CERTIFICATIONS in src/app/about/page.tsx).
-    const badges = section.locator('.flex-wrap > span')
+    // The heading's nearest section is CertificationsSection; the outer about band also
+    // contains the heading, and its other flex-wrap rows held 15 more spans.
+    const section = page
+      .getByRole('heading', { name: 'Certifications & Recognition' })
+      .locator('xpath=ancestor::section[1]')
+    // Three certifications x four skill badges each (CERTIFICATIONS in src/app/about/page.tsx).
+    const badges = section.locator('[data-slot="card"] .flex-wrap > span')
     await expect(badges).toHaveCount(12)
     for (const index of [0, 4, 8, 11]) {
       const { rest, hovered } = await hoverOver(page, badges.nth(index))
