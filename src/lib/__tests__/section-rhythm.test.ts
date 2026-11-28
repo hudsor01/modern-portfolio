@@ -1,6 +1,6 @@
 // @vitest-environment node
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { existsSync, readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { SECTION_RHYTHM } from '../section-rhythm'
 import {
@@ -17,6 +17,14 @@ import {
 /**
  * Guard for SCALE-04: one vertical rhythm per section type, from
  * src/lib/section-rhythm.ts (owner decisions 2026-11-28).
+ *
+ *  T1 site table   each pinned file uses each constant, with its data-rhythm hook, N times
+ *  T2 raw rhythm   no section-scale vertical padding outside the constant (allowlisted
+ *                  inner spacing aside), no hand-rolled responsive pair on a section/main,
+ *                  no vertical padding beside the constant on the tag that composes it
+ *  T4 hooks        data-rhythm values are top|band|cta and sit on a SECTION_RHYTHM tag
+ *  T5 unpinned     a file outside the table may not use SECTION_RHYTHM
+ *  T6 routes       every page.tsx / not-found.tsx reaches a data-rhythm="top" site
  */
 
 const HOW =
@@ -63,18 +71,95 @@ const SITES: Site[] = [
   { file: 'src/app/blog/category/[slug]/not-found.tsx', kind: 'top', count: 1 },
 ]
 
-/** Raw vertical-rhythm tokens: the values SECTION_RHYTHM owns. */
-const RAW_RHYTHM = /^(?:pt-24|lg:pt-32|lg:pb-\d+|lg:py-\d+)$/
+/**
+ * Section-scale vertical padding: any `py-|pt-|pb-` step of 10 (35px) or more, or an
+ * arbitrary value, under any variant (`xl:`, `max-lg:`, `md:`, important). SECTION_RHYTHM
+ * owns every value at that scale; anything else is inner spacing and must be allowlisted.
+ */
+const SECTION_SCALE = 10
+function rawRhythm(token: string): boolean {
+  const { utility } = splitVariants(token)
+  const m = utility.match(/^p[ytb]-(?:(\d+(?:\.\d+)?)|\[[^\]]+\]|\([^)]+\))$/)
+  if (!m) return false
+  return m[1] === undefined || Number(m[1]) >= SECTION_SCALE
+}
+
+/** A vertical padding token with a responsive variant (`md:py-8`, `max-lg:pt-6`). */
+const RESPONSIVE = /^(?:sm|md|lg|xl|2xl|min-\S+|max-\S+|@\S*)$/
+function responsiveVerticalPadding(token: string): boolean {
+  const { variants, utility } = splitVariants(token)
+  return /^p[ytb]-/.test(utility) && variants.some((v) => RESPONSIVE.test(v))
+}
 
 /**
- * Inner padding that happens to share a token shape but is not a section. Each entry is
- * pinned by a staleness check below.
+ * Inner padding at section scale that is not a section edge. Each entry is pinned by a
+ * staleness check below.
  */
 const ALLOWLIST = [
   {
     file: 'src/app/blog/_components/blog-post-layout.tsx',
+    token: 'pb-10',
+    reason: 'bottom padding of the post <article>, inside the page shell, not a section edge',
+  },
+  {
+    file: 'src/app/blog/_components/blog-post-layout.tsx',
     token: 'lg:pb-14',
     reason: 'bottom padding of the post <article>, inside the page shell, not a section edge',
+  },
+  {
+    file: 'src/app/projects/_components/projects-page-content.tsx',
+    token: 'py-24',
+    reason: 'empty-state Card padding inside the "All Case Studies" band',
+  },
+  {
+    file: 'src/app/about/page.tsx',
+    token: 'pt-16',
+    reason: 'divider above Certifications inside the Expertise band (border-t + padding)',
+  },
+  {
+    file: 'src/app/about/page.tsx',
+    token: 'lg:pt-20',
+    reason: 'divider above Certifications inside the Expertise band (border-t + padding)',
+  },
+  {
+    file: 'src/app/blog/category/[slug]/page.tsx',
+    token: 'py-16',
+    reason: 'empty-state message inside the category shell',
+  },
+  {
+    file: 'src/app/blog/_components/blog-list.tsx',
+    token: 'py-16',
+    reason: 'empty-state message inside the blog listing',
+  },
+  {
+    file: 'src/components/layout/footer.tsx',
+    token: 'py-12',
+    reason: 'site footer chrome from the root layout, not a page section',
+  },
+  {
+    file: 'src/components/projects/case-study-footer.tsx',
+    token: 'pt-12',
+    reason: 'case-study footer divider inside the shell (mt-16 pt-12, owner decision)',
+  },
+  {
+    file: 'src/components/projects/project-preview.tsx',
+    token: 'pt-12',
+    reason: 'generated preview art: clears the card header inside an absolute overlay',
+  },
+  {
+    file: 'src/components/about/expertise-narrative.tsx',
+    token: 'pt-12',
+    reason: 'divider between narrative blocks inside the Expertise band',
+  },
+  {
+    file: 'src/components/about/expertise-narrative.tsx',
+    token: 'lg:pt-16',
+    reason: 'divider between narrative blocks inside the Expertise band',
+  },
+  {
+    file: 'src/components/blog/related-posts.tsx',
+    token: 'pt-10',
+    reason: 'related-posts divider inside the post shell',
   },
 ]
 
@@ -84,18 +169,89 @@ function sources(): Array<{ path: string; source: string }> {
   return walk('src').map((f) => ({ path: rel(f), source: readFileSync(f, 'utf8') }))
 }
 
-function rawTokens(path: string, source: string): string[] {
+/**
+ * Hand-rolled rhythm: section-scale vertical padding anywhere (`rawRhythm`); a responsive
+ * vertical padding pair on a `<section>` or `<main>` that does not compose SECTION_RHYTHM;
+ * and any vertical padding beside SECTION_RHYTHM on the tag that composes it (an override
+ * of the constant at some breakpoint).
+ */
+function rawTokens(path: string, source: string, allowlist = ALLOWLIST): string[] {
   if (path === RHYTHM_FILE) return []
+  const code = stripComments(source)
+  const allowed = (token: string) => allowlist.some((a) => a.file === path && a.token === token)
   const out: string[] = []
-  for (const { literals } of classRegions(stripComments(source))) {
+  for (const { literals } of classRegions(code)) {
     for (const token of classTokenList(literals)) {
-      if (!RAW_RHYTHM.test(token)) continue
-      if (ALLOWLIST.some((a) => a.file === path && a.token === token)) continue
+      if (!rawRhythm(token) || allowed(token)) continue
       out.push(`${path}: ${token}`)
+    }
+  }
+  for (const tag of ['section', 'main', 'div', 'header', 'article']) {
+    for (const open of openingTags(code, tag)) {
+      const value = jsxAttributes(open).get('className')
+      if (!value) continue
+      const composed = /SECTION_RHYTHM\./.test(value)
+      if (!composed && tag !== 'section' && tag !== 'main') continue
+      for (const token of classRegions(`className=${value}`).flatMap((r) =>
+        classTokenList(r.literals)
+      )) {
+        if (rawRhythm(token) || allowed(token)) continue
+        const { variants, utility } = splitVariants(token)
+        // print: restyles the résumé for paper, not the screen rhythm.
+        const vertical = /^p[ytb]?-/.test(utility) && !variants.includes('print')
+        if (composed ? vertical : responsiveVerticalPadding(token))
+          out.push(`${path}: <${tag}> ${token}`)
+      }
     }
   }
   return [...new Set(out)]
 }
+
+/** Non-test files that use SECTION_RHYTHM but have no row in the site table. */
+function unpinnedFiles(files: Array<{ path: string; source: string }>, sites: Site[]): string[] {
+  const pinned = new Set(sites.map((s) => s.file))
+  return files
+    .filter((f) => f.path !== RHYTHM_FILE && !pinned.has(f.path))
+    .filter((f) => /\bSECTION_RHYTHM\b/.test(stripComments(f.source)))
+    .map((f) => `${f.path}: uses SECTION_RHYTHM without a site-table row`)
+}
+
+const EXTENSIONS = ['.tsx', '.ts', '/index.tsx', '/index.ts']
+
+/** Repo-relative module paths a file imports (static, re-export and dynamic), resolved. */
+function importsOf(path: string, source: string): string[] {
+  const out: string[] = []
+  const code = stripComments(source)
+  for (const m of code.matchAll(/(?:\bfrom\s*|\bimport\s*\(\s*|^\s*import\s+)['"]([^'"]+)['"]/gm)) {
+    const spec = m[1]!
+    let base: string
+    if (spec === '@/db') base = 'src/db/index'
+    else if (spec.startsWith('@/')) base = `src/${spec.slice(2)}`
+    else if (spec.startsWith('.')) base = join(dirname(path), spec)
+    else continue
+    const hit = EXTENSIONS.map((e) => `${base}${e}`).find((f) => existsSync(join(process.cwd(), f)))
+    if (hit) out.push(hit)
+  }
+  return out
+}
+
+const TOP_HOOK = /data-rhythm="top"/
+
+/** True when `path` or a module it imports (transitively, within src) renders a top site. */
+function reachesTop(path: string, read: (p: string) => string, seen = new Set<string>()): boolean {
+  if (seen.has(path)) return false
+  seen.add(path)
+  const source = read(path)
+  if (TOP_HOOK.test(stripComments(source))) return true
+  return importsOf(path, source).some((p) => reachesTop(p, read, seen))
+}
+
+/** Every route file that renders a page: page.tsx and not-found.tsx under src/app. */
+const routeFiles = () =>
+  walk('src/app')
+    .map(rel)
+    .filter((p) => /(?:^|\/)(?:page|not-found)\.tsx$/.test(p))
+    .sort()
 
 function occurrences(src: string, needle: RegExp): number {
   return src.match(needle)?.length ?? 0
@@ -160,6 +316,29 @@ describe('section rhythm (SCALE-04)', () => {
     expect(hits, HOW).toEqual([])
   })
 
+  it('T5: every file that uses SECTION_RHYTHM has a site-table row', () => {
+    const files = sources().filter((s) => !/(?:__tests__\/|\.test\.tsx?$)/.test(s.path))
+    expect(unpinnedFiles(files, SITES), HOW).toEqual([])
+  })
+
+  it('T6: every page and not-found route file reaches a data-rhythm="top" site', () => {
+    const routes = routeFiles()
+    // 29 page.tsx + 4 not-found.tsx today (find src/app -name page.tsx -o -name not-found.tsx).
+    expect(routes.length).toBeGreaterThanOrEqual(33)
+    for (const r of [
+      'src/app/page.tsx',
+      'src/app/projects/revenue-kpi/page.tsx',
+      'src/app/not-found.tsx',
+    ])
+      expect(routes).toContain(r)
+    const read = (p: string) => readFileSync(join(process.cwd(), p), 'utf8')
+    const missing = routes.filter((r) => !reachesTop(r, read))
+    expect(
+      missing,
+      `${HOW}; each page's first block is SECTION_RHYTHM.top with data-rhythm="top"`
+    ).toEqual([])
+  })
+
   it('T2: every allowlist entry is justified and still present', () => {
     for (const a of ALLOWLIST) {
       expect(a.reason.length).toBeGreaterThan(0)
@@ -198,13 +377,76 @@ describe('section rhythm (SCALE-04)', () => {
     it('reports every raw rhythm shape', () => {
       expect(rawTokens(FILE, '<div className="pt-24 pb-16 lg:pt-32 lg:pb-20">')).toEqual([
         `${FILE}: pt-24`,
+        `${FILE}: pb-16`,
         `${FILE}: lg:pt-32`,
         `${FILE}: lg:pb-20`,
       ])
-      expect(rawTokens(FILE, '<div className="py-12 lg:py-16">')).toEqual([`${FILE}: lg:py-16`])
+      expect(rawTokens(FILE, '<div className="py-12 lg:py-16">')).toEqual([
+        `${FILE}: py-12`,
+        `${FILE}: lg:py-16`,
+      ])
       expect(rawTokens(FILE, `<div className={cn('x', 'lg:pb-20')}>`)).toEqual([
         `${FILE}: lg:pb-20`,
       ])
+    })
+
+    it('reports hand-rolled section padding in any spelling', () => {
+      const cases: Array<[string, string[]]> = [
+        ['py-20 md:py-28', ['py-20', 'md:py-28']],
+        ['pt-28 lg:pt-36', ['pt-28', 'lg:pt-36']],
+        ['xl:py-24', ['xl:py-24']],
+        ['md:pb-20', ['md:pb-20']],
+        ['max-lg:pt-32', ['max-lg:pt-32']],
+        ['py-10', ['py-10']],
+        ['pt-[112px]', ['pt-[112px]']],
+        ['lg:py-(--gap)', ['lg:py-(--gap)']],
+        ['py-16!', ['py-16!']],
+      ]
+      for (const [classes, hits] of cases) {
+        expect(rawTokens(FILE, `<div className="${classes}">`), classes).toEqual(
+          hits.map((h) => `${FILE}: ${h}`)
+        )
+      }
+    })
+
+    it('reports a responsive padding pair on a section or main that skips SECTION_RHYTHM', () => {
+      expect(rawTokens(FILE, '<section className="py-6 md:py-8">')).toEqual([
+        `${FILE}: <section> md:py-8`,
+      ])
+      expect(rawTokens(FILE, '<main className="pt-8 lg:pt-9">')).toEqual([
+        `${FILE}: <main> lg:pt-9`,
+      ])
+    })
+
+    it('reports vertical padding beside SECTION_RHYTHM on the tag that composes it', () => {
+      expect(rawTokens(FILE, `<main className={cn(SECTION_RHYTHM.top, 'md:pt-8')} />`)).toEqual([
+        `${FILE}: <main> md:pt-8`,
+      ])
+      expect(rawTokens(FILE, `<div className={cn('p-6', SECTION_RHYTHM.band)} />`)).toEqual([
+        `${FILE}: <div> p-6`,
+      ])
+    })
+
+    it('reports a file that uses SECTION_RHYTHM with no site-table row', () => {
+      const files = [
+        { path: FILE, source: `<section className={SECTION_RHYTHM.band} data-rhythm="band" />` },
+      ]
+      expect(unpinnedFiles(files, [])).toEqual([
+        `${FILE}: uses SECTION_RHYTHM without a site-table row`,
+      ])
+      expect(unpinnedFiles(files, [{ file: FILE, kind: 'band', count: 1 }])).toEqual([])
+    })
+
+    it('reports a route whose imports never reach a top site', () => {
+      const tree: Record<string, string> = {
+        'src/app/x/page.tsx': "import { Body } from './body'\nexport default Body",
+        'src/app/x/body.tsx': '<main className="pt-8" />',
+        'src/app/y/page.tsx': "import { Shell } from '@/components/layout/home-page-content'",
+      }
+      const read = (p: string) => tree[p] ?? readFileSync(join(process.cwd(), p), 'utf8')
+      expect(importsOf('src/app/x/page.tsx', tree['src/app/x/page.tsx']!)).toEqual([])
+      expect(reachesTop('src/app/x/page.tsx', read)).toBe(false)
+      expect(reachesTop('src/app/y/page.tsx', read)).toBe(true)
     })
 
     it('reports an unknown data-rhythm value', () => {
@@ -237,8 +479,17 @@ describe('section rhythm (SCALE-04)', () => {
     })
 
     it('passes inner spacing (positive controls)', () => {
-      expect(rawTokens(FILE, '<div className="pt-16 lg:pt-20">')).toEqual([])
-      expect(rawTokens(FILE, '<div className="py-16 text-center">')).toEqual([])
+      expect(rawTokens(FILE, '<div className="pt-8 pb-6 md:pt-9">')).toEqual([])
+      expect(rawTokens(FILE, '<section className="pt-8">')).toEqual([])
+      expect(rawTokens(FILE, '<main className={cn(SECTION_RHYTHM.top, "px-6")}>')).toEqual([])
+    })
+
+    it('passes an allowlisted inner padding in its file only', () => {
+      const allow = [{ file: FILE, token: 'py-16', reason: 'empty state' }]
+      expect(rawTokens(FILE, '<div className="py-16 text-center">', allow)).toEqual([])
+      expect(rawTokens('src/app/other.tsx', '<div className="py-16 text-center">', allow)).toEqual([
+        'src/app/other.tsx: py-16',
+      ])
     })
 
     it('reads variants the same way the guard does', () => {
