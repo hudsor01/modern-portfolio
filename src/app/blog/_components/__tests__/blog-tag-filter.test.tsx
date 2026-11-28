@@ -69,6 +69,11 @@ describe('BlogTagFilter', () => {
     const [label, count] = [...button.children] as HTMLElement[]
     expect(label!.textContent).toBe(long)
     expect(label!.className.split(/\s+/)).toEqual(expect.arrayContaining(['min-w-0', 'truncate']))
+    // REVIEW-3 IN-04: the truncated label shows the full name on hover, and the title
+    // does not change the button's accessible name: still the visible text, the label then
+    // the count (jsdom joins the spans without a space, as above).
+    expect(label!.getAttribute('title')).toBe(long)
+    expect(screen.getByRole('button', { name: `${long}12` })).toBe(button)
     expect(count!.textContent).toBe('12')
     expect(count!.className.split(/\s+/)).toContain('shrink-0')
   })

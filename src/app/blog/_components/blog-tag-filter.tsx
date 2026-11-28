@@ -27,8 +27,11 @@ export function BlogTagFilter({ tags, selectedTag, tagCounts, onTagChange }: Tag
               : 'bg-transparent text-muted-foreground border border-border hover:border-primary/50 hover:text-primary'
           )}
         >
-          {/* A long DB category name truncates visually; the button text keeps the full name. */}
-          <span className="min-w-0 truncate">{tag}</span>
+          {/* A long DB category name truncates visually; the button text keeps the full name
+              and the title shows it to pointer users. */}
+          <span className="min-w-0 truncate" title={tag}>
+            {tag}
+          </span>
           {tagCounts?.[tag] !== undefined && (
             <span
               className={`
