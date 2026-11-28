@@ -439,10 +439,19 @@ function isAnchorCta(tokens: string[]): boolean {
   )
 }
 
-/** R5: a CTA-shaped a/Link without a control height, or with a legacy radius or height. */
+/**
+ * R5: a CTA-shaped a/Link without a control height, or with a legacy radius or height.
+ * An anchor that declares `aria-current` (a literal or an expression, so every link of a
+ * mapped nav list) is navigation state, not a CTA (D-05: nav links are not controls), so
+ * the navbar's desktop and mobile links may take any active fill. The exemption is the
+ * attribute, never the file: the navbar's "Let's Talk" CTAs carry no `aria-current` and
+ * are still checked. Blog pagination's numbered links carry it too and are exempt; their
+ * height comes from `PAGE_LINK` (`controlVariants`), which the prev/next links share.
+ */
 function anchorCtaHits(file: string, src: string): string[] {
   if (R2_FILES.has(file)) return []
   return tagsOf(src, CTA_TAGS).flatMap((tag) => {
+    if (jsxAttributes(tag).has('aria-current')) return []
     if (!isAnchorCta(allClassTokens(tag))) return []
     const tokens = classTokens(tag)
     const value = jsxAttributes(tag).get('className') ?? ''
@@ -494,6 +503,19 @@ describe('S5 legacy control classes', () => {
   it('R5: CTA-shaped a/Link carry a control height and no legacy radius', () => {
     const bad = files.flatMap((f) => anchorCtaHits(f.file, f.src).map((t) => `${f.file}: ${t}`))
     expect(bad).toEqual([])
+  })
+
+  it('R5 still reads both navbar "Let\'s Talk" CTAs (aria-current exempts only nav links)', () => {
+    const navbar = readFileSync(join(process.cwd(), 'src/components/layout/navbar.tsx'), 'utf8')
+    const links = tagsOf(navbar, CTA_TAGS)
+    const ctas = links.filter(
+      (t) => !jsxAttributes(t).has('aria-current') && isAnchorCta(allClassTokens(t))
+    )
+    expect(ctas.map((t) => jsxAttributes(t).get('data-track-location'))).toEqual([
+      '"nav"',
+      '"nav-mobile"',
+    ])
+    expect(links.filter((t) => jsxAttributes(t).has('aria-current'))).toHaveLength(2)
   })
 
   it('R3: min-h-[44px] and h-14 only at allowlisted sites', () => {
@@ -636,6 +658,15 @@ describe('S6 seeded negatives', () => {
       'filled anchor with a radius in a template ternary',
       `<a className={\`px-6 py-3 bg-primary h-control-md \${big ? 'text-lg' : 'rounded-xl'}\`}>x</a>`,
     ],
+    // REVIEW-4 WR-03: the aria-current exemption does not reach a CTA without it.
+    [
+      'nav CTA shape without a control height',
+      '<Link className="hidden md:inline-flex bg-primary text-primary-foreground px-4 rounded-lg" href="/contact">Let\'s Talk</Link>',
+    ],
+    [
+      'muted anchor with a legacy radius and no aria-current',
+      '<Link className="px-6 bg-muted rounded-xl" href="/x">x</Link>',
+    ],
   ])('R5 reports %s', (_name, src) => {
     expect(anchorCtaHits(planted, src).length).toBeGreaterThan(0)
   })
@@ -656,6 +687,10 @@ describe('S6 seeded negatives', () => {
     '<a className="bg-primary/0 px-4 rounded-lg">x</a>',
     '<a className="flex gap-4 p-4 bg-muted/30 border border-border rounded-xl">row</a>',
     '<a className="border-b border-border pb-2">x</a>',
+    // REVIEW-4 WR-03: navbar link shapes with an active fill at or above the 40% line.
+    `<Link href="/x" aria-current={current} className={\`relative text-sm px-2 lg:text-base lg:px-4 py-2 rounded-lg \${isActive ? 'text-primary bg-muted' : 'text-muted-foreground hover:bg-muted'}\`}>x</Link>`,
+    `<Link href="/x" aria-current={current} className={\`w-full text-left px-4 py-3 rounded-lg text-base min-h-[44px] flex items-center \${current ? 'text-primary bg-primary/40' : 'hover:bg-muted'}\`}>x</Link>`,
+    '<a href="/x" aria-current="page" className="px-4 py-2 bg-primary rounded-lg">x</a>',
   ])('R5 passes %s', (src) => {
     expect(anchorCtaHits(planted, src)).toEqual([])
   })
