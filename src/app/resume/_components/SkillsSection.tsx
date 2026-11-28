@@ -4,6 +4,7 @@
  */
 
 import { skills } from '../data/constants'
+import { Card } from '@/components/ui/card'
 
 export function SkillsSection() {
   return (
@@ -17,9 +18,10 @@ export function SkillsSection() {
 
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-3 print:grid-cols-3">
         {skills.map((skillGroup) => (
-          <div
+          <Card
             key={skillGroup.category}
-            className="bg-card border border-border rounded-2xl p-6 print:border-0 print:bg-transparent print:p-0 print:rounded-none"
+            padding="md"
+            className="print:border-0 print:bg-transparent print:p-0 print:rounded-none print:shadow-none"
           >
             <h3 className="look-h4 mb-4 print:mb-0.5 print:text-sm! print:tracking-wider! print:text-primary">
               {skillGroup.category}
@@ -34,7 +36,7 @@ export function SkillsSection() {
                 </li>
               ))}
             </ul>
-          </div>
+          </Card>
         ))}
       </div>
     </section>

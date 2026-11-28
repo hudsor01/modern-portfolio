@@ -4,6 +4,7 @@
  */
 
 import { Calendar, MapPin } from 'lucide-react'
+import { Card } from '@/components/ui/card'
 import { experience } from '../data/constants'
 
 export function ExperienceSection() {
@@ -23,11 +24,10 @@ export function ExperienceSection() {
           // is current is an explicit data fact (`job.current`), never inferred.
           const compact = job.description.length === 0
           return (
-            <div
+            <Card
               key={`${job.company}-${job.period}`}
-              className={`bg-card border border-border rounded-2xl hover:border-primary/30 transition-colors duration-300 print:border-0 print:bg-transparent print:p-0 print:rounded-none print:break-inside-avoid ${
-                compact ? 'p-6' : 'p-8'
-              }`}
+              padding={compact ? 'md' : 'lg'}
+              className="print:border-0 print:bg-transparent print:p-0 print:rounded-none print:shadow-none print:break-inside-avoid"
             >
               <div className="flex flex-col sm:flex-row sm:justify-between sm:items-start gap-4 print:block">
                 <div className="print:grid print:grid-cols-[1fr_auto] print:items-baseline print:gap-x-6">
@@ -75,7 +75,7 @@ export function ExperienceSection() {
                   ))}
                 </ul>
               )}
-            </div>
+            </Card>
           )
         })}
       </div>

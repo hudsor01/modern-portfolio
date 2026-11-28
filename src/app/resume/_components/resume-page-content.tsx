@@ -5,6 +5,7 @@ import { useEffect, useState, useRef } from 'react'
 
 import { useToast } from '@/hooks/use-sonner-toast'
 import { Navbar } from '@/components/layout/navbar'
+import { Card } from '@/components/ui/card'
 import { ResumeViewer } from '../resume-viewer'
 import { createContextLogger } from '@/lib/logger'
 import { useInView } from '@/hooks/use-in-view'
@@ -105,12 +106,13 @@ export default function ResumePageContent() {
 
           {showPdf && (
             // PDF viewer: screen only, an embedded PDF prints blank or clipped
-            <div
+            <Card
               data-resume-preview
-              className="bg-card border border-border rounded-2xl overflow-hidden animate-fade-in-up print:hidden"
+              padding="none"
+              className="overflow-hidden animate-fade-in-up print:hidden"
             >
               {pdfUrl && <ResumeViewer pdfUrl={pdfUrl} />}
-            </div>
+            </Card>
           )}
         </div>
       </main>

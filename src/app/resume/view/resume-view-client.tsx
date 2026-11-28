@@ -5,6 +5,7 @@ import React, { useState } from 'react'
 import { Navbar } from '@/components/layout/navbar'
 import { Download, FileText, ExternalLink } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
 import { DecorativeBlob } from '@/components/ui/decorative-blob'
 import Link from 'next/link'
 import { CONTACT } from '@/lib/contact-info'
@@ -87,7 +88,7 @@ const ResumeViewClient = React.memo(function ResumeViewClient() {
 
           {/* PDF Viewer */}
           <div className="max-w-5xl mx-auto">
-            <div className="bg-card border border-border rounded-2xl overflow-hidden">
+            <Card padding="none" className="overflow-hidden">
               {isLoading && (
                 <div className="flex items-center justify-center h-96">
                   <div className="text-center">
@@ -140,7 +141,7 @@ const ResumeViewClient = React.memo(function ResumeViewClient() {
                   </p>
                 </object>
               )}
-            </div>
+            </Card>
 
             {/* Mobile Fallback Message */}
             <div className="md:hidden mt-6 p-4 bg-muted/50 border border-border rounded-xl">
