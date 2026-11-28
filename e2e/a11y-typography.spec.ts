@@ -303,3 +303,48 @@ test.describe('chart titles share one header style (UI-09)', () => {
     })
   }
 })
+
+// SCALE-01 / D-04: every page H1 comes from the one base rule.
+test.describe('one H1 definition (SCALE-01)', () => {
+  const h1Pages = [...PAGES, '/resume/view', '/blog/category/sales-technology']
+
+  for (const path of h1Pages) {
+    for (const [width, height] of [
+      [1440, 900],
+      [390, 844],
+    ] as const) {
+      test(`${path} h1 @${width}px`, async ({ page }, testInfo) => {
+        test.skip(testInfo.project.name !== 'chromium', SKIP)
+        await getOnly(page)
+        await page.setViewportSize({ width, height })
+        let target = path
+        if (path === BLOG_POST || path.startsWith('/blog/category/')) {
+          test.skip(!(await databaseAvailable(page.request)), NEEDS_DATABASE)
+          if (path === BLOG_POST) target = await firstPost(page)
+        }
+        await page.goto(target)
+        await settlePage(page)
+        await page.evaluate(() => document.fonts.ready)
+
+        const h1 = page.locator('main h1')
+        await expect(h1).toHaveCount(1)
+        const style = await h1.evaluate((el) => {
+          const cs = getComputedStyle(el)
+          return {
+            size: cs.fontSize,
+            weight: cs.fontWeight,
+            family: cs.fontFamily,
+            lineHeight: cs.lineHeight,
+            wrap: cs.getPropertyValue('text-wrap') || cs.getPropertyValue('text-wrap-style'),
+            wrapStyle: cs.getPropertyValue('text-wrap-style'),
+          }
+        })
+        expect(style.size, `${path} font-size`).toBe('42px')
+        expect(style.weight, `${path} font-weight`).toBe('600')
+        expect(style.family, `${path} font-family`).toMatch(/Playfair/i)
+        expect(style.lineHeight, `${path} line-height`).toBe('52.5px')
+        expect([style.wrap, style.wrapStyle].join(' '), `${path} text-wrap`).toContain('balance')
+      })
+    }
+  }
+})

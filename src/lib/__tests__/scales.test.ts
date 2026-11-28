@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { CONTROL_PX, controlVariants, RADIUS_PX } from '@/components/ui/control'
 import { MERGE_THEME, cn } from '@/lib/utils'
-import { declarations, stripCssComments } from '../../app/__tests__/css-rules'
+import { declarations, parse as parseRules, stripCssComments } from '../../app/__tests__/css-rules'
 import { classRegions, jsxAttributes, openingTags, rel, stripComments, walk } from './source-scan'
 
 /**
@@ -368,5 +368,196 @@ describe('S6 seeded negatives', () => {
     expect(rawControlHits(planted, '<button className="rounded-full p-2">x</button>')).toEqual([])
     expect(rawControlHits(planted, '<input className="rounded-control" />')).toEqual([])
     expect(rawControlHits(planted, '<button className="md:rounded-lg">x</button>')).toEqual([])
+  })
+})
+
+/*
+ * SCALE-01 / D-04 heading scale. Every h1 is the base rule (42/600/1.25 Playfair,
+ * text-wrap: balance); section h2 = base h2 26.25/500; card/panel title = look-h3
+ * 17.5/500 at either level; subsection h3 = base h3; prose h2/h3/h4 inside
+ * .blog-content 26.25/21/17.5; eyebrow h4 and look-h4; ChartHeader 15.75/600 Spline;
+ * footer chrome keeps its own small caps heading. Headings never carry a size or
+ * weight of their own except at the allowlisted chrome sites below.
+ */
+const HEADING_TAGS = ['h1', 'h2', 'h3', 'h4', 'h5', 'h6'] as const
+const TYPE_TOKEN =
+  /^(?:text-(?:xs|sm|base|lg|xl|[2-9]xl)|text-\[.*\]|text-\(length:.*\)|font-(?:thin|light|normal|medium|semibold|bold|extrabold|black)|leading-.*)$/
+const LEGACY_TOKEN = /^(?:typography-.*|heading-page)$/
+const FONT_STYLE = /\b(?:fontSize|fontWeight|lineHeight|fontFamily)\b/
+
+/** H1 files allowed to override the base rule, with the reason. */
+const H1_ALLOW = new Map([
+  [
+    'src/app/global-error.tsx',
+    'standalone <html> replacing the root layout; does not import globals.css',
+  ],
+])
+/** h2/h3 files allowed a size/weight override (D-04 unchanged chrome), with the reason. */
+const H23_ALLOW = new Map([
+  ['src/components/layout/footer.tsx', 'footer chrome: small uppercase column heading'],
+  ['src/components/ui/chart-container.tsx', 'ChartHeader: 15.75/600 Spline chart title'],
+])
+
+function headingTags(src: string, names: readonly string[]): string[] {
+  const code = stripComments(src)
+  return names.flatMap((n) => openingTags(code, n))
+}
+
+/** Every class token (prefixed ones included) of a tag's className. */
+function allClassTokens(tag: string): string[] {
+  const value = jsxAttributes(tag).get('className')
+  if (!value) return []
+  return classRegions(`className=${value}`).flatMap((r) =>
+    r.literals
+      .replace(/['"`]/g, ' ')
+      .split(/\s+/)
+      .filter((t) => t && !t.includes('$'))
+  )
+}
+
+const unprefixed = (tokens: string[]) => tokens.filter((t) => !t.includes(':'))
+
+/** H1: size/weight/leading/legacy token or inline font style on an <h1>. */
+function h1Hits(file: string, src: string): string[] {
+  if (H1_ALLOW.has(file)) return []
+  return headingTags(src, ['h1']).flatMap((tag) => {
+    const hits = unprefixed(allClassTokens(tag)).filter(
+      (t) => TYPE_TOKEN.test(t) || LEGACY_TOKEN.test(t)
+    )
+    const style = jsxAttributes(tag).get('style')
+    if (style && FONT_STYLE.test(style)) hits.push(`style:${style}`)
+    return hits
+  })
+}
+
+/** typography-* / heading-page on any h1-h6. */
+function legacyHeadingHits(src: string): string[] {
+  return headingTags(src, HEADING_TAGS).flatMap((tag) =>
+    unprefixed(allClassTokens(tag)).filter((t) => LEGACY_TOKEN.test(t))
+  )
+}
+
+/** h2/h3 (and the ChartHeader `Heading` alias) size/weight overrides outside the allowlist. */
+function h23Hits(file: string, src: string): string[] {
+  if (H23_ALLOW.has(file)) return []
+  return headingTags(src, ['h2', 'h3', 'Heading']).flatMap((tag) =>
+    unprefixed(allClassTokens(tag)).filter((t) => TYPE_TOKEN.test(t))
+  )
+}
+
+const DELETED_SELECTORS =
+  /(?:^|[\s,])\.(?:heading-page|text-body(?:-lg|-sm)?|typography-h[1-4])(?![\w-])/
+const DELETED_UTILITY = /@utility\s+typography-h[1-4]\b/
+
+/** H-CSS problems in a globals.css source. */
+function headingCssProblems(css: string): string[] {
+  const clean = stripCssComments(css)
+  const problems: string[] = []
+  const rules = parseRules(clean)
+  const h1Rules = rules.filter((r) => r.selector.split(',').some((s) => s.trim() === 'h1'))
+  const sizing = h1Rules.filter((r) => /(?:^|[;\s])font-size\s*:/.test(r.body))
+  if (sizing.length !== 1) problems.push(`expected one h1 font-size rule, found ${sizing.length}`)
+  else if (!sizing[0]!.parents.includes('@layer base')) problems.push('h1 rule not in @layer base')
+  if (!sizing.some((r) => /text-wrap\s*:\s*balance/.test(r.body)))
+    problems.push('base h1 lacks text-wrap: balance')
+  for (const r of rules) {
+    if (DELETED_SELECTORS.test(r.selector)) problems.push(`deleted selector ${r.selector}`)
+  }
+  if (DELETED_UTILITY.test(clean)) problems.push('deleted @utility typography-h*')
+  return problems
+}
+
+describe('H1 one definition', () => {
+  const files = walk('src').map((f) => ({ file: rel(f), src: readFileSync(f, 'utf8') }))
+
+  it('no <h1> overrides size, weight, leading or style', () => {
+    const bad = files.flatMap((f) => h1Hits(f.file, f.src).map((t) => `${f.file}: ${t}`))
+    expect(bad).toEqual([])
+  })
+
+  it('every H1 allowlist entry has a reason and still overrides', () => {
+    for (const [file, reason] of H1_ALLOW) {
+      expect(reason.length).toBeGreaterThan(0)
+      const src = readFileSync(join(process.cwd(), file), 'utf8')
+      expect(h1Hits('', src).length).toBeGreaterThan(0)
+    }
+  })
+
+  it('seeded negatives are reported', () => {
+    for (const src of [
+      '<h1 className="text-5xl">x</h1>',
+      '<h1 className="font-bold mb-2">x</h1>',
+      "<h1 style={{ fontSize: '2rem' }}>x</h1>",
+      '<h1 className="heading-page">x</h1>',
+      '<h1 className="typography-h3 mb-4">x</h1>',
+    ]) {
+      expect(h1Hits('src/planted.tsx', src).length, src).toBeGreaterThan(0)
+    }
+  })
+
+  it('clean H1s pass', () => {
+    for (const src of [
+      '<h1 className="hero-title">x</h1>',
+      '<h1 className="print:text-4xl mb-2">x</h1>',
+      "<h1 style={{ animationDelay: '80ms' }}>x</h1>",
+    ]) {
+      expect(h1Hits('src/planted.tsx', src), src).toEqual([])
+    }
+  })
+})
+
+describe('H-CSS legacy classes gone', () => {
+  it('globals.css has one base h1 with balance and no deleted class', () => {
+    expect(headingCssProblems(CSS)).toEqual([])
+  })
+
+  it('seeded negatives are reported', () => {
+    const base = '@layer base { h1 { font-size: 1px; text-wrap: balance; } }'
+    expect(headingCssProblems(base)).toEqual([])
+    expect(headingCssProblems(`${base} .heading-page{font-size:1px}`).length).toBeGreaterThan(0)
+    expect(headingCssProblems(`${base} .typography-h2{font-size:1px}`).length).toBeGreaterThan(0)
+    expect(
+      headingCssProblems(`${base} @utility typography-h3 { color: red; }`).length
+    ).toBeGreaterThan(0)
+    expect(headingCssProblems('@layer base { h1 { font-size: 1px; } }').length).toBeGreaterThan(0)
+    expect(headingCssProblems(`${base} .x h1, h1 { font-size: 3px }`).length).toBeGreaterThan(0)
+  })
+})
+
+describe('H2/H3 scale', () => {
+  const files = walk('src').map((f) => ({ file: rel(f), src: readFileSync(f, 'utf8') }))
+
+  it('no h1-h6 carries typography-* or heading-page', () => {
+    const bad = files.flatMap((f) => legacyHeadingHits(f.src).map((t) => `${f.file}: ${t}`))
+    expect(bad).toEqual([])
+  })
+
+  it('no h2/h3 overrides size or weight outside footer and ChartHeader', () => {
+    const bad = files.flatMap((f) => h23Hits(f.file, f.src).map((t) => `${f.file}: ${t}`))
+    expect(bad).toEqual([])
+  })
+
+  it('H2/H3 allowlist entries have a reason and still override', () => {
+    for (const [file, reason] of H23_ALLOW) {
+      expect(reason.length).toBeGreaterThan(0)
+      const src = readFileSync(join(process.cwd(), file), 'utf8')
+      expect(h23Hits('', src).length).toBeGreaterThan(0)
+    }
+  })
+
+  it('seeded negatives are reported', () => {
+    expect(legacyHeadingHits('<h3 className="typography-large mb-2">x</h3>')).toEqual([
+      'typography-large',
+    ])
+    expect(h23Hits('src/planted.tsx', '<h2 className="text-lg font-semibold">x</h2>')).toEqual([
+      'text-lg',
+      'font-semibold',
+    ])
+  })
+
+  it('clean headings pass', () => {
+    expect(h23Hits('src/planted.tsx', '<h2 className="look-h3 mb-4">x</h2>')).toEqual([])
+    expect(legacyHeadingHits('<h2 className="look-h3 mb-4">x</h2>')).toEqual([])
+    expect(h23Hits('src/planted.tsx', '<h3 className="md:text-xl mb-2">x</h3>')).toEqual([])
   })
 })
