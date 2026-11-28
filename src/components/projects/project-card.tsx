@@ -69,7 +69,7 @@ export const ProjectCard = React.memo(function ProjectCard({
               <ProjectPreview size="card" project={project} model={model} id={previewId} />
 
               {/* Arrow indicator */}
-              <div className="absolute top-3 right-3 size-8 flex items-center justify-center bg-card/95 backdrop-blur-sm border border-border rounded-full shadow-sm opacity-0 group-hover:opacity-100 -translate-y-2 group-hover:translate-y-0 transition duration-500">
+              <div className="absolute top-3 right-3 size-8 flex items-center justify-center bg-card border border-border rounded-full shadow-sm opacity-0 group-hover:opacity-100 -translate-y-2 group-hover:translate-y-0 transition duration-500">
                 <ArrowUpRight
                   aria-hidden="true"
                   className="size-4 text-foreground transition-transform duration-300 ease-out group-hover:translate-x-0.5 group-hover:-translate-y-0.5"

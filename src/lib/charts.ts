@@ -151,7 +151,6 @@ export const tooltipStyles = {
   backgroundColor: 'var(--color-card)',
   borderRadius: '12px',
   border: '1px solid var(--color-border)',
-  backdropFilter: 'blur(10px)',
   color: 'var(--color-card-foreground)',
   boxShadow: 'var(--shadow-lg)',
   padding: '12px',

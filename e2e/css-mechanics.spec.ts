@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
+import { getOnly, settlePage } from './_helpers/settle'
 import { servedCss } from './_helpers/served-css'
 
 /**
@@ -216,5 +217,59 @@ test.describe('css mechanics', () => {
     }
     for (const token of ['touch-target', 'input-height', 'button-height'])
       expect(css).not.toContain(`--size-${token}`)
+  })
+
+  /**
+   * STATE-02 / D-B2: backdrop-filter is for the header only. Hover and tooltip states
+   * are included because those were the blurred non-header surfaces (project-card
+   * badge, Recharts tooltip).
+   */
+  test('backdrop-filter is on the header only', async ({ page }, testInfo) => {
+    await getOnly(page)
+    const canHover = testInfo.project.name !== 'mobile-chrome'
+
+    const filtered = () =>
+      page.evaluate(() =>
+        [...document.querySelectorAll('*')]
+          .filter((el) => {
+            const value = getComputedStyle(el).backdropFilter
+            return value !== 'none' && value !== ''
+          })
+          .map((el) => `${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : ''}`)
+      )
+
+    const stops: Array<{ url: string; width: number }> = [
+      { url: '/', width: 1440 },
+      { url: '/', width: 390 },
+      { url: '/projects', width: 1440 },
+      { url: '/projects', width: 390 },
+      { url: '/projects/lead-attribution', width: 1440 },
+    ]
+    for (const { url, width } of stops) {
+      await page.setViewportSize({ width, height: 900 })
+      await page.goto(url)
+      await settlePage(page)
+
+      // Hover steps need a pointer: mobile-chrome has none.
+      if (canHover && width === 1440 && url === '/projects') {
+        await page.locator('a[href^="/projects/"] [data-slot="card"]').first().hover()
+      }
+      if (canHover && width === 1440 && url === '/projects/lead-attribution') {
+        const pie = page.locator('.recharts-pie-sector').first()
+        await pie.scrollIntoViewIfNeeded()
+        await pie.hover()
+        await expect(page.locator('.recharts-tooltip-wrapper')).toBeVisible()
+      }
+
+      expect(await filtered(), `${url} at ${width}px`).toEqual(['header'])
+
+      if (width === 390) {
+        await page.getByRole('button', { name: 'Open menu' }).click()
+        const menu = page.locator('#mobile-menu')
+        await expect(menu).toBeVisible()
+        expect(await menu.evaluate((el) => getComputedStyle(el).backdropFilter)).toBe('none')
+        expect(await filtered(), `${url} at ${width}px, menu open`).toEqual(['header'])
+      }
+    }
   })
 })

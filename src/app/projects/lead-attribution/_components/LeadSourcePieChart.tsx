@@ -57,7 +57,7 @@ export function LeadSourceTooltip({ total, active, payload }: LeadSourceTooltipP
     const percentage = ((data.value / total) * 100).toFixed(1)
 
     return (
-      <div className="p-3 rounded-xl bg-popover/95 backdrop-blur-xs border border-border">
+      <div className="p-3 rounded-xl bg-popover border border-border">
         <p>{data.name}</p>
         <p className="typography-small">
           Leads: <span className="font-medium text-foreground">{data.value.toLocaleString()}</span>
