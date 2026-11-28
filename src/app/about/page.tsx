@@ -137,18 +137,13 @@ export default function AboutPage() {
               touch directly.
             </p>
             <div className="flex flex-wrap justify-center gap-4">
-              <Button asChild size="lg" className="h-12 px-8 text-base font-semibold">
+              <Button asChild size="lg" className="px-8 text-base font-semibold">
                 <Link data-track="CTA Click" data-track-location="about-cta" href="/projects">
                   View Case Studies
                   <ArrowRight className="ml-2 h-5 w-5" />
                 </Link>
               </Button>
-              <Button
-                asChild
-                variant="outline"
-                size="lg"
-                className="h-12 px-8 text-base font-semibold"
-              >
+              <Button asChild variant="outline" size="lg" className="px-8 text-base font-semibold">
                 <Link data-track="CTA Click" data-track-location="about-cta" href="/contact">
                   <Mail className="mr-2 h-5 w-5" />
                   Get in Touch

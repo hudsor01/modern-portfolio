@@ -47,7 +47,8 @@ describe.each(tools.map((t) => [t.name, t] as const))('ToolCard %s', (_n, tool) 
       'after:inset-0',
       'bg-primary',
       'text-primary-foreground',
-      'min-h-[44px]',
+      'min-h-control-lg',
+      'rounded-control',
       'mt-auto',
     ]) {
       expect(cls).toContain(c)
@@ -55,11 +56,12 @@ describe.each(tools.map((t) => [t.name, t] as const))('ToolCard %s', (_n, tool) 
     expect(cls).not.toContain('focus:outline-none')
   })
 
-  it('renders the title as an h2 with explicit size and weight', () => {
+  it('renders the title as an h2 with the card-title look', () => {
     const h2 = /<h2([^>]*)>(.*?)<\/h2>/.exec(html)!
     expect(decode(h2[2]!)).toBe(tool.name)
-    expect(classOf(h2[1]!)).toContain('text-lg')
-    expect(classOf(h2[1]!)).toContain('font-semibold')
+    expect(classOf(h2[1]!)).toContain('look-h3')
+    expect(classOf(h2[1]!)).not.toContain('text-lg')
+    expect(classOf(h2[1]!)).not.toContain('font-semibold')
   })
 
   it('keeps the icon tile above the link overlay, navigating and hidden from AT', () => {

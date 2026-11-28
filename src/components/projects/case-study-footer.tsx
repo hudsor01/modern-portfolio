@@ -3,6 +3,8 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { ArrowRight } from 'lucide-react'
+import { controlVariants } from '@/components/ui/control'
+import { cn } from '@/lib/utils'
 import { showcaseProjects, type ShowcaseProject } from '@/data/projects'
 
 const RELATED_COUNT = 3
@@ -65,7 +67,10 @@ export function CaseStudyFooter() {
           data-track="CTA Click"
           data-track-location="case-study-cta"
           href="/contact"
-          className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg bg-primary px-5 py-2 text-base font-semibold text-primary-foreground shadow-sm transition-colors hover:bg-primary/95"
+          className={cn(
+            controlVariants({ size: 'lg', fit: 'min' }),
+            'inline-flex items-center justify-center gap-2 bg-primary px-5 py-2 text-base font-semibold text-primary-foreground shadow-sm transition-colors hover:bg-primary/95'
+          )}
         >
           Start a conversation
           <ArrowRight className="size-4" aria-hidden="true" />
@@ -74,7 +79,10 @@ export function CaseStudyFooter() {
           data-track="CTA Click"
           data-track-location="case-study-cta"
           href="/projects"
-          className="inline-flex min-h-[44px] items-center justify-center rounded-lg px-5 py-2 text-base font-semibold text-link"
+          className={cn(
+            controlVariants({ size: 'lg', fit: 'min' }),
+            'inline-flex items-center justify-center px-5 py-2 text-base font-semibold text-link'
+          )}
         >
           All case studies
         </Link>

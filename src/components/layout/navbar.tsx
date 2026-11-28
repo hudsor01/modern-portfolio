@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { Menu, X } from 'lucide-react'
+import { controlVariants } from '@/components/ui/control'
+import { cn } from '@/lib/utils'
 import { asRoute, getRouteKey } from '@/lib/route-utils'
 import { navConfig } from '@/lib/site'
 import { useScrollLock } from '@/hooks/use-scroll-lock'
@@ -117,7 +119,10 @@ export function Navbar() {
                 data-track="CTA Click"
                 data-track-location="nav"
                 href="/contact"
-                className="hidden md:inline-flex items-center bg-primary text-primary-foreground text-sm px-4 py-2 rounded-lg transition duration-300 ease-out shadow-sm hover:bg-primary/95 hover:shadow-md"
+                className={cn(
+                  controlVariants({ size: 'sm' }),
+                  'hidden md:inline-flex items-center bg-primary text-primary-foreground text-sm px-4 transition duration-300 ease-out shadow-sm hover:bg-primary/95 hover:shadow-md'
+                )}
               >
                 Let's Talk
               </Link>
@@ -130,7 +135,7 @@ export function Navbar() {
               aria-label={isMobileMenuOpen ? 'Close menu' : 'Open menu'}
               aria-expanded={isMobileMenuOpen}
               aria-controls="mobile-menu"
-              className="md:hidden p-3 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors min-w-[44px] min-h-[44px] flex items-center justify-center"
+              className="md:hidden p-3 rounded-control text-muted-foreground hover:text-foreground hover:bg-muted transition-colors min-w-[44px] min-h-[44px] flex items-center justify-center"
             >
               {isMobileMenuOpen ? <X size={28} /> : <Menu size={28} />}
             </button>
@@ -183,7 +188,10 @@ export function Navbar() {
                 data-track-location="nav-mobile"
                 href="/contact"
                 onClick={() => setIsMobileMenuOpen(false)}
-                className="w-full bg-primary text-primary-foreground text-base px-4 py-3 rounded-lg transition-colors duration-300 ease-out shadow-sm hover:bg-primary/95 min-h-[44px] flex items-center justify-center"
+                className={cn(
+                  controlVariants({ size: 'lg', fit: 'min' }),
+                  'w-full bg-primary text-primary-foreground text-base px-4 py-3 transition-colors duration-300 ease-out shadow-sm hover:bg-primary/95 flex items-center justify-center'
+                )}
               >
                 Let's Talk
               </Link>

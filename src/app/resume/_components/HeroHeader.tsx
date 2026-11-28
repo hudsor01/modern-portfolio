@@ -80,7 +80,7 @@ export function HeroHeader({
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-4 pt-8 print:hidden">
         <Button
           size="lg"
-          className="min-h-[44px] px-6 w-full sm:w-auto"
+          className="px-6 w-full sm:w-auto"
           data-track="Resume Download"
           data-track-location="resume-hero"
           data-track-target={RESUME_PDF_PATH}
@@ -93,7 +93,7 @@ export function HeroHeader({
         <Button
           variant="outline"
           size="lg"
-          className="min-h-[44px] px-6 w-full sm:w-auto aria-pressed:bg-muted"
+          className="px-6 w-full sm:w-auto aria-pressed:bg-muted"
           aria-pressed={showPdf}
           data-track="Resume Preview"
           data-track-location="resume-hero"
@@ -103,7 +103,7 @@ export function HeroHeader({
           <Eye className="w-5 h-5" aria-hidden="true" />
           Preview PDF
         </Button>
-        <Button asChild variant="ghost" size="lg" className="min-h-[44px] px-6 w-full sm:w-auto">
+        <Button asChild variant="ghost" size="lg" className="px-6 w-full sm:w-auto">
           <Link data-track="CTA Click" data-track-location="resume-hero" href="/contact">
             <Mail className="w-5 h-5" aria-hidden="true" />
             Let's Connect

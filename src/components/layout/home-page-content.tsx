@@ -165,7 +165,7 @@ export default function HomePageContent({ featuredProjects }: { featuredProjects
                   <Button
                     asChild
                     size="lg"
-                    className="group h-14 px-8 text-base font-semibold w-full sm:w-auto"
+                    className="group px-8 text-base font-semibold w-full sm:w-auto"
                   >
                     <Link data-track="CTA Click" data-track-location="home-hero" href="/projects">
                       <Briefcase className="w-5 h-5" />
@@ -177,7 +177,7 @@ export default function HomePageContent({ featuredProjects }: { featuredProjects
                     asChild
                     variant="outline"
                     size="lg"
-                    className="h-14 px-8 text-base font-semibold w-full sm:w-auto"
+                    className="px-8 text-base font-semibold w-full sm:w-auto"
                   >
                     <Link data-track="CTA Click" data-track-location="home-hero" href="/resume">
                       <FileText className="w-5 h-5" />
@@ -188,7 +188,7 @@ export default function HomePageContent({ featuredProjects }: { featuredProjects
                     asChild
                     variant="ghost"
                     size="lg"
-                    className="h-14 px-8 text-base font-semibold w-full sm:w-auto"
+                    className="px-8 text-base font-semibold w-full sm:w-auto"
                   >
                     <Link data-track="CTA Click" data-track-location="home-hero" href="/contact">
                       <MessageCircle className="w-5 h-5" />
@@ -422,7 +422,7 @@ export default function HomePageContent({ featuredProjects }: { featuredProjects
 
               {/* CTA buttons - inline, not in a card */}
               <div className="flex flex-col sm:flex-row items-center justify-center gap-4 pt-4">
-                <Button asChild size="lg" className="h-14 px-8 text-base font-semibold">
+                <Button asChild size="lg" className="px-8 text-base font-semibold">
                   <Link data-track="CTA Click" data-track-location="home-cta" href="/contact">
                     <MessageCircle className="w-5 h-5" />
                     Start a Conversation
@@ -433,7 +433,7 @@ export default function HomePageContent({ featuredProjects }: { featuredProjects
                   asChild
                   variant="outline"
                   size="lg"
-                  className="h-14 px-8 text-base font-semibold"
+                  className="px-8 text-base font-semibold"
                 >
                   <Link data-track="CTA Click" data-track-location="home-cta" href="/resume">
                     <FileText className="w-5 h-5" />

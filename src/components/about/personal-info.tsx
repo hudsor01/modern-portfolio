@@ -43,18 +43,13 @@ export function PersonalInfo({ personalInfo, className = '' }: PersonalInfoProps
           </div>
 
           <div className="flex flex-wrap gap-4 pt-6">
-            <Button asChild size="lg" className="h-12 px-8 text-base font-semibold">
+            <Button asChild size="lg" className="px-8 text-base font-semibold">
               <Link data-track="CTA Click" data-track-location="about-hero" href="/projects">
                 <Briefcase className="mr-2 h-5 w-5" />
                 View Case Studies
               </Link>
             </Button>
-            <Button
-              asChild
-              variant="outline"
-              size="lg"
-              className="h-12 px-8 text-base font-semibold"
-            >
+            <Button asChild variant="outline" size="lg" className="px-8 text-base font-semibold">
               <Link data-track="CTA Click" data-track-location="about-hero" href="/resume">
                 <Eye className="mr-2 h-5 w-5" />
                 View Resume

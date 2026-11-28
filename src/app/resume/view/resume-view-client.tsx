@@ -56,30 +56,20 @@ const ResumeViewClient = React.memo(function ResumeViewClient() {
                 data-track-target={RESUME_PDF_PATH}
                 onClick={handleDownload}
                 size="lg"
-                className="h-14 px-8 text-base font-medium"
+                className="px-8 text-base font-medium"
               >
                 <Download className="mr-2 h-5 w-5" />
                 Download PDF
               </Button>
 
-              <Button
-                variant="outline"
-                size="lg"
-                asChild
-                className="h-14 px-8 text-base font-semibold"
-              >
+              <Button variant="outline" size="lg" asChild className="px-8 text-base font-semibold">
                 <Link href="/resume" className="flex items-center">
                   <FileText className="mr-2 h-5 w-5" />
                   View Web Version
                 </Link>
               </Button>
 
-              <Button
-                variant="outline"
-                size="lg"
-                asChild
-                className="h-14 px-8 text-base font-semibold"
-              >
+              <Button variant="outline" size="lg" asChild className="px-8 text-base font-semibold">
                 <a
                   data-track="Resume Open"
                   data-track-location="resume-view"
