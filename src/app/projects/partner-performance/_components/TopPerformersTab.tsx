@@ -1,6 +1,7 @@
 'use client'
 
 import { formatCurrency, formatNumber, formatPercentage } from '@/lib/data-formatters'
+import { Card } from '@/components/ui/card'
 
 const top80PercentPartners = [
   { partner: 'TechFlow Solutions', revenue: 287650, deals: 89, winRate: 94.2, tier: 'Certified' },
@@ -27,7 +28,7 @@ export function TopPerformersTab() {
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         {top80PercentPartners.map((partner, index) => (
-          <div key={index} className="bg-card border border-border rounded-xl p-4">
+          <Card padding="sm" key={index}>
             <div className="flex items-center justify-between mb-3">
               <h4>{partner.partner}</h4>
               <span
@@ -56,7 +57,7 @@ export function TopPerformersTab() {
                 <span className="font-medium">{formatPercentage(partner.winRate / 100)}</span>
               </div>
             </div>
-          </div>
+          </Card>
         ))}
       </div>
     </div>

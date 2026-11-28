@@ -4,6 +4,7 @@ import { Code } from 'lucide-react'
 import { SectionCard } from '@/components/ui/section-card'
 import { FeatureListGrid } from '@/components/projects/shared/feature-list-grid'
 import { formatCurrency, formatNumber, formatPercentage } from '@/lib/data-formatters'
+import { Card } from '@/components/ui/card'
 
 interface AlgorithmicApproach {
   name: string
@@ -74,22 +75,22 @@ export function AlgorithmicApproachesGrid({ approaches }: AlgorithmicApproachesG
         className="mb-8"
       >
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <div className="bg-card border border-border rounded-xl p-6">
+          <Card padding="md">
             <h3 className="mb-4">Machine Learning Models</h3>
             <ul className="space-y-2 text-muted-foreground">
               {mlModels.map((model) => (
                 <li key={model}>• {model}</li>
               ))}
             </ul>
-          </div>
-          <div className="bg-card border border-border rounded-xl p-6">
+          </Card>
+          <Card padding="md">
             <h3 className="mb-4">Data & Analytics</h3>
             <ul className="space-y-2 text-muted-foreground">
               {dataAnalytics.map((analytic) => (
                 <li key={analytic}>• {analytic}</li>
               ))}
             </ul>
-          </div>
+          </Card>
         </div>
       </SectionCard>
     </>

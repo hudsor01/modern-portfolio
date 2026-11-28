@@ -2,6 +2,7 @@
 
 import { formatPercentage } from '@/lib/data-formatters'
 import { SectionCard } from '@/components/ui/section-card'
+import { Card } from '@/components/ui/card'
 
 interface StrategicInsightsProps {
   winRate: number
@@ -16,26 +17,26 @@ export function StrategicInsights({ winRate, quickRatio }: StrategicInsightsProp
       className="mb-8"
     >
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div className="bg-card border border-border rounded-xl p-4 text-center">
+        <Card padding="sm" className="text-center">
           <div className="text-2xl font-semibold text-primary mb-1">
             {formatPercentage(winRate / 100)}
           </div>
           <div className="text-sm text-muted-foreground">
             Partner Channel Win Rate (Industry: 65-75%)
           </div>
-        </div>
-        <div className="bg-card border border-border rounded-xl p-4 text-center">
+        </Card>
+        <Card padding="sm" className="text-center">
           <div className="text-2xl font-semibold text-secondary mb-1">{quickRatio}x</div>
           <div className="text-sm text-muted-foreground">
             SaaS Quick Ratio (Benchmark: &gt;4.0x)
           </div>
-        </div>
-        <div className="bg-card border border-border rounded-xl p-4 text-center">
+        </Card>
+        <Card padding="sm" className="text-center">
           <div className="text-2xl font-semibold text-primary mb-1">80/20</div>
           <div className="text-sm text-muted-foreground">
             Partner Revenue Distribution (Pareto Optimized)
           </div>
-        </div>
+        </Card>
       </div>
     </SectionCard>
   )
