@@ -51,23 +51,20 @@ export const ProjectCTASection: React.FC = () => {
           </Link>
         </Card>
 
-        {/* Contact Card */}
-        <Link
-          data-track="CTA Click"
-          data-track-location="projects-cta"
-          href="/contact"
-          className="group relative p-8 bg-primary/5 border-2 border-border rounded-2xl transition duration-300 ease-out hover:border-primary/40 hover:shadow-lg hover:shadow-primary/10 hover:-translate-y-1"
-        >
-          <div className="w-12 h-12 flex items-center justify-center bg-primary/10 border border-border rounded-xl mb-5 transition-colors duration-300 ease-out group-hover:bg-primary/20 group-hover:border-primary/30">
-            <MessageSquare className="w-6 h-6 text-primary" />
-          </div>
-          <h3 className="mb-2 transition-colors duration-300 ease-out">Get in Touch</h3>
-          <p className="mb-4">Have a project in mind? Let&apos;s discuss how I can help.</p>
-          <span className="inline-flex items-center gap-2 text-sm font-medium text-primary opacity-0 group-hover:opacity-100 transition-opacity duration-300 ease-out">
-            Contact me
-            <ArrowRight className="w-4 h-4 transition-transform duration-300 ease-out group-hover:translate-x-1" />
-          </span>
-        </Link>
+        {/* Contact Card: the tinted one; tint and the 2px border override Card's bg/border */}
+        <Card asChild lift padding="lg" className="group relative bg-primary/5 border-2">
+          <Link data-track="CTA Click" data-track-location="projects-cta" href="/contact">
+            <div className="w-12 h-12 flex items-center justify-center bg-primary/10 border border-border rounded-xl mb-5 transition-colors duration-300 ease-out group-hover:bg-primary/20 group-hover:border-primary/30">
+              <MessageSquare className="w-6 h-6 text-primary" />
+            </div>
+            <h3 className="mb-2 transition-colors duration-300 ease-out">Get in Touch</h3>
+            <p className="mb-4">Have a project in mind? Let&apos;s discuss how I can help.</p>
+            <span className="inline-flex items-center gap-2 text-sm font-medium text-primary opacity-0 group-hover:opacity-100 transition-opacity duration-300 ease-out">
+              Contact me
+              <ArrowRight className="w-4 h-4 transition-transform duration-300 ease-out group-hover:translate-x-1" />
+            </span>
+          </Link>
+        </Card>
       </div>
     </section>
   )

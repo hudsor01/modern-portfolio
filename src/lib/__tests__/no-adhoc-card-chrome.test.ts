@@ -145,6 +145,21 @@ function legacyCardSurface(path: string, source: string): string[] {
   return out
 }
 
+/**
+ * C6: a per-site hover lift. `.hover-lift` (globals.css, reached through Card `lift`) is
+ * the one lift: its distance, shadow, easing and reduced-motion handling are pinned
+ * there. A `hover:-translate-y-*` anywhere else is a second lift. `group-hover:` nudges
+ * on an icon inside a card are not a lift and are not matched.
+ */
+const SITE_LIFT = /(?<![\w:-])hover:-translate-y-[\w[\].]+/g
+
+function perSiteLift(path: string, source: string): string[] {
+  if (path === CARD_FILE) return []
+  return classText(stripComments(source)).flatMap((lit) =>
+    [...lit.matchAll(SITE_LIFT)].map((m) => `${path}: ${m[0]}`)
+  )
+}
+
 function sources(): Array<{ path: string; source: string }> {
   return walk('src').map((f) => ({ path: rel(f), source: readFileSync(f, 'utf8') }))
 }
@@ -177,6 +192,11 @@ describe('no ad-hoc card chrome (SCALE-03)', () => {
 
   it('C3: no portfolio-card, bare glass, glass/gradient/outline variants or inline radius', () => {
     const hits = sources().flatMap((s) => legacyCardSurface(s.path, s.source))
+    expect(hits).toEqual([])
+  })
+
+  it('C6: no per-site hover lift outside card.tsx (.hover-lift is the one lift)', () => {
+    const hits = sources().flatMap((s) => perSiteLift(s.path, s.source))
     expect(hits).toEqual([])
   })
 
@@ -245,6 +265,21 @@ describe('no ad-hoc card chrome (SCALE-03)', () => {
         '<div className="bg-card" style={{ borderRadius: 8 }}>x</div>',
       ],
       ['portfolio-card', legacyCardSurface, '<div className="portfolio-card">x</div>'],
+      [
+        'per-site lift on a tinted link',
+        perSiteLift,
+        '<Link className="p-8 bg-primary/5 border-2 rounded-2xl hover:-translate-y-1" href="/x">x</Link>',
+      ],
+      [
+        'per-site lift in cn()',
+        perSiteLift,
+        "const c = cn('transition', active && 'hover:-translate-y-0.5')",
+      ],
+      [
+        'per-site lift on an arbitrary offset',
+        perSiteLift,
+        '<div className="hover:-translate-y-[3px]">x</div>',
+      ],
     ]
     for (const [name, fn, code] of negatives) {
       it(`reports: ${name}`, () => {
@@ -266,8 +301,17 @@ describe('no ad-hoc card chrome (SCALE-03)', () => {
         expect(adhocChrome(FILE, code)).toEqual([])
         expect(restatedChrome(FILE, code)).toEqual([])
         expect(legacyCardSurface(FILE, code)).toEqual([])
+        expect(perSiteLift(FILE, code)).toEqual([])
       })
     }
+
+    it('C6 passes an icon nudge and the shared lift', () => {
+      expect(
+        perSiteLift(FILE, '<ArrowUpRight className="group-hover:-translate-y-0.5" />')
+      ).toEqual([])
+      expect(perSiteLift(FILE, '<Card asChild lift><Link href="/x">x</Link></Card>')).toEqual([])
+      expect(perSiteLift(CARD_FILE, "cva('hover:-translate-y-1')")).toEqual([])
+    })
 
     it('card.tsx itself is exempt from C1', () => {
       expect(adhocChrome(CARD_FILE, '<div className="bg-card rounded-card">')).toEqual([])
