@@ -69,8 +69,9 @@ test.describe('Project detail pages — basic load + nav', () => {
       // correctly hidden at the Pixel 5 viewport — so this assertion failed on
       // mobile-chrome for every project slug while passing on desktop by
       // coincidence of ordering. The test id is unique (count 1) and
-      // viewport-independent. Note the back link lives in `<header>`, not
-      // `<main>`, so a main-scoped locator cannot reach it.
+      // viewport-independent. The back link sits inside `<main>` (the project
+      // header is page content), so `main a[href="/projects"]` would also find
+      // it; the test id stays unambiguous.
       const backLink = page.getByTestId('back-button')
       await expect(backLink).toBeVisible()
       await expect(backLink).toHaveAttribute('href', '/projects')
