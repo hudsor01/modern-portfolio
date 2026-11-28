@@ -153,9 +153,7 @@ export default function ProjectDetailClientBoundary({
             <div className="container mx-auto px-6 mb-16">
               <div className="max-w-4xl mx-auto">
                 <SectionCard title="Overview">
-                  <div>
-                    <p>{project.longDescription}</p>
-                  </div>
+                  <p>{project.longDescription}</p>
                 </SectionCard>
               </div>
             </div>
