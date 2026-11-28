@@ -16,6 +16,26 @@ const BREAKPOINTS: [string, number][] = [
   ['64rem', 1024],
 ]
 
+/** Classes SCALE-01 deleted; none may appear in any selector of the served CSS. */
+const DELETED_CLASSES = [
+  'heading-page',
+  'text-body',
+  'text-body-lg',
+  'text-body-sm',
+  'typography-h1',
+  'typography-h2',
+  'typography-h3',
+  'typography-h4',
+]
+
+/**
+ * `.name` anywhere in the CSS as a whole class: not `.name-xs`, and not an escaped dot
+ * inside another class name (`.w-1\.name`).
+ */
+function deletedSelector(name: string): RegExp {
+  return new RegExp(`(?<!\\\\)\\.${name}(?![\\w-])`)
+}
+
 async function open(page: Page, width: number): Promise<void> {
   await page.setViewportSize({ width, height: 800 })
   await page.goto('/privacy')
@@ -87,20 +107,34 @@ test.describe('css mechanics', () => {
   test('the legacy heading/body classes are gone and the base h1 balances', async ({ page }) => {
     await open(page, 1280)
     const css = await servedCss(page)
-    const names = [
-      'heading-page',
-      'text-body',
-      'text-body-lg',
-      'text-body-sm',
-      'typography-h1',
-      'typography-h2',
-      'typography-h3',
-      'typography-h4',
-    ]
-    for (const name of names) {
-      expect(css, `.${name} rule`).not.toMatch(new RegExp(`(^|[},])\\.${name}(?=[{,:\\s])`))
+    for (const name of DELETED_CLASSES) {
+      expect(css, `.${name} selector`).not.toMatch(deletedSelector(name))
     }
     expect(css).toMatch(/(^|[},])h1\{[^}]*text-wrap:balance/)
+  })
+
+  test('the deleted-selector match finds a class wherever a selector can hold it', () => {
+    // Minified at-rule nesting (the deleted `@variant md` blocks), descendant and
+    // compound selectors, selector lists and pseudo-classes.
+    const planted = [
+      '@media (width>=48rem){.heading-page{font-size:1px}}',
+      '@layer components{.typography-h2{font-size:1px}}',
+      '.prose>.text-body{color:red}',
+      '.x .text-body-lg:first-child{color:red}',
+      'a,.text-body-sm{color:red}',
+      '.typography-h4.x{color:red}',
+      'a.typography-h1{color:red}',
+    ]
+    for (const css of planted) {
+      expect(DELETED_CLASSES.some((name) => deletedSelector(name).test(css)), css).toBe(true)
+    }
+    for (const css of [
+      '.text-body-xs{color:red}',
+      '.my-heading-page{color:red}',
+      '.w-1\\.text-body{color:red}',
+    ]) {
+      expect(DELETED_CLASSES.some((name) => deletedSelector(name).test(css)), css).toBe(false)
+    }
   })
 
   test('exact rem tokens resolve to whole pixels', async ({ page }) => {
