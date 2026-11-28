@@ -843,6 +843,36 @@ export function openingTags(src: string, tag: string): string[] {
   return out
 }
 
+/**
+ * The opening tag of the first element after `from` (the single child of an asChild
+ * Card). The search stops at the Card's own `</Card>`: when the next tag is a closing
+ * one, the child is an expression (`{children}`, `{render()}`) and there is no element to
+ * read, so null is returned instead of an unrelated element after the Card.
+ */
+export function firstChildTag(src: string, from: number): string | null {
+  const m = /<(\/?)([A-Za-z][\w.]*)(?=[\s/>])/.exec(src.slice(from))
+  if (!m || m[1]) return null
+  return openingTags(src.slice(from + m.index), m[2]!.replace(/\./g, '\\.'))[0] ?? null
+}
+
+/**
+ * Every `<Card asChild>` in a (comment-stripped) source with the child the scans read:
+ * `open` is the Card's opening tag, `child` the first child element's opening tag
+ * (`firstChildTag`), or null when the child is an expression. A self-closing
+ * `<Card asChild … />` has no child and is not a site. The one walk shared by the C2
+ * restated-chrome guard, the C6 card-element set and the C2 positive control.
+ */
+export function asChildSites(src: string): Array<{ open: string; child: string | null }> {
+  const out: Array<{ open: string; child: string | null }> = []
+  let from = 0
+  for (const open of openingTags(src, 'Card')) {
+    from = src.indexOf(open, from) + open.length
+    if (!jsxAttributes(open).has('asChild') || open.endsWith('/>')) continue
+    out.push({ open, child: firstChildTag(src, from) })
+  }
+  return out
+}
+
 /** Index of the `}` that closes the `{` at `start`, skipping quoted and template strings. */
 function closingBrace(src: string, start: number): number {
   let depth = 0

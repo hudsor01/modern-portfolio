@@ -5,8 +5,10 @@ import { describe, expect, it } from 'vitest'
 import { parse } from '../../app/__tests__/css-rules'
 import {
   alphaPercent,
+  asChildSites,
   classRegions,
   classTokenList,
+  firstChildTag,
   jsxAttributes,
   openingTags,
   rel,
@@ -99,38 +101,23 @@ function screenClassTokens(open: string): string[] {
   return screenTokens(classTokens(open))
 }
 
-/**
- * The opening tag of the first element after `from` (the single child of an asChild
- * Card). The search stops at the Card's own `</Card>`: when the next tag is a closing
- * one, the child is an expression (`{children}`, `{render()}`) and there is no element to
- * read, so null is returned instead of an unrelated element after the Card.
- */
-function firstChildTag(src: string, from: number): string | null {
-  const m = /<(\/?)([A-Za-z][\w.]*)(?=[\s/>])/.exec(src.slice(from))
-  if (!m || m[1]) return null
-  return openingTags(src.slice(from + m.index), m[2]!.replace(/\./g, '\\.'))[0] ?? null
-}
-
 /** C2: chrome restated on the card components, or on the child of `<Card asChild>`. */
 function restatedChrome(path: string, source: string): string[] {
   const src = stripComments(source)
   const out: string[] = []
   for (const tag of CARD_TAGS) {
-    let from = 0
     for (const open of openingTags(src, tag)) {
-      const at = src.indexOf(open, from)
-      from = at + open.length
       for (const lit of classText(open)) {
         if (BG_CARD.test(lit) || RADIUS.test(lit) || SHADOW.test(lit)) {
           out.push(`${path}: <${tag}> ${lit.trim()}`)
         }
       }
-      if (tag !== 'Card' || !jsxAttributes(open).has('asChild') || open.endsWith('/>')) continue
-      const child = firstChildTag(src, from)
-      if (!child) continue
-      for (const t of screenClassTokens(child)) {
-        if (CHILD_CHROME.test(t)) out.push(`${path}: <Card asChild> child restates ${t}`)
-      }
+    }
+  }
+  for (const { child } of asChildSites(src)) {
+    if (!child) continue
+    for (const t of screenClassTokens(child)) {
+      if (CHILD_CHROME.test(t)) out.push(`${path}: <Card asChild> child restates ${t}`)
     }
   }
   return out
@@ -165,18 +152,8 @@ function legacyCardSurface(path: string, source: string): string[] {
 
 /** Opening tags that render a card box: the card components and every `<Card asChild>` child. */
 function cardElementTags(src: string): string[] {
-  const out: string[] = []
-  for (const tag of CARD_TAGS) {
-    let from = 0
-    for (const open of openingTags(src, tag)) {
-      from = src.indexOf(open, from) + open.length
-      out.push(open)
-      if (tag !== 'Card' || !jsxAttributes(open).has('asChild') || open.endsWith('/>')) continue
-      const child = firstChildTag(src, from)
-      if (child) out.push(child)
-    }
-  }
-  return out
+  const children = asChildSites(src).flatMap(({ child }) => (child ? [child] : []))
+  return [...CARD_TAGS.flatMap((tag) => openingTags(src, tag)), ...children]
 }
 
 /**
@@ -334,16 +311,13 @@ describe('no ad-hoc card chrome (SCALE-03)', () => {
   })
 
   it('C2: every production <Card asChild> has a child the scan reads', () => {
-    const children = sources().flatMap((s) => {
-      const src = stripComments(s.source)
-      let from = 0
-      return openingTags(src, 'Card').flatMap((open) => {
-        const at = src.indexOf(open, from)
-        from = at + open.length
-        if (!jsxAttributes(open).has('asChild')) return []
-        return [`${s.path}: ${firstChildTag(src, from)?.slice(0, 12) ?? 'none'}`]
-      })
-    })
+    // The same walk as the guards (asChildSites): a self-closing <Card asChild /> is not a
+    // site, so it cannot count as one with a readable child here while C2 reads nothing.
+    const children = sources().flatMap((s) =>
+      asChildSites(stripComments(s.source)).map(
+        ({ child }) => `${s.path}: ${child?.slice(0, 12) ?? 'none'}`
+      )
+    )
     expect(children.filter((c) => c.endsWith(': none'))).toEqual([])
     // Exact: the 11 asChild sites as of phase 24. A lost site (refactored to an expression
     // child, or off asChild) must change this number on purpose, not slip under a floor.
@@ -656,6 +630,14 @@ describe('no ad-hoc card chrome (SCALE-03)', () => {
           '<Card asChild>\n  <Link className="rounded-2xl" href="/x" />\n</Card>'
         )
       ).toEqual(['src/app/example.tsx: <Card asChild> child restates rounded-2xl'])
+    })
+
+    it('asChildSites skips a self-closing <Card asChild /> and reads expression children as null', () => {
+      const code =
+        '<Card asChild {...rest} />\n<div className="rounded-xl">x</div>\n<Card asChild>{children}</Card>\n<Card asChild><Link className="p-2" href="/x">x</Link></Card>\n<Card>x</Card>'
+      const sites = asChildSites(code)
+      expect(sites.map((s) => s.child?.slice(0, 5) ?? null)).toEqual([null, '<Link'])
+      expect(sites.filter((s) => s.child !== null)).toHaveLength(1)
     })
 
     it('card.tsx itself is exempt from C1', () => {
