@@ -162,7 +162,7 @@ test.describe('transitions: control rules', () => {
     })
   })
 
-  test('the contact name field eases its focus ring and the submit button its outline offset', async ({
+  test('the contact name field eases its focus border and outline offset, the submit button its outline offset', async ({
     page,
   }, testInfo) => {
     test.skip(testInfo.project.name === 'mobile-chrome', 'no keyboard Tab model on the touch device')
@@ -174,7 +174,7 @@ test.describe('transitions: control rules', () => {
     const name = page.locator('#name')
     await record(name)
     await tabTo(page, () => name.evaluate((el) => el === document.activeElement))
-    await expectRecorded(name, ['box-shadow', 'outline-offset'])
+    await expectRecorded(name, ['border-top-color', 'outline-offset'])
     const style = await name.evaluate((el) => {
       const computed = getComputedStyle(el)
       return { property: computed.transitionProperty, timing: computed.transitionTimingFunction }

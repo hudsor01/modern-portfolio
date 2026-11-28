@@ -79,7 +79,18 @@ test.describe('pipeline coverage amount validation', () => {
     const alert = page.getByRole('alert').filter({ hasText: 'Enter numbers only' })
     await expect(alert).toBeVisible()
     expect(await win.getAttribute('aria-describedby')).toBe(await alert.getAttribute('id'))
-    expect(await win.getAttribute('class')).toContain('border-destructive')
+    await expect
+      .poll(() =>
+        win.evaluate((el) => {
+          const probe = document.createElement('div')
+          probe.style.borderTop = '1px solid var(--color-destructive)'
+          document.body.append(probe)
+          const destructive = getComputedStyle(probe).borderTopColor
+          probe.remove()
+          return getComputedStyle(el).borderTopColor === destructive
+        })
+      )
+      .toBe(true)
     await expect(page.getByText('Fix “Win rate” to see your coverage.')).toBeVisible()
 
     const results = await new AxeBuilder({ page }).withTags(TAGS).analyze()

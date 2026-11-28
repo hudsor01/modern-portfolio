@@ -9,7 +9,7 @@ import { ALL_CATEGORIES, blogIndexHref, paginationItems } from '@/lib/blog-pagin
 import { BlogTagFilter } from './blog-tag-filter'
 import { InlineMarkdown } from './inline-markdown'
 import { BlogFeaturedImage } from '@/components/blog/blog-featured-image'
-import { controlVariants } from '@/components/ui/control'
+import { controlVariants, FIELD_STATE } from '@/components/ui/control'
 import { cn } from '@/lib/utils'
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card'
 import { CATEGORY_CHIP_CLASSES, getCategoryChipLabel } from '@/lib/blog-list'
@@ -117,7 +117,8 @@ export function BlogList({
             aria-busy={isPending}
             className={cn(
               controlVariants({ size: 'md' }),
-              'w-full px-4 pr-10 border border-border bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary'
+              'w-full px-4 pr-10 border bg-background text-foreground placeholder:text-muted-foreground',
+              FIELD_STATE
             )}
           />
           {/* Inside the field so the grid never shifts when it appears.
@@ -226,7 +227,7 @@ export function BlogList({
             }}
             className={cn(
               controlVariants({ size: 'sm' }),
-              'mt-4 inline-flex items-center px-4 border border-border bg-background text-sm text-foreground transition-colors hover:bg-muted focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary'
+              'mt-4 inline-flex items-center px-4 border border-border bg-background text-sm text-foreground transition-colors hover:bg-muted'
             )}
           >
             Clear search

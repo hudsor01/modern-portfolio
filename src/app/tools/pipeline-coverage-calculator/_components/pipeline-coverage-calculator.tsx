@@ -1,6 +1,6 @@
 'use client'
 
-import { controlVariants } from '@/components/ui/control'
+import { controlVariants, FIELD_STATE } from '@/components/ui/control'
 import { cn } from '@/lib/utils'
 import { Card } from '@/components/ui/card'
 import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -43,7 +43,8 @@ function parsePercent(p: { value: string; badInput: boolean }): number | undefin
 
 const inputClass = cn(
   controlVariants({ size: 'md' }),
-  'w-full px-4 bg-background border border-border text-foreground placeholder-muted-foreground focus:outline-hidden focus:ring-[3px] focus:ring-primary/20 focus:border-primary transition'
+  'w-full px-4 bg-background border text-foreground placeholder-muted-foreground transition',
+  FIELD_STATE
 )
 
 export function PipelineCoverageCalculator() {
@@ -132,7 +133,7 @@ export function PipelineCoverageCalculator() {
                     badInput: e.currentTarget.validity.badInput,
                   })
                 }
-                className={`${inputClass} pr-8${winError !== null ? ' border-destructive!' : ''}`}
+                className={`${inputClass} pr-8`}
                 placeholder="25"
               />
             </Field>
@@ -195,7 +196,7 @@ export function PipelineCoverageCalculator() {
                     badInput: e.currentTarget.validity.badInput,
                   })
                 }
-                className={`${inputClass} pr-8${qualError !== null ? ' border-destructive!' : ''}`}
+                className={`${inputClass} pr-8`}
                 placeholder="100"
               />
             </Field>
@@ -219,7 +220,7 @@ export function PipelineCoverageCalculator() {
                     badInput: e.currentTarget.validity.badInput,
                   })
                 }
-                className={`${inputClass} pr-8${safetyError !== null ? ' border-destructive!' : ''}`}
+                className={`${inputClass} pr-8`}
                 placeholder="0"
               />
             </Field>
@@ -383,7 +384,7 @@ function MoneyField({
           )
           onValueChange(sanitizeAmount(typed))
         }}
-        className={`${inputClass} pl-8${error !== null ? ' border-destructive!' : ''}`}
+        className={`${inputClass} pl-8`}
         placeholder={placeholder}
       />
     </Field>

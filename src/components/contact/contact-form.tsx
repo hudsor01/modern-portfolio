@@ -15,7 +15,7 @@ import {
 } from 'lucide-react'
 import Link from 'next/link'
 import { Input } from '@/components/ui/input'
-import { controlVariants } from '@/components/ui/control'
+import { controlVariants, FIELD_STATE } from '@/components/ui/control'
 import { cn } from '@/lib/utils'
 import { Field, FieldError } from '@/components/ui/field'
 import { Label } from '@/components/ui/label'
@@ -275,11 +275,11 @@ export function ContactForm({ form: formHook }: ContactFormProps) {
                     minLength={CONTACT_MINIMUMS.message}
                     maxLength={CONTACT_LIMITS.message}
                     rows={6}
-                    className={`min-h-40 w-full flex-1 pl-12 pr-4 py-3 bg-background border rounded-control focus:outline-hidden focus:ring-[3px] text-foreground placeholder-muted-foreground resize-none transition duration-300 ease-out ${
-                      hasError
-                        ? 'border-destructive focus:ring-destructive/50'
-                        : 'border-border focus:ring-primary/50'
-                    }`}
+                    className={cn(
+                      'min-h-40 w-full flex-1 pl-12 pr-4 py-3 bg-background border rounded-control text-foreground placeholder-muted-foreground resize-none transition duration-300 ease-out',
+                      FIELD_STATE
+                    )}
+                    aria-invalid={hasError}
                     placeholder="What would you like to discuss?"
                   />
                   <div className="absolute bottom-3 right-3 typography-small text-muted-foreground">
