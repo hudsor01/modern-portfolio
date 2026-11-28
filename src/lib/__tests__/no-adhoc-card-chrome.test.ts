@@ -157,6 +157,51 @@ function cardElementTags(src: string): string[] {
 }
 
 /**
+ * The source between the opening tag `open` (found at `at`) and its matching closing tag:
+ * same-name elements are counted, nested self-closing ones are skipped. '' when `open`
+ * is self-closing; the rest of the source when no closing tag is found.
+ */
+function elementBody(src: string, at: number, open: string): string {
+  const name = /^<([A-Za-z][\w.]*)/.exec(open)?.[1]
+  if (!name || open.endsWith('/>')) return ''
+  const escaped = name.replace(/\./g, '\\.')
+  const tag = new RegExp(`<(/?)${escaped}(?=[\\s/>])`, 'g')
+  const start = at + open.length
+  tag.lastIndex = start
+  let depth = 1
+  for (let m = tag.exec(src); m; m = tag.exec(src)) {
+    if (m[1]) {
+      if (--depth === 0) return src.slice(start, m.index)
+      continue
+    }
+    const inner = openingTags(src.slice(m.index), escaped)[0] ?? ''
+    if (!inner.endsWith('/>')) depth++
+    tag.lastIndex = m.index + Math.max(inner.length, 1)
+  }
+  return src.slice(start)
+}
+
+const CARD_OPENING = new RegExp(`<(?:${CARD_TAGS.join('|')})(?=[\\s/>])`)
+
+/** Opening tags of non-card elements whose children contain a card element, at any depth. */
+function cardWrappers(src: string): string[] {
+  const out: string[] = []
+  let from = 0
+  for (const open of openingTags(src, '[A-Za-z][\\w.]*')) {
+    const at = src.indexOf(open, from)
+    from = at + open.length
+    if (
+      CARD_TAGS.some((tag) => open.startsWith(`<${tag}`) && /[\s/>]/.test(open[tag.length + 1]!))
+    ) {
+      continue
+    }
+    if (liftTokens(classTokens(open)).relayed.length === 0) continue
+    if (CARD_OPENING.test(elementBody(src, at, open))) out.push(open)
+  }
+  return out
+}
+
+/**
  * C6: a per-site hover lift. `.hover-lift` (globals.css, reached through Card `lift`) is
  * the one lift: its distance, shadow, easing and reduced-motion handling are pinned
  * there. Any other hover-driven move of the box is a second lift. The rule is
@@ -184,7 +229,10 @@ function cardElementTags(src: string): string[] {
  * card (the ArrowUpRight nudge in project-card.tsx) that is a nudge, not a lift, and is
  * allowed. It is now enforced rather than assumed: the same token on a card element
  * itself (a Card / SectionCard / ChartContainer / MetricCard className, or the child of
- * `<Card asChild>`, see `cardElementTags`) lifts the card and is reported.
+ * `<Card asChild>`, see `cardElementTags`) lifts the card and is reported, and so is the
+ * same token on any element that contains a card element (`cardWrappers`: a
+ * `<div className="group-hover:-translate-y-1"><Card>…</Card></div>` wrapper at any depth
+ * above the card), because moving the wrapper moves the card with it.
  */
 /** Offset/margin utilities whose value moves the block-start edge (named form). */
 const BLOCK_START_OFFSET = '(?:mt|my|m|top|inset-y|inset(?!-[xse]-))'
@@ -243,7 +291,12 @@ function perSiteLift(path: string, source: string): string[] {
   const src = stripComments(source)
   const own = liftTokens(classTokens(src)).own
   const onCard = cardElementTags(src).flatMap((open) => liftTokens(classTokens(open)).relayed)
-  return [...own, ...onCard.map((t) => `${t} on a card element`)].map((t) => `${path}: ${t}`)
+  const aroundCard = cardWrappers(src).flatMap((open) => liftTokens(classTokens(open)).relayed)
+  return [
+    ...own,
+    ...onCard.map((t) => `${t} on a card element`),
+    ...aroundCard.map((t) => `${t} on an element wrapping a card`),
+  ].map((t) => `${path}: ${t}`)
 }
 
 /**
@@ -531,6 +584,21 @@ describe('no ad-hoc card chrome (SCALE-03)', () => {
         '<div className="group"><Card className="group-hover:-translate-y-1">x</Card></div>',
       ],
       [
+        'group-hover lift on a wrapper around a Card',
+        perSiteLift,
+        '<li className="group"><div className="transition group-hover:-translate-y-1"><Card>x</Card></div></li>',
+      ],
+      [
+        'peer-hover lift two levels above a SectionCard',
+        perSiteLift,
+        '<div className="peer-hover:-translate-y-0.5"><section><div /><SectionCard title="t">x</SectionCard></section></div>',
+      ],
+      [
+        'group-hover lift on a wrapper around a mapped ChartContainer',
+        perSiteLift,
+        '<div className="group-hover/row:translate-y-[-2px]">{items.map((i) => <ChartContainer key={i} title="t">x</ChartContainer>)}</div>',
+      ],
+      [
         'group-hover lift on the asChild child',
         perSiteLift,
         '<Card asChild><Link className="group-hover/row:-translate-y-0.5" href="/x">x</Link></Card>',
@@ -603,6 +671,15 @@ describe('no ad-hoc card chrome (SCALE-03)', () => {
         expect(perSiteLift(FILE, code), code).toEqual([])
       }
       expect(perSiteLift(FILE, '<Card asChild lift><Link href="/x">x</Link></Card>')).toEqual([])
+      // A relayed nudge on an element that holds no card, beside or after a card, is not a lift.
+      for (const code of [
+        '<div className="group"><div className="group-hover:-translate-y-1"><ArrowUpRight /></div><Card>x</Card></div>',
+        '<div className="group-hover:-translate-y-1" /><Card>x</Card>',
+        '<div className="group"><div className="group-hover:-translate-y-1"><div>a</div></div><div><Card>x</Card></div></div>',
+        '<Card><div className="group-hover:-translate-y-0.5"><span>x</span></div></Card>',
+      ]) {
+        expect(perSiteLift(FILE, code), code).toEqual([])
+      }
       expect(perSiteLift(CARD_FILE, "cva('hover:-translate-y-1')")).toEqual([])
     })
 
