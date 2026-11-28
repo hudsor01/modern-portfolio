@@ -147,7 +147,7 @@ export function ProjectsPageContent({ initialProjects }: ProjectsPageContentProp
                 </SelectContent>
               </Select>
             ) : (
-              <Skeleton className="h-10 w-full sm:w-48 rounded-md" />
+              <Skeleton className="h-control-md w-full sm:w-48 rounded-control" />
             )}
           </div>
 

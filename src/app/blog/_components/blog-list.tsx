@@ -9,6 +9,8 @@ import { ALL_CATEGORIES, blogIndexHref, paginationItems } from '@/lib/blog-pagin
 import { BlogTagFilter } from './blog-tag-filter'
 import { InlineMarkdown } from './inline-markdown'
 import { BlogFeaturedImage } from '@/components/blog/blog-featured-image'
+import { controlVariants } from '@/components/ui/control'
+import { cn } from '@/lib/utils'
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card'
 import { CATEGORY_CHIP_CLASSES, getCategoryChipLabel } from '@/lib/blog-list'
 import { formatDate } from '@/lib/data-formatters'
@@ -113,7 +115,10 @@ export function BlogList({
             }}
             aria-label="Search blog posts"
             aria-busy={isPending}
-            className="w-full px-4 py-2 pr-10 rounded-lg border border-border bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+            className={cn(
+              controlVariants({ size: 'md' }),
+              'w-full px-4 pr-10 border border-border bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary'
+            )}
           />
           {/* Inside the field so the grid never shifts when it appears.
               aria-hidden because aria-busy on the input already announces it. */}
@@ -223,7 +228,10 @@ export function BlogList({
               void setSearchQuery(null)
               void setCategory(null)
             }}
-            className="mt-4 inline-flex items-center px-4 py-2 rounded-lg border border-border bg-background text-sm text-foreground transition-colors hover:bg-muted focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+            className={cn(
+              controlVariants({ size: 'sm' }),
+              'mt-4 inline-flex items-center px-4 border border-border bg-background text-sm text-foreground transition-colors hover:bg-muted focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary'
+            )}
           >
             Clear search
           </button>
@@ -242,8 +250,10 @@ export function BlogList({
   )
 }
 
-const PAGE_LINK =
-  'inline-flex items-center justify-center min-w-10 h-10 px-3 rounded-lg border text-sm font-normal transition-colors'
+const PAGE_LINK = cn(
+  controlVariants({ size: 'md' }),
+  'inline-flex items-center justify-center min-w-(--height-control-md) px-3 border text-sm font-normal transition-colors'
+)
 
 function BlogPagination({
   page,

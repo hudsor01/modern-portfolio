@@ -105,7 +105,7 @@ export const ProjectPageLayout = React.forwardRef<HTMLDivElement, ProjectPageLay
                       aria-pressed={activeTimeframe === timeframe}
                       onClick={() => onTimeframeChange?.(timeframe)}
                       className={cn(
-                        'px-4 py-2 rounded-lg text-sm font-medium',
+                        'px-4 text-sm font-medium',
                         activeTimeframe === timeframe
                           ? 'bg-primary text-primary-foreground shadow-sm'
                           : 'text-muted-foreground hover:text-foreground hover:bg-muted'

@@ -149,7 +149,7 @@ const ChartContainer = React.forwardRef<HTMLDivElement, ChartContainerProps>(
                 {hasActions && (
                   <div className="flex gap-2">
                     {actions?.map((_, index) => (
-                      <Skeleton key={index} className="h-9 w-20" />
+                      <Skeleton key={index} className="h-control-sm w-20" />
                     ))}
                   </div>
                 )}

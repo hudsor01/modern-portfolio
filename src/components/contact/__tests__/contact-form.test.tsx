@@ -133,9 +133,9 @@ describe('ContactForm', () => {
     const inputs = Array.from(container.querySelectorAll('input:not([name="honeypot"])'))
     expect(inputs.length).toBe(4)
     for (const input of inputs) {
-      // Input is h-9; the icon box must be the same h-9 and centre its content.
+      // Input is h-control-md; the icon box must be the same token and centre its content.
       const box = input.previousElementSibling as HTMLElement
-      expect(box.className).toContain('h-9')
+      expect(box.className).toContain('h-control-md')
       expect(box.className).toContain('items-center')
       expect(box.className).not.toContain('top-3.5')
     }

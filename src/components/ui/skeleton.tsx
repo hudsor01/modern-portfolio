@@ -43,7 +43,7 @@ function Skeleton({
     text: 'h-4 w-full',
     card: 'h-[320px] w-full rounded-xl',
     avatar: 'h-12 w-12 rounded-full',
-    button: 'h-10 w-24 rounded-lg',
+    button: 'h-control-md w-24 rounded-control',
     image: 'aspect-video w-full rounded-lg',
     table: 'h-8 w-full',
   }

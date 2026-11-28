@@ -1,5 +1,7 @@
 'use client'
 
+import { controlVariants } from '@/components/ui/control'
+import { cn } from '@/lib/utils'
 import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
   type AmountKind,
@@ -38,8 +40,10 @@ function parsePercent(p: { value: string; badInput: boolean }): number | undefin
   return Number(p.value)
 }
 
-const inputClass =
-  'w-full px-4 py-3 bg-background border border-border rounded-xl text-foreground placeholder-muted-foreground focus:outline-hidden focus:ring-[3px] focus:ring-primary/20 focus:border-primary transition'
+const inputClass = cn(
+  controlVariants({ size: 'md' }),
+  'w-full px-4 bg-background border border-border text-foreground placeholder-muted-foreground focus:outline-hidden focus:ring-[3px] focus:ring-primary/20 focus:border-primary transition'
+)
 
 export function PipelineCoverageCalculator() {
   const ids = {
@@ -137,7 +141,10 @@ export function PipelineCoverageCalculator() {
                   key={p.id}
                   type="button"
                   onClick={() => setWinRate({ value: String(p.winRatePct), badInput: false })}
-                  className="text-xs px-3 py-1 rounded-full border border-border bg-background text-muted-foreground hover:border-primary hover:text-primary transition-colors"
+                  className={cn(
+                    controlVariants({ size: 'sm', shape: 'pill' }),
+                    'text-xs px-3 border border-border bg-background text-muted-foreground hover:border-primary hover:text-primary transition-colors'
+                  )}
                 >
                   {p.label} ({p.winRatePct}%)
                 </button>
