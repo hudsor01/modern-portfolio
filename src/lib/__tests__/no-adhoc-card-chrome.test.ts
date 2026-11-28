@@ -508,10 +508,13 @@ function perSiteLift(path: string, source: string): string[] {
  * `hover:ring-inset` next to a base `ring-white/10` leaves that ring outer at rest.
  * A white shadow (`shadow-white/10`, `drop-shadow-white/10`, a dark-theme glow) and a
  * ring offset (`ring-offset-white/10`, painted on the page surface) are ghost chrome
- * under the same alpha rule.
+ * under the same alpha rule, and so are Tailwind 4's inset and text colours:
+ * `inset-shadow-white/10` (the dark-theme glass top highlight), `inset-ring-white/10`
+ * and `text-shadow-white/10`. The `ring-inset` exemption above is the one carve-out: it
+ * covers only a `ring-white/*` in the same list, never an `inset-ring-white/*`.
  */
 const GHOST_UTILITY =
-  /^(bg|border(?:-[trblxyse])?|divide|outline|from|via|to|ring-offset|ring|shadow|drop-shadow)-white\/(\d*\.?\d+|\[\d*\.?\d+%?\])$/
+  /^(bg|border(?:-[trblxyse])?|divide|outline|from|via|to|ring-offset|inset-ring|inset-shadow|text-shadow|ring|shadow|drop-shadow)-white\/(\d*\.?\d+|\[\d*\.?\d+%?\])$/
 const GHOST_MAX_PCT = 40
 
 function ghostTokens(path: string, source: string): string[] {
@@ -669,6 +672,23 @@ describe('no ad-hoc card chrome (SCALE-03)', () => {
       ['ghost outer ring', ghostTokens, '<div className="ring-1 ring-white/10">x</div>'],
       ['ghost on a child variant', ghostTokens, '<table className="[&_tr]:border-white/5">'],
       ['ghost stacked variant', ghostTokens, "cn('md:hover:bg-white/[10%]')"],
+      // REVIEW-4 IN-03: Tailwind 4 inset-shadow, inset-ring and text-shadow colours.
+      [
+        'ghost inset shadow',
+        ghostTokens,
+        '<div className="inset-shadow-sm inset-shadow-white/10">x</div>',
+      ],
+      ['ghost inset ring', ghostTokens, '<div className="inset-ring inset-ring-white/10">x</div>'],
+      [
+        'ghost inset ring beside ring-inset',
+        ghostTokens,
+        '<div className="ring-inset inset-ring-white/[0.2]">x</div>',
+      ],
+      [
+        'ghost text shadow',
+        ghostTokens,
+        '<p className="text-shadow-sm text-shadow-white/[5%]">x</p>',
+      ],
       // REVIEW-4 WR-01: the ghost class is the last class of a template interpolation.
       [
         'ghost in a template ternary',
@@ -879,6 +899,8 @@ describe('no ad-hoc card chrome (SCALE-03)', () => {
         '<div className="ring-inset hover:ring-white/10 md:ring-white/20" />',
         '<div className="md:ring-inset md:ring-white/10 md:hover:ring-white/20" />',
         '<div className="shadow-white/40 shadow-black/10 ring-offset-white" />',
+        '<div className="inset-shadow-white/40 inset-ring-white/90 text-shadow-white/50" />',
+        '<p className="text-shadow-black/10 inset-shadow-black/5 inset-ring-black/10">x</p>',
         '<div className="bg-white/40 border-white/[0.4] outline-white/[40%]">x</div>',
         '<div className="bg-white/0 hover:bg-white/80">x</div>',
         '<div className="bg-white/(--alpha)">x</div>',
