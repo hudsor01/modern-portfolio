@@ -200,7 +200,6 @@ export function BlogPostArticle({
           key={index}
           // biome-ignore lint/security/noDangerouslySetInnerHtml: blog HTML from trusted token-gated DB, sanitized client-side via DOMPurify
           dangerouslySetInnerHTML={{ __html: sanitizeHtml(part, DOMPURIFY_INLINE_CONFIG) }}
-          className="prose prose-lg max-w-none"
         />
       )
     })
@@ -221,22 +220,7 @@ export function BlogPostArticle({
   const sanitizedContent = sanitizeHtml(processedContent, DOMPURIFY_CONFIG)
 
   return (
-    <div
-      className={cn(
-        'blog-content animate-fade-in-up',
-        'prose prose-lg max-w-none',
-        'prose-headings:font-bold prose-headings:text-foreground',
-        'prose-p:text-muted-foreground prose-p:leading-relaxed',
-        'prose-a:text-primary prose-a:no-underline hover:prose-a:underline',
-        'prose-strong:text-foreground prose-strong:font-semibold',
-        'prose-code:text-accent-text prose-code:bg-muted prose-code:px-1.5 prose-code:py-0.5 prose-code:rounded',
-        'prose-blockquote:border-l-primary prose-blockquote:bg-primary/5 prose-blockquote:text-muted-foreground',
-        'prose-ul:text-muted-foreground prose-ol:text-muted-foreground',
-        'prose-li:text-muted-foreground',
-        'prose-img:rounded-lg prose-img:shadow-lg',
-        className
-      )}
-    >
+    <div className={cn('blog-content animate-fade-in-up max-w-none', className)}>
       {contentType === 'MARKDOWN' ? (
         renderMarkdownWithCodeBlocks(processedContent)
       ) : (

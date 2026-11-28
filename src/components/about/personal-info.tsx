@@ -34,7 +34,7 @@ export function PersonalInfo({ personalInfo, className = '' }: PersonalInfoProps
             <ContactInfo personalInfo={personalInfo} />
           </div>
 
-          <div className="prose prose-lg max-w-none">
+          <div>
             {personalInfo.bio.split('\n\n').map((paragraph, index) => (
               <p key={index} className="mb-4 last:mb-0">
                 {paragraph}

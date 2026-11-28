@@ -20,21 +20,23 @@ import {
  * Tailwind itself decides: the design system compiled from globals.css (the same @theme,
  * @utility and @custom-variant rules the build uses) maps each token to its CSS, or to
  * null when it would generate nothing. A token passes when Tailwind generates it, when it
- * is a plain class selector in a src stylesheet (`.hover-lift`, `.blog-content`), or when it
- * is a Tailwind marker (`group/name`, `peer/name`) or a listed selector hook.
+ * is a plain class selector in a src stylesheet (`.hover-lift`, `.blog-content`), when it
+ * is a Tailwind marker (`group`, `group/name`, `peer/name`) or a listed selector hook, or
+ * when it is a bare word NON_CLASS_WORDS lists for that file.
  *
  * Read: every class region (`className`, cn()/clsx()/cva()/twMerge()) and every class
  * constant, a module-level SCREAMING_CASE constant whose name a class region reads
  * (`CONTROL_HOVER`, `FIELD_STATE`, `FOCUS_PROXY`, `SECTION_RHYTHM`, ...). Those are the
  * strings every consumer composes, so a typo there ships to every consumer.
  *
- * Not checked: bare words with no `-`, `:`, `/`, `[` or `(` (cva variant names such as
- * `sm` and `pill`, compared strings, the `group`/`peer` markers), and classes assembled by
- * interpolation, which the token reader drops.
+ * Single-word tokens are checked like any other (`flexx`, `hiden` fail). A class region
+ * also holds the strings its expression compares or passes on (`variant === 'default'`,
+ * `controlVariants({ size: 'md' })`); those words are NON_CLASS_WORDS, pinned per file
+ * with a reason, and each row must still be read and still generate nothing.
  *
- * KNOWN_DEAD is a ratchet of tokens that already generated nothing before this guard: it
- * must equal the dead set exactly, so it can only shrink (remove the token and its row) and
- * a new dead token fails.
+ * Not checked: classes assembled by interpolation, which the token reader drops.
+ *
+ * There is no ratchet: src has no dead class token, so any dead token fails.
  */
 
 const ROOT = process.cwd()
@@ -44,58 +46,156 @@ const GLOBALS = join(SRC, 'app', 'globals.css')
 const WHY =
   'this class generates no CSS: use a real utility (see globals.css @theme / @utility), or define the class in a src stylesheet'
 
-/** Class names a non-Tailwind consumer reads (a selector hook, not styling). */
+/** Class names a selector reads instead of a stylesheet (a hook, not styling). */
 const SELECTOR_HOOKS: Record<string, string> = {
   'recharts-pie-label-text':
     "Recharts' own label class, kept on the custom pie label; read by e2e/chart-colors.spec.ts and pie-label.test.tsx",
+  toaster:
+    "the Sonner toaster's own class, read by the group-[.toaster]: variants on each toast in toaster.tsx",
 }
 
-/** Dead before this guard, per file. Only shrinks. */
-const KNOWN_DEAD: Record<string, string[]> = {
-  // No @tailwindcss/typography plugin is installed (Phase 25 review A, IN-03).
-  'src/app/blog/_components/blog-post-article.tsx': [
-    'hover:prose-a:underline',
-    'prose-a:no-underline',
-    'prose-a:text-primary',
-    'prose-blockquote:bg-primary/5',
-    'prose-blockquote:border-l-primary',
-    'prose-blockquote:text-muted-foreground',
-    'prose-code:bg-muted',
-    'prose-code:px-1.5',
-    'prose-code:py-0.5',
-    'prose-code:rounded',
-    'prose-code:text-accent-text',
-    'prose-headings:font-bold',
-    'prose-headings:text-foreground',
-    'prose-img:rounded-lg',
-    'prose-img:shadow-lg',
-    'prose-lg',
-    'prose-li:text-muted-foreground',
-    'prose-ol:text-muted-foreground',
-    'prose-p:leading-relaxed',
-    'prose-p:text-muted-foreground',
-    'prose-strong:font-semibold',
-    'prose-strong:text-foreground',
-    'prose-ul:text-muted-foreground',
-  ],
-  'src/app/projects/[slug]/_components/project-detail-client-boundary.tsx': ['prose-gray'],
-  'src/components/about/personal-info.tsx': ['prose-lg'],
-  // No tw-animate-css / tailwindcss-animate is installed: the open/close animations never ran.
-  'src/components/ui/select.tsx': [
-    'data-[side=bottom]:slide-in-from-top-2',
-    'data-[side=left]:slide-in-from-right-2',
-    'data-[side=right]:slide-in-from-left-2',
-    'data-[side=top]:slide-in-from-bottom-2',
-    'data-[state=closed]:animate-out',
-    'data-[state=closed]:fade-out-0',
-    'data-[state=closed]:zoom-out-95',
-    'data-[state=open]:animate-in',
-    'data-[state=open]:fade-in-0',
-    'data-[state=open]:zoom-in-95',
-  ],
-  // No --animate-blink in @theme; the component has no consumer.
-  'src/components/ui/typing-animation.tsx': ['animate-blink'],
+const CVA_SIZE = 'a cva size variant value (controlVariants / buttonVariants / CHART_BOX key)'
+
+/**
+ * Bare words a class region reads that are not classes, and the only files they may appear
+ * in. Each is a variant value passed to a cva() function or a lookup, or a string the
+ * region's expression compares; none is applied as a class.
+ */
+const NON_CLASS_WORDS: Record<string, { files: string[]; why: string }> = {
+  Certified: {
+    files: ['src/app/projects/partner-performance/_components/TopPerformersTab.tsx'],
+    why: "compared: partner.tier === 'Certified' picks the badge classes",
+  },
+  auto: {
+    files: ['src/components/ui/chart-container.tsx'],
+    why: "compared: size === 'auto' skips the CHART_BOX lookup",
+  },
+  control: {
+    files: ['src/components/ui/control.ts'],
+    why: "controlVariants shape variant value (defaultVariants shape: 'control')",
+  },
+  current: {
+    files: ['src/app/blog/_components/blog-list.tsx'],
+    why: 'paginationLinkClass kind argument',
+  },
+  dashed: {
+    files: ['src/components/ui/chart.tsx'],
+    why: "compared: the tooltip indicator === 'dashed'",
+  },
+  default: {
+    files: [
+      'src/components/ui/badge.tsx',
+      'src/components/ui/button.tsx',
+      'src/components/ui/card.tsx',
+    ],
+    why: 'cva variant value (defaultVariants / variant comparisons)',
+  },
+  derived: {
+    files: ['src/components/projects/shared/data-provenance.tsx'],
+    why: "compared: the provenance variant === 'derived'",
+  },
+  dot: {
+    files: ['src/components/ui/chart.tsx'],
+    why: "compared: the tooltip indicator === 'dot'",
+  },
+  interactive: {
+    files: ['src/components/ui/card.tsx'],
+    why: "cardVariants variant value (lift ? 'interactive' : variant)",
+  },
+  lg: {
+    files: [
+      'src/app/resume/resume-viewer.tsx',
+      'src/components/contact/contact-form.tsx',
+      'src/components/layout/navbar.tsx',
+      'src/components/projects/case-study-footer.tsx',
+      'src/components/tools/tool-card.tsx',
+      'src/components/ui/button.tsx',
+      'src/components/ui/chart-container.tsx',
+      'src/components/ui/control.ts',
+    ],
+    why: CVA_SIZE,
+  },
+  line: {
+    files: ['src/components/ui/chart.tsx'],
+    why: "compared: the tooltip indicator === 'line'",
+  },
+  md: {
+    files: [
+      'src/app/blog/_components/blog-list.tsx',
+      'src/app/blog/_components/blog-tag-filter.tsx',
+      'src/app/tools/pipeline-coverage-calculator/_components/pipeline-coverage-calculator.tsx',
+      'src/components/ui/button.tsx',
+      'src/components/ui/control.ts',
+      'src/components/ui/input.tsx',
+      'src/components/ui/section-card.tsx',
+      'src/components/ui/select.tsx',
+      'src/lib/blog-pagination.ts',
+    ],
+    why: CVA_SIZE,
+  },
+  min: {
+    files: [
+      'src/components/layout/navbar.tsx',
+      'src/components/projects/case-study-footer.tsx',
+      'src/components/tools/tool-card.tsx',
+      'src/components/ui/control.ts',
+    ],
+    why: "controlVariants fit variant value (fit: 'min')",
+  },
+  neutral: {
+    files: ['src/components/ui/metric-card.tsx'],
+    why: "trend direction value ('up' | 'down' | 'neutral') compared in the region",
+  },
+  page: {
+    files: ['src/app/blog/_components/blog-list.tsx'],
+    why: "paginationLinkClass kind argument and aria-current='page'",
+  },
+  pill: {
+    files: [
+      'src/app/blog/_components/blog-tag-filter.tsx',
+      'src/app/tools/pipeline-coverage-calculator/_components/pipeline-coverage-calculator.tsx',
+    ],
+    why: "controlVariants shape variant value (shape: 'pill')",
+  },
+  popper: {
+    files: ['src/components/ui/select.tsx'],
+    why: "compared: position === 'popper'",
+  },
+  primary: {
+    files: [
+      'src/components/projects/shared/feature-list-grid.tsx',
+      'src/components/ui/metric-card.tsx',
+    ],
+    why: "variant value: METRIC_TINT[variant ?? 'primary'], stat.variant === 'primary'",
+  },
+  sm: {
+    files: [
+      'src/app/blog/_components/blog-list.tsx',
+      'src/app/tools/pipeline-coverage-calculator/_components/pipeline-coverage-calculator.tsx',
+      'src/components/layout/navbar.tsx',
+      'src/components/navigation/back-button.tsx',
+      'src/components/ui/button.tsx',
+      'src/components/ui/control.ts',
+    ],
+    why: CVA_SIZE,
+  },
+  stacked: {
+    files: ['src/components/ui/card.tsx'],
+    why: "cardVariants padding variant value (padding: 'stacked')",
+  },
+  step: {
+    files: ['src/app/blog/_components/blog-list.tsx'],
+    why: 'paginationLinkClass kind argument',
+  },
+  vertical: {
+    files: ['src/components/ui/field.tsx'],
+    why: "fieldVariants orientation variant value (orientation: 'vertical')",
+  },
 }
+
+/** True when a bare word is listed for this file. */
+const nonClassWord = (path: string, token: string) =>
+  Object.hasOwn(NON_CLASS_WORDS, token) && NON_CLASS_WORDS[token]!.files.includes(path)
 
 function cssFiles(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
@@ -112,9 +212,11 @@ const PLAIN_CLASSES = new Set(
   )
 )
 
-const MARKER = /^(?:group|peer)\/[\w-]+$/
-/** A bare word: no separator Tailwind utilities or variants carry. */
-const BARE_WORD = /^[^-:/[(]+$/
+/**
+ * Tailwind's marker classes: `group` / `peer` (and their named forms) generate no CSS
+ * themselves; they mark the element the `group-*` / `peer-*` variants read.
+ */
+const MARKER = /^(?:group|peer)(?:\/[\w-]+)?$/
 
 type Generates = (tokens: string[]) => (string | null)[]
 
@@ -146,19 +248,32 @@ function classConstants(codes: Array<{ path: string; code: string }>) {
     )
 }
 
-/** Tokens that generate nothing, as `path token`, sorted and de-duplicated. */
-function dead(files: Array<{ path: string; source: string }>): string[] {
+/** Every class token each file reads (class regions and class constants), de-duplicated. */
+function tokensByFile(
+  files: Array<{ path: string; source: string }>
+): Array<{ path: string; tokens: string[] }> {
   const codes = files.map(({ path, source }) => ({ path, code: stripComments(source) }))
   const constantsOf = classConstants(codes)
-  const perFile = codes.map(({ path, code }) => ({
+  return codes.map(({ path, code }) => ({
     path,
     tokens: [
       ...new Set(
         [...classRegions(code), ...constantsOf(code)].flatMap((r) => classTokenList(r.literals))
       ),
-    ].filter(
+    ],
+  }))
+}
+
+/** Tokens that generate nothing, as `path token`, sorted and de-duplicated. */
+function dead(files: Array<{ path: string; source: string }>): string[] {
+  const perFile = tokensByFile(files).map(({ path, tokens }) => ({
+    path,
+    tokens: tokens.filter(
       (t) =>
-        !BARE_WORD.test(t) && !MARKER.test(t) && !PLAIN_CLASSES.has(t) && !(t in SELECTOR_HOOKS)
+        !MARKER.test(t) &&
+        !PLAIN_CLASSES.has(t) &&
+        !Object.hasOwn(SELECTOR_HOOKS, t) &&
+        !nonClassWord(path, t)
     ),
   }))
   const all = [...new Set(perFile.flatMap((f) => f.tokens))]
@@ -178,11 +293,8 @@ const at = 'src/components/x.tsx'
 const one = (classes: string) => [{ path: at, source: `<i className="${classes}" />` }]
 
 describe('every class token generates CSS', () => {
-  it('src has no dead class token beyond the KNOWN_DEAD ratchet, and the ratchet is exact', () => {
-    const known = Object.entries(KNOWN_DEAD)
-      .flatMap(([path, tokens]) => tokens.map((t) => `${path} ${t}`))
-      .sort()
-    expect(dead(scanned()), WHY).toEqual(known)
+  it('src has no dead class token', () => {
+    expect(dead(scanned()), WHY).toEqual([])
   })
 
   it('the selector hooks are still written in src', () => {
@@ -190,6 +302,21 @@ describe('every class token generates CSS', () => {
       .map((s) => s.source)
       .join('\n')
     for (const hook of Object.keys(SELECTOR_HOOKS)) expect(text, hook).toContain(hook)
+  })
+
+  it('every NON_CLASS_WORDS row is still read in its file and still generates nothing', () => {
+    const read = new Map(tokensByFile(scanned()).map(({ path, tokens }) => [path, tokens]))
+    const words = Object.keys(NON_CLASS_WORDS)
+    const css = generates(words)
+    words.forEach((word, i) => {
+      expect(css[i], `${word} generates CSS: drop its NON_CLASS_WORDS row`).toBeFalsy()
+      for (const file of NON_CLASS_WORDS[word]!.files) {
+        expect(
+          read.get(file) ?? [],
+          `${file} no longer reads ${word}: drop it from the row`
+        ).toContain(word)
+      }
+    })
   })
 
   describe('seeded negatives (each is reported)', () => {
@@ -201,11 +328,28 @@ describe('every class token generates CSS', () => {
       'size-icon-sm',
       'text-sz-xs',
       'flexx-1',
+      'flexx',
+      'hiden',
+      'relatve',
+      'uppercse',
+      'prose',
+      'prose-lg',
+      'data-[state=open]:animate-in',
+      'animate-blink',
     ]) {
       it(token, () => {
         expect(dead(one(`p-2 ${token}`))).toEqual([`${at} ${token}`])
       })
     }
+
+    it('a NON_CLASS_WORDS word in a file its row does not list', () => {
+      expect(dead(one('p-2 md'))).toEqual([`${at} md`])
+    })
+
+    it('a bare word compared in a region of a file not listed for it', () => {
+      const source = `<i className={cn('p-2', v === 'default' && 'font-bold')} />`
+      expect(dead([{ path: at, source }])).toEqual([`${at} default`])
+    })
   })
 
   describe('positive controls (left alone)', () => {
@@ -217,6 +361,8 @@ describe('every class token generates CSS', () => {
       'text-(length:--font-size-sm)',
       'hover-lift blog-content',
       'group group/field',
+      'flex hidden relative uppercase truncate italic',
+      'toaster',
       'recharts-pie-label-text',
     ]) {
       it(classes, () => {

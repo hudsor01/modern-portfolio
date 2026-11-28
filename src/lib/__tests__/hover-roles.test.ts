@@ -40,7 +40,7 @@ import {
  * Static check over class tokens (`classRegions` + `classTokenList`), so Tailwind's
  * `hover` variant (`&:hover` inside `@media (hover: hover)`) is read from the class
  * text. `group-*`/`peer-*`/`in-*` hovers react to another element and are out of
- * scope, as are hovers retargeted to a descendant (`hover:prose-a:underline`, `[&_svg]:`).
+ * scope, as are hovers retargeted to a descendant (`hover:[&_a]:underline`, `[&_svg]:`).
  * Blind spot: classes assembled by string interpolation are dropped by the token reader.
  */
 
@@ -60,9 +60,7 @@ const utilitiesOf = (classes: string) =>
 /** True when the variant list hovers the element's own box. */
 function isOwnHover(variants: string[]): boolean {
   if (!variants.some((v) => v === 'hover' || v === '[&:hover]')) return false
-  return !variants.some(
-    (v) => /^(?:group|peer|in)-/.test(v) || v.startsWith('prose-') || targetsOtherBox(v)
-  )
+  return !variants.some((v) => /^(?:group|peer|in)-/.test(v) || targetsOtherBox(v))
 }
 
 const VOCABULARY = new Set([
@@ -637,8 +635,8 @@ describe('hover roles (STATE-01, D-H1, D-H3)', () => {
     it('tr with the row hover', () => {
       clean('src/components/x.tsx', asTag('tr', 'hover:bg-muted/50'))
     })
-    it('prose descendant hover on a div', () => {
-      clean('src/components/x.tsx', asTag('div', 'prose', 'hover:prose-a:underline'))
+    it('descendant link hover on a div', () => {
+      clean('src/components/x.tsx', asTag('div', 'hover:[&_a]:underline'))
     })
     it('group-hover on an svg', () => {
       clean('src/components/x.tsx', asTag('svg', 'group-hover:translate-x-1'))
