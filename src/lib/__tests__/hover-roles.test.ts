@@ -5,7 +5,9 @@ import { CONTROL_HOVER, FIELD_STATE } from '../../components/ui/control'
 import {
   classRegions,
   classTokenList,
+  constantClassRegions,
   jsxAttributes,
+  literalsOf,
   openingTags,
   rel,
   splitVariants,
@@ -23,7 +25,17 @@ import {
  *  H2 stale ban   the retired alphas, opacity and shadow hovers fail with a clear hit
  *  H3 role pins   how many times each file uses each role is pinned; a file outside
  *                 the table may not use the map at all
- *  H4 inert tags  span/div/p/li/headings/img/svg/Badge never carry a hover token
+ *  H4 inert tags  span/div/p/li/headings/img/svg/Badge, and a Card that is not rendered
+ *                 asChild, never carry a hover, written raw or through a role constant
+ *                 (`cn(CONTROL_HOVER.pill)` is resolved to its string before reading)
+ *  H5 one role    each string literal's own hover utilities are exactly one role's set
+ *                 (a raw `'hover:text-primary'` is the navText role written out); a partial
+ *                 role (`hover:text-white` alone) or a mix of two (`hover:bg-primary/10
+ *                 hover:text-primary`) fails unless HOVER_SET_ALLOWLIST names it with a reason
+ *  H6 no mixing   a className / cn() / clsx() / twMerge() region applies at most one role:
+ *                 it never joins a raw hover literal to a role constant, and never joins two
+ *                 role constants, except .nudge (motion) beside .navText. cva() regions hold
+ *                 one role per variant and are read through H5 only
  *
  * Static check over class tokens (`classRegions` + `classTokenList`), so Tailwind's
  * `hover` variant (`&:hover` inside `@media (hover: hover)`) is read from the class
@@ -75,13 +87,91 @@ const STALE: Array<[RegExp, string]> = [
 
 const CHAIN_EXEMPT = 'not-aria-invalid'
 
+/** Every role's own-hover utility set, FIELD_STATE as role `field`. */
+const ROLE_SETS: Array<[string, Set<string>]> = [
+  ...Object.entries(CONTROL_HOVER).map(([role, classes]): [string, Set<string>] => [
+    role,
+    new Set(utilitiesOf(classes)),
+  ]),
+  ['field', new Set(utilitiesOf(FIELD_STATE))],
+]
+
+/** The role whose utility set is exactly `set`, or undefined. */
+const roleOf = (set: Set<string>) =>
+  ROLE_SETS.find(([, r]) => r.size === set.size && [...r].every((u) => set.has(u)))?.[0]
+
+/** Roles that may join another role in one region: the back link's motion nudge beside navText. */
+const ADD_ON: Record<string, string> = { nudge: 'navText' }
+
+/**
+ * Literal hover sets that are not one role, each with its reason. Matched by file and the
+ * sorted utility set; pinned by a staleness check. Empty: every hover literal in src is a
+ * whole role today.
+ */
+const HOVER_SET_ALLOWLIST: Array<{ file: string; set: string[]; reason: string }> = []
+
+/** Replace role references with their strings, so a class value is read as it renders. */
+function expandRoles(text: string): string {
+  return text
+    .replace(/\bCONTROL_HOVER\.(\w+)/g, (_, role: string) => {
+      const classes = (CONTROL_HOVER as Record<string, string>)[role]
+      return classes === undefined ? `'unknown-role:${role}'` : `'${classes}'`
+    })
+    .replace(/\bFIELD_STATE\b/g, `'${FIELD_STATE}'`)
+}
+
+/** Own-hover utilities of one string literal. */
+const literalHoverSet = (literal: string) =>
+  new Set(
+    classTokenList(literal)
+      .filter((t) => isOwnHover(splitVariants(t).variants))
+      .map((t) => splitVariants(t).utility)
+  )
+
+/** H5 and H6 problems of a file (control.ts excluded by the caller). */
+function roleSetProblems(path: string, code: string, allowlist = HOVER_SET_ALLOWLIST): string[] {
+  const out: string[] = []
+  const constants = constantClassRegions(code).map((r) => ({ ...r, text: '', constant: true }))
+  for (const region of [
+    ...classRegions(code).map((r) => ({ ...r, constant: false })),
+    ...constants,
+  ]) {
+    let rawHover = false
+    for (const literal of literalsOf(region.literals)) {
+      const set = literalHoverSet(literal)
+      if (set.size === 0) continue
+      rawHover = true
+      if (roleOf(set)) continue
+      const sorted = [...set].sort()
+      const allowed = allowlist.some(
+        (a) => a.file === path && [...a.set].sort().join(' ') === sorted.join(' ')
+      )
+      if (!allowed) out.push(`H5 ${path} hover set {${sorted.join(' ')}} is not one role`)
+    }
+    if (region.constant || /^cva\s*\(/.test(code.slice(region.index))) continue
+    const roles = new Set<string>()
+    for (const m of region.text.matchAll(/\bCONTROL_HOVER\.(\w+)/g)) roles.add(m[1]!)
+    if (/\bFIELD_STATE\b/.test(region.text)) roles.add('field')
+    const main = [...roles].filter((r) => !(r in ADD_ON))
+    for (const r of roles) {
+      if (r in ADD_ON && !roles.has(ADD_ON[r]!)) out.push(`H6 ${path} .${r} without .${ADD_ON[r]}`)
+    }
+    if (main.length > 1) out.push(`H6 ${path} region joins roles ${main.sort().join(' + ')}`)
+    if (rawHover && roles.size > 0)
+      out.push(`H6 ${path} region joins a raw hover to a role constant`)
+  }
+  return [...new Set(out)]
+}
+
 /** Class tokens of a file. control.ts holds its tokens in plain string constants. */
 function tokensOf(path: string, source: string): string[] {
   const code = stripComments(source)
   if (path === CONTROL) {
     return [...code.matchAll(/'([^'\n]*)'/g)].flatMap((m) => m[1]!.split(/\s+/)).filter(Boolean)
   }
-  return classRegions(code).flatMap((r) => classTokenList(r.literals))
+  return [...classRegions(code), ...constantClassRegions(code)].flatMap((r) =>
+    classTokenList(r.literals)
+  )
 }
 
 const INERT_TAGS = [
@@ -103,6 +193,7 @@ const INERT_TAGS = [
   'img',
   'svg',
   'Badge',
+  'Card',
 ]
 
 /** Violations as `Hn path token`, sorted and de-duplicated. */
@@ -125,13 +216,16 @@ function violations(path: string, source: string): string[] {
   }
   if (isControl) return [...out].sort()
   const code = stripComments(source)
+  for (const p of roleSetProblems(path, code)) out.add(p)
   for (const tag of [...INERT_TAGS, 'tr']) {
     for (const open of openingTags(code, tag)) {
       const attrs = jsxAttributes(open)
       const value = attrs.get('className')
       if (!value) continue
-      if (tag === 'Badge' && attrs.has('asChild')) continue
-      const tokens = classRegions(`className=${value}`).flatMap((r) => classTokenList(r.literals))
+      if ((tag === 'Badge' || tag === 'Card') && attrs.has('asChild')) continue
+      const tokens = classRegions(`className=${expandRoles(value)}`).flatMap((r) =>
+        classTokenList(r.literals)
+      )
       for (const t of tokens) {
         const { variants, utility } = splitVariants(t)
         if (!isOwnHover(variants)) continue
@@ -301,6 +395,31 @@ describe('hover roles (STATE-01, D-H1, D-H3)', () => {
     expect(pinProblems(PINS, files), WHY).toEqual([])
   })
 
+  it('H5: every allowlisted hover set has a reason and is still in its file', () => {
+    for (const a of HOVER_SET_ALLOWLIST) {
+      expect(a.reason.trim().length, `${a.file} {${a.set.join(' ')}}`).toBeGreaterThan(0)
+      const code = stripComments(readFileSync(a.file, 'utf8'))
+      expect(roleSetProblems(a.file, code, []), `stale: ${a.file} {${a.set.join(' ')}}`).toContain(
+        `H5 ${a.file} hover set {${[...a.set].sort().join(' ')}} is not one role`
+      )
+    }
+  })
+
+  it('H4/H5 read role constants: the scan sees CONTROL_HOVER through cn() and constants', () => {
+    const resolved = classRegions(
+      `className=${expandRoles("{cn('px-2', CONTROL_HOVER.pill)}")}`
+    ).flatMap((r) => classTokenList(r.literals))
+    // className={cn(...)} is read as two overlapping regions, so compare the distinct tokens.
+    expect([...new Set(resolved)]).toEqual([
+      'px-2',
+      'hover:border-primary/40',
+      'hover:text-primary',
+    ])
+    expect(
+      tokensOf('src/lib/x.ts', "export const CHIP = 'hover:bg-muted hover:text-foreground'")
+    ).toEqual(['hover:bg-muted', 'hover:text-foreground'])
+  })
+
   it('back links: one role (navText), no own hover literal, not a Button', () => {
     const problems = BACK_LINKS.flatMap(({ file, label }) =>
       backLinkProblems(file, readFileSync(file, 'utf8'), label)
@@ -399,6 +518,84 @@ describe('hover roles (STATE-01, D-H1, D-H3)', () => {
         asClass('md:hover:bg-primary/95'),
         'H2',
       ],
+      [
+        'a role constant on a span',
+        'src/components/x.tsx',
+        `export const x = <span className={cn('px-2', CONTROL_HOVER.pill)}>t</span>`,
+        'H4',
+      ],
+      [
+        'a role constant alone on a div',
+        'src/components/x.tsx',
+        `export const x = <div className={CONTROL_HOVER.tile}>t</div>`,
+        'H4',
+      ],
+      [
+        'a role constant in a template literal on an li',
+        'src/components/x.tsx',
+        `export const x = <li className={\`px-2 \${CONTROL_HOVER.muted}\`}>t</li>`,
+        'H4',
+      ],
+      [
+        'FIELD_STATE on a p',
+        'src/components/x.tsx',
+        `export const x = <p className={cn(FIELD_STATE)}>t</p>`,
+        'H4',
+      ],
+      [
+        'a raw hover on a plain Card (the project-stats regression)',
+        'src/components/x.tsx',
+        asTag('Card', 'hover:border-primary/40'),
+        'H4',
+      ],
+      [
+        'a role constant on a plain Card',
+        'src/components/x.tsx',
+        `export const x = <Card padding="md" className={cn('relative', CONTROL_HOVER.card)}>t</Card>`,
+        'H4',
+      ],
+      [
+        'a partial role (outline without its fill)',
+        'src/components/x.tsx',
+        asTag('button', 'hover:text-white'),
+        'H5',
+      ],
+      [
+        'half tile, half navText',
+        'src/components/x.tsx',
+        asTag('a', 'hover:bg-primary/10', 'hover:text-primary'),
+        'H5',
+      ],
+      [
+        'a role split across two literals',
+        'src/components/x.tsx',
+        `export const x = <a className={cn('hover:bg-muted', 'hover:text-foreground')}>t</a>`,
+        'H5',
+      ],
+      [
+        'a partial role in a class constant',
+        'src/lib/x.ts',
+        "export const CHIP_CLASSES = 'px-2 hover:border-primary/40'",
+        'H5',
+      ],
+      [
+        'a raw hover joined to a role constant',
+        'src/components/x.tsx',
+        `export const x = <a className={cn('hover:underline', CONTROL_HOVER.navText)}>t</a>`,
+        'H6',
+      ],
+      [
+        'two role constants in one region',
+        'src/components/x.tsx',
+        `export const x = <a className={cn(CONTROL_HOVER.navText, CONTROL_HOVER.muted)}>t</a>`,
+        'H6',
+      ],
+      [
+        'the nudge without navText',
+        'src/components/x.tsx',
+        `export const x = <a className={cn(CONTROL_HOVER.muted, CONTROL_HOVER.nudge)}>t</a>`,
+        'H6',
+      ],
     ]
     for (const [name, path, source, rule] of negatives) {
       it(name, () => {
@@ -462,6 +659,31 @@ describe('hover roles (STATE-01, D-H1, D-H3)', () => {
     })
     it('role literals on a button', () => {
       clean('src/components/x.tsx', asTag('button', 'hover:bg-muted', 'hover:text-foreground'))
+    })
+    it('a role constant on a Card rendered asChild', () => {
+      clean(
+        'src/components/x.tsx',
+        `export const x = <Card asChild className={cn('relative', CONTROL_HOVER.card)}><a href="/" /></Card>`
+      )
+    })
+    it('a role constant on a link, and navText plus the nudge', () => {
+      clean(
+        'src/components/x.tsx',
+        `export const x = <Link className={cn('px-2', CONTROL_HOVER.navText, CONTROL_HOVER.nudge)}>t</Link>`
+      )
+    })
+    it('one role per cva variant', () => {
+      clean(
+        'src/components/ui/x.tsx',
+        "const v = cva('', { variants: { a: { x: 'hover:bg-primary-hover', y: 'hover:bg-accent hover:text-white' } } })"
+      )
+    })
+    it('an allowlisted literal set passes, with its reason', () => {
+      const path = 'src/components/x.tsx'
+      const code = asTag('a', 'hover:bg-primary/10', 'hover:text-primary')
+      const allow = [{ file: path, set: ['text-primary', 'bg-primary/10'], reason: 'probe' }]
+      expect(roleSetProblems(path, code, allow)).toEqual([])
+      expect(roleSetProblems(path, code, [])).toHaveLength(1)
     })
   })
 })

@@ -975,17 +975,25 @@ function regionEnd(text: string, start: number, openedParen: boolean): number {
   return j
 }
 
-export function classRegions(text: string): Array<{ index: number; literals: string }> {
-  const out: Array<{ index: number; literals: string }> = []
+/** Each class region's start, its string literals joined, and its source text (`text`). */
+export function classRegions(
+  text: string
+): Array<{ index: number; literals: string; text: string }> {
+  const out: Array<{ index: number; literals: string; text: string }> = []
   for (const m of text.matchAll(REGION_START)) {
     const start = (m.index ?? 0) + m[0].length
     const opened = m[0].trimEnd().endsWith('(')
     const end = regionEnd(text, start, opened)
     const region = text.slice(start, end)
     const literals = (region.match(LITERAL) ?? []).join(' ')
-    out.push({ index: m.index ?? 0, literals })
+    out.push({ index: m.index ?? 0, literals, text: region })
   }
   return out
+}
+
+/** The string literals of a region's `literals` (`classRegions`), one entry per literal. */
+export function literalsOf(literals: string): string[] {
+  return literals.match(LITERAL) ?? []
 }
 
 const CONSTANT_START = /^(?:export\s+)?const\s+([A-Z][A-Z0-9_]*)\s*(?::[^=\n]+)?=\s*/gm
