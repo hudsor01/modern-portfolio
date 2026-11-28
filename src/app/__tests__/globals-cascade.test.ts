@@ -100,6 +100,23 @@ describe('globals.css cascade', () => {
     expect(css).not.toMatch(/@utility\s+font-sans\b/)
   })
 
+  it('G1: exactly one unlayered *:focus-visible rule draws the 2px solid ring outline at offset 2px', () => {
+    const matches = rules.filter((r) => r.selector === '*:focus-visible')
+    expect(matches).toHaveLength(1)
+    expect(matches[0]?.parents).toEqual([])
+    const body = (matches[0]?.body ?? '').replace(/\s+/g, ' ')
+    expect(body).toContain('outline: 2px solid var(--color-ring)')
+    expect(body).toContain('outline-offset: 2px')
+  })
+
+  it('G2: no :focus rule in globals.css declares a box-shadow or a ring', () => {
+    const offenders = rules
+      .filter((r) => r.selector.includes(':focus'))
+      .filter((r) => /(^|[\s;{])(box-shadow|--tw-ring[\w-]*)\s*:/.test(r.body))
+      .map((r) => r.selector)
+    expect(offenders).toEqual([])
+  })
+
   it('keeps the skip-link target focus rule unlayered', () => {
     const rule = rules.find((r) => r.selector === 'main[tabindex="-1"]:focus-visible')
     expect(rule?.parents).toEqual([])
