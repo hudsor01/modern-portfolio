@@ -95,6 +95,24 @@ function tokensOf(source: string): string[] {
   )
 }
 
+/**
+ * F2: a token that hides or overrides the global outline, in any variant. `outline-none`,
+ * `outline-hidden`, a zero width (`outline-0`, `outline-[0px]`), a transparent colour, an
+ * arbitrary `[outline…:…]` property, and any `!important` outline utility (`outline-0!`,
+ * `!outline-none`): the global ring is an unlayered normal declaration, so only a layered
+ * `!important` utility can beat it, and that one removes the indicator wherever it lands.
+ */
+function outlineSuppressor(token: string, variants: string[], utility: string): boolean {
+  const raw = variants.length ? token.slice(variants.join(':').length + 1) : token
+  const important = raw.startsWith('!') || raw.endsWith('!')
+  if (/^\[outline(?:-[a-z]+)?:/.test(utility)) return true
+  if (!/^outline(?:-|$)/.test(utility)) return false
+  if (important) return true
+  return /^outline-(?:none|hidden|0|transparent|\[0(?:px|rem|em)?\]|\[none\]|\[transparent\])$/.test(
+    utility
+  )
+}
+
 /** The focus-variant tokens of a class string. */
 const focusTokens = (classes: string) =>
   classes
@@ -113,9 +131,7 @@ function violations(path: string, source: string): string[] {
     const { variants, utility } = splitVariants(token)
     const focus = variants.some((v) => FOCUS_VARIANT.test(v))
     const invalid = variants.some((v) => v.startsWith('aria-invalid') || v === 'invalid')
-    if (/(^|-)outline-(?:none|hidden)$/.test(utility) || utility === 'outline-none') {
-      out.push(`F2 ${path} ${token}`)
-    }
+    if (outlineSuppressor(token, variants, utility)) out.push(`F2 ${path} ${token}`)
     if (/^ring-offset(?:-|$)/.test(utility)) out.push(`F2 ${path} ${token}`)
     if (invalid && /^(?:ring|inset-ring|shadow|inset-shadow)(?:-|$)/.test(utility)) {
       out.push(`F3 ${path} ${token}`)
@@ -204,6 +220,24 @@ describe('single focus indicator (STATE-01, D-F1)', () => {
       ['focus-visible:ring-offset-2', 'src/components/x.tsx', 'focus-visible:ring-offset-2', 'F2'],
       ['outline-hidden', 'src/components/x.tsx', 'outline-hidden', 'F2'],
       ['md:outline-none', 'src/components/x.tsx', 'md:outline-none', 'F2'],
+      ['outline-0! (v4 important)', 'src/components/x.tsx', 'outline-0!', 'F2'],
+      ['!outline-0 (legacy important)', 'src/components/x.tsx', '!outline-0', 'F2'],
+      ['!outline-none', 'src/components/x.tsx', '!outline-none', 'F2'],
+      ['outline-none!', 'src/components/x.tsx', 'outline-none!', 'F2'],
+      ['!outline-transparent', 'src/components/x.tsx', '!outline-transparent', 'F2'],
+      ['outline-transparent', 'src/components/x.tsx', 'outline-transparent', 'F2'],
+      ['[outline:none]', 'src/components/x.tsx', '[outline:none]', 'F2'],
+      ['[outline:none]!', 'src/components/x.tsx', '[outline:none]!', 'F2'],
+      ['[outline-width:0]', 'src/components/x.tsx', '[outline-width:0]', 'F2'],
+      ['outline-[0px]', 'src/components/x.tsx', 'outline-[0px]', 'F2'],
+      ['md:!outline-0 (variant, legacy important)', 'src/components/x.tsx', 'md:!outline-0', 'F2'],
+      ['md:outline-2! (variant, important width)', 'src/components/x.tsx', 'md:outline-2!', 'F2'],
+      [
+        'focus-visible:outline-0! (focus variant, important)',
+        'src/components/x.tsx',
+        'focus-visible:outline-0!',
+        'F2',
+      ],
       [
         'aria-invalid:ring-destructive/20',
         'src/components/x.tsx',
@@ -281,6 +315,9 @@ describe('single focus indicator (STATE-01, D-F1)', () => {
     })
     it('a plain outline-ring token without a focus variant is not a focus override', () => {
       expect(violations('src/components/x.tsx', asClass('hover:shadow-md'))).toEqual([])
+    })
+    it('non-important outline width and colour tokens with no focus variant', () => {
+      expect(violations('src/components/x.tsx', asClass('outline-2', 'outline-ring'))).toEqual([])
     })
   })
 })
