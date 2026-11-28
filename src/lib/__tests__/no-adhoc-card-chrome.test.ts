@@ -285,20 +285,32 @@ function perSiteLift(path: string, source: string): string[] {
  * whatever the page surface is. `bg-black/50`, `text-white` on a dark fill,
  * `bg-white/90` badges, and an inset ring (`ring-inset ring-white/10`, the blog
  * featured-image edge). An outer `ring-white/*` paints on the page surface like an
- * outline, so without `ring-inset` in the same class list it is ghost chrome too.
+ * outline, so without `ring-inset` in the same class list it is ghost chrome too. The
+ * inset has to apply wherever the ring does: an unprefixed `ring-inset` covers every ring
+ * in the list, and `md:ring-inset` covers only rings under `md:`, so `md:ring-inset` or
+ * `hover:ring-inset` next to a base `ring-white/10` leaves that ring outer at rest.
+ * A white shadow (`shadow-white/10`, `drop-shadow-white/10`, a dark-theme glow) and a
+ * ring offset (`ring-offset-white/10`, painted on the page surface) are ghost chrome
+ * under the same alpha rule.
  */
 const GHOST_UTILITY =
-  /^(bg|border(?:-[trblxyse])?|divide|outline|from|via|to|ring)-white\/(\d*\.?\d+|\[\d*\.?\d+%?\])$/
+  /^(bg|border(?:-[trblxyse])?|divide|outline|from|via|to|ring-offset|ring|shadow|drop-shadow)-white\/(\d*\.?\d+|\[\d*\.?\d+%?\])$/
 const GHOST_MAX_PCT = 40
 
 function ghostTokens(path: string, source: string): string[] {
   return classText(stripComments(source)).flatMap((lit) => {
     const tokens = classTokenList(lit)
-    const inset = tokens.some((t) => splitVariants(t).utility === 'ring-inset')
+    const insets = tokens
+      .map((t) => splitVariants(t))
+      .filter((s) => s.utility === 'ring-inset')
+      .map((s) => s.variants)
+    /** An inset applies to a ring when every one of its variants is also on the ring. */
+    const inset = (variants: string[]) => insets.some((iv) => iv.every((v) => variants.includes(v)))
     return tokens
       .filter((t) => {
-        const m = GHOST_UTILITY.exec(splitVariants(t).utility)
-        if (!m || (m[1] === 'ring' && inset)) return false
+        const { variants, utility } = splitVariants(t)
+        const m = GHOST_UTILITY.exec(utility)
+        if (!m || (m[1] === 'ring' && inset(variants))) return false
         const pct = alphaPercent(m[2]!)
         return pct > 0 && pct < GHOST_MAX_PCT
       })
@@ -443,6 +455,29 @@ describe('no ad-hoc card chrome (SCALE-03)', () => {
       ['ghost outer ring', ghostTokens, '<div className="ring-1 ring-white/10">x</div>'],
       ['ghost on a child variant', ghostTokens, '<table className="[&_tr]:border-white/5">'],
       ['ghost stacked variant', ghostTokens, "cn('md:hover:bg-white/[10%]')"],
+      // REVIEW-3 IN-03: white shadows and ring offsets; a variant-scoped ring-inset.
+      ['ghost white shadow', ghostTokens, '<div className="shadow-lg shadow-white/10">x</div>'],
+      ['ghost white drop shadow', ghostTokens, '<div className="drop-shadow-white/20">x</div>'],
+      [
+        'ghost ring offset',
+        ghostTokens,
+        '<div className="ring-2 ring-offset-2 ring-offset-white/10">x</div>',
+      ],
+      [
+        'outer ring beside md:ring-inset',
+        ghostTokens,
+        '<div className="md:ring-inset ring-1 ring-white/10">x</div>',
+      ],
+      [
+        'outer ring beside hover:ring-inset',
+        ghostTokens,
+        '<div className="hover:ring-inset ring-white/10">x</div>',
+      ],
+      [
+        'hover ring beside md:ring-inset',
+        ghostTokens,
+        '<div className="md:ring-inset hover:ring-white/10">x</div>',
+      ],
       [
         'per-site lift on a tinted link',
         perSiteLift,
@@ -559,6 +594,9 @@ describe('no ad-hoc card chrome (SCALE-03)', () => {
         '<span className="bg-primary text-white">x</span>',
         '<div className="bg-white/90 backdrop-blur-sm">x</div>',
         '<div className="absolute inset-0 ring-1 ring-inset ring-white/10" />',
+        '<div className="ring-inset hover:ring-white/10 md:ring-white/20" />',
+        '<div className="md:ring-inset md:ring-white/10 md:hover:ring-white/20" />',
+        '<div className="shadow-white/40 shadow-black/10 ring-offset-white" />',
         '<div className="bg-white/40 border-white/[0.4] outline-white/[40%]">x</div>',
         '<div className="bg-white/0 hover:bg-white/80">x</div>',
         '<div className="bg-white/(--alpha)">x</div>',
