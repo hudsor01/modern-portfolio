@@ -1,6 +1,6 @@
 'use client'
 
-import { controlVariants } from '@/components/ui/control'
+import { CONTROL_HOVER, controlVariants } from '@/components/ui/control'
 import { cn } from '@/lib/utils'
 
 interface TagFilterProps {
@@ -24,7 +24,8 @@ export function BlogTagFilter({ tags, selectedTag, tagCounts, onTagChange }: Tag
             'inline-flex max-w-full items-center gap-2 whitespace-nowrap px-4 transition-colors duration-300 ease-out',
             selectedTag === tag
               ? 'bg-primary/20 text-primary border border-primary/30'
-              : 'bg-transparent text-muted-foreground border border-border hover:border-primary/50 hover:text-primary'
+              : 'bg-transparent text-muted-foreground border border-border',
+            CONTROL_HOVER.pill
           )}
         >
           {/* A long DB category name truncates visually; the button text keeps the full name

@@ -9,7 +9,7 @@ import { ALL_CATEGORIES, blogIndexHref, paginationItems } from '@/lib/blog-pagin
 import { BlogTagFilter } from './blog-tag-filter'
 import { InlineMarkdown } from './inline-markdown'
 import { BlogFeaturedImage } from '@/components/blog/blog-featured-image'
-import { controlVariants, FIELD_STATE } from '@/components/ui/control'
+import { CONTROL_HOVER, controlVariants, FIELD_STATE } from '@/components/ui/control'
 import { cn } from '@/lib/utils'
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card'
 import { CATEGORY_CHIP_CLASSES, getCategoryChipLabel } from '@/lib/blog-list'
@@ -227,7 +227,8 @@ export function BlogList({
             }}
             className={cn(
               controlVariants({ size: 'sm' }),
-              'mt-4 inline-flex items-center px-4 border border-border bg-background text-sm text-foreground transition-colors hover:bg-muted'
+              'mt-4 inline-flex items-center px-4 border border-border bg-background text-sm text-foreground transition-colors',
+              CONTROL_HOVER.muted
             )}
           >
             Clear search
@@ -272,7 +273,7 @@ function BlogPagination({
         <Link
           href={href(page - 1)}
           rel="prev"
-          className={`${PAGE_LINK} gap-1 border-border text-foreground hover:border-primary/50 hover:text-primary`}
+          className={`${PAGE_LINK} gap-1 border-border text-foreground ${CONTROL_HOVER.pill}`}
         >
           <ChevronLeft className="size-4" aria-hidden="true" />
           Previous
@@ -292,7 +293,7 @@ function BlogPagination({
             className={`${PAGE_LINK} ${
               item === page
                 ? 'border-primary/30 bg-primary/20 text-primary'
-                : 'border-border text-muted-foreground hover:border-primary/50 hover:text-primary'
+                : `border-border text-muted-foreground ${CONTROL_HOVER.pill}`
             }`}
           >
             {item}
@@ -303,7 +304,7 @@ function BlogPagination({
         <Link
           href={href(page + 1)}
           rel="next"
-          className={`${PAGE_LINK} gap-1 border-border text-foreground hover:border-primary/50 hover:text-primary`}
+          className={`${PAGE_LINK} gap-1 border-border text-foreground ${CONTROL_HOVER.pill}`}
         >
           Next
           <ChevronRight className="size-4" aria-hidden="true" />

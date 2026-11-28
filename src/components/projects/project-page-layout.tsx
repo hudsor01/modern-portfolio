@@ -6,6 +6,7 @@ import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Card } from '@/components/ui/card'
+import { CONTROL_HOVER } from '@/components/ui/control'
 import { BackButton } from '@/components/navigation/back-button'
 import { NavigationBreadcrumbs } from '@/components/navigation/navigation-breadcrumbs'
 import { Navbar } from '@/components/layout/navbar'
@@ -113,7 +114,7 @@ export const ProjectPageLayout = React.forwardRef<HTMLDivElement, ProjectPageLay
                         'px-4 text-sm font-medium',
                         activeTimeframe === timeframe
                           ? 'bg-primary text-primary-foreground shadow-sm'
-                          : 'text-muted-foreground hover:text-foreground hover:bg-muted'
+                          : ['text-muted-foreground', CONTROL_HOVER.muted]
                       )}
                       style={{
                         transitionDuration: designTokens.animations.duration.normal,

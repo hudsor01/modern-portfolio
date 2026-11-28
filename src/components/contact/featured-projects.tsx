@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { ArrowRight, Briefcase } from 'lucide-react'
 import { ProjectPreview } from '@/components/projects/project-preview'
 import { Card } from '@/components/ui/card'
+import { CONTROL_HOVER } from '@/components/ui/control'
 import { cn } from '@/lib/utils'
 import type { Project } from '@/types/project'
 
@@ -33,7 +34,10 @@ export function FeaturedProjects({ className = '', projects }: FeaturedProjectsP
             data-track="Project Click"
             data-track-location="contact-featured"
             href={`/projects/${project.slug}`}
-            className="flex items-center gap-4 p-4 bg-muted/30 rounded-xl hover:bg-primary/10 hover:border-primary/30 border border-border transition-colors duration-300 ease-out group"
+            className={cn(
+              'flex items-center gap-4 p-4 bg-muted/30 rounded-xl border border-border transition-colors duration-300 ease-out group',
+              CONTROL_HOVER.tile
+            )}
           >
             <div className="relative w-16 h-16 rounded-lg overflow-hidden shrink-0 bg-muted">
               <ProjectPreview size="thumb" project={project} />

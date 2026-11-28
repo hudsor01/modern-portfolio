@@ -2,7 +2,7 @@
 
 import { useId, useMemo, useState } from 'react'
 import { Card } from '@/components/ui/card'
-import { FOCUS_PROXY } from '@/components/ui/control'
+import { CONTROL_HOVER, FOCUS_PROXY } from '@/components/ui/control'
 import {
   PILLARS,
   QUESTIONS,
@@ -85,7 +85,7 @@ export function RevOpsMaturityScorecard() {
                             className={`flex flex-col items-center justify-center rounded-lg border px-1 py-2 cursor-pointer text-center transition-colors ${FOCUS_PROXY} ${
                               selected
                                 ? 'border-primary bg-primary/10 text-primary'
-                                : 'border-border bg-background text-muted-foreground hover:border-primary/50'
+                                : `border-border bg-background text-muted-foreground ${CONTROL_HOVER.pill}`
                             }`}
                           >
                             <input

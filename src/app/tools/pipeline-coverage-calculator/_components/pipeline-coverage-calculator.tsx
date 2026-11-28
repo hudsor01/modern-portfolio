@@ -1,6 +1,6 @@
 'use client'
 
-import { controlVariants, FIELD_STATE } from '@/components/ui/control'
+import { CONTROL_HOVER, controlVariants, FIELD_STATE } from '@/components/ui/control'
 import { cn } from '@/lib/utils'
 import { Card } from '@/components/ui/card'
 import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -145,7 +145,8 @@ export function PipelineCoverageCalculator() {
                   onClick={() => setWinRate({ value: String(p.winRatePct), badInput: false })}
                   className={cn(
                     controlVariants({ size: 'sm', shape: 'pill' }),
-                    'text-xs px-3 border border-border bg-background text-muted-foreground hover:border-primary hover:text-primary transition-colors'
+                    'text-xs px-3 border border-border bg-background text-muted-foreground transition-colors',
+                    CONTROL_HOVER.pill
                   )}
                 >
                   {p.label} ({p.winRatePct}%)
