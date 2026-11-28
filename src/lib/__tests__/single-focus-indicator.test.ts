@@ -1,10 +1,11 @@
 // @vitest-environment node
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { FIELD_STATE, FOCUS_PROXY } from '../../components/ui/control'
+import { CONTROL_HOVER, FIELD_STATE, FOCUS_PROXY } from '../../components/ui/control'
 import {
   classRegions,
   classTokenList,
+  constantClassRegions,
   rel,
   splitVariants,
   stripComments,
@@ -18,9 +19,14 @@ import {
  * outline override or a focus shadow; fields only change their border through
  * FIELD_STATE and the sr-only radio proxy uses FOCUS_PROXY, both in control.ts.
  *
- * Static check over class tokens (`classRegions` + `classTokenList`). Blind spot:
- * classes assembled by string interpolation are dropped by the token reader, and
- * focus styles written in CSS are pinned by globals-cascade.test.ts instead.
+ * Static check over class tokens: `classRegions` (className values, cn()/clsx()/cva()/
+ * twMerge() calls) plus `constantClassRegions` (module-level SCREAMING_CASE string or
+ * string-object constants such as CONTROL_HOVER, FIELD_STATE, FOCUS_PROXY and
+ * CATEGORY_CHIP_CLASSES), all read through `classTokenList`. control.ts is checked like
+ * every other file; only the exact FIELD_STATE and FOCUS_PROXY tokens are exempt there.
+ * Blind spots: classes assembled by string interpolation are dropped by the token reader,
+ * class strings in lower-case or function-local constants outside a class region are not
+ * read, and focus styles written in CSS are pinned by globals-cascade.test.ts instead.
  */
 
 const CONTROL = 'src/components/ui/control.ts'
@@ -83,10 +89,23 @@ const FOCUS_ALLOWLIST: Allowed[] = [
 ]
 
 function tokensOf(source: string): string[] {
-  return classRegions(stripComments(source)).flatMap((r) => classTokenList(r.literals))
+  const code = stripComments(source)
+  return [...classRegions(code), ...constantClassRegions(code)].flatMap((r) =>
+    classTokenList(r.literals)
+  )
 }
 
-/** Violations as `Fn path token`; control.ts is checked for F2/F3 only (its own set is pinned below). */
+/** The focus-variant tokens of a class string. */
+const focusTokens = (classes: string) =>
+  classes
+    .split(/\s+/)
+    .filter((t) => splitVariants(t).variants.some((v) => FOCUS_VARIANT.test(v)))
+    .sort()
+
+/** The only focus-variant tokens control.ts may hold: FIELD_STATE's border and FOCUS_PROXY's outline. */
+const CONTROL_FOCUS_TOKENS = new Set([...focusTokens(FIELD_STATE), ...focusTokens(FOCUS_PROXY)])
+
+/** Violations as `Fn path token`; in control.ts only the CONTROL_FOCUS_TOKENS are exempt from F1/F4/F5/F6. */
 function violations(path: string, source: string): string[] {
   const out: string[] = []
   const isControl = path === CONTROL
@@ -101,7 +120,7 @@ function violations(path: string, source: string): string[] {
     if (invalid && /^(?:ring|inset-ring|shadow|inset-shadow)(?:-|$)/.test(utility)) {
       out.push(`F3 ${path} ${token}`)
     }
-    if (!focus || isControl) continue
+    if (!focus || (isControl && CONTROL_FOCUS_TOKENS.has(token))) continue
     if (INDICATOR_UTILITY.test(utility)) {
       out.push(`F1 ${path} ${token}`)
       if (
@@ -144,20 +163,29 @@ describe('single focus indicator (STATE-01, D-F1)', () => {
   })
 
   it("control.ts's focus-variant tokens are exactly FIELD_STATE's and FOCUS_PROXY's", () => {
-    const focusTokens = (s: string) =>
-      s
-        .split(/\s+/)
-        .filter((t) => splitVariants(t).variants.some((v) => FOCUS_VARIANT.test(v)))
-        .sort()
-    const source = readFileSync(CONTROL, 'utf8')
-    const fromSource = [...new Set(tokensOf(source))].filter((t) =>
-      splitVariants(t).variants.some((v) => FOCUS_VARIANT.test(v))
-    )
-    const expected = [...focusTokens(FIELD_STATE), ...focusTokens(FOCUS_PROXY)]
-    for (const t of fromSource) expect(expected).toContain(t)
+    const scanned = [...new Set(tokensOf(readFileSync(CONTROL, 'utf8')))]
+    // The reader reaches the constants: CONTROL_HOVER's, FIELD_STATE's and FOCUS_PROXY's tokens.
+    expect(scanned.length).toBeGreaterThan(0)
+    for (const classes of [FIELD_STATE, FOCUS_PROXY, ...Object.values(CONTROL_HOVER)]) {
+      for (const t of classes.split(' ')) expect(scanned, t).toContain(t)
+    }
+    const fromSource = scanned
+      .filter((t) => splitVariants(t).variants.some((v) => FOCUS_VARIANT.test(v)))
+      .sort()
+    expect(fromSource.length).toBeGreaterThan(0)
+    expect(fromSource).toEqual([...CONTROL_FOCUS_TOKENS].sort())
+    expect([...CONTROL_FOCUS_TOKENS]).toContain('not-aria-invalid:focus-visible:border-ring')
+    expect([...CONTROL_FOCUS_TOKENS]).toContain('has-focus-visible:outline-2')
     for (const t of focusTokens(FIELD_STATE)) {
       expect(splitVariants(t).utility).toBe('border-ring')
     }
+  })
+
+  it('reads class strings held in constants outside control.ts (CATEGORY_CHIP_CLASSES)', () => {
+    const path = 'src/lib/blog-list.ts'
+    const tokens = tokensOf(readFileSync(path, 'utf8'))
+    expect(tokens).toContain('bg-primary/8')
+    expect(tokens).toContain('rounded-md')
   })
 
   it('F6: every allowlist entry has a reason and is still present in its file', () => {
@@ -212,6 +240,25 @@ describe('single focus indicator (STATE-01, D-F1)', () => {
         expect(violations(path, asClass('p-2', token))).toContain(`${rule} ${path} ${token}`)
       })
     }
+    it('a focus ring inside a CONTROL_HOVER role in control.ts', () => {
+      const source =
+        "export const CONTROL_HOVER = { muted: 'hover:bg-muted focus-visible:ring-2' } as const"
+      expect(violations(CONTROL, source)).toContain(`F1 ${CONTROL} focus-visible:ring-2`)
+    })
+    it('a focus border in a control.ts constant other than FIELD_STATE', () => {
+      const source = "export const PILL_STATE = 'focus-visible:border-primary'"
+      expect(violations(CONTROL, source)).toContain(`F4 ${CONTROL} focus-visible:border-primary`)
+    })
+    it('a focus ring in a class constant outside control.ts', () => {
+      const path = 'src/lib/x.ts'
+      const source = "export const CHIP_CLASSES =\n  'px-2 focus:ring-2'"
+      expect(violations(path, source)).toContain(`F1 ${path} focus:ring-2`)
+    })
+    it('a FOCUS_PROXY token copied into another file', () => {
+      const path = 'src/lib/x.ts'
+      const source = "const PROXY = { label: 'has-focus-visible:outline-2' }"
+      expect(violations(path, source)).toContain(`F5 ${path} has-focus-visible:outline-2`)
+    })
     it('has at least 13 seeded negatives', () => {
       expect(negatives.length).toBeGreaterThanOrEqual(13)
     })

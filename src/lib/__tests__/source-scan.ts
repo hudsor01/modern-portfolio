@@ -988,6 +988,32 @@ export function classRegions(text: string): Array<{ index: number; literals: str
   return out
 }
 
+const CONSTANT_START = /^(?:export\s+)?const\s+([A-Z][A-Z0-9_]*)\s*(?::[^=\n]+)?=\s*/gm
+
+/**
+ * Class lists held in module-level SCREAMING_CASE constants: a string or template literal
+ * (`export const FIELD_STATE = '...'`) or an object of them (`CONTROL_HOVER = { pill: '...' }`,
+ * `as const` or not). `classRegions` never sees these, because the value is not inside a
+ * `className` or a cn()/clsx()/cva()/twMerge() call. Same shape as `classRegions`, so the
+ * literals go through `classTokenList`. A constant built by a call (`cn(...)`) is already a
+ * class region and is skipped here. Non-class constants (labels, URLs) yield tokens too; the
+ * guards only act on tokens with a class shape they recognise.
+ */
+export function constantClassRegions(
+  text: string
+): Array<{ index: number; name: string; literals: string }> {
+  const out: Array<{ index: number; name: string; literals: string }> = []
+  for (const m of text.matchAll(CONSTANT_START)) {
+    const start = (m.index ?? 0) + m[0].length
+    const first = text[start]
+    if (first !== "'" && first !== '"' && first !== '`' && first !== '{') continue
+    const end = regionEnd(text, start, false)
+    const literals = (text.slice(start, end).match(LITERAL) ?? []).join(' ')
+    out.push({ index: m.index ?? 0, name: m[1]!, literals })
+  }
+  return out
+}
+
 /** A token glued to a following `${` on one of these is the head of a class built from it (`bg-${c}`). */
 const PARTIAL_END = /[-/:[(_.=#]$/
 /** A token glued to a preceding `}` that starts with one of these is its tail (`${c}-500`). */
