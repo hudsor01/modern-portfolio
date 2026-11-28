@@ -10,6 +10,7 @@ import {
   openingTags,
   rel,
   screenTokens,
+  splitVariants,
   stripComments,
   walk,
 } from './source-scan'
@@ -156,19 +157,73 @@ function legacyCardSurface(path: string, source: string): string[] {
   return out
 }
 
+/** Opening tags that render a card box: the card components and every `<Card asChild>` child. */
+function cardElementTags(src: string): string[] {
+  const out: string[] = []
+  for (const tag of CARD_TAGS) {
+    let from = 0
+    for (const open of openingTags(src, tag)) {
+      from = src.indexOf(open, from) + open.length
+      out.push(open)
+      if (tag !== 'Card' || !jsxAttributes(open).has('asChild') || open.endsWith('/>')) continue
+      const child = firstChildTag(src, from)
+      if (child) out.push(child)
+    }
+  }
+  return out
+}
+
 /**
  * C6: a per-site hover lift. `.hover-lift` (globals.css, reached through Card `lift`) is
  * the one lift: its distance, shadow, easing and reduced-motion handling are pinned
- * there. A `hover:-translate-y-*` anywhere else is a second lift. `group-hover:` nudges
- * on an icon inside a card are not a lift and are not matched.
+ * there. Any other hover-driven upward translate is a second lift, in every variant and
+ * value form: stacked (`md:hover:`, `hover:md:`), arbitrary (`[&:hover]:`), on children
+ * (`*:hover:`), and any value notation (`-translate-y-1`, `-translate-y-[3px]`,
+ * `translate-y-[-2px]`, `translate-y-(-…)`, both-axis `-translate-1`, `translate-[0_-2px]`).
+ *
+ * Group and peer hover (`group-hover:`, `group-hover/name:`, `group-[…:hover]:`,
+ * `peer-hover:`, `in-hover:`) moves an element because something else is hovered. The
+ * rule is unchanged from the first version of this guard: on an icon or badge inside a
+ * card (the ArrowUpRight nudge in project-card.tsx) that is a nudge, not a lift, and is
+ * allowed. It is now enforced rather than assumed: the same token on a card element
+ * itself (a Card / SectionCard / ChartContainer / MetricCard className, or the child of
+ * `<Card asChild>`, see `cardElementTags`) lifts the card and is reported.
+ *
+ * Blind spot: a translate through a CSS variable (`hover:translate-y-(--x)`) has no
+ * readable sign and is not matched.
  */
-const SITE_LIFT = /(?<![\w:-])hover:-translate-y-[\w[\].]+/g
+const LIFT_UTILITY =
+  /^(?:-translate-(?![xz]-)\S+|translate-y-\[-[^\]]+\]|translate-y-\(-[^)]+\)|translate-\[[^\]_]+_-[^\]]+\])$/
+
+/** `hover:` or an arbitrary variant on the element's own `:hover` (`[&:hover]`). */
+function isOwnHover(variant: string): boolean {
+  return variant === 'hover' || (variant.startsWith('[') && variant.includes('&:hover'))
+}
+
+/** Hover relayed from an ancestor or sibling: `group-hover`, `peer-hover/x`, `in-hover`. */
+function isRelayedHover(variant: string): boolean {
+  return /^(?:group|peer|in)-/.test(variant) && variant.includes('hover')
+}
+
+/** Lift tokens of a token list: `own` = own-hover lifts, `relayed` = group/peer nudges. */
+function liftTokens(tokens: string[]): { own: string[]; relayed: string[] } {
+  const own: string[] = []
+  const relayed: string[] = []
+  for (const t of tokens) {
+    const { variants, utility } = splitVariants(t)
+    if (!LIFT_UTILITY.test(utility)) continue
+    if (variants.some(isOwnHover)) own.push(t)
+    else if (variants.some(isRelayedHover)) relayed.push(t)
+  }
+  return { own, relayed }
+}
 
 function perSiteLift(path: string, source: string): string[] {
   if (path === CARD_FILE) return []
-  return classText(stripComments(source)).flatMap((lit) =>
-    [...lit.matchAll(SITE_LIFT)].map((m) => `${path}: ${m[0]}`)
-  )
+  const src = stripComments(source)
+  const own = liftTokens(classTokens(src)).own
+  const onCard = cardElementTags(src).flatMap((open) => liftTokens(classTokens(open)).relayed)
+  return [...own, ...onCard.map((t) => `${t} on a card element`)].map((t) => `${path}: ${t}`)
 }
 
 /**
@@ -325,6 +380,36 @@ describe('no ad-hoc card chrome (SCALE-03)', () => {
         perSiteLift,
         '<div className="hover:-translate-y-[3px]">x</div>',
       ],
+      [
+        'stacked breakpoint lift',
+        perSiteLift,
+        '<Link className="md:hover:-translate-y-1" href="/x" />',
+      ],
+      [
+        'lift with the variant after hover',
+        perSiteLift,
+        '<div className="hover:md:-translate-y-1" />',
+      ],
+      ['arbitrary hover variant lift', perSiteLift, '<div className="[&:hover]:-translate-y-1" />'],
+      [
+        'arbitrary negative value lift',
+        perSiteLift,
+        '<div className="hover:translate-y-[-2px]" />',
+      ],
+      ['negative arbitrary value lift', perSiteLift, "cn('hover:-translate-y-[3.5px]')"],
+      ['both-axis lift', perSiteLift, '<div className="hover:-translate-1" />'],
+      ['two-value arbitrary lift', perSiteLift, '<div className="hover:translate-[0_-2px]" />'],
+      ['lift on every child', perSiteLift, '<ul className="*:hover:-translate-y-1" />'],
+      [
+        'group-hover lift on a Card',
+        perSiteLift,
+        '<div className="group"><Card className="group-hover:-translate-y-1">x</Card></div>',
+      ],
+      [
+        'group-hover lift on the asChild child',
+        perSiteLift,
+        '<Card asChild><Link className="group-hover/row:-translate-y-0.5" href="/x">x</Link></Card>',
+      ],
     ]
     for (const [name, fn, code] of negatives) {
       it(`reports: ${name}`, () => {
@@ -369,6 +454,20 @@ describe('no ad-hoc card chrome (SCALE-03)', () => {
       expect(
         perSiteLift(FILE, '<ArrowUpRight className="group-hover:-translate-y-0.5" />')
       ).toEqual([])
+      expect(
+        perSiteLift(
+          FILE,
+          '<Card asChild lift><Link className="group" href="/x"><ArrowUpRight className="group-hover:-translate-y-0.5 md:group-hover/card:translate-y-[-2px]" /></Link></Card>'
+        )
+      ).toEqual([])
+      for (const code of [
+        '<span className="absolute top-1/2 -translate-y-1/2" />',
+        "cn('data-[side=top]:-translate-y-1')",
+        '<div className="hover:translate-y-1 hover:-translate-x-1" />',
+        '<div className="-translate-y-2 group-hover:translate-y-0" />',
+      ]) {
+        expect(perSiteLift(FILE, code), code).toEqual([])
+      }
       expect(perSiteLift(FILE, '<Card asChild lift><Link href="/x">x</Link></Card>')).toEqual([])
       expect(perSiteLift(CARD_FILE, "cva('hover:-translate-y-1')")).toEqual([])
     })
