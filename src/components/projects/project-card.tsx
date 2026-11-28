@@ -46,7 +46,7 @@ export const ProjectCard = React.memo(function ProjectCard({
         href={`/projects/${project.slug || project.id}`}
         aria-labelledby={titleId}
         aria-describedby={model.kind === 'empty' ? undefined : previewId}
-        className="group block h-full"
+        className="group block h-full rounded-card"
       >
         <Card asChild lift padding="none" className="relative flex h-full flex-col overflow-hidden">
           <article>

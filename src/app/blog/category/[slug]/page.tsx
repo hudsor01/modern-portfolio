@@ -234,7 +234,7 @@ export default async function BlogCategoryPage({ params }: BlogCategoryPageProps
                       data-track="Post Click"
                       data-track-location="blog-category"
                       href={`/blog/${post.slug}`}
-                      className="group block h-full"
+                      className="group block h-full rounded-card"
                     >
                       <Card lift className="h-full overflow-hidden">
                         {post.featuredImage && (

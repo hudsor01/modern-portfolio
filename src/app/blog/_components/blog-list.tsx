@@ -177,7 +177,7 @@ export function BlogList({
               data-track="Post Click"
               data-track-location="blog-index"
               href={`/blog/${post.slug}`}
-              className="group block h-full"
+              className="group block h-full rounded-card"
             >
               <Card lift className={cn('h-full overflow-hidden', post.featuredImage && 'pt-0')}>
                 {post.featuredImage && (

@@ -306,6 +306,26 @@ test.describe('focus states: one outline per control type', () => {
     expect(new Set(FOCUS_TARGETS.map((target) => target.id)).size).toBe(FOCUS_TARGETS.length)
   })
 
+  test('a link that wraps a card rounds its outline to the card corners', async ({ page }) => {
+    // The outline follows the link's own border-radius; a bare wrapper would draw a square
+    // box around the 14px card (guard: card-link-radius.test.ts covers the blog sites too).
+    await getOnly(page)
+    await page.setViewportSize(DESKTOP)
+    await page.goto('/projects')
+    await page.waitForLoadState('networkidle')
+    const radii = await page.locator('main a:has(> [data-slot="card"])').evaluateAll((links) =>
+      links.map((link) => [
+        getComputedStyle(link).borderTopLeftRadius,
+        getComputedStyle(link.querySelector(':scope > [data-slot="card"]')!).borderTopLeftRadius,
+      ]),
+    )
+    expect(radii.length).toBeGreaterThan(0)
+    for (const [link, card] of radii) {
+      expect(card).toBe('14px')
+      expect(link).toBe(card)
+    }
+  })
+
   test('the pagination probe carries the shipped class strings', async ({ page }) => {
     await getOnly(page)
     await page.goto('/')
