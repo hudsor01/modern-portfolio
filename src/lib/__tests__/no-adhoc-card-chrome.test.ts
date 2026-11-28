@@ -181,10 +181,24 @@ function cardElementTags(src: string): string[] {
 /**
  * C6: a per-site hover lift. `.hover-lift` (globals.css, reached through Card `lift`) is
  * the one lift: its distance, shadow, easing and reduced-motion handling are pinned
- * there. Any other hover-driven upward translate is a second lift, in every variant and
- * value form: stacked (`md:hover:`, `hover:md:`), arbitrary (`[&:hover]:`), on children
- * (`*:hover:`), and any value notation (`-translate-y-1`, `-translate-y-[3px]`,
- * `translate-y-[-2px]`, `translate-y-(-…)`, both-axis `-translate-1`, `translate-[0_-2px]`).
+ * there. Any other hover-driven move of the box is a second lift. The rule is
+ * structural, not a list of spellings: a token is a lift when
+ * (a) its variant chain holds a hover condition in any form (`isOwnHover`): a `hover`
+ *     variant at any position (`hover:`, `md:hover:`, `hover:md:`, `*:hover:`), or an
+ *     arbitrary variant whose selector contains `:hover` in any letter case
+ *     (`[&:hover]:`, `[&:is(:hover)]:`, `[&:where(:hover)]:`,
+ *     `[@media(hover:hover)]:[&:hover]:`, `has-[a:hover]:`); and
+ * (b) its utility moves or transforms the box upward in any form (`movesBox`): any
+ *     `transform*` utility (`transform-[translateY(-2px)]`) or arbitrary property whose
+ *     name holds `transform` (`[transform:…]`); and every translate or block-start offset
+ *     whose value can be negative: the `-` prefix (`-translate-y-1`, `-translate-1`,
+ *     `-mt-1`, `-top-1`), or a bracket/parenthesis value or arbitrary property value
+ *     holding a `-` (`translate-y-[-2px]`, `translate-y-[calc(-1*2px)]`,
+ *     `translate-[0_calc(-2px)]`, `[translate:0_-2px]`, `[top:-2px]`,
+ *     `[margin-top:-2px]`, `top-[-2px]`). A CSS variable (`translate-y-(--x)`,
+ *     `[translate:var(--x)]`) has no readable sign and counts as a lift. Only a
+ *     horizontal or depth translate (`-translate-x-1`, `translate-x-[-2px]`) and a
+ *     literal positive value (`translate-y-1`, `translate-y-1/2`) do not move the box up.
  *
  * Group and peer hover (`group-hover:`, `group-hover/name:`, `group-[…:hover]:`,
  * `peer-hover:`, `in-hover:`) moves an element because something else is hovered. The
@@ -193,21 +207,44 @@ function cardElementTags(src: string): string[] {
  * allowed. It is now enforced rather than assumed: the same token on a card element
  * itself (a Card / SectionCard / ChartContainer / MetricCard className, or the child of
  * `<Card asChild>`, see `cardElementTags`) lifts the card and is reported.
- *
- * Blind spot: a translate through a CSS variable (`hover:translate-y-(--x)`) has no
- * readable sign and is not matched.
  */
-const LIFT_UTILITY =
-  /^(?:-translate-(?![xz]-)\S+|translate-y-\[-[^\]]+\]|translate-y-\(-[^)]+\)|translate-\[[^\]_]+_-[^\]]+\])$/
+/** Offset/margin utilities whose value moves the block-start edge (named form). */
+const BLOCK_START_OFFSET = '(?:mt|my|m|top|inset-y|inset(?!-[xse]-))'
+/** Arbitrary CSS properties that move the block-start edge. */
+const BLOCK_START_PROPERTY =
+  /^(?:top|inset|inset-block|inset-block-start|margin|margin-top|margin-block|margin-block-start)$/
 
-/** `hover:` or an arbitrary variant on the element's own `:hover` (`[&:hover]`). */
-function isOwnHover(variant: string): boolean {
-  return variant === 'hover' || (variant.startsWith('[') && variant.includes('&:hover'))
+/** True when a utility moves or transforms the box upward, or its sign cannot be read. */
+function movesBox(utility: string): boolean {
+  const property = /^\[([\w-]+):(.+)\]$/.exec(utility)
+  if (property) {
+    const name = property[1]!.toLowerCase()
+    if (name.includes('transform')) return true
+    return (
+      (name.includes('translate') || BLOCK_START_PROPERTY.test(name)) && property[2]!.includes('-')
+    )
+  }
+  if (/^transform(?:$|-)/.test(utility)) return true
+  if (/^-translate-[xz]-/.test(utility)) return false
+  if (new RegExp(`^-(?:translate|${BLOCK_START_OFFSET})-`).test(utility)) return true
+  const value = new RegExp(`^(?:translate(?:-y)?|${BLOCK_START_OFFSET})-(.+)$`).exec(utility)?.[1]
+  return value !== undefined && /^[[(]/.test(value) && value.includes('-')
 }
 
 /** Hover relayed from an ancestor or sibling: `group-hover`, `peer-hover/x`, `in-hover`. */
 function isRelayedHover(variant: string): boolean {
   return /^(?:group|peer|in)-/.test(variant) && variant.includes('hover')
+}
+
+/**
+ * The element's own hover: `hover` at any position of the chain, or an arbitrary
+ * (`[…]`) or `has-[…]` variant whose selector contains `:hover` (CSS pseudo-classes are
+ * case-insensitive, so `:HOVER` too).
+ */
+function isOwnHover(variant: string): boolean {
+  if (variant === 'hover') return true
+  if (isRelayedHover(variant)) return false
+  return /^(?:\[|has-\[)/.test(variant) && /:hover/i.test(variant)
 }
 
 /** Lift tokens of a token list: `own` = own-hover lifts, `relayed` = group/peer nudges. */
@@ -216,7 +253,7 @@ function liftTokens(tokens: string[]): { own: string[]; relayed: string[] } {
   const relayed: string[] = []
   for (const t of tokens) {
     const { variants, utility } = splitVariants(t)
-    if (!LIFT_UTILITY.test(utility)) continue
+    if (!movesBox(utility)) continue
     if (variants.some(isOwnHover)) own.push(t)
     else if (variants.some(isRelayedHover)) relayed.push(t)
   }
@@ -447,6 +484,44 @@ describe('no ad-hoc card chrome (SCALE-03)', () => {
       ['both-axis lift', perSiteLift, '<div className="hover:-translate-1" />'],
       ['two-value arbitrary lift', perSiteLift, '<div className="hover:translate-[0_-2px]" />'],
       ['lift on every child', perSiteLift, '<ul className="*:hover:-translate-y-1" />'],
+      // REVIEW-3 WR-01: arbitrary-property, transform and calc() forms, and :hover inside
+      // a functional pseudo-class.
+      ['arbitrary translate property', perSiteLift, '<div className="hover:[translate:0_-2px]" />'],
+      [
+        'arbitrary transform property',
+        perSiteLift,
+        '<div className="hover:[transform:translateY(-2px)]" />',
+      ],
+      [
+        'arbitrary transform utility',
+        perSiteLift,
+        '<div className="hover:transform-[translateY(-2px)]" />',
+      ],
+      ['calc() negative lift', perSiteLift, '<div className="hover:translate-y-[calc(-1*2px)]" />'],
+      ['two-value calc() lift', perSiteLift, '<div className="hover:translate-[0_calc(-2px)]" />'],
+      ['hover inside :is()', perSiteLift, '<div className="[&:is(:hover)]:-translate-y-1" />'],
+      [
+        'hover inside :where()',
+        perSiteLift,
+        '<div className="[&:where(:hover)]:-translate-y-1" />',
+      ],
+      ['upper-case :HOVER', perSiteLift, '<div className="[&:HOVER]:-translate-y-1" />'],
+      [
+        'descendant hover via has-[]',
+        perSiteLift,
+        '<div className="has-[a:hover]:-translate-y-1" />',
+      ],
+      ['negative margin lift', perSiteLift, '<div className="hover:-mt-1" />'],
+      ['negative top lift', perSiteLift, '<div className="relative hover:-top-1" />'],
+      ['arbitrary negative top', perSiteLift, '<div className="relative hover:top-[-2px]" />'],
+      ['arbitrary top property', perSiteLift, '<div className="relative hover:[top:-2px]" />'],
+      ['arbitrary margin-top property', perSiteLift, '<div className="hover:[margin-top:-2px]" />'],
+      ['variable translate', perSiteLift, '<div className="hover:translate-y-(--lift)" />'],
+      [
+        'variable translate property',
+        perSiteLift,
+        '<div className="hover:[translate:var(--l)]" />',
+      ],
       [
         'group-hover lift on a Card',
         perSiteLift,
@@ -515,6 +590,9 @@ describe('no ad-hoc card chrome (SCALE-03)', () => {
         "cn('data-[side=top]:-translate-y-1')",
         '<div className="hover:translate-y-1 hover:-translate-x-1" />',
         '<div className="-translate-y-2 group-hover:translate-y-0" />',
+        '<button className="hover:translate-x-[-2px] hover:translate-y-0.5 hover:mt-1" />',
+        '<div className="hover:[translate:2px_0] hover:-translate-z-1 hover:top-1/2" />',
+        "cn('[@media(min-width:40rem)]:-translate-y-1', 'focus-visible:-mt-1')",
       ]) {
         expect(perSiteLift(FILE, code), code).toEqual([])
       }
