@@ -5,7 +5,6 @@ import { cn } from '@/lib/utils'
 import { Card } from '@/components/ui/card'
 import { MetricCard } from '@/components/ui/metric-card'
 import type { MetricsGridProps } from '@/types/design-system'
-import { designTokens } from '@/lib/tokens'
 
 /**
  * Standardized Metrics Grid Component
@@ -32,24 +31,12 @@ export const MetricsGrid = React.forwardRef<HTMLDivElement, MetricsGridProps>(
       return Array.from({ length: cardCount }, (_, index) => (
         <Card key={`loading-${index}`} padding="md" className="animate-pulse">
           <div className="flex items-center justify-between mb-4">
-            <div
-              className="h-10 w-10 bg-muted rounded-lg"
-              style={{ borderRadius: designTokens.radius.lg }}
-            />
-            <div
-              className="h-4 w-16 bg-muted rounded"
-              style={{ borderRadius: designTokens.radius.sm }}
-            />
+            <div className="h-10 w-10 bg-muted rounded-lg" />
+            <div className="h-4 w-16 bg-muted rounded-sm" />
           </div>
           <div className="space-y-2">
-            <div
-              className="h-8 w-24 bg-muted rounded"
-              style={{ borderRadius: designTokens.radius.sm }}
-            />
-            <div
-              className="h-4 w-20 bg-muted rounded"
-              style={{ borderRadius: designTokens.radius.sm }}
-            />
+            <div className="h-8 w-24 bg-muted rounded-sm" />
+            <div className="h-4 w-20 bg-muted rounded-sm" />
           </div>
         </Card>
       ))
@@ -59,7 +46,6 @@ export const MetricsGrid = React.forwardRef<HTMLDivElement, MetricsGridProps>(
       <div
         ref={ref}
         className={cn('grid gap-6', getGridClasses(columns), className)}
-        style={{ gap: designTokens.spacing.lg }}
         data-testid="metrics-grid"
         data-columns={columns}
         data-loading={loading ? '' : undefined}
