@@ -1,0 +1,202 @@
+// @vitest-environment node
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { parse } from '../../app/__tests__/css-rules'
+import { classRegions, jsxAttributes, openingTags, rel, stripComments, walk } from './source-scan'
+
+/**
+ * Guard for SCALE-03 / audit C-09: one Card provides all card chrome (D-05).
+ *
+ * Documented not-cards (D-05): navbar pill container, timeframe segmented
+ * control, header/footer/mobile-menu surfaces without a radius, the résumé
+ * viewer overlay, tinted callouts on `bg-muted` / `bg-secondary/10` /
+ * `bg-primary/5`, badges and skeletons.
+ *
+ * Static check only. Blind spot: chrome assembled outside a `className` /
+ * `cn()` / `cva()` expression, or a transparent bordered box without
+ * `bg-card`, is not seen. The phase-24 computed-style screenshot diff is the
+ * runtime backstop.
+ */
+
+const CARD_FILE = 'src/components/ui/card.tsx'
+
+interface AllowEntry {
+  file: string
+  reason: string
+  match: string
+}
+
+const ALLOWLIST: AllowEntry[] = [
+  {
+    file: 'src/components/layout/navbar.tsx',
+    reason: 'D-05 not-card: desktop nav pill container',
+    match: 'bg-card rounded-xl px-2 py-2',
+  },
+  {
+    file: 'src/components/projects/project-page-layout.tsx',
+    reason: 'D-05 not-card: timeframe segmented control',
+    match: 'bg-card border border-border rounded-xl p-1',
+  },
+]
+
+const CARD_TAGS = ['Card', 'SectionCard', 'ChartContainer', 'MetricCard']
+
+const BG_CARD = /(?<![\w:/-])bg-card(?![\w/-])/
+const RADIUS = /(?<![\w:/-])rounded(?:-(?!none(?![\w-])|full(?![\w-]))[\w[\]./%-]+)?(?![\w/-])/
+const SHADOW = /(?<![\w:/-])shadow(?:-[\w[\]./%-]+)?(?![\w/-])/
+const GLASS = /(?<![\w:/-])glass(?![\w/-])/
+const PORTFOLIO_CARD = /portfolio-card/
+const BAD_VARIANT = /["'`](?:glass|gradient|outline|elevated)["'`]/
+
+function classText(src: string): string[] {
+  return classRegions(src).map((r) => r.literals)
+}
+
+/** C1: ad-hoc chrome (bg-card + radius in one class region). */
+function adhocChrome(path: string, source: string): string[] {
+  if (path === CARD_FILE) return []
+  const src = stripComments(source)
+  const out: string[] = []
+  for (const lit of classText(src)) {
+    if (!BG_CARD.test(lit) || !RADIUS.test(lit)) continue
+    const allowed = ALLOWLIST.some((a) => a.file === path && lit.includes(a.match))
+    if (!allowed) out.push(`${path}: ${lit.trim()}`)
+  }
+  return out
+}
+
+/** C2: chrome restated on the card components. */
+function restatedChrome(path: string, source: string): string[] {
+  const src = stripComments(source)
+  const out: string[] = []
+  for (const tag of CARD_TAGS) {
+    for (const open of openingTags(src, tag)) {
+      for (const lit of classText(open)) {
+        if (BG_CARD.test(lit) || RADIUS.test(lit) || SHADOW.test(lit)) {
+          out.push(`${path}: <${tag}> ${lit.trim()}`)
+        }
+      }
+    }
+  }
+  return out
+}
+
+/** C3: portfolio-card, bare glass, banned variants, inline radius on a card. */
+function legacyCardSurface(path: string, source: string): string[] {
+  const src = stripComments(source)
+  const out: string[] = []
+  if (PORTFOLIO_CARD.test(src)) out.push(`${path}: portfolio-card`)
+  for (const lit of classText(src)) {
+    if (GLASS.test(lit)) out.push(`${path}: glass token in "${lit.trim()}"`)
+  }
+  for (const tag of CARD_TAGS) {
+    for (const open of openingTags(src, tag)) {
+      const attrs = jsxAttributes(open)
+      const variant = attrs.get('variant')
+      if (variant && BAD_VARIANT.test(variant)) out.push(`${path}: <${tag}> variant ${variant}`)
+      const style = attrs.get('style')
+      if (style && /borderRadius/.test(style)) out.push(`${path}: <${tag}> inline borderRadius`)
+    }
+  }
+  for (const open of openingTags(src, '[A-Za-z][\\w.]*')) {
+    const style = jsxAttributes(open).get('style')
+    if (!style || !/borderRadius/.test(style)) continue
+    if (classText(open).some((lit) => BG_CARD.test(lit))) {
+      out.push(`${path}: bg-card element with inline borderRadius`)
+    }
+  }
+  return out
+}
+
+function sources(): Array<{ path: string; source: string }> {
+  return walk('src').map((f) => ({ path: rel(f), source: readFileSync(f, 'utf8') }))
+}
+
+describe('no ad-hoc card chrome (SCALE-03)', () => {
+  it('C1: bg-card with a radius only in card.tsx and the two documented not-cards', () => {
+    const hits = sources().flatMap((s) => adhocChrome(s.path, s.source))
+    expect(hits).toEqual([])
+  })
+
+  it('C2: card components restate no bg-card, radius or shadow', () => {
+    const hits = sources().flatMap((s) => restatedChrome(s.path, s.source))
+    expect(hits).toEqual([])
+  })
+
+  it('C3: no portfolio-card, bare glass, glass/gradient/outline variants or inline radius', () => {
+    const hits = sources().flatMap((s) => legacyCardSurface(s.path, s.source))
+    expect(hits).toEqual([])
+  })
+
+  it('C4: every allowlist entry is justified and still present', () => {
+    expect(ALLOWLIST).toHaveLength(2)
+    for (const a of ALLOWLIST) {
+      expect(a.reason.length).toBeGreaterThan(0)
+      const src = stripComments(readFileSync(join(process.cwd(), a.file), 'utf8'))
+      expect(
+        classText(src).some((lit) => lit.includes(a.match)),
+        `stale allowlist entry: ${a.file} no longer contains "${a.match}"`
+      ).toBe(true)
+    }
+  })
+
+  it('C4: globals.css defines no .portfolio-card or .glass rule', () => {
+    const css = readFileSync(join(process.cwd(), 'src/app/globals.css'), 'utf8')
+    const bad = parse(css).filter((r) => /\.portfolio-card|\.glass(?![\w-])/.test(r.selector))
+    expect(bad.map((r) => r.selector)).toEqual([])
+  })
+
+  describe('C5 seeded self-tests', () => {
+    const FILE = 'src/app/example.tsx'
+    const negatives: Array<[string, (p: string, s: string) => string[], string]> = [
+      ['div bg-card + rounded', adhocChrome, '<div className="bg-card border rounded-xl p-6">'],
+      [
+        'cn() split across literals',
+        adhocChrome,
+        "const c = cn('p-6', cond && 'bg-card', 'rounded-md')",
+      ],
+      ['Card restating chrome', restatedChrome, '<Card className="bg-card rounded-2xl">'],
+      [
+        'SectionCard shadow',
+        restatedChrome,
+        '<SectionCard className="shadow-lg" title="t">x</SectionCard>',
+      ],
+      ['bare glass token', legacyCardSurface, '<div className="glass rounded-2xl p-6">'],
+      [
+        'glass variant',
+        legacyCardSurface,
+        '<ChartContainer variant="glass" title="t">x</ChartContainer>',
+      ],
+      [
+        'inline borderRadius on bg-card',
+        legacyCardSurface,
+        '<div className="bg-card" style={{ borderRadius: 8 }}>x</div>',
+      ],
+      ['portfolio-card', legacyCardSurface, '<div className="portfolio-card">x</div>'],
+    ]
+    for (const [name, fn, code] of negatives) {
+      it(`reports: ${name}`, () => {
+        expect(fn(FILE, code).length).toBeGreaterThan(0)
+      })
+    }
+
+    const clean = [
+      '<Card className="print:rounded-none print:shadow-none">x</Card>',
+      '<span className="bg-accent rounded-full px-3">x</span>',
+      '<div className="bg-card/50 rounded-lg">x</div>',
+      '<div className="rounded-xl bg-muted p-4">x</div>',
+    ]
+    for (const code of clean) {
+      it(`passes: ${code}`, () => {
+        expect(adhocChrome(FILE, code)).toEqual([])
+        expect(restatedChrome(FILE, code)).toEqual([])
+        expect(legacyCardSurface(FILE, code)).toEqual([])
+      })
+    }
+
+    it('card.tsx itself is exempt from C1', () => {
+      expect(adhocChrome(CARD_FILE, '<div className="bg-card rounded-card">')).toEqual([])
+    })
+  })
+})
