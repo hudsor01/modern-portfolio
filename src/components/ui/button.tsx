@@ -3,19 +3,19 @@ import { Slot as SlotPrimitive } from 'radix-ui'
 import { cva, type VariantProps } from 'class-variance-authority'
 
 import { cn } from '@/lib/utils'
-import { controlVariants } from './control'
+import { CONTROL_HOVER, controlVariants } from './control'
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap text-sm font-medium [a&]:font-normal transition disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4 shrink-0 [&_svg]:shrink-0 aria-invalid:border-destructive",
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap text-sm font-medium transition disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4 shrink-0 [&_svg]:shrink-0 aria-invalid:border-destructive",
   {
     variants: {
       variant: {
-        default: 'bg-primary text-primary-foreground hover:bg-primary/90',
-        destructive: 'bg-destructive text-white hover:bg-destructive/90',
-        outline: 'border bg-background shadow-xs hover:bg-accent hover:text-white',
-        secondary: 'bg-secondary text-secondary-foreground hover:bg-secondary/80',
-        ghost: 'hover:bg-accent hover:text-white',
-        link: 'text-primary underline-offset-4 hover:underline',
+        default: cn('bg-primary text-primary-foreground', CONTROL_HOVER.primary),
+        destructive: cn('bg-destructive text-white', CONTROL_HOVER.destructive),
+        outline: cn('border bg-background shadow-xs', CONTROL_HOVER.outline),
+        secondary: cn('bg-secondary text-secondary-foreground', CONTROL_HOVER.secondary),
+        ghost: CONTROL_HOVER.outline,
+        link: cn('text-primary underline-offset-4', CONTROL_HOVER.underline),
       },
       size: {
         default: cn(controlVariants({ size: 'md' }), 'px-4 py-2 has-[>svg]:px-3'),

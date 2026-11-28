@@ -5,8 +5,9 @@ import { cva, type VariantProps } from 'class-variance-authority'
  * (radius only), calculator inputs, Send, pills and every CTA.
  *
  * It carries height and radius only. Padding, font size and weight stay per
- * component, so moving a raw CTA onto it never changes its weight. Do not route
- * anchors through `buttonVariants`: its `[a&]:font-normal` beats `font-semibold`.
+ * component, so moving a raw CTA onto it never changes its weight. Button no
+ * longer overrides anchor weight (Phase 25, D-C1), so weight comes from the
+ * caller's class or Button's `font-medium`.
  *
  * `fit: 'min'` is for CTAs whose label may wrap at 390px.
  * `shape: 'pill'` is the full radius (D-02).
@@ -53,3 +54,47 @@ export const FIELD_STATE =
  */
 export const FOCUS_PROXY =
   'has-focus-visible:outline-2 has-focus-visible:outline-solid has-focus-visible:outline-ring has-focus-visible:outline-offset-2'
+
+/**
+ * The one hover string per role (D-H1). Every literal sits here verbatim so the
+ * Tailwind scanner emits it; consumers compose with `cn(...)`. Hover utilities are
+ * wrapped in `@media (hover: hover)` by Tailwind, so touch devices never stick.
+ *
+ * - primary: primary fills (Button default, both navbar Let's Talk CTAs, tool-card
+ *   CTA, case-study CTA, contact Send, résumé Open PDF, scroll-to-top); no shadow change
+ * - secondary: secondary fills (Button secondary)
+ * - secondaryTint: the résumé viewer's tinted Download control (`bg-secondary/10` at rest)
+ * - destructive: destructive fills (no token exists)
+ * - outline: outline and ghost buttons (pinned by accent-fills.test.tsx)
+ * - underline: Button link variant and standalone underline links
+ * - overlay: the copy-code button over dark code blocks
+ * - muted: nav/menu items, the mobile menu toggle, quiet buttons
+ * - iconLink: résumé hero icon links
+ * - navText: muted inline navigation text links
+ * - breadcrumb: breadcrumbs
+ * - primaryText: primary-coloured standalone text links
+ * - tile: tinted link tiles
+ * - pill: pills, chips, pagination links, option labels
+ * - card: Card interactive variant
+ * - row: table row reading aid
+ * - nudge: back button motion nudge
+ */
+export const CONTROL_HOVER = {
+  primary: 'hover:bg-primary-hover',
+  secondary: 'hover:bg-secondary-hover',
+  secondaryTint: 'hover:bg-secondary/20',
+  destructive: 'hover:bg-destructive/90',
+  outline: 'hover:bg-accent hover:text-white',
+  underline: 'hover:underline',
+  overlay: 'hover:bg-black/70',
+  muted: 'hover:bg-muted hover:text-foreground',
+  iconLink: 'hover:bg-muted hover:text-primary',
+  navText: 'hover:text-primary',
+  breadcrumb: 'hover:text-foreground',
+  primaryText: 'hover:text-primary-hover',
+  tile: 'hover:bg-primary/10 hover:border-primary/40',
+  pill: 'hover:border-primary/40 hover:text-primary',
+  card: 'hover:border-primary/40 hover:shadow-md',
+  row: 'hover:bg-muted/50',
+  nudge: 'hover:translate-x-[-2px]',
+} as const

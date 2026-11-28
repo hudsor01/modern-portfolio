@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { CONTROL_PX, controlVariants, RADIUS_PX } from '@/components/ui/control'
+import { CONTROL_HOVER, CONTROL_PX, controlVariants, RADIUS_PX } from '@/components/ui/control'
 import { MERGE_THEME, cn } from '@/lib/utils'
 import { declarations, parse as parseRules, stripCssComments } from '../../app/__tests__/css-rules'
 import {
@@ -277,6 +277,32 @@ function between(src: string, from: string, to: string): string {
   return src.slice(start, end)
 }
 
+describe('S3 hover role map', () => {
+  it('CONTROL_HOVER has exactly the 17 roles', () => {
+    expect(Object.keys(CONTROL_HOVER).sort()).toEqual(
+      [
+        'primary',
+        'secondary',
+        'secondaryTint',
+        'destructive',
+        'outline',
+        'underline',
+        'overlay',
+        'muted',
+        'iconLink',
+        'navText',
+        'breadcrumb',
+        'primaryText',
+        'tile',
+        'pill',
+        'card',
+        'row',
+        'nudge',
+      ].sort()
+    )
+  })
+})
+
 describe('S4 primitives use the map', () => {
   const read = (f: string) => readFileSync(join(process.cwd(), f), 'utf8')
   const button = read('src/components/ui/button.tsx')
@@ -528,6 +554,18 @@ function sizeTokenHits(file: string, src: string, allow: Allow[] = R3_ALLOW): st
   return hits
 }
 
+/**
+ * R-weight: an anchor-scoped weight override (`[a&]:font-normal`, `[a&]:hover:font-*`)
+ * has specificity 0,1,1 and beats a caller's `font-semibold`, so Button/Badge anchors
+ * rendered 400. Reports every `[a&]` token whose utility is a font-weight.
+ */
+function anchorWeightHits(src: string): string[] {
+  return (stripComments(src).match(/[^\s'"`]*\[a&\][^\s'"`]*/g) ?? []).filter(
+    (t) =>
+      splitVariants(t).variants.includes('[a&]') && splitVariants(t).utility.startsWith('font-')
+  )
+}
+
 describe('S5 legacy control classes', () => {
   const files = walk('src').map((f) => ({ file: rel(f), src: readFileSync(f, 'utf8') }))
 
@@ -589,6 +627,17 @@ describe('S5 legacy control classes', () => {
     expect(links.filter((t) => jsxAttributes(t).has('aria-current'))).toHaveLength(2)
   })
 
+  it('R-weight: button.tsx and badge.tsx carry no [a&] font-weight token', () => {
+    for (const f of ['src/components/ui/button.tsx', 'src/components/ui/badge.tsx']) {
+      expect(anchorWeightHits(readFileSync(join(process.cwd(), f), 'utf8'))).toEqual([])
+    }
+  })
+
+  it('R-weight: control.ts no longer warns about [a&]:font-normal', () => {
+    const src = readFileSync(join(process.cwd(), 'src/components/ui/control.ts'), 'utf8')
+    expect(src).not.toContain('[a&]:font-normal')
+  })
+
   it('R3: min-h-[44px] and h-14 only at allowlisted sites', () => {
     const bad = files.flatMap((f) => sizeTokenHits(f.file, f.src).map((t) => `${f.file}: ${t}`))
     expect(bad).toEqual([])
@@ -620,6 +669,20 @@ describe('S5 legacy control classes', () => {
 
 describe('S6 seeded negatives', () => {
   const planted = 'src/components/planted.tsx'
+
+  it.each(["'text-sm font-medium [a&]:font-normal'", "'text-sm [a&]:hover:font-semibold'"])(
+    'R-weight reports %s',
+    (src) => {
+      expect(anchorWeightHits(src).length).toBeGreaterThan(0)
+    }
+  )
+
+  it.each(["'[a&]:hover:bg-primary-hover'", "'font-medium [a&]:hover:text-white'"])(
+    'R-weight passes %s',
+    (src) => {
+      expect(anchorWeightHits(src)).toEqual([])
+    }
+  )
 
   it.each([
     '<Button className="h-12 px-8">x</Button>',
