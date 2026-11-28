@@ -37,7 +37,7 @@ export function BlogTagFilter({ tags, selectedTag, tagCounts, onTagChange }: Tag
           {tagCounts?.[tag] !== undefined && (
             <span
               className={`
-                shrink-0 text-size-xs px-2 py-0.5 rounded-md font-medium
+                shrink-0 text-xs px-2 py-0.5 rounded-md font-medium
                 ${
                   selectedTag === tag
                     ? 'bg-primary text-primary-foreground'
