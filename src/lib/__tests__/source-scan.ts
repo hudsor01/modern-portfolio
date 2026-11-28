@@ -1004,8 +1004,10 @@ const CONSTANT_START = /^(?:export\s+)?const\s+([A-Z][A-Z0-9_]*)\s*(?::[^=\n]+)?
  * `as const` or not). `classRegions` never sees these, because the value is not inside a
  * `className` or a cn()/clsx()/cva()/twMerge() call. Same shape as `classRegions`, so the
  * literals go through `classTokenList`. A constant built by a call (`cn(...)`) is already a
- * class region and is skipped here. Non-class constants (labels, URLs) yield tokens too; the
- * guards only act on tokens with a class shape they recognise.
+ * class region and is skipped here. A quoted object key (`'top-right': '...'`, after `{` or
+ * `,` and before `:`) names a variant, not a class, and is not read; a ternary branch
+ * (`a ? 'x' : 'y'`) follows `?`, so it is still read. Non-class constants (labels, URLs) yield
+ * tokens too; each guard decides which constants it reads.
  */
 export function constantClassRegions(
   text: string
@@ -1016,7 +1018,17 @@ export function constantClassRegions(
     const first = text[start]
     if (first !== "'" && first !== '"' && first !== '`' && first !== '{') continue
     const end = regionEnd(text, start, false)
-    const literals = (text.slice(start, end).match(LITERAL) ?? []).join(' ')
+    const body = text.slice(start, end)
+    const literals = [...body.matchAll(LITERAL)]
+      .filter(
+        (lit) =>
+          !(
+            /[{,]\s*$/.test(body.slice(0, lit.index)) &&
+            /^\s*:/.test(body.slice(lit.index + lit[0].length))
+          )
+      )
+      .map((lit) => lit[0])
+      .join(' ')
     out.push({ index: m.index ?? 0, name: m[1]!, literals })
   }
   return out

@@ -6,6 +6,7 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import {
   classRegions,
   classTokenList,
+  constantClassRegions,
   rel,
   stripComments,
   walk,
@@ -21,6 +22,11 @@ import {
  * null when it would generate nothing. A token passes when Tailwind generates it, when it
  * is a plain class selector in a src stylesheet (`.hover-lift`, `.blog-content`), or when it
  * is a Tailwind marker (`group/name`, `peer/name`) or a listed selector hook.
+ *
+ * Read: every class region (`className`, cn()/clsx()/cva()/twMerge()) and every class
+ * constant, a module-level SCREAMING_CASE constant whose name a class region reads
+ * (`CONTROL_HOVER`, `FIELD_STATE`, `FOCUS_PROXY`, `SECTION_RHYTHM`, ...). Those are the
+ * strings every consumer composes, so a typo there ships to every consumer.
  *
  * Not checked: bare words with no `-`, `:`, `/`, `[` or `(` (cva variant names such as
  * `sm` and `pill`, compared strings, the `group`/`peer` markers), and classes assembled by
@@ -126,12 +132,30 @@ beforeAll(async () => {
   generates = (tokens) => design.candidatesToCss(tokens)
 })
 
+/**
+ * The class constants of a file set: module-level SCREAMING_CASE constants
+ * (`constantClassRegions`) whose name is read inside a class region of any file in the set
+ * (`className={SECTION_RHYTHM.top}`, `cn(PAGE_LINK, CONTROL_HOVER.pill)`). Constants never
+ * read as classes (labels, URLs, regex sources, CSS variable names) are not class lists.
+ */
+function classConstants(codes: Array<{ path: string; code: string }>) {
+  const regionText = codes.flatMap(({ code }) => classRegions(code).map((r) => r.text)).join('\n')
+  return (code: string) =>
+    constantClassRegions(code).filter((c) =>
+      new RegExp(`(?<![\\w$.])${c.name}(?![\\w$])`).test(regionText)
+    )
+}
+
 /** Tokens that generate nothing, as `path token`, sorted and de-duplicated. */
 function dead(files: Array<{ path: string; source: string }>): string[] {
-  const perFile = files.map(({ path, source }) => ({
+  const codes = files.map(({ path, source }) => ({ path, code: stripComments(source) }))
+  const constantsOf = classConstants(codes)
+  const perFile = codes.map(({ path, code }) => ({
     path,
     tokens: [
-      ...new Set(classRegions(stripComments(source)).flatMap((r) => classTokenList(r.literals))),
+      ...new Set(
+        [...classRegions(code), ...constantsOf(code)].flatMap((r) => classTokenList(r.literals))
+      ),
     ].filter(
       (t) =>
         !BARE_WORD.test(t) && !MARKER.test(t) && !PLAIN_CLASSES.has(t) && !(t in SELECTOR_HOOKS)
@@ -199,5 +223,59 @@ describe('every class token generates CSS', () => {
         expect(dead(one(classes))).toEqual([])
       })
     }
+  })
+
+  describe('class constants (WR-01)', () => {
+    const control = 'src/components/ui/control.ts'
+    const consumer = 'src/components/y.tsx'
+
+    it('reads every class constant in src: the role constants and the rhythm are scanned', () => {
+      const codes = scanned().map(({ path, source }) => ({ path, code: stripComments(source) }))
+      const constantsOf = classConstants(codes)
+      const names = codes.flatMap(({ path, code }) =>
+        constantsOf(code).map((c) => `${path} ${c.name}`)
+      )
+      for (const name of [
+        'src/components/ui/control.ts CONTROL_HOVER',
+        'src/components/ui/control.ts FIELD_STATE',
+        'src/components/ui/control.ts FOCUS_PROXY',
+        'src/lib/section-rhythm.ts SECTION_RHYTHM',
+        'src/lib/blog-list.ts CATEGORY_CHIP_CLASSES',
+      ]) {
+        expect(names, name).toContain(name)
+      }
+    })
+
+    it('a dead token in a string constant read by a className is reported', () => {
+      const source = `export const X_CLASSES = 'p-2 hover:text-primay'\n<i className={X_CLASSES} />`
+      expect(dead([{ path: at, source }])).toEqual([`${at} hover:text-primay`])
+    })
+
+    it('a dead token in a const object read by cn() in another file is reported', () => {
+      expect(
+        dead([
+          {
+            path: control,
+            source: `export const CONTROL_HOVER = {\n  pill: 'hover:border-primary/40 icon-sm',\n} as const`,
+          },
+          { path: consumer, source: `<a className={cn('p-2', CONTROL_HOVER.pill)} />` },
+        ])
+      ).toEqual([`${control} icon-sm`])
+    })
+
+    it('a dead token in a ternary branch of a const object is reported', () => {
+      const source = `const SIZE = { md: on ? 'w-64' : 'w-sixty' }\n<i className={SIZE.md} />`
+      expect(dead([{ path: at, source }])).toEqual([`${at} w-sixty`])
+    })
+
+    it('quoted object keys and constants never read as classes are left alone', () => {
+      const source = [
+        `const POSITION = { 'top-right': 'top-1/4 -right-32', 'bottom-left': 'bottom-1/3' }`,
+        `const SITE_ORIGIN = 'https://example.invalid'`,
+        `const TITLE = 'Pipeline Coverage Calculator by Win-Rate'`,
+        `<i className={cn(POSITION[p])} />`,
+      ].join('\n')
+      expect(dead([{ path: at, source }])).toEqual([])
+    })
   })
 })
