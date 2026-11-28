@@ -8,6 +8,7 @@ import { ProjectCTASection } from '@/components/projects/project-cta-section'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
 import {
   Select,
   SelectContent,
@@ -153,7 +154,7 @@ export function ProjectsPageContent({ initialProjects }: ProjectsPageContentProp
 
           {/* Projects Grid */}
           {filteredProjects.length === 0 ? (
-            <div className="text-center py-24 bg-card border border-border rounded-2xl">
+            <Card padding="md" className="text-center py-24">
               <div className="flex justify-center mb-4">
                 <BarChart3 className="h-10 w-10 text-muted-foreground" />
               </div>
@@ -177,7 +178,7 @@ export function ProjectsPageContent({ initialProjects }: ProjectsPageContentProp
                   Clear filters
                 </Button>
               )}
-            </div>
+            </Card>
           ) : (
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
               {filteredProjects.map((project: Project, index: number) => (

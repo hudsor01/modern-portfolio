@@ -4,6 +4,7 @@ import * as React from 'react'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
+import { Card } from '@/components/ui/card'
 import { BackButton } from '@/components/navigation/back-button'
 import { NavigationBreadcrumbs } from '@/components/navigation/navigation-breadcrumbs'
 import { Navbar } from '@/components/layout/navbar'
@@ -188,14 +189,7 @@ export const ProjectPageLayout = React.forwardRef<HTMLDivElement, ProjectPageLay
                   style={{ gap: designTokens.spacing.lg }}
                 >
                   {metrics.map((metric, _index) => (
-                    <div
-                      key={metric.id}
-                      className="bg-card border border-border rounded-xl p-6 shadow-sm"
-                      style={{
-                        padding: designTokens.spacing.lg,
-                        borderRadius: designTokens.radius.xl,
-                      }}
-                    >
+                    <Card key={metric.id} padding="md">
                       <div className="flex items-center justify-between mb-4">
                         {metric.icon && (
                           <div className="p-2 rounded-lg bg-primary/10 text-primary">
@@ -214,7 +208,7 @@ export const ProjectPageLayout = React.forwardRef<HTMLDivElement, ProjectPageLay
                         </p>
                         {metric.subtitle && <p>{metric.subtitle}</p>}
                       </div>
-                    </div>
+                    </Card>
                   ))}
                 </div>
               </div>
