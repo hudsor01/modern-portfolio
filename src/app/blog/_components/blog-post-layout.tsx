@@ -64,7 +64,7 @@ export function BlogPostLayout({ post }: PostLayoutProps) {
           <header className="relative overflow-hidden rounded-md border border-border bg-card p-8 shadow-sm">
             <div className="relative">
               {/* Category + Date */}
-              <div className="flex flex-wrap items-center gap-3 text-body-sm text-muted-foreground">
+              <div className="flex flex-wrap items-center gap-3 text-(length:--font-size-sm) md:text-(length:--font-size-base) font-normal leading-(--line-height-relaxed) text-muted-foreground">
                 {post.category && (
                   <Link
                     href={`/blog/category/${post.category.slug}`}
@@ -88,13 +88,20 @@ export function BlogPostLayout({ post }: PostLayoutProps) {
               </div>
 
               {/* Title */}
-              <h1 className="heading-page mt-6 mb-4">
+              <h1 className="mt-6 mb-4 py-2">
                 <InlineMarkdown value={title} />
               </h1>
 
               {/* Excerpt: resolveExcerpt output (getBlogPost), already plain text, so it
                   renders as text. A markdown pass could only misread literal characters. */}
-              {post.excerpt && <p className="text-body-lg">{post.excerpt}</p>}
+              {post.excerpt && (
+                <p
+                  data-slot="post-lede"
+                  className="text-(length:--font-size-lg) md:text-(length:--font-size-xl) font-normal leading-(--line-height-relaxed) text-muted-foreground"
+                >
+                  {post.excerpt}
+                </p>
+              )}
 
               <div className="mt-6 flex flex-wrap items-center gap-4">
                 <div className="flex items-center gap-3">

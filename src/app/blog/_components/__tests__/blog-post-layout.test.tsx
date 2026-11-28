@@ -134,7 +134,8 @@ describe('BlogPostLayout', () => {
   it('renders the lede as plain text, not markdown', () => {
     const excerpt = 'Track lead_source and deal_stage, keep *must* literal and leave ** alone.'
     const { container } = render(<BlogPostLayout post={makePost({ excerpt })} />)
-    const lede = container.querySelector('p.text-body-lg')
+    const lede = container.querySelector('[data-slot="post-lede"]')
+    expect(lede?.tagName).toBe('P')
     expect(lede?.textContent).toBe(excerpt)
     expect(lede?.querySelectorAll('em, strong')).toHaveLength(0)
   })

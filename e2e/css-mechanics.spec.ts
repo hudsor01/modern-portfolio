@@ -82,25 +82,25 @@ test.describe('css mechanics', () => {
     expect(await padding(1023)).toBe('21px')
     expect(await padding(1024)).toBe('28px')
 
-    // class, token below 768, token from 768
-    const cases: [string, string, string][] = [
-      ['heading-page', '--font-size-5xl', '--font-size-7xl'],
-      ['text-body', '--font-size-base', '--font-size-lg'],
-      ['text-body-lg', '--font-size-lg', '--font-size-xl'],
-      ['text-body-sm', '--font-size-sm', '--font-size-base'],
+  })
+
+  test('the legacy heading/body classes are gone and the base h1 balances', async ({ page }) => {
+    await open(page, 1280)
+    const css = await servedCss(page)
+    const names = [
+      'heading-page',
+      'text-body',
+      'text-body-lg',
+      'text-body-sm',
+      'typography-h1',
+      'typography-h2',
+      'typography-h3',
+      'typography-h4',
     ]
-    for (const [className, below, from] of cases) {
-      await page.setViewportSize({ width: 767, height: 800 })
-      expect(
-        await probe(page, 'fontSize', { className }),
-        `${className} at 767`
-      ).toBe(await probe(page, 'fontSize', { style: `font-size: var(${below})` }))
-      await page.setViewportSize({ width: 768, height: 800 })
-      expect(
-        await probe(page, 'fontSize', { className }),
-        `${className} at 768`
-      ).toBe(await probe(page, 'fontSize', { style: `font-size: var(${from})` }))
+    for (const name of names) {
+      expect(css, `.${name} rule`).not.toMatch(new RegExp(`(^|[},])\\.${name}(?=[{,:\\s])`))
     }
+    expect(css).toMatch(/(^|[},])h1\{[^}]*text-wrap:balance/)
   })
 
   test('exact rem tokens resolve to whole pixels', async ({ page }) => {

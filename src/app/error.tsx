@@ -28,7 +28,7 @@ export default function ErrorPage({
             <AlertTriangle className="w-8 h-8 text-destructive" />
           </div>
 
-          <h1 className="typography-h3 mb-4">Something went wrong</h1>
+          <h1 className="mb-4">Something went wrong</h1>
 
           <p className="mb-8">
             We're sorry, but something unexpected happened. Please try again or contact support if

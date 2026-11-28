@@ -179,20 +179,16 @@ describe('MECH-02 U4: the swap kept every value', () => {
     expect(inRule('.portfolio-container', '@variant lg', 'padding-inline')).toBe('2rem')
   })
 
-  it('keeps the text sizes on md', () => {
-    const expected: [string, string][] = [
-      ['.heading-page', 'var(--font-size-7xl)'],
-      ['.text-body', 'var(--font-size-lg)'],
-      ['.text-body-lg', 'var(--font-size-xl)'],
-      ['.text-body-sm', 'var(--font-size-base)'],
-    ]
-    for (const [selector, value] of expected) {
-      const rule = rules.find(
-        (r) => r.selector === selector && r.parents.length === 1 && r.parents[0] === '@variant md'
-      )
-      expect(rule, `${selector} inside @variant md`).toBeDefined()
-      expect(inRule(selector, '@variant md', 'font-size')).toBe(value)
+  it('the deleted heading/body classes stay deleted (SCALE-01)', () => {
+    const deleted = ['.heading-page', '.text-body', '.text-body-lg', '.text-body-sm']
+    for (const selector of deleted) {
+      expect(
+        rules.filter((r) => r.selector === selector),
+        `${selector} rule (top level or inside @variant md)`
+      ).toHaveLength(0)
     }
+    // positive control: the same lookup still finds a rule that exists
+    expect(rules.some((r) => r.selector === '.portfolio-container')).toBe(true)
   })
 
   it('declares exact chart heights in @theme', () => {

@@ -127,14 +127,7 @@ export const ProjectPageLayout = React.forwardRef<HTMLDivElement, ProjectPageLay
           <main id="main-content" tabIndex={-1}>
             {/* Project Title Section */}
             <div className="mb-8 animate-fade-in-up" data-testid="project-title-section">
-              <h1
-                className="mb-4"
-                data-testid="project-title"
-                style={{
-                  fontSize: designTokens.typography.fontSize['4xl'],
-                  lineHeight: designTokens.typography.lineHeight.tight,
-                }}
-              >
+              <h1 className="mb-4" data-testid="project-title">
                 {title}
               </h1>
 
@@ -189,16 +182,7 @@ export const ProjectPageLayout = React.forwardRef<HTMLDivElement, ProjectPageLay
                 data-testid="key-metrics-section"
                 style={{ marginBottom: designTokens.spacing['2xl'] }}
               >
-                <h2
-                  className="mb-6"
-                  style={{
-                    fontSize: designTokens.typography.fontSize['2xl'],
-                    fontWeight: designTokens.typography.fontWeight.semibold,
-                    marginBottom: designTokens.spacing.lg,
-                  }}
-                >
-                  Key Metrics
-                </h2>
+                <h2 className="look-h3 mb-6">Key Metrics</h2>
                 <div
                   className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6"
                   style={{ gap: designTokens.spacing.lg }}
