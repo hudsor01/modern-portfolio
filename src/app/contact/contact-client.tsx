@@ -73,7 +73,7 @@ export default function ContactPageClient({
         </section>
 
         {/* Form Section */}
-        <section className="relative py-10 lg:py-20 bg-muted/30">
+        <section className={cn('relative bg-muted/30', SECTION_RHYTHM.band)} data-rhythm="band">
           <div className="max-w-7xl mx-auto px-6 lg:px-8">
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-stretch">
               {/* Contact Form */}

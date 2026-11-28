@@ -3,11 +3,12 @@
 import type React from 'react'
 import Link from 'next/link'
 import { Card } from '@/components/ui/card'
+import { SECTION_RHYTHM } from '@/lib/section-rhythm'
 import { ArrowRight, FileText, Lightbulb, MessageSquare } from 'lucide-react'
 
 export const ProjectCTASection: React.FC = () => {
   return (
-    <section className="mt-16 mb-16">
+    <section className={SECTION_RHYTHM.cta} data-rhythm="cta">
       {/* Section Header */}
       <div className="text-center mb-12">
         <h2 className="mb-4">Let&apos;s Work Together</h2>

@@ -242,7 +242,10 @@ export default function HomePageContent({ featuredProjects }: { featuredProjects
         </section>
 
         {/* Impact Section */}
-        <section className="py-12 lg:py-16 bg-muted/30 relative overflow-hidden">
+        <section
+          className={cn('bg-muted/30 relative overflow-hidden', SECTION_RHYTHM.band)}
+          data-rhythm="band"
+        >
           {/* Decorative elements */}
           <div className="absolute top-0 left-0 w-full h-px bg-border/60" />
           <div className="absolute bottom-0 left-0 w-full h-px bg-border/60" />
@@ -294,7 +297,7 @@ export default function HomePageContent({ featuredProjects }: { featuredProjects
         </section>
 
         {/* Value Proposition Section */}
-        <section className="py-12 lg:py-16">
+        <section className={SECTION_RHYTHM.band} data-rhythm="band">
           <div className="max-w-7xl mx-auto px-6 lg:px-8">
             <div className="grid lg:grid-cols-2 gap-16 items-center">
               {/* Left - Text content */}
@@ -374,7 +377,7 @@ export default function HomePageContent({ featuredProjects }: { featuredProjects
           content closer to home is crawled faster. Selecting 4 flagship
           projects (not all 8) preserves clear hierarchy. */}
         {featuredProjects.length > 0 && (
-          <section className="relative py-12 lg:py-16">
+          <section className={cn('relative', SECTION_RHYTHM.band)} data-rhythm="band">
             <div className="relative max-w-7xl mx-auto px-6 lg:px-8">
               <div className="mb-8 lg:mb-10">
                 <h2 className="mb-4">Featured Work</h2>
@@ -403,7 +406,7 @@ export default function HomePageContent({ featuredProjects }: { featuredProjects
         )}
 
         {/* Final CTA Section - Clean & Consistent */}
-        <section className="relative py-12 lg:py-16 overflow-clip">
+        <section className={cn('relative overflow-clip', SECTION_RHYTHM.cta)} data-rhythm="cta">
           {/* Subtle decorative elements */}
           <DecorativeBlob position="top-right" />
           <DecorativeBlob position="bottom-left" className="bottom-1/4" />

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect } from 'vitest'
 import { render } from '@testing-library/react'
+import { SECTION_RHYTHM } from '@/lib/section-rhythm'
 import { ProjectCTASection } from '../project-cta-section'
 
 describe('ProjectCTASection', () => {
@@ -13,11 +14,12 @@ describe('ProjectCTASection', () => {
     expect(container.querySelector('[data-stat]')).toBeNull()
   })
 
-  it('uses mt-16 spacing', () => {
+  it('uses the CTA rhythm as padding, not margins', () => {
     const { container } = render(<ProjectCTASection />)
     const section = container.querySelector('section')
-    expect(section?.className).toContain('mt-16')
-    expect(section?.className).not.toContain('mt-32')
+    expect(section?.getAttribute('data-rhythm')).toBe('cta')
+    expect(section?.className.split(/\s+/)).toEqual(SECTION_RHYTHM.cta.split(' '))
+    expect(section?.className).not.toMatch(/\bm[tb]-/)
   })
 
   it('renders all three CTA cards as lifted Card links with one radius', () => {

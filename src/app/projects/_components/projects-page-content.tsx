@@ -104,10 +104,10 @@ export function ProjectsPageContent({ initialProjects }: ProjectsPageContentProp
         </section>
 
         {/* Divider */}
-        <div className="w-16 h-px bg-border mx-auto mb-20" />
+        <div className="w-16 h-px bg-border mx-auto" />
 
         {/* Projects Section */}
-        <section className="pb-16">
+        <section className={SECTION_RHYTHM.band} data-rhythm="band">
           {/* Section Header */}
           <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-4 mb-12">
             <div>

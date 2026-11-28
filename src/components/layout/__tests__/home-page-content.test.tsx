@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { SECTION_RHYTHM } from '@/lib/section-rhythm'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, cleanup } from '@testing-library/react'
 
@@ -200,15 +201,17 @@ describe('HomePageContent — ImpactMetric (regression #3)', () => {
     for (const a of Array.from(links)) expect(a.className).toContain('w-full sm:w-auto')
   })
 
-  it('every non-hero section uses one vertical rhythm', () => {
+  it('the hero takes the top rhythm and every later section a band or CTA rhythm', () => {
     const { container } = render(<HomePageContent featuredProjects={featured} />)
-    const sections = Array.from(container.querySelectorAll('main > section')).slice(1)
+    const [hero, ...sections] = Array.from(container.querySelectorAll('main > section'))
+    expect(hero?.getAttribute('data-rhythm')).toBe('top')
+    for (const t of SECTION_RHYTHM.top.split(' ')) expect(hero?.className.split(/\s+/)).toContain(t)
     expect(sections.length).toBeGreaterThan(0)
     for (const sec of sections) {
+      expect(['band', 'cta']).toContain(sec.getAttribute('data-rhythm'))
       const c = sec.className.split(/\s+/)
-      expect(c).toContain('py-12')
-      expect(c).toContain('lg:py-16')
-      for (const bad of ['py-16', 'py-20', 'lg:py-20', 'lg:py-24']) expect(c).not.toContain(bad)
+      for (const t of SECTION_RHYTHM.band.split(' ')) expect(c).toContain(t)
+      for (const bad of ['py-12', 'lg:py-16', 'lg:py-24', 'py-20']) expect(c).not.toContain(bad)
     }
   })
 })

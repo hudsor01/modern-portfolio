@@ -1,3 +1,4 @@
+import { cn } from '@/lib/utils'
 import { SECTION_RHYTHM } from '@/lib/section-rhythm'
 import { generateMetadata } from '@/app/shared-metadata'
 import { BreadcrumbListJsonLd } from '@/components/seo/json-ld/breadcrumb-json-ld'
@@ -106,21 +107,29 @@ export default function AboutPage() {
         </section>
 
         {/* 2. What I Bring */}
-        <section aria-label="Working principles" className="py-16 lg:py-20 bg-muted/30">
+        <section
+          aria-label="Working principles"
+          className={cn('bg-muted/30', SECTION_RHYTHM.band)}
+          data-rhythm="band"
+        >
           <div className="max-w-7xl mx-auto px-6 lg:px-8">
             <WhatIBring />
           </div>
         </section>
 
         {/* 3. Impact & Experience Stats */}
-        <section aria-label="Impact metrics" className="py-16 lg:py-20">
+        <section aria-label="Impact metrics" className={SECTION_RHYTHM.band} data-rhythm="band">
           <div className="max-w-7xl mx-auto px-6 lg:px-8">
             <ExperienceStats stats={EXPERIENCE_STATS} />
           </div>
         </section>
 
         {/* 4. Expertise + Certifications — paired: how the work happens, then what proves it */}
-        <section aria-label="Expertise and certifications" className="py-16 lg:py-24 bg-muted/30">
+        <section
+          aria-label="Expertise and certifications"
+          className={cn('bg-muted/30', SECTION_RHYTHM.band)}
+          data-rhythm="band"
+        >
           <div className="max-w-7xl mx-auto px-6 lg:px-8 space-y-20 lg:space-y-24">
             <ExpertiseNarrative />
             <div className="border-t border-border pt-16 lg:pt-20">
@@ -130,7 +139,7 @@ export default function AboutPage() {
         </section>
 
         {/* 5. Final CTA */}
-        <section aria-label="Contact" className="py-20 lg:py-28">
+        <section aria-label="Contact" className={SECTION_RHYTHM.cta} data-rhythm="cta">
           <div className="max-w-3xl mx-auto px-6 lg:px-8 text-center">
             <h2 className="mb-6">Let's talk about your goals</h2>
             <p className="mb-10">
