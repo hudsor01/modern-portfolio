@@ -11,6 +11,7 @@ import {
   stripComments,
   walk,
 } from '../../lib/__tests__/source-scan'
+import { stripCssComments } from './css-rules'
 
 /**
  * Every class token written in src generates CSS. `icon-sm` (four blog-post icons fell back
@@ -205,11 +206,20 @@ function cssFiles(dir: string): string[] {
   })
 }
 
+/**
+ * The class selectors a stylesheet defines. Comments go first (a comment's prose would
+ * otherwise define `g` from "e.g." and `ts` from "*.ts"), then quoted strings (`@source`
+ * paths, `url('./x.woff2')`); comments before strings, so an apostrophe in a comment never
+ * opens a string.
+ */
+function plainClasses(css: string): string[] {
+  const code = stripCssComments(css).replace(/"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'/g, '""')
+  return [...code.matchAll(/\.(-?[A-Za-z_][\w-]*)/g)].map((m) => m[1]!)
+}
+
 /** Plain class selectors defined in src stylesheets. */
 const PLAIN_CLASSES = new Set(
-  cssFiles(SRC).flatMap((file) =>
-    [...readFileSync(file, 'utf8').matchAll(/\.(-?[A-Za-z_][\w-]*)/g)].map((m) => m[1]!)
-  )
+  cssFiles(SRC).flatMap((file) => plainClasses(readFileSync(file, 'utf8')))
 )
 
 /**
@@ -349,6 +359,35 @@ describe('every class token generates CSS', () => {
     it('a bare word compared in a region of a file not listed for it', () => {
       const source = `<i className={cn('p-2', v === 'default' && 'font-bold')} />`
       expect(dead([{ path: at, source }])).toEqual([`${at} default`])
+    })
+  })
+
+  describe('stylesheet classes (IN-03): only selectors define a class', () => {
+    it('a class named only in a comment is not defined', () => {
+      const css =
+        '/* `.text-size-xs` was removed, e.g. in *.ts files */\n.hover-lift { color: red }'
+      expect(plainClasses(css)).toEqual(['hover-lift'])
+    })
+
+    it('a class-like word inside a quoted string is not defined', () => {
+      const css = `@source "../components/x.tsx";\n@font-face { src: url('./font.woff2') }\n.a { content: ".b" }`
+      expect(plainClasses(css)).toEqual(['a'])
+    })
+
+    it('an apostrophe in a comment does not swallow the next selector', () => {
+      expect(plainClasses("/* Recharts' own */\n.c { color: red }")).toEqual(['c'])
+    })
+
+    it('words from the src stylesheet comments and strings are not defined classes', () => {
+      for (const word of ['g', 'test', 'ts', 'tsx', 'js', 'pdf', 'txt', 'woff2', '__tests__']) {
+        expect(PLAIN_CLASSES.has(word), word).toBe(false)
+      }
+    })
+
+    it('the src stylesheet classes are still read', () => {
+      for (const cls of ['blog-content', 'hover-lift', 'look-h2', 'typography-lead']) {
+        expect(PLAIN_CLASSES.has(cls), cls).toBe(true)
+      }
     })
   })
 
