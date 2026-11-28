@@ -341,13 +341,43 @@ const R3_ALLOW: Allow[] = [
   },
 ]
 
-/** Unprefixed class tokens of a tag's className attribute. */
+/**
+ * A class token's variant prefixes and its utility, split at top-level colons only
+ * (`md:hover:text-xl` -> md, hover / text-xl; `[&_svg]:size-4` -> [&_svg] / size-4),
+ * with the `!` important marker dropped.
+ */
+function splitVariants(token: string): { variants: string[]; utility: string } {
+  const variants: string[] = []
+  let depth = 0
+  let last = 0
+  for (let i = 0; i < token.length; i++) {
+    const ch = token[i]
+    if (ch === '[' || ch === '(') depth++
+    else if (ch === ']' || ch === ')') depth--
+    else if (ch === ':' && depth === 0) {
+      variants.push(token.slice(last, i))
+      last = i + 1
+    }
+  }
+  return { variants, utility: token.slice(last).replace(/^!|!$/g, '') }
+}
+
+/**
+ * The utilities a token list renders on screen: every token except `print:` ones,
+ * variant prefixes stripped. Only print has a documented reason to restyle a heading or
+ * a control (the résumé print styles); `md:text-6xl` or `md:rounded-lg` is the same drift
+ * as the unprefixed class (D-02, D-04).
+ */
+function screenTokens(tokens: string[]): string[] {
+  return tokens.flatMap((t) => {
+    const { variants, utility } = splitVariants(t)
+    return variants.includes('print') ? [] : [utility]
+  })
+}
+
+/** Screen class tokens of a tag's className attribute (see screenTokens). */
 function classTokens(tag: string): string[] {
-  const value = jsxAttributes(tag).get('className')
-  if (!value) return []
-  return classRegions(`className=${value}`)
-    .flatMap((r) => r.literals.replace(/['"`]/g, ' ').split(/\s+/))
-    .filter((t) => t && !t.includes(':') && !t.includes('$'))
+  return screenTokens(allClassTokens(tag))
 }
 
 function tagsOf(src: string, names: readonly string[]): string[] {
@@ -461,15 +491,41 @@ describe('S6 seeded negatives', () => {
 
   it.each([
     ['<Button className="px-8 w-full">x</Button>', primitiveHits],
-    ['<Button className="h-control-lg md:rounded-lg">x</Button>', primitiveHits],
+    ['<Button className="h-control-lg print:rounded-none">x</Button>', primitiveHits],
   ])('R1 passes %s', (src, fn) => {
     expect(fn(src)).toEqual([])
   })
 
-  it('R2 passes pills, the control radius and prefixed variants', () => {
+  it('R2 passes pills, the control radius and print variants', () => {
     expect(rawControlHits(planted, '<button className="rounded-full p-2">x</button>')).toEqual([])
     expect(rawControlHits(planted, '<input className="rounded-control" />')).toEqual([])
-    expect(rawControlHits(planted, '<button className="md:rounded-lg">x</button>')).toEqual([])
+    expect(rawControlHits(planted, '<button className="print:rounded-lg">x</button>')).toEqual([])
+  })
+
+  it.each([
+    ['<Button className="h-control-lg md:rounded-lg">x</Button>', primitiveHits],
+    ['<Input className="sm:h-12" />', primitiveHits],
+    ['<SelectTrigger className="hover:rounded-xl" />', primitiveHits],
+  ])('R1 reports a variant-prefixed override: %s', (src, fn) => {
+    expect(fn(src).length).toBeGreaterThan(0)
+  })
+
+  it.each([
+    '<button className="md:rounded-lg">x</button>',
+    '<textarea className="focus:rounded-xl" />',
+    '<input className={cn("px-2", "lg:hover:rounded-md")} />',
+  ])('R2 reports a variant-prefixed radius: %s', (src) => {
+    expect(rawControlHits(planted, src).length).toBeGreaterThan(0)
+  })
+
+  it('splitVariants splits at top-level colons only', () => {
+    expect(splitVariants('md:hover:text-xl')).toEqual({
+      variants: ['md', 'hover'],
+      utility: 'text-xl',
+    })
+    expect(splitVariants('[&_svg]:size-4')).toEqual({ variants: ['[&_svg]'], utility: 'size-4' })
+    expect(splitVariants('print:text-sm!')).toEqual({ variants: ['print'], utility: 'text-sm' })
+    expect(screenTokens(['print:text-xl', 'md:text-xl', 'mb-2'])).toEqual(['text-xl', 'mb-2'])
   })
 })
 
@@ -517,13 +573,11 @@ function allClassTokens(tag: string): string[] {
   )
 }
 
-const unprefixed = (tokens: string[]) => tokens.filter((t) => !t.includes(':'))
-
 /** H1: size/weight/leading/legacy token or inline font style on an <h1>. */
 function h1Hits(file: string, src: string): string[] {
   if (H1_ALLOW.has(file)) return []
   return headingTags(src, ['h1']).flatMap((tag) => {
-    const hits = unprefixed(allClassTokens(tag)).filter(
+    const hits = screenTokens(allClassTokens(tag)).filter(
       (t) => TYPE_TOKEN.test(t) || LEGACY_TOKEN.test(t)
     )
     const style = jsxAttributes(tag).get('style')
@@ -535,7 +589,7 @@ function h1Hits(file: string, src: string): string[] {
 /** typography-* / heading-page on any h1-h6. */
 function legacyHeadingHits(src: string): string[] {
   return headingTags(src, HEADING_TAGS).flatMap((tag) =>
-    unprefixed(allClassTokens(tag)).filter((t) => LEGACY_TOKEN.test(t))
+    screenTokens(allClassTokens(tag)).filter((t) => LEGACY_TOKEN.test(t))
   )
 }
 
@@ -543,7 +597,7 @@ function legacyHeadingHits(src: string): string[] {
 function h23Hits(file: string, src: string): string[] {
   if (H23_ALLOW.has(file)) return []
   return headingTags(src, ['h2', 'h3', 'Heading']).flatMap((tag) =>
-    unprefixed(allClassTokens(tag)).filter((t) => TYPE_TOKEN.test(t))
+    screenTokens(allClassTokens(tag)).filter((t) => TYPE_TOKEN.test(t))
   )
 }
 
@@ -592,6 +646,9 @@ describe('H1 one definition', () => {
       "<h1 style={{ fontSize: '2rem' }}>x</h1>",
       '<h1 className="heading-page">x</h1>',
       '<h1 className="typography-h3 mb-4">x</h1>',
+      '<h1 className="md:text-6xl">x</h1>',
+      '<h1 className="text-balance lg:leading-tight">x</h1>',
+      '<h1 className="sm:hover:font-bold">x</h1>',
     ]) {
       expect(h1Hits('src/planted.tsx', src).length, src).toBeGreaterThan(0)
     }
@@ -655,11 +712,19 @@ describe('H2/H3 scale', () => {
       'text-lg',
       'font-semibold',
     ])
+    expect(h23Hits('src/planted.tsx', '<h3 className="md:text-xl mb-2">x</h3>')).toEqual([
+      'text-xl',
+    ])
+    expect(h23Hits('src/planted.tsx', '<h2 className="lg:font-bold">x</h2>')).toEqual(['font-bold'])
+    expect(h23Hits('src/planted.tsx', '<h2 className="hover:text-2xl">x</h2>')).toEqual([
+      'text-2xl',
+    ])
+    expect(legacyHeadingHits('<h2 className="md:typography-h3">x</h2>')).toEqual(['typography-h3'])
   })
 
   it('clean headings pass', () => {
     expect(h23Hits('src/planted.tsx', '<h2 className="look-h3 mb-4">x</h2>')).toEqual([])
     expect(legacyHeadingHits('<h2 className="look-h3 mb-4">x</h2>')).toEqual([])
-    expect(h23Hits('src/planted.tsx', '<h3 className="md:text-xl mb-2">x</h3>')).toEqual([])
+    expect(h23Hits('src/planted.tsx', '<h3 className="print:text-xl mb-2">x</h3>')).toEqual([])
   })
 })
