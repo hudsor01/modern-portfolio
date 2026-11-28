@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { Menu, X } from 'lucide-react'
-import { controlVariants } from '@/components/ui/control'
+import { CONTROL_HOVER, controlVariants } from '@/components/ui/control'
 import { cn } from '@/lib/utils'
 import { asRoute, getRouteKey } from '@/lib/route-utils'
 import { navConfig } from '@/lib/site'
@@ -90,11 +90,12 @@ export function Navbar() {
                       key={getRouteKey(item.href, index)}
                       href={asRoute(item.href)}
                       aria-current={current}
-                      className={`relative text-sm px-2 lg:text-base lg:px-4 transition-colors duration-300 ease-out py-2 rounded-lg ${
+                      className={cn(
+                        'relative text-sm px-2 lg:text-base lg:px-4 transition-colors duration-300 ease-out py-2 rounded-lg',
                         isActive
                           ? 'text-primary bg-primary/5'
-                          : 'text-muted-foreground hover:text-foreground hover:bg-muted'
-                      }`}
+                          : cn('text-muted-foreground', CONTROL_HOVER.muted)
+                      )}
                     >
                       <div className="relative">
                         {item.title}
@@ -121,7 +122,8 @@ export function Navbar() {
                 href="/contact"
                 className={cn(
                   controlVariants({ size: 'sm' }),
-                  'hidden md:inline-flex items-center bg-primary text-primary-foreground text-sm px-4 transition duration-300 ease-out shadow-sm hover:bg-primary/95 hover:shadow-md'
+                  'hidden md:inline-flex items-center bg-primary text-primary-foreground text-sm px-4 transition duration-300 ease-out shadow-sm',
+                  CONTROL_HOVER.primary
                 )}
               >
                 Let's Talk
@@ -135,7 +137,10 @@ export function Navbar() {
               aria-label={isMobileMenuOpen ? 'Close menu' : 'Open menu'}
               aria-expanded={isMobileMenuOpen}
               aria-controls="mobile-menu"
-              className="md:hidden p-3 rounded-control text-muted-foreground hover:text-foreground hover:bg-muted transition-colors min-w-[44px] min-h-[44px] flex items-center justify-center"
+              className={cn(
+                'md:hidden p-3 rounded-control text-muted-foreground transition-colors min-w-[44px] min-h-[44px] flex items-center justify-center',
+                CONTROL_HOVER.muted
+              )}
             >
               {isMobileMenuOpen ? <X size={28} /> : <Menu size={28} />}
             </button>
@@ -172,11 +177,12 @@ export function Navbar() {
                   href={asRoute(item.href)}
                   onClick={() => setIsMobileMenuOpen(false)}
                   aria-current={current}
-                  className={`w-full text-left px-4 py-3 rounded-lg transition-colors duration-300 ease-out text-base min-h-[44px] flex items-center ${
+                  className={cn(
+                    'w-full text-left px-4 py-3 rounded-lg transition-colors duration-300 ease-out text-base min-h-[44px] flex items-center',
                     current
                       ? 'text-primary bg-primary/5'
-                      : 'text-muted-foreground hover:text-foreground hover:bg-muted'
-                  }`}
+                      : cn('text-muted-foreground', CONTROL_HOVER.muted)
+                  )}
                 >
                   {item.title}
                 </Link>
@@ -190,7 +196,8 @@ export function Navbar() {
                 onClick={() => setIsMobileMenuOpen(false)}
                 className={cn(
                   controlVariants({ size: 'lg', fit: 'min' }),
-                  'w-full bg-primary text-primary-foreground text-base px-4 py-3 transition-colors duration-300 ease-out shadow-sm hover:bg-primary/95 flex items-center justify-center'
+                  'w-full bg-primary text-primary-foreground text-base px-4 py-3 transition-colors duration-300 ease-out shadow-sm flex items-center justify-center',
+                  CONTROL_HOVER.primary
                 )}
               >
                 Let's Talk

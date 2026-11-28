@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { ArrowRight } from 'lucide-react'
-import { controlVariants } from '@/components/ui/control'
+import { CONTROL_HOVER, controlVariants } from '@/components/ui/control'
 import { Card } from '@/components/ui/card'
 import { cn } from '@/lib/utils'
 import { showcaseProjects, type ShowcaseProject } from '@/data/projects'
@@ -71,7 +71,8 @@ export function CaseStudyFooter() {
           href="/contact"
           className={cn(
             controlVariants({ size: 'lg', fit: 'min' }),
-            'inline-flex items-center justify-center gap-2 bg-primary px-5 py-2 text-base font-semibold text-primary-foreground shadow-sm transition-colors hover:bg-primary/95'
+            'inline-flex items-center justify-center gap-2 bg-primary px-5 py-2 text-base font-semibold text-primary-foreground shadow-sm transition-colors',
+            CONTROL_HOVER.primary
           )}
         >
           Start a conversation

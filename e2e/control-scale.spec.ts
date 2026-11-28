@@ -193,3 +193,34 @@ for (const width of [390, 1440]) {
     })
   })
 }
+
+test.describe('control weight at 1440px', () => {
+  test.beforeEach(async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'chromium', 'geometry checked once, in Chromium')
+    await getOnly(page)
+    await page.setViewportSize({ width: 1440, height: 900 })
+  })
+
+  async function weights(locator: Locator): Promise<string[]> {
+    return locator.evaluateAll((els) =>
+      els
+        .filter((el) => (el as HTMLElement).offsetParent !== null)
+        .map((el) => getComputedStyle(el).fontWeight),
+    )
+  }
+
+  test('asChild CTAs render their requested weight', async ({ page }) => {
+    await open(page, '/')
+    const home = await weights(page.locator('a[data-slot="button"].font-semibold'))
+    expect(home.length).toBeGreaterThanOrEqual(3)
+    expect(new Set(home)).toEqual(new Set(['600']))
+    // No weight class: Button's font-medium (500), the same as a real <button>.
+    const explore = page.locator('main a[data-slot="button"]', { hasText: 'Explore Projects' })
+    expect(await weights(explore)).toEqual(['500'])
+
+    await open(page, '/about')
+    const about = await weights(page.locator('a[data-slot="button"].font-semibold'))
+    expect(about.length).toBeGreaterThanOrEqual(2)
+    expect(new Set(about)).toEqual(new Set(['600']))
+  })
+})

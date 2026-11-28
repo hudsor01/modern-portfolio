@@ -15,7 +15,7 @@ import {
 } from 'lucide-react'
 import Link from 'next/link'
 import { Input } from '@/components/ui/input'
-import { controlVariants, FIELD_STATE } from '@/components/ui/control'
+import { CONTROL_HOVER, controlVariants, FIELD_STATE } from '@/components/ui/control'
 import { cn } from '@/lib/utils'
 import { Field, FieldError } from '@/components/ui/field'
 import { Label } from '@/components/ui/label'
@@ -322,7 +322,8 @@ export function ContactForm({ form: formHook }: ContactFormProps) {
             disabled={isSubmitting}
             className={cn(
               controlVariants({ size: 'lg' }),
-              'w-full bg-primary hover:bg-primary/90 text-primary-foreground px-6 transition duration-300 ease-out flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed group shadow-sm hover:shadow-md'
+              'w-full bg-primary text-primary-foreground px-6 transition duration-300 ease-out flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed group shadow-sm',
+              CONTROL_HOVER.primary
             )}
           >
             {isSubmitting ? (

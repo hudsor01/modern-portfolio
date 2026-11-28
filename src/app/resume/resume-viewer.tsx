@@ -1,6 +1,6 @@
 'use client'
 
-import { controlVariants } from '@/components/ui/control'
+import { CONTROL_HOVER, controlVariants } from '@/components/ui/control'
 import { RESUME_PDF_DOWNLOAD_NAME } from '@/lib/resume-pdf'
 import { cn } from '@/lib/utils'
 import { useState, useEffect } from 'react'
@@ -69,7 +69,8 @@ export function ResumeViewer({ pdfUrl }: ResumeViewerProps) {
               rel="noopener noreferrer"
               className={cn(
                 controlVariants({ size: 'lg' }),
-                'inline-flex items-center justify-center gap-2 px-6 bg-primary text-primary-foreground hover:bg-primary/90 transition-colors'
+                'inline-flex items-center justify-center gap-2 px-6 bg-primary text-primary-foreground transition-colors',
+                CONTROL_HOVER.primary
               )}
             >
               <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -87,7 +88,8 @@ export function ResumeViewer({ pdfUrl }: ResumeViewerProps) {
               download={RESUME_PDF_DOWNLOAD_NAME}
               className={cn(
                 controlVariants({ size: 'lg' }),
-                'inline-flex items-center justify-center gap-2 px-6 bg-secondary/10 text-foreground border border-border hover:bg-secondary/20 transition-colors'
+                'inline-flex items-center justify-center gap-2 px-6 bg-secondary/10 text-foreground border border-border transition-colors',
+                CONTROL_HOVER.secondaryTint
               )}
             >
               <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -132,7 +134,7 @@ export function ResumeViewer({ pdfUrl }: ResumeViewerProps) {
             href={pdfUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="text-primary hover:text-primary/70 underline ml-2"
+            className={cn('text-primary underline ml-2', CONTROL_HOVER.primaryText)}
           >
             Open PDF in new tab
           </a>
