@@ -18,7 +18,7 @@ const METRIC_TINT = {
 
 const METRIC_PADDING = { sm: 'sm', default: 'md', lg: 'lg' } as const
 
-const iconVariants = cva('rounded-xl p-3 transition-colors duration-150 ease-out', {
+const iconVariants = cva('rounded-xl p-3', {
   variants: {
     variant: {
       primary: 'bg-primary/10 text-primary',
