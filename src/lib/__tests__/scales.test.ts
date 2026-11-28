@@ -398,6 +398,38 @@ function rawControlHits(file: string, src: string): string[] {
   return tagsOf(src, RAW_TAGS).flatMap((tag) => classTokens(tag).filter((t) => R2_BAD.test(t)))
 }
 
+/** R5: raw anchors shaped like a CTA (D-01: every CTA draws from the map). */
+const CTA_TAGS = ['a', 'Link'] as const
+const CTA_FILL = /^bg-primary$/
+const CTA_BORDER = /^border(?:-[0-9]+)?$/
+const CONTROL_HEIGHT = /^(?:min-)?h-control-(?:sm|md|lg)$/
+
+/**
+ * A CTA-shaped anchor: a solid `bg-primary` fill (a `/` tint is a chip or callout), or a
+ * bordered button (`border` plus `px-*`). Read from unprefixed tokens only, so a text
+ * link with `hover:bg-primary` is not a CTA.
+ */
+function isAnchorCta(tokens: string[]): boolean {
+  const resting = tokens.filter((t) => !t.includes(':'))
+  return (
+    resting.some((t) => CTA_FILL.test(t)) ||
+    (resting.some((t) => CTA_BORDER.test(t)) && resting.some((t) => /^px-/.test(t)))
+  )
+}
+
+/** R5: a CTA-shaped a/Link without a control height, or with a legacy radius or height. */
+function anchorCtaHits(file: string, src: string): string[] {
+  if (R2_FILES.has(file)) return []
+  return tagsOf(src, CTA_TAGS).flatMap((tag) => {
+    if (!isAnchorCta(allClassTokens(tag))) return []
+    const tokens = classTokens(tag)
+    const value = jsxAttributes(tag).get('className') ?? ''
+    const sized = /controlVariants\(/.test(value) || tokens.some((t) => CONTROL_HEIGHT.test(t))
+    const bad = tokens.filter((t) => R2_BAD.test(t) || /^(?:min-)?h-(?!control-)/.test(t))
+    return [...(sized ? [] : ['no control height']), ...bad]
+  })
+}
+
 /** R3: min-h-[44px] / h-14 in a class region, unless the region matches an allowlist entry. */
 function sizeTokenHits(file: string, src: string, allow: Allow[] = R3_ALLOW): string[] {
   const entries = allow.filter((a) => a.file === file)
@@ -432,7 +464,14 @@ describe('S5 legacy control classes', () => {
       expect(tagsOf(src, ['button']).some((t) => /(?<![\w:-])rounded-md(?![\w-])/.test(t))).toBe(
         true
       )
+      // The same reason covers its Link CTA (R5): without the exemption it would be reported.
+      expect(anchorCtaHits('', src).length).toBeGreaterThan(0)
     }
+  })
+
+  it('R5: CTA-shaped a/Link carry a control height and no legacy radius', () => {
+    const bad = files.flatMap((f) => anchorCtaHits(f.file, f.src).map((t) => `${f.file}: ${t}`))
+    expect(bad).toEqual([])
   })
 
   it('R3: min-h-[44px] and h-14 only at allowlisted sites', () => {
@@ -456,6 +495,7 @@ describe('S5 legacy control classes', () => {
     'src/components/layout/navbar.tsx',
     'src/components/tools/tool-card.tsx',
     'src/components/projects/case-study-footer.tsx',
+    'src/app/resume/resume-viewer.tsx',
   ])('R4: %s uses controlVariants', (file) => {
     const src = readFileSync(join(process.cwd(), file), 'utf8')
     expect(src).toMatch(/from '@\/components\/ui\/control'/)
@@ -494,6 +534,40 @@ describe('S6 seeded negatives', () => {
     ['<Button className="h-control-lg print:rounded-none">x</Button>', primitiveHits],
   ])('R1 passes %s', (src, fn) => {
     expect(fn(src)).toEqual([])
+  })
+
+  it.each([
+    [
+      'filled anchor on padding with a legacy radius',
+      '<a className="inline-flex px-6 py-3 bg-primary text-primary-foreground rounded-xl">x</a>',
+    ],
+    [
+      'bordered Link without a height',
+      '<Link className="border border-border px-4 py-2" href="/x">x</Link>',
+    ],
+    ['filled anchor on a raw height', '<a className="h-12 bg-primary px-8">x</a>'],
+    ['filled anchor on min-h-11', '<a className="min-h-11 bg-primary px-8">x</a>'],
+    [
+      'mapped Link restating a radius',
+      "<Link className={cn(controlVariants({ size: 'lg' }), 'bg-primary px-6 rounded-lg')} href=\"/x\">x</Link>",
+    ],
+    [
+      'mapped anchor with a breakpoint radius',
+      "<a className={cn(controlVariants({ size: 'lg' }), 'bg-primary px-6 md:rounded-xl')}>x</a>",
+    ],
+  ])('R5 reports %s', (_name, src) => {
+    expect(anchorCtaHits(planted, src).length).toBeGreaterThan(0)
+  })
+
+  it.each([
+    "<Link className={cn(controlVariants({ size: 'lg', fit: 'min' }), 'bg-primary px-5')} href=\"/x\">x</Link>",
+    '<a className="h-control-md min-w-10 bg-primary px-3 rounded-control">1</a>',
+    '<Link className="text-link hover:underline" href="/x">x</Link>',
+    '<a className="bg-primary/10 px-3 py-1 rounded-full">tag</a>',
+    '<a className="px-4 hover:bg-primary hover:text-white">x</a>',
+    '<a className="border-b border-border pb-2">x</a>',
+  ])('R5 passes %s', (src) => {
+    expect(anchorCtaHits(planted, src)).toEqual([])
   })
 
   it('R2 passes pills, the control radius and print variants', () => {

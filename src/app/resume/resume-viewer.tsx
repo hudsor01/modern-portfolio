@@ -1,6 +1,8 @@
 'use client'
 
+import { controlVariants } from '@/components/ui/control'
 import { RESUME_PDF_DOWNLOAD_NAME } from '@/lib/resume-pdf'
+import { cn } from '@/lib/utils'
 import { useState, useEffect } from 'react'
 
 interface ResumeViewerProps {
@@ -65,7 +67,10 @@ export function ResumeViewer({ pdfUrl }: ResumeViewerProps) {
               href={pdfUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center justify-center gap-2 px-6 py-3 bg-primary text-primary-foreground rounded-xl hover:bg-primary/90 transition-colors"
+              className={cn(
+                controlVariants({ size: 'lg' }),
+                'inline-flex items-center justify-center gap-2 px-6 bg-primary text-primary-foreground hover:bg-primary/90 transition-colors'
+              )}
             >
               <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path
@@ -80,7 +85,10 @@ export function ResumeViewer({ pdfUrl }: ResumeViewerProps) {
             <a
               href={pdfUrl}
               download={RESUME_PDF_DOWNLOAD_NAME}
-              className="inline-flex items-center justify-center gap-2 px-6 py-3 bg-secondary/10 text-foreground border border-border rounded-xl hover:bg-secondary/20 transition-colors"
+              className={cn(
+                controlVariants({ size: 'lg' }),
+                'inline-flex items-center justify-center gap-2 px-6 bg-secondary/10 text-foreground border border-border hover:bg-secondary/20 transition-colors'
+              )}
             >
               <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path
