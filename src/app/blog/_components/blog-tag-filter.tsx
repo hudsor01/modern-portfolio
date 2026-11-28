@@ -21,17 +21,18 @@ export function BlogTagFilter({ tags, selectedTag, tagCounts, onTagChange }: Tag
           onClick={() => onTagChange(tag)}
           className={cn(
             controlVariants({ size: 'md', shape: 'pill' }),
-            'inline-flex items-center gap-2 whitespace-nowrap px-4 transition-colors duration-300 ease-out',
+            'inline-flex max-w-full items-center gap-2 whitespace-nowrap px-4 transition-colors duration-300 ease-out',
             selectedTag === tag
               ? 'bg-primary/20 text-primary border border-primary/30'
               : 'bg-transparent text-muted-foreground border border-border hover:border-primary/50 hover:text-primary'
           )}
         >
-          <span>{tag}</span>
+          {/* A long DB category name truncates visually; the button text keeps the full name. */}
+          <span className="min-w-0 truncate">{tag}</span>
           {tagCounts?.[tag] !== undefined && (
             <span
               className={`
-                text-size-xs px-2 py-0.5 rounded-md font-medium
+                shrink-0 text-size-xs px-2 py-0.5 rounded-md font-medium
                 ${
                   selectedTag === tag
                     ? 'bg-primary text-primary-foreground'

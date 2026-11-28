@@ -47,8 +47,29 @@ describe('BlogTagFilter', () => {
     render(<BlogTagFilter tags={tags} selectedTag="All" onTagChange={vi.fn()} />)
     for (const b of screen.getAllByRole('button')) {
       expect(b.className.split(/\s+/)).toEqual(
-        expect.arrayContaining(['h-control-md', 'rounded-full', 'whitespace-nowrap'])
+        expect.arrayContaining(['h-control-md', 'rounded-full', 'whitespace-nowrap', 'max-w-full'])
       )
     }
+  })
+
+  // IN-04: a long DB category name must not overflow the 390px row. The pill is capped at
+  // the row width and the label truncates; the count stays whole and the accessible name
+  // is still the full name (truncate is visual only).
+  it('truncates a long label inside the pill and keeps the full accessible name', () => {
+    const long = 'Revenue Operations and Go-To-Market Systems Architecture for Scaling Teams'
+    render(
+      <BlogTagFilter
+        tags={[long]}
+        selectedTag=""
+        tagCounts={{ [long]: 12 }}
+        onTagChange={vi.fn()}
+      />
+    )
+    const button = screen.getByRole('button', { name: new RegExp(`^${long}`) })
+    const [label, count] = [...button.children] as HTMLElement[]
+    expect(label!.textContent).toBe(long)
+    expect(label!.className.split(/\s+/)).toEqual(expect.arrayContaining(['min-w-0', 'truncate']))
+    expect(count!.textContent).toBe('12')
+    expect(count!.className.split(/\s+/)).toContain('shrink-0')
   })
 })
