@@ -69,6 +69,8 @@ async function tabTo(page: Page, isTarget: () => Promise<boolean>, limit = 60): 
   expect(await isTarget(), `focus reached the target within ${limit} Tab presses`).toBe(true)
 }
 
+// Whole-card links lift through the shared .hover-lift rule (transform), not a per-site
+// translate utility (Phase 24, D-05).
 test.describe('transitions: hover cards', () => {
   test.beforeEach(({}, testInfo) => skipMobile(testInfo.project.name))
 
@@ -79,7 +81,7 @@ test.describe('transitions: hover cards', () => {
     const card = page.locator('article').first()
     await record(card)
     await card.hover()
-    await expectRecorded(card, ['translate', 'box-shadow', 'border-top-color'])
+    await expectRecorded(card, ['transform', 'box-shadow', 'border-top-color'])
   })
 
   test('a tool card eases lift, shadow and border on hover', async ({ page }) => {
@@ -89,7 +91,7 @@ test.describe('transitions: hover cards', () => {
     const card = page.locator('article').first()
     await record(card)
     await card.hover()
-    await expectRecorded(card, ['translate', 'box-shadow', 'border-top-color'])
+    await expectRecorded(card, ['transform', 'box-shadow', 'border-top-color'])
   })
 
   test('only colour animates on a main-nav link', async ({ page }) => {
