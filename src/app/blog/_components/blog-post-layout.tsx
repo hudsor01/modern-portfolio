@@ -140,7 +140,7 @@ export function BlogPostLayout({ post }: PostLayoutProps) {
                 postCategory={post.category?.name}
                 fill
                 className="object-cover"
-                priority
+                preload
                 sizes="(max-width: 768px) 100vw, 960px"
               />
               {showCaption && <div className="absolute inset-0 bg-black/20" />}
