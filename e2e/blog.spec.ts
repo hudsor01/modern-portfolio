@@ -517,7 +517,12 @@ test.describe('Blog post layout (UI-10)', () => {
 
     const box = await page.getByRole('link', { name: 'Back to Blog' }).boundingBox()
     expect(box).not.toBeNull()
-    // The top block is SECTION_RHYTHM.top: 112px of padding at >=1024px (was pt-24 = 84px).
+    // The top block is SECTION_RHYTHM.top: 112px of padding at >=1024px (was pt-24 = 84px),
+    // so the link starts at ~112px: below the fixed header, and a revert to 84px fails.
+    const header = await page.getByRole('banner').boundingBox()
+    expect(header).not.toBeNull()
+    expect(box?.y ?? -Infinity).toBeGreaterThanOrEqual((header?.y ?? 0) + (header?.height ?? 0))
+    expect(box?.y ?? -Infinity).toBeGreaterThanOrEqual(108)
     expect(box?.y ?? Infinity).toBeLessThanOrEqual(114)
 
     const aside = page.locator('article aside')
