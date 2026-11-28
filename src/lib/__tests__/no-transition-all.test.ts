@@ -40,7 +40,7 @@ const CONTROL_PROPERTIES = [
 ]
 
 const GROUP_SELECTOR =
-  'a, button, input[type="button"], input[type="submit"], input[type="reset"], label[for], .portfolio-card, .hover-lift'
+  'a, button, input[type="button"], input[type="submit"], input[type="reset"], label[for], .hover-lift'
 const REDUCED = '@media (prefers-reduced-motion: reduce)'
 
 /** The bare or prefixed utility, or `all` anywhere in an arbitrary `transition-[…]` list. */
@@ -189,7 +189,6 @@ function controlRuleProblems(source: string): string[] {
     [GROUP_SELECTOR, 'var(--motion-duration-normal)', 'var(--motion-ease-in-out)'],
     ['button', 'var(--motion-duration-normal)', 'var(--motion-ease-out)'],
     ['input, textarea, select', 'var(--motion-duration-normal)', 'var(--motion-ease-out)'],
-    ['.portfolio-card', 'var(--motion-duration-normal)', 'var(--motion-ease-in-out)'],
   ]
   for (const [selector, duration, timing] of pinned) {
     if (!topLevel(selector)) {
@@ -258,13 +257,6 @@ input, textarea, select {
   transition-property: var(--control-transition-property);
   transition-duration: var(--motion-duration-normal);
   transition-timing-function: var(--motion-ease-out);
-  transition-delay: 0s;
-  transition-behavior: normal;
-}
-.portfolio-card {
-  transition-property: var(--control-transition-property);
-  transition-duration: var(--motion-duration-normal);
-  transition-timing-function: var(--motion-ease-in-out);
   transition-delay: 0s;
   transition-behavior: normal;
 }
@@ -380,9 +372,12 @@ describe('G5 control rules and list', () => {
       '$1150ms'
     )
     expect(controlRuleProblems(slow)).toEqual(['button: transition-duration is 150ms'])
-    const shorthand = GOOD_CSS.replace(/(\.portfolio-card \{)/, `$1 transition: ${ALL} 300ms;`)
+    const shorthand = GOOD_CSS.replace(
+      /(input, textarea, select \{)/,
+      `$1 transition: ${ALL} 300ms;`
+    )
     expect(controlRuleProblems(shorthand)).toEqual([
-      '.portfolio-card: declares the transition shorthand',
+      'input, textarea, select: declares the transition shorthand',
     ])
   })
 
@@ -390,11 +385,11 @@ describe('G5 control rules and list', () => {
     const noDelay = GOOD_CSS.replace(/(button \{[^}]*?)\s+transition-delay: 0s;\n/, '$1')
     expect(controlRuleProblems(noDelay)).toEqual(['button: transition-delay is undefined'])
     const discrete = GOOD_CSS.replace(
-      /(\.portfolio-card \{[^}]*transition-behavior: )normal/,
+      /(input, textarea, select \{[^}]*transition-behavior: )normal/,
       '$1allow-discrete'
     )
     expect(controlRuleProblems(discrete)).toEqual([
-      '.portfolio-card: transition-behavior is allow-discrete',
+      'input, textarea, select: transition-behavior is allow-discrete',
     ])
   })
 

@@ -16,10 +16,7 @@ function ChartCardSkeleton({
 }) {
   if (variant === 'wrapper') {
     return (
-      <div
-        className="relative rounded-xl border border-border bg-card p-6 shadow-sm"
-        aria-hidden="true"
-      >
+      <Card padding="md" className="relative" aria-hidden="true">
         <div className="space-y-4">
           <div>
             <Skeleton className="h-7 w-40" />
@@ -27,11 +24,11 @@ function ChartCardSkeleton({
           </div>
           <ChartSkeleton height={size} />
         </div>
-      </div>
+      </Card>
     )
   }
   return (
-    <Card className="portfolio-card" aria-hidden="true">
+    <Card padding="md" className="flex flex-col gap-6" aria-hidden="true">
       <CardHeader className="pb-2">
         <Skeleton className="h-7 w-56" />
         <Skeleton className="h-4 w-72 max-w-full" />

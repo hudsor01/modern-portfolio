@@ -123,45 +123,37 @@ test.describe('transitions: scorecard bar', () => {
 })
 
 test.describe('transitions: control rules', () => {
-  test('hover-lift and portfolio-card probes carry the control list, 0.3s and the card easing', async ({
+  test('hover-lift probe carries the control list, 0.3s and the card easing', async ({
     page,
   }, testInfo) => {
     await page.goto('/privacy')
     await page.waitForLoadState('networkidle')
     await page.evaluate(() => {
-      for (const name of ['hover-lift', 'portfolio-card']) {
-        const probe = document.createElement('div')
-        probe.className = name
-        probe.dataset.probe = name
-        probe.style.width = '200px'
-        probe.style.height = '80px'
-        document.querySelector('main')?.append(probe)
-      }
+      const probe = document.createElement('div')
+      probe.className = 'hover-lift'
+      probe.dataset.probe = 'hover-lift'
+      probe.style.width = '200px'
+      probe.style.height = '80px'
+      document.querySelector('main')?.append(probe)
     })
     const hoverLift = page.locator('[data-probe="hover-lift"]')
-    const card = page.locator('[data-probe="portfolio-card"]')
-    for (const probe of [hoverLift, card]) {
-      const style = await probe.evaluate((el) => {
-        const computed = getComputedStyle(el)
-        return {
-          property: computed.transitionProperty,
-          duration: computed.transitionDuration,
-          timing: computed.transitionTimingFunction,
-        }
-      })
-      expect(style).toEqual({
-        property: CONTROL_LIST,
-        duration: '0.3s',
-        timing: 'cubic-bezier(0.4, 0, 0.2, 1)',
-      })
-    }
+    const style = await hoverLift.evaluate((el) => {
+      const computed = getComputedStyle(el)
+      return {
+        property: computed.transitionProperty,
+        duration: computed.transitionDuration,
+        timing: computed.transitionTimingFunction,
+      }
+    })
+    expect(style).toEqual({
+      property: CONTROL_LIST,
+      duration: '0.3s',
+      timing: 'cubic-bezier(0.4, 0, 0.2, 1)',
+    })
     if (testInfo.project.name !== 'mobile-chrome') {
       await record(hoverLift)
       await hoverLift.hover()
       await expectRecorded(hoverLift, ['transform', 'box-shadow'])
-      await record(card)
-      await card.hover()
-      await expectRecorded(card, ['transform', 'box-shadow', 'border-top-color'])
     }
     await page.evaluate(() => {
       for (const probe of document.querySelectorAll('[data-probe]')) probe.remove()
