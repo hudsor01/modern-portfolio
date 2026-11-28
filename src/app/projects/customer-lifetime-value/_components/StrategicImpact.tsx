@@ -6,9 +6,7 @@ import { formatCompactCurrency } from '@/lib/data-formatters'
 export function StrategicImpact() {
   return (
     <div className="bg-secondary/10 border border-border rounded-xl p-6">
-      <h2 className="typography-h4 mb-4">
-        Advanced CLV Analytics & Predictive Intelligence Impact
-      </h2>
+      <h2 className="look-h3 mb-4">Advanced CLV Analytics & Predictive Intelligence Impact</h2>
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div className="bg-card border border-border rounded-2xl p-4 text-center">
           <div className="typography-h3 text-secondary mb-1">94.3%</div>

@@ -6,17 +6,11 @@ import { describe, expect, it } from 'vitest'
 /**
  * Guard for UI-09: every project chart card heads with `ChartHeader`. A
  * `typography-h*` utility on an h2-h4 inside src/app/projects means a card
- * header drifted back to the old 12px-uppercase style. The three
- * StrategicImpact callouts are not chart cards and are the only allowlist.
+ * header drifted back to the old 12px-uppercase style. There is no allowlist:
+ * since 24-04 every project heading is a bare element, look-h*, or ChartHeader.
  */
 const ROOT = process.cwd()
 const PROJECTS = join(ROOT, 'src/app/projects')
-
-const ALLOWLIST = [
-  'src/app/projects/customer-lifetime-value/_components/StrategicImpact.tsx',
-  'src/app/projects/multi-channel-attribution/_components/StrategicImpact.tsx',
-  'src/app/projects/revenue-operations-center/_components/StrategicImpact.tsx',
-]
 
 function walk(dir: string): string[] {
   const out: string[] = []
@@ -53,14 +47,10 @@ describe('HEADING_TYPOGRAPHY detector', () => {
 describe('project chart header style', () => {
   const rels = walk(PROJECTS).map((f) => relative(ROOT, f))
 
-  it('allowlisted StrategicImpact files exist', () => {
-    for (const rel of ALLOWLIST) expect(rels).toContain(rel)
-  })
-
-  it('has no typography-h* heading outside the StrategicImpact allowlist', () => {
-    const offenders = rels
-      .filter((rel) => !ALLOWLIST.includes(rel))
-      .filter((rel) => HEADING_TYPOGRAPHY.test(readFileSync(join(ROOT, rel), 'utf8')))
+  it('has no typography-h* heading in src/app/projects', () => {
+    const offenders = rels.filter((rel) =>
+      HEADING_TYPOGRAPHY.test(readFileSync(join(ROOT, rel), 'utf8'))
+    )
     expect(offenders).toEqual([])
   })
 

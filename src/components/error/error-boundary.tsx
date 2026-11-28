@@ -89,7 +89,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
                 <AlertTriangle className="w-8 h-8 text-destructive" />
               </div>
 
-              <h3 className="typography-h4 mb-4">Something went wrong</h3>
+              <h3 className="mb-4">Something went wrong</h3>
 
               {this.props.showErrorDetails &&
                 this.state.error &&

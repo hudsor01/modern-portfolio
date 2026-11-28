@@ -20,7 +20,7 @@ interface FeaturedProjectsProps {
 export function FeaturedProjects({ className = '', projects }: FeaturedProjectsProps) {
   return (
     <div className={`bg-card border border-border rounded-2xl p-8 flex flex-col ${className}`}>
-      <h3 className="typography-h4 mb-6 flex items-center gap-2">
+      <h3 className="look-h3 mb-6 flex items-center gap-2">
         <Briefcase className="w-5 h-5 text-primary" aria-hidden="true" />
         Featured Work
       </h3>

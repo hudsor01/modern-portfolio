@@ -17,7 +17,7 @@ export function EducationCertifications() {
         <div className="space-y-6 print:space-y-1">
           {education.map((edu) => (
             <div key={`${edu.degree}-${edu.institution}`} className="space-y-3 print:space-y-0">
-              <h3 className="look-h4 typography-large print:text-base! print:normal-case print:tracking-normal print:leading-snug print:text-foreground">
+              <h3 className="look-h4 print:text-base! print:normal-case print:tracking-normal print:leading-snug print:text-foreground">
                 {edu.degree}
               </h3>
               <p className="print:text-base print:leading-snug print:text-foreground">

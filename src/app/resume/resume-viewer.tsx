@@ -56,7 +56,7 @@ export function ResumeViewer({ pdfUrl }: ResumeViewerProps) {
               />
             </svg>
           </div>
-          <h3 className="typography-h3">PDF Viewer Unavailable</h3>
+          <h3>PDF Viewer Unavailable</h3>
           <p>
             Your browser doesn't support inline PDF viewing. Please use one of the options below:
           </p>
