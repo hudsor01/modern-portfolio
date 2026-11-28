@@ -933,10 +933,12 @@ export function jsxAttributes(tag: string): Map<string, string> {
 }
 
 const LITERAL = /'[^'\n]*'|"[^"\n]*"|`[^`]*`/g
-// A class list is scoped to one `className=...` / `className: ...` value or one
-// cn()/clsx()/cva()/twMerge() call, so classes split across several literals,
-// conditionals and ternaries of the same expression are still seen together.
-const REGION_START = /(?<![\w$])(?:className\s*[=:]\s*|(?:cn|clsx|cva|twMerge)\s*\()/g
+// A class list is scoped to one `className=...` / `className: ...` value (or a
+// `trendClassName: ...` one), one Sonner-style `classNames: { toast: '...' }` map, or one
+// cn()/clsx()/cva()/twMerge() call, so classes split across several literals, conditionals
+// and ternaries of the same expression are still seen together.
+const REGION_START =
+  /(?<![\w$])(?:(?:[a-z][\w$]*C|c)lassNames?\s*[=:]\s*|(?:cn|clsx|cva|twMerge)\s*\()/g
 
 function skipString(text: string, i: number): number {
   const quote = text[i]
@@ -958,7 +960,7 @@ function regionEnd(text: string, start: number, openedParen: boolean): number {
   let depth = openedParen ? 1 : 0
   let j = start
   if (!openedParen) {
-    if (first !== '{') return start
+    if (first !== '{' && first !== '[') return start
     depth = 1
     j++
   }
@@ -968,8 +970,8 @@ function regionEnd(text: string, start: number, openedParen: boolean): number {
       j = skipString(text, j)
       continue
     }
-    if (ch === '{' || ch === '(') depth++
-    else if (ch === '}' || ch === ')') depth--
+    if (ch === '{' || ch === '(' || ch === '[') depth++
+    else if (ch === '}' || ch === ')' || ch === ']') depth--
     j++
   }
   return j
@@ -997,6 +999,8 @@ export function literalsOf(literals: string): string[] {
 }
 
 const CONSTANT_START = /^(?:export\s+)?const\s+([A-Z][A-Z0-9_]*)\s*(?::[^=\n]+)?=\s*/gm
+/** Any `const`, at any indent and in any case (`navbarClasses`, `alertTypeStyles`). */
+const ANY_CONSTANT_START = /^[ \t]*(?:export\s+)?const\s+([A-Za-z_$][\w$]*)\s*(?::[^=\n]+)?=\s*/gm
 
 /**
  * Class lists held in module-level SCREAMING_CASE constants: a string or template literal
@@ -1008,15 +1012,21 @@ const CONSTANT_START = /^(?:export\s+)?const\s+([A-Z][A-Z0-9_]*)\s*(?::[^=\n]+)?
  * `,` and before `:`) names a variant, not a class, and is not read; a ternary branch
  * (`a ? 'x' : 'y'`) follows `?`, so it is still read. Non-class constants (labels, URLs) yield
  * tokens too; each guard decides which constants it reads.
+ *
+ * `anyName` widens the match to every `const` of that shape, whatever its case or indent
+ * (camelCase and function-local class variables), and to an array of them
+ * (`const colors = ['bg-primary', 'bg-secondary']`); `exported` says whether the
+ * declaration is exported, so a guard can scope a local name to its own file.
  */
 export function constantClassRegions(
-  text: string
-): Array<{ index: number; name: string; literals: string }> {
-  const out: Array<{ index: number; name: string; literals: string }> = []
-  for (const m of text.matchAll(CONSTANT_START)) {
+  text: string,
+  { anyName = false }: { anyName?: boolean } = {}
+): Array<{ index: number; name: string; literals: string; exported: boolean }> {
+  const out: Array<{ index: number; name: string; literals: string; exported: boolean }> = []
+  const opens = anyName ? ["'", '"', '`', '{', '['] : ["'", '"', '`', '{']
+  for (const m of text.matchAll(anyName ? ANY_CONSTANT_START : CONSTANT_START)) {
     const start = (m.index ?? 0) + m[0].length
-    const first = text[start]
-    if (first !== "'" && first !== '"' && first !== '`' && first !== '{') continue
+    if (!opens.includes(text[start] ?? '')) continue
     const end = regionEnd(text, start, false)
     const body = text.slice(start, end)
     const literals = [...body.matchAll(LITERAL)]
@@ -1029,7 +1039,7 @@ export function constantClassRegions(
       )
       .map((lit) => lit[0])
       .join(' ')
-    out.push({ index: m.index ?? 0, name: m[1]!, literals })
+    out.push({ index: m.index ?? 0, name: m[1]!, literals, exported: /^\s*export\s/.test(m[0]) })
   }
   return out
 }

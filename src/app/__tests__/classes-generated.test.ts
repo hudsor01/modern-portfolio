@@ -25,17 +25,33 @@ import { stripCssComments } from './css-rules'
  * is a Tailwind marker (`group`, `group/name`, `peer/name`) or a listed selector hook, or
  * when it is a bare word NON_CLASS_WORDS lists for that file.
  *
- * Read: every class region (`className`, cn()/clsx()/cva()/twMerge()) and every class
- * constant, a module-level SCREAMING_CASE constant whose name a class region reads
- * (`CONTROL_HOVER`, `FIELD_STATE`, `FOCUS_PROXY`, `SECTION_RHYTHM`, ...). Those are the
- * strings every consumer composes, so a typo there ships to every consumer.
+ * Read: every class region (`className`, a `*ClassName` field such as `trendClassName`,
+ * Sonner's `classNames` map, cn()/clsx()/cva()/twMerge()) and every class constant: a
+ * `const` of any case and at any indent, holding a string, template, object or array of
+ * them, whose name a class region reads as code (`CONTROL_HOVER`, `SECTION_RHYTHM`,
+ * `navbarClasses`, `variantClasses[variant]`, `${alertTypeStyles[t]}`, `${colors[i]}`).
+ * An exported constant counts when any file's region reads it, a local one only when its
+ * own file's does. Shared constants are the strings every consumer composes, so a typo
+ * there ships to every consumer.
  *
  * Single-word tokens are checked like any other (`flexx`, `hiden` fail). A class region
  * also holds the strings its expression compares or passes on (`variant === 'default'`,
  * `controlVariants({ size: 'md' })`); those words are NON_CLASS_WORDS, pinned per file
  * with a reason, and each row must still be read and still generate nothing.
  *
- * Not checked: classes assembled by interpolation, which the token reader drops.
+ * Not checked (each shape, with every src site of it today):
+ * - Classes assembled by interpolation, which the token reader drops (`bg-${c}`).
+ * - A class list a region reaches only through another binding, so no region names the
+ *   constant that holds it:
+ *   - an alias: `const styles = variantStyles[variant]`, then `styles.bg`
+ *     (projects/shared/result-card.tsx);
+ *   - a constant whose value is an expression, not a literal: `const className = variant
+ *     === 'card' ? '...' : '...'` (ProjectPreviewLegend in projects/project-preview.tsx);
+ *   - a helper's return value: `getGridClasses(columns)` returning `gridClasses[cols]`
+ *     (projects/metrics-grid.tsx), `barColor(score)` / `badgeColor(score)`
+ *     (tools/revops-maturity-scorecard);
+ *   - a field of a mapped data record: `WHAT_I_BRING[].color`, read as `${item.color}`
+ *     (about/what-i-bring.tsx).
  *
  * There is no ratchet: src has no dead class token, so any dead token fails.
  */
@@ -53,6 +69,8 @@ const SELECTOR_HOOKS: Record<string, string> = {
     "Recharts' own label class, kept on the custom pie label; read by e2e/chart-colors.spec.ts and pie-label.test.tsx",
   toaster:
     "the Sonner toaster's own class, read by the group-[.toaster]: variants on each toast in toaster.tsx",
+  toast:
+    "the Sonner toast's own class (toastOptions.classNames.toast), read by the group-[.toast]: variants on its description and buttons in toaster.tsx",
 }
 
 const CVA_SIZE = 'a cva size variant value (controlVariants / buttonVariants / CHART_BOX key)'
@@ -244,17 +262,89 @@ beforeAll(async () => {
   generates = (tokens) => design.candidatesToCss(tokens)
 })
 
+/** Skips the `'` / `"` string at `i`; a line break ends it. Returns the index after it. */
+function skipQuoted(text: string, i: number): number {
+  const quote = text[i]
+  let j = i + 1
+  while (j < text.length && text[j] !== quote && text[j] !== '\n') j += text[j] === '\\' ? 2 : 1
+  return j + 1
+}
+
 /**
- * The class constants of a file set: module-level SCREAMING_CASE constants
- * (`constantClassRegions`) whose name is read inside a class region of any file in the set
- * (`className={SECTION_RHYTHM.top}`, `cn(PAGE_LINK, CONTROL_HOVER.pill)`). Constants never
- * read as classes (labels, URLs, regex sources, CSS variable names) are not class lists.
+ * A class region's code: quoted strings and template text blanked, `${…}` code kept. A
+ * constant is read where its name is code (`className={navbarClasses}`,
+ * `` `border ${alertTypeStyles[t]}` ``), never where it is a word in a class string (a
+ * local `grid` is not read by `className="grid gap-2"`).
+ */
+function regionCode(text: string): string {
+  let out = ''
+  let i = 0
+  const code = (inInterpolation: boolean) => {
+    let depth = 0
+    while (i < text.length) {
+      const ch = text[i]!
+      if (ch === "'" || ch === '"') {
+        i = skipQuoted(text, i)
+        out += ' '
+        continue
+      }
+      if (ch === '`') {
+        i++
+        template()
+        out += ' '
+        continue
+      }
+      if (inInterpolation && ch === '{') depth++
+      if (inInterpolation && ch === '}' && depth-- === 0) {
+        i++
+        return
+      }
+      out += ch
+      i++
+    }
+  }
+  const template = () => {
+    while (i < text.length) {
+      const ch = text[i]!
+      if (ch === '\\') i += 2
+      else if (ch === '`') return void i++
+      else if (ch === '$' && text[i + 1] === '{') {
+        i += 2
+        out += ' '
+        code(true)
+        out += ' '
+      } else i++
+    }
+  }
+  code(false)
+  return out
+}
+
+/**
+ * The class constants of a file set: constants (`constantClassRegions`, any case, at any
+ * indent) whose name is read as code inside a class region (`regionCode`). An exported
+ * constant may be read by a region in any file in the set (`className={SECTION_RHYTHM.top}`,
+ * `cn(PAGE_LINK, CONTROL_HOVER.pill)`, `alertTypeStyles[alert.type]`); one that is not
+ * exported only by a region in its own file (`className={navbarClasses}`,
+ * `variantClasses[variant]`), so a local `size` in one file is not read by `size` in
+ * another. Constants never read as classes (labels, URLs, regex sources, CSS variable
+ * names) are not class lists.
  */
 function classConstants(codes: Array<{ path: string; code: string }>) {
-  const regionText = codes.flatMap(({ code }) => classRegions(code).map((r) => r.text)).join('\n')
-  return (code: string) =>
-    constantClassRegions(code).filter((c) =>
-      new RegExp(`(?<![\\w$.])${c.name}(?![\\w$])`).test(regionText)
+  const ownCode = new Map(
+    codes.map(({ path, code }) => [
+      path,
+      classRegions(code)
+        .map((r) => regionCode(r.text))
+        .join('\n'),
+    ])
+  )
+  const allCode = [...ownCode.values()].join('\n')
+  return (path: string, code: string) =>
+    constantClassRegions(code, { anyName: true }).filter((c) =>
+      new RegExp(`(?<![\\w$.])${c.name.replace(/\$/g, '\\$')}(?![\\w$])`).test(
+        c.exported ? allCode : (ownCode.get(path) ?? '')
+      )
     )
 }
 
@@ -268,7 +358,9 @@ function tokensByFile(
     path,
     tokens: [
       ...new Set(
-        [...classRegions(code), ...constantsOf(code)].flatMap((r) => classTokenList(r.literals))
+        [...classRegions(code), ...constantsOf(path, code)].flatMap((r) =>
+          classTokenList(r.literals)
+        )
       ),
     ],
   }))
@@ -402,6 +494,7 @@ describe('every class token generates CSS', () => {
       'group group/field',
       'flex hidden relative uppercase truncate italic',
       'toaster',
+      'toast',
       'recharts-pie-label-text',
     ]) {
       it(classes, () => {
@@ -418,7 +511,7 @@ describe('every class token generates CSS', () => {
       const codes = scanned().map(({ path, source }) => ({ path, code: stripComments(source) }))
       const constantsOf = classConstants(codes)
       const names = codes.flatMap(({ path, code }) =>
-        constantsOf(code).map((c) => `${path} ${c.name}`)
+        constantsOf(path, code).map((c) => `${path} ${c.name}`)
       )
       for (const name of [
         'src/components/ui/control.ts CONTROL_HOVER',
@@ -426,9 +519,72 @@ describe('every class token generates CSS', () => {
         'src/components/ui/control.ts FOCUS_PROXY',
         'src/lib/section-rhythm.ts SECTION_RHYTHM',
         'src/lib/blog-list.ts CATEGORY_CHIP_CLASSES',
+        'src/components/layout/navbar.tsx navbarClasses',
+        'src/components/ui/skeleton.tsx variantClasses',
+        'src/app/projects/revenue-operations-center/data/constants.ts alertTypeStyles',
+        'src/app/projects/deal-funnel/_components/VelocityChart.tsx colors',
       ]) {
         expect(names, name).toContain(name)
       }
+    })
+
+    it('reads the Sonner classNames map and *ClassName data fields', () => {
+      const read = new Map(tokensByFile(scanned()).map(({ path, tokens }) => [path, tokens]))
+      expect(read.get('src/components/ui/toaster.tsx')).toEqual(
+        expect.arrayContaining(['toast', 'group-[.toast]:text-muted-foreground'])
+      )
+      expect(read.get('src/app/projects/customer-lifetime-value/data/constants.ts')).toEqual(
+        expect.arrayContaining(['text-secondary', 'text-accent-text'])
+      )
+    })
+
+    it('a dead token in a function-local camelCase class variable is reported', () => {
+      const source = `function N() {\n  const navbarClasses =\n    'fixed top-0 backdrop-blur-smm'\n  return <header className={navbarClasses} />\n}`
+      expect(dead([{ path: at, source }])).toEqual([`${at} backdrop-blur-smm`])
+    })
+
+    it('a dead token in an exported lookup read by an interpolated className elsewhere is reported', () => {
+      expect(
+        dead([
+          {
+            path: control,
+            source: `export const alertTypeStyles = {\n  info: 'bg-primary/20 text-primry',\n}`,
+          },
+          {
+            path: consumer,
+            source: `<div className={\`flex p-4 \${alertTypeStyles[alert.type]}\`} />`,
+          },
+        ])
+      ).toEqual([`${control} text-primry`])
+    })
+
+    it('a dead token in an array of class strings is reported', () => {
+      const source = `const colors = ['bg-primary', 'bg-secundary']\n<i className={\`\${colors[i % colors.length]} h-3\`} />`
+      expect(dead([{ path: at, source }])).toEqual([`${at} bg-secundary`])
+    })
+
+    it('a dead token in a Sonner classNames map is reported', () => {
+      const source = `<Sonner toastOptions={{ classNames: { description: 'group-[.toast]:text-mutd' } }} />`
+      expect(dead([{ path: at, source }])).toEqual([`${at} group-[.toast]:text-mutd`])
+    })
+
+    it('a dead token in a *ClassName data field is reported', () => {
+      const source = `export const rows = [{ metric: 'Churn', trendClassName: 'text-primry' }]`
+      expect(dead([{ path: at, source }])).toEqual([`${at} text-primry`])
+    })
+
+    it('a local constant is not read by a same-named reference in another file', () => {
+      expect(
+        dead([
+          { path: control, source: `const size = { md: 'Medium Size' }` },
+          { path: consumer, source: `<i className={cn('p-2', size.md)} />` },
+        ])
+      ).toEqual([])
+    })
+
+    it('a constant named by a word inside a class string is not read', () => {
+      const source = `const grid = { label: 'Revenue Grid' }\n<i className="grid gap-2" />`
+      expect(dead([{ path: at, source }])).toEqual([])
     })
 
     it('a dead token in a string constant read by a className is reported', () => {
