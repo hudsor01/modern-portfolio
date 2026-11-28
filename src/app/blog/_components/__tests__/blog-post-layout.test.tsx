@@ -112,6 +112,24 @@ describe('BlogPostLayout', () => {
     expect(container.querySelectorAll('[data-post-reads]')).toHaveLength(1)
   })
 
+  // The old Card was flex flex-col gap-6: label to content = gap-6 + mt-3 (24 + 12 = 36px).
+  it('keeps the sidebar cards flex with gap-6 above the mt-3 content', () => {
+    const { container } = render(
+      <BlogPostLayout
+        post={makePost({
+          author: { name: 'Richard Hudson', bio: 'Bio text' },
+        } as Partial<BlogPostData>)}
+      />
+    )
+    const cards = [...container.querySelectorAll('aside [data-slot="card"]')]
+    expect(cards).toHaveLength(2)
+    for (const card of cards) {
+      const classes = card.className.split(/\s+/)
+      expect(classes).toEqual(expect.arrayContaining(['flex', 'flex-col', 'gap-6', 'p-6']))
+      expect(card.children[1]?.className.split(/\s+/)).toContain('mt-3')
+    }
+  })
+
   it.each([
     [0, '0 reads'],
     [1, '1 read'],
