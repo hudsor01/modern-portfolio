@@ -147,3 +147,54 @@ describe('S3 map', () => {
     }
   )
 })
+
+/** Legacy control classes that the shared map replaces on the primitives. */
+function legacyPrimitiveClasses(src: string): string[] {
+  const found = src.match(/(?<![\w-])(?:h-(?:8|9|10)|size-(?:8|9|10)|rounded-md)(?![\w-])/g) ?? []
+  return [...found, ...(/['"]icon(?:-\w+)?['"]\s*:/.test(src) ? ['icon size key'] : [])]
+}
+
+function between(src: string, from: string, to: string): string {
+  const start = src.indexOf(from)
+  const end = src.indexOf(to, start)
+  expect(start).toBeGreaterThanOrEqual(0)
+  expect(end).toBeGreaterThan(start)
+  return src.slice(start, end)
+}
+
+describe('S4 primitives use the map', () => {
+  const read = (f: string) => readFileSync(join(process.cwd(), f), 'utf8')
+  const button = read('src/components/ui/button.tsx')
+  const input = read('src/components/ui/input.tsx')
+  const select = read('src/components/ui/select.tsx')
+
+  it.each([
+    ['button.tsx', button],
+    ['input.tsx', input],
+    ['select.tsx', select],
+  ])('%s imports and calls controlVariants', (_n, src) => {
+    expect(src).toContain("from './control'")
+    expect(src).toContain('controlVariants(')
+  })
+
+  it('the buttonVariants literal has no legacy control classes', () => {
+    expect(
+      legacyPrimitiveClasses(between(button, 'const buttonVariants', 'function Button'))
+    ).toEqual([])
+  })
+
+  it('input.tsx has no legacy control classes', () => {
+    expect(legacyPrimitiveClasses(input)).toEqual([])
+  })
+
+  it('SelectTrigger has no legacy control classes', () => {
+    expect(
+      legacyPrimitiveClasses(between(select, 'const SelectTrigger', 'SelectTrigger.displayName'))
+    ).toEqual([])
+  })
+
+  it('seeded: the detector reports both offenders', () => {
+    const planted = "cva('rounded-md', { variants: { size: { default: 'h-9 px-4' } } })"
+    expect(legacyPrimitiveClasses(planted)).toEqual(['rounded-md', 'h-9'])
+  })
+})
