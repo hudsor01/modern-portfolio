@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { CONTROL_PX, controlVariants, RADIUS_PX } from '@/components/ui/control'
 import { MERGE_THEME, cn } from '@/lib/utils'
 import { declarations, stripCssComments } from '../../app/__tests__/css-rules'
-import { rel, walk } from './source-scan'
+import { classRegions, jsxAttributes, openingTags, rel, stripComments, walk } from './source-scan'
 
 /**
  * Guard for SCALE-02 (audit findings C-05, C-06, C-07): one control height and
@@ -196,5 +196,177 @@ describe('S4 primitives use the map', () => {
   it('seeded: the detector reports both offenders', () => {
     const planted = "cva('rounded-md', { variants: { size: { default: 'h-9 px-4' } } })"
     expect(legacyPrimitiveClasses(planted)).toEqual(['rounded-md', 'h-9'])
+  })
+})
+
+/**
+ * S5/S6: legacy control classes. Blind spot (same as the copper guard): class lists
+ * assembled outside a className/cn() expression (for example the calculator's
+ * `inputClass` const used through a template) are covered by the R4 consumer pin and
+ * by e2e/control-scale.spec.ts, not by R1/R2.
+ */
+const PRIMITIVE_TAGS = ['Button', 'Input', 'SelectTrigger'] as const
+const RAW_TAGS = ['button', 'input', 'textarea', 'select'] as const
+
+const R1_OK = /^(?:h-control-|min-h-control-)|^rounded-(?:control|full)$/
+const R2_BAD = /^rounded(?:-(?:sm|md|lg|xl|2xl|3xl))?$/
+
+interface Allow {
+  file: string
+  reason: string
+  match: string
+}
+
+// R2: global-error.tsx is a standalone <html> document that replaces the root layout
+// and does not import globals.css, so the shared tokens are not guaranteed there.
+const R2_FILES = new Map([['src/app/global-error.tsx', 'standalone document without globals.css']])
+
+const R3_ALLOW: Allow[] = [
+  {
+    file: 'src/app/resume/_components/HeroHeader.tsx',
+    reason: 'social icon links: icon touch target, not a D-01 control',
+    match: 'min-w-[44px] min-h-[44px]',
+  },
+  {
+    file: 'src/components/layout/navbar.tsx',
+    reason: 'hamburger: icon touch target, not a D-01 control',
+    match: 'md:hidden p-3',
+  },
+  {
+    file: 'src/components/layout/navbar.tsx',
+    reason: 'mobile nav links: navigation rows, not D-01 controls',
+    match: 'w-full text-left px-4 py-3',
+  },
+]
+
+/** Unprefixed class tokens of a tag's className attribute. */
+function classTokens(tag: string): string[] {
+  const value = jsxAttributes(tag).get('className')
+  if (!value) return []
+  return classRegions(`className=${value}`)
+    .flatMap((r) => r.literals.replace(/['"`]/g, ' ').split(/\s+/))
+    .filter((t) => t && !t.includes(':') && !t.includes('$'))
+}
+
+function tagsOf(src: string, names: readonly string[]): string[] {
+  const code = stripComments(src)
+  return names.flatMap((n) => openingTags(code, n))
+}
+
+/** R1: unprefixed height/radius tokens on Button/Input/SelectTrigger other than the map's. */
+function primitiveHits(src: string): string[] {
+  return tagsOf(src, PRIMITIVE_TAGS).flatMap((tag) =>
+    classTokens(tag).filter((t) => /^(?:h-|min-h-|rounded)/.test(t) && !R1_OK.test(t))
+  )
+}
+
+/** R2: legacy radius utilities on raw controls. */
+function rawControlHits(file: string, src: string): string[] {
+  if (R2_FILES.has(file)) return []
+  return tagsOf(src, RAW_TAGS).flatMap((tag) => classTokens(tag).filter((t) => R2_BAD.test(t)))
+}
+
+/** R3: min-h-[44px] / h-14 in a class region, unless the region matches an allowlist entry. */
+function sizeTokenHits(file: string, src: string, allow: Allow[] = R3_ALLOW): string[] {
+  const entries = allow.filter((a) => a.file === file)
+  const hits: string[] = []
+  for (const region of classRegions(stripComments(src))) {
+    const tokens = region.literals.replace(/['"`]/g, ' ')
+    for (const token of ['min-h-[44px]', 'h-14']) {
+      const re = new RegExp(`(?<![\\w-])${token.replace(/[[\]]/g, '\\$&')}(?![\\w-])`)
+      if (!re.test(tokens)) continue
+      if (!entries.some((a) => tokens.includes(a.match))) hits.push(token)
+    }
+  }
+  return hits
+}
+
+describe('S5 legacy control classes', () => {
+  const files = walk('src').map((f) => ({ file: rel(f), src: readFileSync(f, 'utf8') }))
+
+  it('R1: no legacy height or radius on Button/Input/SelectTrigger', () => {
+    const bad = files.flatMap((f) => primitiveHits(f.src).map((t) => `${f.file}: ${t}`))
+    expect(bad).toEqual([])
+  })
+
+  it('R2: no legacy radius on raw button/input/textarea/select', () => {
+    const bad = files.flatMap((f) => rawControlHits(f.file, f.src).map((t) => `${f.file}: ${t}`))
+    expect(bad).toEqual([])
+  })
+
+  it('R2 allowlist is not stale', () => {
+    for (const file of R2_FILES.keys()) {
+      const src = readFileSync(join(process.cwd(), file), 'utf8')
+      expect(tagsOf(src, ['button']).some((t) => /(?<![\w:-])rounded-md(?![\w-])/.test(t))).toBe(
+        true
+      )
+    }
+  })
+
+  it('R3: min-h-[44px] and h-14 only at allowlisted sites', () => {
+    const bad = files.flatMap((f) => sizeTokenHits(f.file, f.src).map((t) => `${f.file}: ${t}`))
+    expect(bad).toEqual([])
+  })
+
+  it('R3 allowlist entries have a reason and still match their file', () => {
+    expect(R3_ALLOW).toHaveLength(3)
+    for (const a of R3_ALLOW) {
+      expect(a.reason.length).toBeGreaterThan(0)
+      expect(readFileSync(join(process.cwd(), a.file), 'utf8')).toContain(a.match)
+    }
+  })
+
+  it.each([
+    'src/components/contact/contact-form.tsx',
+    'src/app/tools/pipeline-coverage-calculator/_components/pipeline-coverage-calculator.tsx',
+    'src/app/blog/_components/blog-list.tsx',
+    'src/app/blog/_components/blog-tag-filter.tsx',
+    'src/components/layout/navbar.tsx',
+    'src/components/tools/tool-card.tsx',
+    'src/components/projects/case-study-footer.tsx',
+  ])('R4: %s uses controlVariants', (file) => {
+    const src = readFileSync(join(process.cwd(), file), 'utf8')
+    expect(src).toMatch(/from '@\/components\/ui\/control'/)
+    expect(src).toContain('controlVariants(')
+  })
+})
+
+describe('S6 seeded negatives', () => {
+  const planted = 'src/components/planted.tsx'
+
+  it.each([
+    '<Button className="h-12 px-8">x</Button>',
+    '<Input className="rounded-xl" />',
+    '<SelectTrigger className={cn("min-h-9", a)} />',
+  ])('R1 reports %s', (src) => {
+    expect(primitiveHits(src).length).toBeGreaterThan(0)
+  })
+
+  it.each([
+    '<button className="py-4 rounded-xl">x</button>',
+    '<textarea className="rounded-lg" />',
+    '<input className={cn("px-2", "rounded-md")} />',
+  ])('R2 reports %s', (src) => {
+    expect(rawControlHits(planted, src).length).toBeGreaterThan(0)
+  })
+
+  it.each(['<a className="h-14 px-8">x</a>', '<a className="min-h-[44px]">x</a>'])(
+    'R3 reports %s',
+    (src) => {
+      expect(sizeTokenHits(planted, src).length).toBeGreaterThan(0)
+    }
+  )
+
+  it.each([
+    ['<Button className="px-8 w-full">x</Button>', primitiveHits],
+    ['<Button className="h-control-lg md:rounded-lg">x</Button>', primitiveHits],
+  ])('R1 passes %s', (src, fn) => {
+    expect(fn(src)).toEqual([])
+  })
+
+  it('R2 passes pills, the control radius and prefixed variants', () => {
+    expect(rawControlHits(planted, '<button className="rounded-full p-2">x</button>')).toEqual([])
+    expect(rawControlHits(planted, '<input className="rounded-control" />')).toEqual([])
+    expect(rawControlHits(planted, '<button className="md:rounded-lg">x</button>')).toEqual([])
   })
 })
