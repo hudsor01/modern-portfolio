@@ -1,6 +1,16 @@
 // Core utility functions
 import { clsx, type ClassValue } from 'clsx'
-import { twMerge } from 'tailwind-merge'
+import { extendTailwindMerge } from 'tailwind-merge'
+
+// Theme keys minted by @theme in globals.css (--height-control-*, --radius-control).
+// Without them tailwind-merge treats h-control-md / rounded-control as unknown and
+// never dedupes them against h-12 / rounded-xl. Pinned by scales.test.ts.
+export const MERGE_THEME = {
+  spacing: ['control-sm', 'control-md', 'control-lg'],
+  radius: ['control'],
+}
+
+const twMerge = extendTailwindMerge({ extend: { theme: MERGE_THEME } })
 
 export function cn(...inputs: ClassValue[]): string {
   return twMerge(clsx(...inputs))
