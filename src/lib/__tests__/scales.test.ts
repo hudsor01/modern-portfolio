@@ -44,13 +44,78 @@ function scaleTokenSuffixes(css: string): { spacing: string[]; radius: string[] 
   }
 }
 
-const productionSource = walk('src')
-  .filter((f) => rel(f) !== 'src/app/globals.css')
-  .map((f) => readFileSync(f, 'utf8'))
+/**
+ * Files that define the scale rather than consume it. control.ts holds every compound
+ * class literally, card.tsx holds rounded-card, and the primitives map their own sizes
+ * (Button's sm/lg exist whether or not anything renders them), so counting them would
+ * make every "has a production consumer" check true. Tests are already outside walk().
+ */
+const DEFINERS = new Set([
+  'src/app/globals.css',
+  'src/components/ui/control.ts',
+  'src/components/ui/card.tsx',
+  'src/components/ui/button.tsx',
+  'src/components/ui/input.tsx',
+  'src/components/ui/select.tsx',
+  'src/components/ui/skeleton.tsx',
+])
 
-function consumed(utility: string): boolean {
-  const re = new RegExp(`(?<![\\w-])${utility}(?![\\w-])`)
-  return productionSource.some((src) => re.test(src))
+/** Comment-stripped sources of the files that are not definers. */
+function consumerCorpus(files: ReadonlyArray<{ file: string; src: string }>): string[] {
+  return files.filter((f) => !DEFINERS.has(f.file)).map((f) => stripComments(f.src))
+}
+
+const productionSource = consumerCorpus(
+  walk('src').map((f) => ({ file: rel(f), src: readFileSync(f, 'utf8') }))
+)
+
+function literal(utility: string): RegExp {
+  return new RegExp(`(?<![\\w-])${utility}(?![\\w-])`)
+}
+
+/** `controlVariants(...)` argument texts in a source. */
+function controlCalls(src: string): string[] {
+  return [...src.matchAll(/controlVariants\(([^)]*)\)/g)].map((m) => m[1]!)
+}
+
+/** The size a `<Button>` opening tag renders: its `size` attribute, md when absent. */
+function buttonSize(tag: string): string {
+  const size = jsxAttributes(tag)
+    .get('size')
+    ?.replace(/^\{?['"`]|['"`]\}?$/g, '')
+  return !size || size === 'default' ? 'md' : size
+}
+
+/** True when a call site in `corpus` renders control size `size`. */
+function sizeConsumed(size: string, corpus: readonly string[] = productionSource): boolean {
+  return corpus.some(
+    (src) =>
+      literal(`(?:min-)?h-control-${size}`).test(src) ||
+      controlCalls(src).some((args) =>
+        /size\s*:/.test(args) ? new RegExp(`size\\s*:\\s*'${size}'`).test(args) : size === 'md'
+      ) ||
+      openingTags(src, 'Button').some((t) => buttonSize(t) === size) ||
+      (size === 'md' && /<(?:Input|SelectTrigger)(?=[\s/>])/.test(src))
+  )
+}
+
+/** True when a call site in `corpus` renders the control radius. */
+function controlRadiusConsumed(corpus: readonly string[] = productionSource): boolean {
+  return corpus.some(
+    (src) =>
+      literal('rounded-control').test(src) ||
+      controlCalls(src).some((args) => !/shape\s*:\s*'pill'/.test(args)) ||
+      /<(?:Button|Input|SelectTrigger)(?=[\s/>])/.test(src)
+  )
+}
+
+/** True when a call site in `corpus` renders the card radius. */
+function cardRadiusConsumed(corpus: readonly string[] = productionSource): boolean {
+  return corpus.some(
+    (src) =>
+      literal('rounded-card').test(src) ||
+      /<(?:Card|SectionCard|ChartContainer|MetricCard)(?=[\s/>])/.test(src)
+  )
 }
 
 function tokenSet(classes: string): Set<string> {
@@ -75,7 +140,7 @@ describe('S1 tokens', () => {
   })
 
   it.each(SIZES)('size %s has a production consumer', (size) => {
-    expect(consumed(`h-control-${size}`) || consumed(`min-h-control-${size}`)).toBe(true)
+    expect(sizeConsumed(size)).toBe(true)
   })
 
   it('--radius-card equals the pixel table', () => {
@@ -83,11 +148,40 @@ describe('S1 tokens', () => {
   })
 
   it('rounded-card has a production consumer', () => {
-    expect(consumed('rounded-card')).toBe(true)
+    expect(cardRadiusConsumed()).toBe(true)
   })
 
   it('rounded-control has a production consumer', () => {
-    expect(consumed('rounded-control')).toBe(true)
+    expect(controlRadiusConsumed()).toBe(true)
+  })
+
+  it('seeded: the defining files alone consume nothing', () => {
+    const definers = [...DEFINERS]
+      .filter((f) => /\.tsx?$/.test(f))
+      .map((file) => ({ file, src: readFileSync(join(process.cwd(), file), 'utf8') }))
+    // Unfiltered, the definers satisfy every check: that is the loophole.
+    const raw = definers.map((d) => d.src)
+    expect(SIZES.every((size) => sizeConsumed(size, raw))).toBe(true)
+    expect(controlRadiusConsumed(raw) && cardRadiusConsumed(raw)).toBe(true)
+    // Through the consumer filter, the same files count for nothing.
+    const corpus = consumerCorpus([...definers, { file: 'src/x.tsx', src: '<div>x</div>' }])
+    for (const size of SIZES) expect(sizeConsumed(size, corpus), size).toBe(false)
+    expect(controlRadiusConsumed(corpus)).toBe(false)
+    expect(cardRadiusConsumed(corpus)).toBe(false)
+  })
+
+  it('seeded: each kind of call site counts as a consumer', () => {
+    expect(sizeConsumed('sm', ['<Button size="sm">x</Button>'])).toBe(true)
+    expect(sizeConsumed('lg', ['<Button size="sm">x</Button>'])).toBe(false)
+    expect(sizeConsumed('md', ['<Button>x</Button>'])).toBe(true)
+    expect(sizeConsumed('lg', ["cn(controlVariants({ size: 'lg', fit: 'min' }), 'px-4')"])).toBe(
+      true
+    )
+    expect(sizeConsumed('md', ["controlVariants({ shape: 'pill' })"])).toBe(true)
+    expect(sizeConsumed('sm', ['<Skeleton className="h-control-sm w-20" />'])).toBe(true)
+    expect(controlRadiusConsumed(["controlVariants({ size: 'sm', shape: 'pill' })"])).toBe(false)
+    expect(controlRadiusConsumed(['<Input />'])).toBe(true)
+    expect(cardRadiusConsumed(['<Card padding="md">x</Card>'])).toBe(true)
   })
 
   it('token suffixes equal MERGE_THEME', () => {
