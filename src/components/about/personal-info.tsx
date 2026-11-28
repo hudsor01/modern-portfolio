@@ -93,7 +93,7 @@ function ContactInfo({ personalInfo }: ContactInfoProps) {
 function ProfileImage() {
   return (
     <div className="relative @container">
-      <Card className="bg-card border border-border rounded-2xl overflow-hidden">
+      <Card className="overflow-hidden">
         <CardContent className="p-6 @md:p-8">
           <div className="relative mx-auto w-64 h-64 @md:w-80 @md:h-80 rounded-full overflow-hidden bg-muted">
             <Image

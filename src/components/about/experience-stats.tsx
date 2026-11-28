@@ -64,7 +64,7 @@ function ExperienceStatCard({ stat }: ExperienceStatCardProps) {
   const IconComponent = iconMap[stat.icon as keyof typeof iconMap] || TrendingUp
 
   return (
-    <Card className="bg-card border border-border rounded-2xl hover:border-primary/50 transition-colors duration-300">
+    <Card>
       <CardContent className="p-4 @sm:p-6 text-center">
         <div className="mb-4 flex justify-center">
           <div className="p-3 rounded-full bg-primary/10">

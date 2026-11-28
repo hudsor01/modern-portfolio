@@ -168,7 +168,7 @@ describe('HomePageContent — ImpactMetric (regression #3)', () => {
     render(<HomePageContent featuredProjects={featured} />)
     const card = screen
       .getByRole('heading', { level: 2, name: 'Richard Hudson' })
-      .closest('.rounded-3xl')
+      .closest('[data-slot="card"]')
     expect(card).not.toBeNull()
     expect(card!.textContent).not.toContain('Revenue Impact')
     expect(card!.textContent).not.toMatch(/\$4\.8M|432%|2,217%/)

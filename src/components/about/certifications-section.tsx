@@ -46,7 +46,7 @@ interface CertificationCardProps {
 
 function CertificationCard({ certification }: CertificationCardProps) {
   return (
-    <Card className="h-full bg-card border border-border rounded-2xl hover:border-primary/50 transition-colors duration-300">
+    <Card className="h-full">
       <CardHeader className="pb-4">
         <div className="flex items-start gap-4">
           <CertificationBadge badge={certification.badge} name={certification.name} />
