@@ -12,6 +12,8 @@ import { CATEGORY_CHIP_CLASSES } from '@/lib/blog-list'
 import { normalizeTitle } from '@/lib/markdown'
 import { displayPostTitle } from '@/lib/brand'
 import { Card } from '@/components/ui/card'
+import { CONTROL_HOVER } from '@/components/ui/control'
+import { cn } from '@/lib/utils'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { ReadComplete } from '@/components/analytics/read-complete'
 import { ViewBeacon } from '@/components/blog/view-beacon'
@@ -69,9 +71,13 @@ export function BlogPostLayout({ post }: PostLayoutProps) {
                   {post.category && (
                     <Link
                       href={`/blog/category/${post.category.slug}`}
-                      className="hover:opacity-80 transition-opacity"
+                      className={cn(
+                        CATEGORY_CHIP_CLASSES,
+                        CONTROL_HOVER.pill,
+                        'transition-colors duration-300 ease-out'
+                      )}
                     >
-                      <span className={CATEGORY_CHIP_CLASSES}>{post.category.name}</span>
+                      {post.category.name}
                     </Link>
                   )}
                   {publishedDate && (
@@ -172,7 +178,7 @@ export function BlogPostLayout({ post }: PostLayoutProps) {
           <div className="mt-12 pt-8 border-t border-border">
             <Link
               href="/blog"
-              className="inline-flex items-center gap-2 text-primary hover:text-primary/80 transition-colors"
+              className={`inline-flex items-center gap-2 text-primary transition-colors ${CONTROL_HOVER.primaryText}`}
             >
               <ArrowLeft className="icon-sm" />
               Back to all posts

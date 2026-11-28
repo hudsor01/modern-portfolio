@@ -191,7 +191,7 @@ export function NarrativeSections({ revenueSaved }: NarrativeSectionsProps) {
           ].map((tech, index) => (
             <span
               key={index}
-              className="bg-muted/50 text-muted-foreground px-3 py-2 rounded-lg text-sm text-center border border-border hover:bg-muted transition-colors"
+              className="bg-muted/50 text-muted-foreground px-3 py-2 rounded-lg text-sm text-center border border-border"
             >
               {tech}
             </span>

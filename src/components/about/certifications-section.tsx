@@ -97,7 +97,7 @@ function SkillTags({ skills }: SkillTagsProps) {
         <Badge
           key={skill}
           variant="outline"
-          className="text-xs border-border text-muted-foreground hover:border-primary/50 hover:text-foreground transition-colors"
+          className="text-xs border-border text-muted-foreground"
         >
           {skill}
         </Badge>

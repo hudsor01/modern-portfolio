@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { ArrowLeft } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
+import { CONTROL_HOVER } from '@/components/ui/control'
 import { useKeyboardNavigation } from './keyboard-navigation'
 import type { BackButtonProps } from '@/types/design-system'
 
@@ -41,7 +42,7 @@ export const BackButton = React.forwardRef<HTMLAnchorElement, BackButtonProps>(
 
     const baseStyles = cn(
       'w-fit transition duration-150 ease-out',
-      'hover:translate-x-[-2px]', // Subtle hover animation
+      CONTROL_HOVER.nudge,
       'focus-visible:translate-x-[-2px]',
       className
     )

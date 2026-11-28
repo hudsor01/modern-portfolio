@@ -91,8 +91,10 @@ describe('BlogPostLayout', () => {
 
   it('uses the same category chip as the /blog cards', () => {
     const { container } = render(<BlogPostLayout post={makePost()} />)
-    const chip = container.querySelector('a[href^="/blog/category/"] span')
-    expect(chip?.className).toBe(CATEGORY_CHIP_CLASSES)
+    const chip = container.querySelector('a[href^="/blog/category/"]')
+    expect(chip?.querySelector('span')).toBeNull()
+    const classes = (chip?.className ?? '').split(/\s+/)
+    for (const token of CATEGORY_CHIP_CLASSES.split(/\s+/)) expect(classes).toContain(token)
   })
 
   it('has no top padding on the article', () => {

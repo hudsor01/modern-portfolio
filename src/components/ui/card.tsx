@@ -11,6 +11,7 @@ import { Slot as SlotPrimitive } from 'radix-ui'
 import { cva, type VariantProps } from 'class-variance-authority'
 
 import { cn } from '@/lib/utils'
+import { CONTROL_HOVER } from './control'
 
 const cardVariants = cva(
   'rounded-card border border-border bg-card text-card-foreground shadow-sm',
@@ -18,7 +19,7 @@ const cardVariants = cva(
     variants: {
       variant: {
         default: '',
-        interactive: 'transition duration-300 ease-out hover:border-primary/40 hover:shadow-md',
+        interactive: `transition duration-300 ease-out ${CONTROL_HOVER.card}`,
       },
       lift: { true: 'hover-lift', false: '' },
       padding: {

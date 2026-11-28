@@ -6,6 +6,7 @@
 import { RESUME_PDF_PATH } from '@/lib/resume-pdf'
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
+import { CONTROL_HOVER } from '@/components/ui/control'
 import { FileDown, Mail, Globe, Eye } from 'lucide-react'
 import { Github, Linkedin } from '@/components/ui/brand-icons'
 import { AvailabilityBadge } from '@/components/ui/availability-badge'
@@ -120,7 +121,7 @@ export function HeroHeader({
             data-track-location="resume-hero"
             href={href}
             {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
-            className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-lg text-muted-foreground hover:text-primary hover:bg-muted transition-colors"
+            className={`inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-lg text-muted-foreground transition-colors ${CONTROL_HOVER.iconLink}`}
             aria-label={label}
           >
             <Icon className="h-6 w-6" aria-hidden="true" />

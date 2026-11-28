@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react'
 
 import { Copy, Check } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { CONTROL_HOVER } from '@/components/ui/control'
 import { cn } from '@/lib/utils'
 import { markdownToHtml, decodeHtmlEntities, stripLeadingTitleHeading } from '@/lib/markdown'
 import type { ContentType } from '@/types/blog'
@@ -136,7 +137,10 @@ function CodeBlock({ children, className, language = 'text', allowCopy }: CodeBl
           size="sm"
           variant="ghost"
           aria-label={copied ? 'Copied' : 'Copy code'}
-          className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity z-10 bg-black/50 hover:bg-black/70 text-white"
+          className={cn(
+            'absolute top-2 right-2 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity z-10 bg-black/50 text-white',
+            CONTROL_HOVER.overlay
+          )}
           onClick={copyToClipboard}
         >
           {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
