@@ -60,7 +60,7 @@ export const ProjectStats: React.FC<ProjectStatsProps> = ({ totalProjects }) => 
   return (
     <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 lg:gap-6">
       {displayStats.map((stat, index) => (
-        <Card key={index} padding="md" className="relative">
+        <Card key={index} padding="md" className="relative" data-testid="project-stat-tile">
           {/* Icon */}
           <div className="w-10 h-10 flex items-center justify-center bg-primary/5 border border-border rounded-lg mb-4">
             <stat.icon className="w-5 h-5 text-primary" aria-hidden="true" />

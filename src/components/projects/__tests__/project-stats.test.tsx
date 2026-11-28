@@ -31,6 +31,8 @@ describe('ProjectStats', () => {
     const { container } = render(<ProjectStats totalProjects={5} />)
     const tiles = container.querySelectorAll('[data-slot="card"]')
     expect(tiles.length).toBe(4)
+    // e2e/hover-states.spec.ts selects all four tiles by this id ("Case Studies" has no data-stat).
+    expect(container.querySelectorAll('[data-testid="project-stat-tile"]')).toHaveLength(4)
     for (const t of tiles) {
       expect(t.classList.contains('rounded-card')).toBe(true)
       expect(t.classList.contains('hover-lift')).toBe(false)

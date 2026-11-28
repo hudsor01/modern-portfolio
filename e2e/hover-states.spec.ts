@@ -192,9 +192,10 @@ test.describe('hover states: static elements stay inert', () => {
 
   test('project-stats tiles do not react', async ({ page }) => {
     await open(page, '/projects')
-    const tiles = page.locator('[data-stat]').locator('xpath=ancestor::*[@data-slot="card"][1]')
-    await expect(tiles).toHaveCount(3)
-    for (let i = 0; i < 3; i += 1) {
+    // All four tiles, "Case Studies" included (it carries no data-stat).
+    const tiles = page.getByTestId('project-stat-tile')
+    await expect(tiles).toHaveCount(4)
+    for (let i = 0; i < 4; i += 1) {
       const { rest, hovered } = await hoverOver(page, tiles.nth(i))
       expectContract(rest, hovered, {})
     }
@@ -215,9 +216,10 @@ test.describe('hover states: static elements stay inert', () => {
     const section = page.locator('section', {
       has: page.getByRole('heading', { name: 'Certifications & Recognition' }),
     })
+    // Three certifications x four skills each (CERTIFICATIONS in src/app/about/page.tsx).
     const badges = section.locator('.flex-wrap > span')
-    expect(await badges.count()).toBeGreaterThan(0)
-    for (const index of [0, 1, 2]) {
+    await expect(badges).toHaveCount(12)
+    for (const index of [0, 4, 8, 11]) {
       const { rest, hovered } = await hoverOver(page, badges.nth(index))
       expectContract(rest, hovered, {})
     }
