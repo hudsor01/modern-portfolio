@@ -20,7 +20,8 @@ import {
  *
  *  T1 site table   each pinned file uses each constant, with its data-rhythm hook, N times
  *  T2 raw rhythm   no section-scale vertical padding outside the constant (allowlisted
- *                  inner spacing aside), no hand-rolled responsive pair on a section/main,
+ *                  inner-spacing sites aside, each pinned to its element, exact class
+ *                  string and count), no hand-rolled responsive pair on a section/main,
  *                  no vertical padding beside the constant on the tag that composes it
  *  T4 hooks        data-rhythm values are top|band|cta and sit on a SECTION_RHYTHM tag
  *  T5 unpinned     a file outside the table may not use SECTION_RHYTHM
@@ -92,76 +93,137 @@ function responsiveVerticalPadding(token: string): boolean {
 }
 
 /**
- * Inner padding at section scale that is not a section edge. Each entry is pinned by a
- * staleness check below.
+ * Inner padding at section scale that is not a section edge, pinned to its site: the
+ * element (`tag`) in `file` whose className tokens are exactly `classes`, found exactly
+ * `count` times. Only that element's own class region may carry the section-scale tokens
+ * in `classes`; the same token on any other element of the file (a hand-rolled `<section
+ * className="py-16">` beside an allowlisted empty state) is reported, and so is a second
+ * copy of the site.
  */
-const ALLOWLIST = [
+interface AllowedSite {
+  file: string
+  tag: string
+  classes: string
+  count: number
+  reason: string
+}
+
+const ALLOWLIST: AllowedSite[] = [
   {
     file: 'src/app/blog/_components/blog-post-layout.tsx',
-    token: 'pb-10',
-    reason: 'bottom padding of the post <article>, inside the page shell, not a section edge',
-  },
-  {
-    file: 'src/app/blog/_components/blog-post-layout.tsx',
-    token: 'lg:pb-14',
+    tag: 'article',
+    classes: 'portfolio-container pb-10 lg:pb-14',
+    count: 1,
     reason: 'bottom padding of the post <article>, inside the page shell, not a section edge',
   },
   {
     file: 'src/app/projects/_components/projects-page-content.tsx',
-    token: 'py-24',
+    tag: 'Card',
+    classes: 'text-center py-24',
+    count: 1,
     reason: 'empty-state Card padding inside the "All Case Studies" band',
   },
   {
     file: 'src/app/about/page.tsx',
-    token: 'pt-16',
-    reason: 'divider above Certifications inside the Expertise band (border-t + padding)',
-  },
-  {
-    file: 'src/app/about/page.tsx',
-    token: 'lg:pt-20',
+    tag: 'div',
+    classes: 'border-t border-border pt-16 lg:pt-20',
+    count: 1,
     reason: 'divider above Certifications inside the Expertise band (border-t + padding)',
   },
   {
     file: 'src/app/blog/category/[slug]/page.tsx',
-    token: 'py-16',
+    tag: 'div',
+    classes: 'py-16 text-center',
+    count: 1,
     reason: 'empty-state message inside the category shell',
   },
   {
     file: 'src/app/blog/_components/blog-list.tsx',
-    token: 'py-16',
+    tag: 'div',
+    classes: 'py-16 text-center',
+    count: 1,
     reason: 'empty-state message inside the blog listing',
   },
   {
     file: 'src/components/layout/footer.tsx',
-    token: 'py-12',
+    tag: 'div',
+    classes: 'w-full mx-auto px-4 sm:px-6 lg:px-8 max-w-7xl py-12',
+    count: 1,
     reason: 'site footer chrome from the root layout, not a page section',
   },
   {
     file: 'src/components/projects/case-study-footer.tsx',
-    token: 'pt-12',
+    tag: 'section',
+    classes: 'mt-16 border-t border-border pt-12',
+    count: 1,
     reason: 'case-study footer divider inside the shell (mt-16 pt-12, owner decision)',
   },
   {
     file: 'src/components/projects/project-preview.tsx',
-    token: 'pt-12',
-    reason: 'generated preview art: clears the card header inside an absolute overlay',
+    tag: 'div',
+    classes: 'absolute inset-0 flex flex-col justify-center px-4 pt-12 pb-3',
+    count: 2,
+    reason:
+      'generated preview art (metrics and rows layouts): clears the card header inside an absolute overlay',
   },
   {
     file: 'src/components/about/expertise-narrative.tsx',
-    token: 'pt-12',
-    reason: 'divider between narrative blocks inside the Expertise band',
-  },
-  {
-    file: 'src/components/about/expertise-narrative.tsx',
-    token: 'lg:pt-16',
+    tag: 'div',
+    classes: 'border-t border-border pt-12 lg:pt-16 animate-fade-in-up',
+    count: 1,
     reason: 'divider between narrative blocks inside the Expertise band',
   },
   {
     file: 'src/components/blog/related-posts.tsx',
-    token: 'pt-10',
+    tag: 'aside',
+    classes: 'mt-0 border-t border-border pt-10',
+    count: 1,
     reason: 'related-posts divider inside the post shell',
   },
 ]
+
+/** The className tokens of an opening tag, in order, joined by one space. */
+function tagClasses(open: string): string {
+  const value = jsxAttributes(open).get('className')
+  if (!value) return ''
+  return classRegions(`className=${value}`)
+    .flatMap((r) => classTokenList(r.literals))
+    .join(' ')
+}
+
+/** [start, end) of every opening tag named `tag` in `code` whose classes are exactly `classes`. */
+function siteSpans(code: string, tag: string, classes: string): Array<[number, number]> {
+  const out: Array<[number, number]> = []
+  let from = 0
+  for (const open of openingTags(code, tag)) {
+    const start = code.indexOf(open, from)
+    from = start + open.length
+    if (tagClasses(open) === classes) out.push([start, start + open.length])
+  }
+  return out
+}
+
+/**
+ * The spans where `path`'s allowlisted sites sit, and a problem for each site found a
+ * number of times other than its `count` (that site then exempts nothing).
+ */
+function allowedSpans(
+  path: string,
+  code: string,
+  allowlist: AllowedSite[]
+): { spans: Array<[number, number]>; problems: string[] } {
+  const spans: Array<[number, number]> = []
+  const problems: string[] = []
+  for (const a of allowlist.filter((e) => e.file === path)) {
+    const found = siteSpans(code, a.tag, a.classes)
+    if (found.length === a.count) spans.push(...found)
+    else
+      problems.push(
+        `${path}: allowlisted <${a.tag} className="${a.classes}"> x${found.length}, want ${a.count}`
+      )
+  }
+  return { spans, problems }
+}
 
 const RHYTHM_FILE = 'src/lib/section-rhythm.ts'
 
@@ -178,12 +240,13 @@ function sources(): Array<{ path: string; source: string }> {
 function rawTokens(path: string, source: string, allowlist = ALLOWLIST): string[] {
   if (path === RHYTHM_FILE) return []
   const code = stripComments(source)
-  const allowed = (token: string) => allowlist.some((a) => a.file === path && a.token === token)
-  const out: string[] = []
-  for (const { literals } of classRegions(code)) {
+  const { spans, problems } = allowedSpans(path, code, allowlist)
+  const atSite = (index: number) => spans.some(([start, end]) => index >= start && index < end)
+  const out: string[] = [...problems]
+  for (const { index, literals } of classRegions(code)) {
+    if (atSite(index)) continue
     for (const token of classTokenList(literals)) {
-      if (!rawRhythm(token) || allowed(token)) continue
-      out.push(`${path}: ${token}`)
+      if (rawRhythm(token)) out.push(`${path}: ${token}`)
     }
   }
   for (const tag of ['section', 'main', 'div', 'header', 'article']) {
@@ -195,7 +258,8 @@ function rawTokens(path: string, source: string, allowlist = ALLOWLIST): string[
       for (const token of classRegions(`className=${value}`).flatMap((r) =>
         classTokenList(r.literals)
       )) {
-        if (rawRhythm(token) || allowed(token)) continue
+        // Section-scale tokens were reported above unless this is an allowlisted site.
+        if (rawRhythm(token)) continue
         const { variants, utility } = splitVariants(token)
         // print: restyles the résumé for paper, not the screen rhythm.
         const vertical = /^p[ytb]?-/.test(utility) && !variants.includes('print')
@@ -339,14 +403,18 @@ describe('section rhythm (SCALE-04)', () => {
     ).toEqual([])
   })
 
-  it('T2: every allowlist entry is justified and still present', () => {
+  it('T2: every allowlisted site is justified, holds section-scale padding, and is found count times', () => {
     for (const a of ALLOWLIST) {
       expect(a.reason.length).toBeGreaterThan(0)
+      expect(
+        a.classes.split(' ').some(rawRhythm),
+        `${a.file}: <${a.tag}> "${a.classes}" holds no section-scale padding: drop the row`
+      ).toBe(true)
       const src = stripComments(readFileSync(join(process.cwd(), a.file), 'utf8'))
-      const present = classRegions(src).some(({ literals }) =>
-        classTokenList(literals).includes(a.token)
-      )
-      expect(present, `stale allowlist entry: ${a.file} no longer has ${a.token}`).toBe(true)
+      expect(
+        siteSpans(src, a.tag, a.classes).length,
+        `allowlisted site: ${a.file} <${a.tag} className="${a.classes}">`
+      ).toBe(a.count)
     }
   })
 
@@ -484,12 +552,63 @@ describe('section rhythm (SCALE-04)', () => {
       expect(rawTokens(FILE, '<main className={cn(SECTION_RHYTHM.top, "px-6")}>')).toEqual([])
     })
 
-    it('passes an allowlisted inner padding in its file only', () => {
-      const allow = [{ file: FILE, token: 'py-16', reason: 'empty state' }]
+    it('passes an allowlisted inner padding at its site in its file only', () => {
+      const allow = [
+        { file: FILE, tag: 'div', classes: 'py-16 text-center', count: 1, reason: 'empty state' },
+      ]
       expect(rawTokens(FILE, '<div className="py-16 text-center">', allow)).toEqual([])
       expect(rawTokens('src/app/other.tsx', '<div className="py-16 text-center">', allow)).toEqual([
         'src/app/other.tsx: py-16',
       ])
+    })
+
+    describe('an allowlisted token off its site is reported (WR-03)', () => {
+      const read = (path: string) => readFileSync(join(process.cwd(), path), 'utf8')
+      /** Appends `jsx` as a new top-level export of the real file. */
+      const plant = (path: string, jsx: string) =>
+        rawTokens(path, `${read(path)}\nexport const Planted = () => ${jsx}\n`)
+
+      it('the real files are clean before planting', () => {
+        expect(
+          rawTokens(
+            'src/app/blog/_components/blog-list.tsx',
+            read('src/app/blog/_components/blog-list.tsx')
+          )
+        ).toEqual([])
+        expect(rawTokens('src/app/about/page.tsx', read('src/app/about/page.tsx'))).toEqual([])
+      })
+
+      it('<section className="py-16"> in blog-list.tsx', () => {
+        const path = 'src/app/blog/_components/blog-list.tsx'
+        expect(plant(path, '<section className="py-16" />')).toContain(`${path}: py-16`)
+      })
+
+      it('<section className="pt-16 lg:pt-20"> in about/page.tsx', () => {
+        const path = 'src/app/about/page.tsx'
+        const hits = plant(path, '<section className="pt-16 lg:pt-20" />')
+        expect(hits).toContain(`${path}: pt-16`)
+        expect(hits).toContain(`${path}: lg:pt-20`)
+      })
+
+      it('the site class string on another tag', () => {
+        const path = 'src/app/blog/_components/blog-list.tsx'
+        expect(plant(path, '<section className="py-16 text-center" />')).toContain(`${path}: py-16`)
+      })
+
+      it('a second copy of the site', () => {
+        const path = 'src/app/blog/_components/blog-list.tsx'
+        expect(plant(path, '<div className="py-16 text-center" />')).toEqual([
+          `${path}: allowlisted <div className="py-16 text-center"> x2, want 1`,
+          `${path}: py-16`,
+        ])
+      })
+
+      it('the token inside a cn() that is not the site className', () => {
+        const path = 'src/app/blog/_components/blog-list.tsx'
+        expect(plant(path, `<div className={cn('py-16', 'text-center', 'x')} />`)).toContain(
+          `${path}: py-16`
+        )
+      })
     })
 
     it('reads variants the same way the guard does', () => {
