@@ -1,0 +1,374 @@
+// @vitest-environment node
+import { readFileSync } from 'node:fs'
+import { describe, expect, it } from 'vitest'
+import { CONTROL_HOVER, FIELD_STATE } from '../../components/ui/control'
+import {
+  classRegions,
+  classTokenList,
+  jsxAttributes,
+  openingTags,
+  rel,
+  splitVariants,
+  stripComments,
+  targetsOtherBox,
+  walk,
+} from './source-scan'
+
+/**
+ * Guard for STATE-01 (hover half), D-H1 and D-H3: every hover in src is one of the
+ * strings in CONTROL_HOVER / FIELD_STATE (src/components/ui/control.ts), and hover
+ * sits only on elements that react to a click.
+ *
+ *  H1 vocabulary  an own-box `hover:` utility must be one the control map defines
+ *  H2 stale ban   the retired alphas, opacity and shadow hovers fail with a clear hit
+ *  H3 role pins   how many times each file uses each role is pinned; a file outside
+ *                 the table may not use the map at all
+ *  H4 inert tags  span/div/p/li/headings/img/svg/Badge never carry a hover token
+ *
+ * Static check over class tokens (`classRegions` + `classTokenList`), so Tailwind's
+ * `hover` variant (`&:hover` inside `@media (hover: hover)`) is read from the class
+ * text. `group-*`/`peer-*`/`in-*` hovers react to another element and are out of
+ * scope, as are hovers retargeted to a descendant (`hover:prose-a:underline`, `[&_svg]:`).
+ * Blind spot: classes assembled by string interpolation are dropped by the token reader.
+ */
+
+const CONTROL = 'src/components/ui/control.ts'
+
+const WHY =
+  'one hover per role (D-H1): use CONTROL_HOVER / FIELD_STATE from src/components/ui/control.ts; hover only on clickable elements (D-H3)'
+
+/** The utility of a hover token, with variants stripped. */
+const utilitiesOf = (classes: string) =>
+  classes
+    .split(/\s+/)
+    .filter(Boolean)
+    .filter((t) => isOwnHover(splitVariants(t).variants))
+    .map((t) => splitVariants(t).utility)
+
+/** True when the variant list hovers the element's own box. */
+function isOwnHover(variants: string[]): boolean {
+  if (!variants.some((v) => v === 'hover' || v === '[&:hover]')) return false
+  return !variants.some(
+    (v) => /^(?:group|peer|in)-/.test(v) || v.startsWith('prose-') || targetsOtherBox(v)
+  )
+}
+
+const VOCABULARY = new Set([
+  ...Object.values(CONTROL_HOVER).flatMap(utilitiesOf),
+  ...utilitiesOf(FIELD_STATE),
+])
+
+const STALE: Array<[RegExp, string]> = [
+  [/^bg-primary\/(?:90|95)$/, 'bg-primary/90|95 (use CONTROL_HOVER.primary)'],
+  [
+    /^bg-secondary\/(?:80|90|10)$/,
+    'bg-secondary/80|90|10 (use CONTROL_HOVER.secondary or .secondaryTint)',
+  ],
+  [/^border-secondary(?:\/|$)/, 'border-secondary (the green tile hover is retired; use .tile)'],
+  [
+    /^border-primary\/(?:20|25|30|50)$/,
+    'border-primary/20|25|30|50 (use .tile, .pill or .card at /40)',
+  ],
+  [/^text-primary\/\S+$/, 'text-primary/<n> (use .primaryText)'],
+  [/^opacity-/, 'opacity-* (no hover dims)'],
+]
+
+const CHAIN_EXEMPT = 'not-aria-invalid'
+
+/** Class tokens of a file. control.ts holds its tokens in plain string constants. */
+function tokensOf(path: string, source: string): string[] {
+  const code = stripComments(source)
+  if (path === CONTROL) {
+    return [...code.matchAll(/'([^'\n]*)'/g)].flatMap((m) => m[1]!.split(/\s+/)).filter(Boolean)
+  }
+  return classRegions(code).flatMap((r) => classTokenList(r.literals))
+}
+
+const INERT_TAGS = [
+  'span',
+  'div',
+  'p',
+  'li',
+  'ul',
+  'section',
+  'article',
+  'header',
+  'footer',
+  'h1',
+  'h2',
+  'h3',
+  'h4',
+  'h5',
+  'h6',
+  'img',
+  'svg',
+  'Badge',
+]
+
+/** Violations as `Hn path token`, sorted and de-duplicated. */
+function violations(path: string, source: string): string[] {
+  const out = new Set<string>()
+  const isControl = path === CONTROL
+  for (const token of new Set(tokensOf(path, source))) {
+    const { variants, utility } = splitVariants(token)
+    if (!isOwnHover(variants)) continue
+    if (!VOCABULARY.has(utility)) out.add(`H1 ${path} ${token}`)
+    for (const [re, label] of STALE) {
+      if (re.test(utility)) out.add(`H2 ${path} ${token} stale: ${label}`)
+    }
+    if (utility === 'border-primary' && !(isControl && variants.includes(CHAIN_EXEMPT))) {
+      out.add(`H2 ${path} ${token} stale: bare border-primary (use FIELD_STATE)`)
+    }
+    if (/^shadow(?:-|$)/.test(utility) && !isControl) {
+      out.add(`H2 ${path} ${token} stale: shadow hover outside control.ts (use CONTROL_HOVER.card)`)
+    }
+  }
+  if (isControl) return [...out].sort()
+  const code = stripComments(source)
+  for (const tag of [...INERT_TAGS, 'tr']) {
+    for (const open of openingTags(code, tag)) {
+      const attrs = jsxAttributes(open)
+      const value = attrs.get('className')
+      if (!value) continue
+      if (tag === 'Badge' && attrs.has('asChild')) continue
+      const tokens = classRegions(`className=${value}`).flatMap((r) => classTokenList(r.literals))
+      for (const t of tokens) {
+        const { variants, utility } = splitVariants(t)
+        if (!isOwnHover(variants)) continue
+        if (tag === 'tr' && utility === 'bg-muted/50') continue
+        out.add(`H4 ${path} <${tag}> ${t}`)
+      }
+    }
+  }
+  return [...out].sort()
+}
+
+interface Pin {
+  file: string
+  role: string
+  count: number
+}
+
+const pin = (file: string, roles: Record<string, number>): Pin[] =>
+  Object.entries(roles).map(([role, count]) => ({ file, role, count }))
+
+const PINS: Pin[] = [
+  ...pin('src/components/ui/button.tsx', {
+    primary: 1,
+    destructive: 1,
+    outline: 2,
+    secondary: 1,
+    underline: 1,
+  }),
+  ...pin('src/components/layout/navbar.tsx', { primary: 2, muted: 3 }),
+  ...pin('src/components/tools/tool-card.tsx', { primary: 1 }),
+  ...pin('src/components/projects/case-study-footer.tsx', { primary: 1 }),
+  ...pin('src/components/contact/contact-form.tsx', { primary: 1, field: 1 }),
+  ...pin('src/app/resume/resume-viewer.tsx', { primary: 1, secondaryTint: 1, primaryText: 1 }),
+  ...pin('src/components/layout/scroll-to-top.tsx', { primary: 1 }),
+  ...pin('src/components/contact/contact-info.tsx', { tile: 2 }),
+  ...pin('src/components/contact/featured-projects.tsx', { tile: 1 }),
+  ...pin('src/app/blog/_components/blog-tag-filter.tsx', { pill: 1 }),
+  ...pin('src/app/blog/_components/blog-list.tsx', { pill: 3, muted: 1, field: 1 }),
+  ...pin(
+    'src/app/tools/pipeline-coverage-calculator/_components/pipeline-coverage-calculator.tsx',
+    {
+      pill: 1,
+      field: 1,
+    }
+  ),
+  ...pin('src/app/tools/revops-maturity-scorecard/_components/revops-maturity-scorecard.tsx', {
+    pill: 1,
+  }),
+  ...pin('src/components/projects/project-page-layout.tsx', { muted: 1 }),
+  ...pin('src/components/ui/card.tsx', { card: 1 }),
+  ...pin('src/app/resume/_components/HeroHeader.tsx', { iconLink: 1 }),
+  ...pin('src/components/navigation/back-button.tsx', { nudge: 1 }),
+  ...pin('src/app/blog/_components/blog-post-layout.tsx', { pill: 1, primaryText: 1 }),
+  ...pin('src/app/blog/_components/blog-post-article.tsx', { overlay: 1 }),
+  ...pin('src/components/ui/input.tsx', { field: 1 }),
+  ...pin('src/components/ui/select.tsx', { field: 1 }),
+]
+
+/** Role uses per file: `CONTROL_HOVER.<role>` and `FIELD_STATE` (role `field`), imports excluded. */
+function roleUses(source: string): Map<string, number> {
+  const code = stripComments(source).replace(/^import[^;]*?from\s+['"][^'"]+['"]/gm, '')
+  const counts = new Map<string, number>()
+  const bump = (role: string) => counts.set(role, (counts.get(role) ?? 0) + 1)
+  for (const m of code.matchAll(/\bCONTROL_HOVER\.(\w+)/g)) bump(m[1]!)
+  for (const _ of code.matchAll(/\bFIELD_STATE\b/g)) bump('field')
+  return counts
+}
+
+/** Pin mismatches over `files` (path -> source), plus any file using the map without a pin. */
+function pinProblems(pins: Pin[], files: Map<string, string>): string[] {
+  const out: string[] = []
+  const pinned = new Set(pins.map((p) => p.file))
+  for (const p of pins) {
+    const source = files.get(p.file)
+    if (source === undefined) {
+      out.push(`H3 ${p.file} missing`)
+      continue
+    }
+    const actual = roleUses(source).get(p.role) ?? 0
+    if (actual !== p.count) out.push(`H3 ${p.file} ${p.role} pinned ${p.count}, found ${actual}`)
+  }
+  for (const [path, source] of files) {
+    if (path === CONTROL || pinned.has(path)) continue
+    if (roleUses(source).size > 0) out.push(`H3 ${path} uses the control map but has no pin`)
+  }
+  for (const p of pins) {
+    const source = files.get(p.file)
+    if (source === undefined) continue
+    const pinnedRoles = new Set(pins.filter((q) => q.file === p.file).map((q) => q.role))
+    for (const role of roleUses(source).keys()) {
+      if (!pinnedRoles.has(role)) out.push(`H3 ${p.file} uses unpinned role ${role}`)
+    }
+  }
+  return [...new Set(out)].sort()
+}
+
+const sources = () => walk('src').map((f) => ({ path: rel(f), source: readFileSync(f, 'utf8') }))
+const scanned = () => sources().filter((s) => !/(?:__tests__\/|\.test\.tsx?$)/.test(s.path))
+
+const asClass = (...tokens: string[]) => `export const x = <div className="${tokens.join(' ')}" />`
+const asTag = (tag: string, ...tokens: string[]) =>
+  `export const x = <${tag} className="${tokens.join(' ')}">t</${tag}>`
+
+describe('hover roles (STATE-01, D-H1, D-H3)', () => {
+  it('H1/H2/H4: every hover is in the control vocabulary, none is stale, none sits on a static tag', () => {
+    const hits = scanned().flatMap((s) => violations(s.path, s.source))
+    expect(hits, WHY).toEqual([])
+  })
+
+  it('H3: role pins match, and no unpinned file uses the control map', () => {
+    const files = new Map(scanned().map((s) => [s.path, s.source]))
+    expect(pinProblems(PINS, files), WHY).toEqual([])
+  })
+
+  it('the vocabulary is exactly the utilities of CONTROL_HOVER and FIELD_STATE', () => {
+    expect([...VOCABULARY].sort()).toEqual(
+      [
+        'bg-accent',
+        'bg-black/70',
+        'bg-destructive/90',
+        'bg-muted',
+        'bg-muted/50',
+        'bg-primary-hover',
+        'bg-primary/10',
+        'bg-secondary-hover',
+        'bg-secondary/20',
+        'border-primary',
+        'border-primary/40',
+        'shadow-md',
+        'text-foreground',
+        'text-primary',
+        'text-primary-hover',
+        'text-white',
+        'translate-x-[-2px]',
+        'underline',
+      ].sort()
+    )
+  })
+
+  describe('seeded negatives (each is reported by the detector)', () => {
+    const negatives: Array<[string, string, string, string]> = [
+      ['span with hover', 'src/components/x.tsx', asTag('span', 'hover:bg-muted'), 'H4'],
+      ['Badge with hover', 'src/components/x.tsx', asTag('Badge', 'hover:border-primary/50'), 'H4'],
+      ['div with a shadow hover', 'src/components/x.tsx', asTag('div', 'hover:shadow-md'), 'H4'],
+      ['li with a role hover', 'src/components/x.tsx', asTag('li', 'hover:bg-primary-hover'), 'H4'],
+      ['tr with a non-row hover', 'src/components/x.tsx', asTag('tr', 'hover:bg-muted'), 'H4'],
+      ['bg-primary/95', 'src/components/x.tsx', asClass('hover:bg-primary/95'), 'H2'],
+      ['bg-primary/90', 'src/components/x.tsx', asClass('hover:bg-primary/90'), 'H2'],
+      [
+        'variant-wrapped secondary/90',
+        'src/components/x.tsx',
+        asClass('[a&]:hover:bg-secondary/90'),
+        'H2',
+      ],
+      ['bg-secondary/10', 'src/components/x.tsx', asClass('hover:bg-secondary/10'), 'H2'],
+      ['border-secondary/30', 'src/components/x.tsx', asClass('hover:border-secondary/30'), 'H2'],
+      ['border-primary/50', 'src/components/x.tsx', asClass('hover:border-primary/50'), 'H2'],
+      ['border-primary/30', 'src/components/x.tsx', asClass('hover:border-primary/30'), 'H2'],
+      [
+        'bare border-primary outside control.ts',
+        'src/components/x.tsx',
+        asClass('hover:border-primary'),
+        'H2',
+      ],
+      ['text-primary/70', 'src/components/x.tsx', asClass('hover:text-primary/70'), 'H2'],
+      ['opacity-80', 'src/components/x.tsx', asClass('hover:opacity-80'), 'H2'],
+      ['shadow-lg', 'src/components/x.tsx', asClass('hover:shadow-lg'), 'H2'],
+      ['outside the vocabulary', 'src/components/x.tsx', asClass('hover:bg-pink-500'), 'H1'],
+      [
+        'responsive wrapper does not hide a stale alpha',
+        'src/components/x.tsx',
+        asClass('md:hover:bg-primary/95'),
+        'H2',
+      ],
+    ]
+    for (const [name, path, source, rule] of negatives) {
+      it(name, () => {
+        expect(violations(path, source).some((v) => v.startsWith(`${rule} ${path} `))).toBe(true)
+      })
+    }
+    it('has at least 10 seeded negatives', () => {
+      expect(negatives.length).toBeGreaterThanOrEqual(10)
+    })
+
+    it('a role-pin row with a wrong count is reported', () => {
+      const path = 'src/components/x.tsx'
+      const files = new Map([[path, 'const a = CONTROL_HOVER.pill\nconst b = CONTROL_HOVER.pill']])
+      expect(pinProblems([{ file: path, role: 'pill', count: 1 }], files)).toEqual([
+        `H3 ${path} pill pinned 1, found 2`,
+      ])
+    })
+    it('a file that uses the map without a pin is reported', () => {
+      const files = new Map([['src/components/y.tsx', 'const a = CONTROL_HOVER.tile']])
+      expect(pinProblems([], files)).toEqual([
+        'H3 src/components/y.tsx uses the control map but has no pin',
+      ])
+    })
+    it('a role used but not pinned in a pinned file is reported', () => {
+      const path = 'src/components/x.tsx'
+      const files = new Map([[path, 'const a = CONTROL_HOVER.pill + CONTROL_HOVER.tile']])
+      expect(pinProblems([{ file: path, role: 'pill', count: 1 }], files)).toEqual([
+        `H3 ${path} uses unpinned role tile`,
+      ])
+    })
+  })
+
+  describe('positive controls (the detector leaves these alone)', () => {
+    const clean = (path: string, source: string) => expect(violations(path, source)).toEqual([])
+    it('Link with the nav text hover', () => {
+      clean('src/components/x.tsx', asTag('Link', 'hover:text-primary'))
+    })
+    it('tr with the row hover', () => {
+      clean('src/components/x.tsx', asTag('tr', 'hover:bg-muted/50'))
+    })
+    it('prose descendant hover on a div', () => {
+      clean('src/components/x.tsx', asTag('div', 'prose', 'hover:prose-a:underline'))
+    })
+    it('group-hover on an svg', () => {
+      clean('src/components/x.tsx', asTag('svg', 'group-hover:translate-x-1'))
+    })
+    it('the FIELD_STATE hover inside control.ts', () => {
+      clean(CONTROL, "export const F = 'enabled:not-aria-invalid:hover:border-primary'")
+    })
+    it('an a-scoped hover fill', () => {
+      clean('src/components/ui/badge.tsx', "const v = cva('[a&]:hover:bg-primary-hover')")
+    })
+    it('a Badge rendered asChild may hover', () => {
+      clean(
+        'src/components/x.tsx',
+        '<Badge asChild className="hover:bg-primary-hover"><a href="/" /></Badge>'
+      )
+    })
+    it('a hover retargeted to a descendant', () => {
+      clean('src/components/x.tsx', asTag('div', '[&_svg]:hover:opacity-80'))
+    })
+    it('role literals on a button', () => {
+      clean('src/components/x.tsx', asTag('button', 'hover:bg-muted', 'hover:text-foreground'))
+    })
+  })
+})
