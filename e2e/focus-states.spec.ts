@@ -337,7 +337,13 @@ test.describe('focus states: carve-outs', () => {
     const main = page.locator('main#main-content')
     await expect.poll(() => main.evaluate((el) => el === document.activeElement)).toBe(true)
     await settleTransitions(page)
-    expect((await main.evaluate((el) => getComputedStyle(el).outlineStyle))).toBe('none')
+    // Without :focus-visible the outline is none anyway, and the carve-out would go untested.
+    const state = await main.evaluate((el) => ({
+      fv: el.matches(':focus-visible'),
+      outlineStyle: getComputedStyle(el).outlineStyle,
+    }))
+    expect(state.fv, ':focus-visible matches on main').toBe(true)
+    expect(state.outlineStyle).toBe('none')
   })
 
   test('a [data-focus-target] element focused from the keyboard has no outline', async ({
