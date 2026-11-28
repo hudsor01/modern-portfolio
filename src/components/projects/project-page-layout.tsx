@@ -66,69 +66,70 @@ export const ProjectPageLayout = React.forwardRef<HTMLDivElement, ProjectPageLay
           className={cn('relative z-10 max-w-7xl mx-auto px-6 lg:px-8', SECTION_RHYTHM.top)}
           data-rhythm="top"
         >
-          {/* Header Navigation */}
-          <div className="flex items-center justify-between mb-12" data-testid="project-header">
-            {/* Back Navigation and Breadcrumbs */}
-            <div className="flex flex-col gap-3">
-              {/* Back Button */}
-              <BackButton
-                href={navigation?.backUrl || '/projects'}
-                label={navigation?.backLabel || 'Back to Projects'}
-                className="transition duration-150 ease-out"
-                style={{
-                  transitionDuration: designTokens.animations.duration.normal,
-                  transitionTimingFunction: designTokens.animations.ease.out,
-                }}
-              />
-
-              {/* Breadcrumbs */}
-              {navigation?.breadcrumbs && navigation.breadcrumbs.length > 0 && (
-                <NavigationBreadcrumbs
-                  items={navigation.breadcrumbs}
-                  currentPage={title}
-                  showHome={true}
-                  homeLabel="Home"
-                  homeHref="/"
-                />
-              )}
-            </div>
-
-            {/* Header Controls */}
-            <div className="flex items-center gap-3">
-              {/* Timeframe Selector */}
-              {showTimeframes && timeframes.length > 0 && (
-                <div
-                  className="flex items-center gap-1 bg-card border border-border rounded-xl p-1 shadow-sm"
-                  data-testid="timeframe-selector"
-                >
-                  {timeframes.map((timeframe) => (
-                    <Button
-                      key={timeframe}
-                      variant={activeTimeframe === timeframe ? 'default' : 'ghost'}
-                      size="sm"
-                      aria-pressed={activeTimeframe === timeframe}
-                      onClick={() => onTimeframeChange?.(timeframe)}
-                      className={cn(
-                        'px-4 text-sm font-medium',
-                        activeTimeframe === timeframe
-                          ? 'bg-primary text-primary-foreground shadow-sm'
-                          : ['text-muted-foreground', CONTROL_HOVER.muted]
-                      )}
-                      style={{
-                        transitionDuration: designTokens.animations.duration.normal,
-                        transitionTimingFunction: designTokens.animations.ease.out,
-                      }}
-                    >
-                      {timeframe}
-                    </Button>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Main Content */}
+          {/* The page header (back link, breadcrumbs, timeframe controls) is page content, so it
+              sits inside <main>: content outside every landmark fails axe `region`. */}
           <main id="main-content" tabIndex={-1}>
+            {/* Header Navigation */}
+            <div className="flex items-center justify-between mb-12" data-testid="project-header">
+              {/* Back Navigation and Breadcrumbs */}
+              <div className="flex flex-col gap-3">
+                {/* Back Button */}
+                <BackButton
+                  href={navigation?.backUrl || '/projects'}
+                  label={navigation?.backLabel || 'Back to Projects'}
+                  className="transition duration-150 ease-out"
+                  style={{
+                    transitionDuration: designTokens.animations.duration.normal,
+                    transitionTimingFunction: designTokens.animations.ease.out,
+                  }}
+                />
+
+                {/* Breadcrumbs */}
+                {navigation?.breadcrumbs && navigation.breadcrumbs.length > 0 && (
+                  <NavigationBreadcrumbs
+                    items={navigation.breadcrumbs}
+                    currentPage={title}
+                    showHome={true}
+                    homeLabel="Home"
+                    homeHref="/"
+                  />
+                )}
+              </div>
+
+              {/* Header Controls */}
+              <div className="flex items-center gap-3">
+                {/* Timeframe Selector */}
+                {showTimeframes && timeframes.length > 0 && (
+                  <div
+                    className="flex items-center gap-1 bg-card border border-border rounded-xl p-1 shadow-sm"
+                    data-testid="timeframe-selector"
+                  >
+                    {timeframes.map((timeframe) => (
+                      <Button
+                        key={timeframe}
+                        variant={activeTimeframe === timeframe ? 'default' : 'ghost'}
+                        size="sm"
+                        aria-pressed={activeTimeframe === timeframe}
+                        onClick={() => onTimeframeChange?.(timeframe)}
+                        className={cn(
+                          'px-4 text-sm font-medium',
+                          activeTimeframe === timeframe
+                            ? 'bg-primary text-primary-foreground shadow-sm'
+                            : ['text-muted-foreground', CONTROL_HOVER.muted]
+                        )}
+                        style={{
+                          transitionDuration: designTokens.animations.duration.normal,
+                          transitionTimingFunction: designTokens.animations.ease.out,
+                        }}
+                      >
+                        {timeframe}
+                      </Button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+
             {/* Project Title Section */}
             <div className="mb-8 animate-fade-in-up" data-testid="project-title-section">
               <h1 className="mb-4" data-testid="project-title">
