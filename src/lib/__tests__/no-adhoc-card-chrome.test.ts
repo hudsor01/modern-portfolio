@@ -227,20 +227,47 @@ function perSiteLift(path: string, source: string): string[] {
 }
 
 /**
- * C7: dark-theme ghost chrome. A 5-20% white fill or border (`bg-white/5`,
- * `border-white/10`, `hover:bg-white/10`) only shows on a dark surface; on this
- * light-only site it renders nothing, so a tile built from it has no boundary and
- * looks like card chrome in source while drawing none (B-WR-05). Overlays that do
- * show stay legal: `bg-black/50`, `text-white` on a dark fill, `bg-white/90` badges
- * and an image's `ring-white/10` inset.
+ * C7: dark-theme ghost chrome. A translucent white fill, border, divider, outline,
+ * gradient stop or outer ring below 40% alpha (`bg-white/5`, `border-white/10`,
+ * `hover:bg-white/10`, `divide-white/5`, `bg-white/[0.2]`, `bg-white/[5%]`,
+ * `bg-white/25`) only shows on a dark surface. This site is light-only: white composited
+ * over `--color-background` (oklch 0.985) or `--color-card` (0.995) renders nothing, so
+ * a tile or table built from it has no boundary and looks like card chrome in source
+ * while drawing none (B-WR-05). Every alpha notation is read as a percentage: `/N`,
+ * `/[0.N]` and `/[N%]`. The 40% line separates those dark-theme idioms (all 5-20% in the
+ * stripped code) from the frosted overlays on imagery this site does draw (`bg-white/90`
+ * badges); a CSS-variable alpha (`/(--a)`) has no readable value and is not matched.
+ *
+ * Legal: overlays and white that paints over the element's own content, so it shows
+ * whatever the page surface is. `bg-black/50`, `text-white` on a dark fill,
+ * `bg-white/90` badges, and an inset ring (`ring-inset ring-white/10`, the blog
+ * featured-image edge). An outer `ring-white/*` paints on the page surface like an
+ * outline, so without `ring-inset` in the same class list it is ghost chrome too.
  */
-const GHOST =
-  /(?<![\w:/-])(?:[\w-]+:)*(?:bg|border(?:-[trblxy])?)-white\/(?:5|10|15|20|\[0?\.[01]\d*\])(?![\w/-])/g
+const GHOST_UTILITY =
+  /^(bg|border(?:-[trblxyse])?|divide|outline|from|via|to|ring)-white\/(\d*\.?\d+|\[\d*\.?\d+%?\])$/
+const GHOST_MAX_PCT = 40
+
+/** A Tailwind alpha modifier as a percentage: `10` -> 10, `[0.2]` -> 20, `[5%]` -> 5. */
+function alphaPercent(alpha: string): number {
+  const bare = alpha.replace(/^\[|\]$/g, '')
+  if (bare.endsWith('%')) return Number(bare.slice(0, -1))
+  return alpha.startsWith('[') ? Math.min(Number(bare), 1) * 100 : Number(bare)
+}
 
 function ghostTokens(path: string, source: string): string[] {
-  return classText(stripComments(source)).flatMap((lit) =>
-    [...lit.matchAll(GHOST)].map((m) => `${path}: ${m[0]}`)
-  )
+  return classText(stripComments(source)).flatMap((lit) => {
+    const tokens = classTokenList(lit)
+    const inset = tokens.some((t) => splitVariants(t).utility === 'ring-inset')
+    return tokens
+      .filter((t) => {
+        const m = GHOST_UTILITY.exec(splitVariants(t).utility)
+        if (!m || (m[1] === 'ring' && inset)) return false
+        const pct = alphaPercent(m[2]!)
+        return pct > 0 && pct < GHOST_MAX_PCT
+      })
+      .map((t) => `${path}: ${t}`)
+  })
 }
 
 function sources(): Array<{ path: string; source: string }> {
@@ -283,7 +310,7 @@ describe('no ad-hoc card chrome (SCALE-03)', () => {
     expect(hits).toEqual([])
   })
 
-  it('C7: no dark-theme ghost fills or borders (bg/border-white at 5-20%)', () => {
+  it('C7: no dark-theme ghost chrome (white below 40% alpha on fills, borders, dividers)', () => {
     const hits = sources().flatMap((s) => ghostTokens(s.path, s.source))
     expect(hits).toEqual([])
   })
@@ -365,6 +392,19 @@ describe('no ad-hoc card chrome (SCALE-03)', () => {
       ],
       ['ghost arbitrary alpha', ghostTokens, "cn('p-6', 'hover:bg-white/[0.07]')"],
       ['ghost side border', ghostTokens, '<div className="border-t border-t-white/20">x</div>'],
+      ['ghost divider', ghostTokens, '<tbody className="divide-y divide-white/10">'],
+      ['ghost divider at 5%', ghostTokens, '<tbody className="divide-y divide-white/5">'],
+      ['ghost decimal alpha at 20%', ghostTokens, '<div className="bg-white/[0.2]">x</div>'],
+      ['ghost percent alpha', ghostTokens, '<div className="bg-white/[5%]">x</div>'],
+      ['ghost at 25%', ghostTokens, '<div className="bg-white/25">x</div>'],
+      ['ghost at 8%', ghostTokens, '<div className="border border-white/8">x</div>'],
+      ['ghost at 39%', ghostTokens, '<div className="bg-white/39">x</div>'],
+      ['ghost logical side border', ghostTokens, '<div className="border-s-white/10">x</div>'],
+      ['ghost outline', ghostTokens, '<div className="outline outline-white/10">x</div>'],
+      ['ghost gradient stop', ghostTokens, '<div className="bg-linear-to-b from-white/10">x</div>'],
+      ['ghost outer ring', ghostTokens, '<div className="ring-1 ring-white/10">x</div>'],
+      ['ghost on a child variant', ghostTokens, '<table className="[&_tr]:border-white/5">'],
+      ['ghost stacked variant', ghostTokens, "cn('md:hover:bg-white/[10%]')"],
       [
         'per-site lift on a tinted link',
         perSiteLift,
@@ -443,6 +483,9 @@ describe('no ad-hoc card chrome (SCALE-03)', () => {
         '<span className="bg-primary text-white">x</span>',
         '<div className="bg-white/90 backdrop-blur-sm">x</div>',
         '<div className="absolute inset-0 ring-1 ring-inset ring-white/10" />',
+        '<div className="bg-white/40 border-white/[0.4] outline-white/[40%]">x</div>',
+        '<div className="bg-white/0 hover:bg-white/80">x</div>',
+        '<div className="bg-white/(--alpha)">x</div>',
         '<div className="bg-white border-border">x</div>',
         '<p className="text-white/80">x</p>',
       ]) {
