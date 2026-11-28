@@ -35,3 +35,21 @@ export const controlVariants = cva('', {
 })
 
 export type ControlProps = VariantProps<typeof controlVariants>
+
+/**
+ * The one field role: resting border-input (3.49:1, WCAG 1.4.11, guarded by
+ * field-boundary-tokens.test.ts), hover darkens to primary when enabled and
+ * valid, focus-visible shows border-ring beside the global outline, and
+ * aria-invalid stays destructive. Used by Input, SelectTrigger, the contact
+ * textarea, the blog search and the calculator inputs (D-H1, D-H2).
+ */
+export const FIELD_STATE =
+  'border-input enabled:not-aria-invalid:hover:border-primary not-aria-invalid:focus-visible:border-ring aria-invalid:border-destructive'
+
+/**
+ * The same 2px solid ring outline at a 2px offset, drawn on a label whose
+ * sr-only radio has focus-visible; outline (not ring) so forced-colors keeps
+ * it (D-F3).
+ */
+export const FOCUS_PROXY =
+  'has-focus-visible:outline-2 has-focus-visible:outline-solid has-focus-visible:outline-ring has-focus-visible:outline-offset-2'
