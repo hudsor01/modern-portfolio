@@ -310,8 +310,9 @@ function cardWrappers(src: string, names: ReadonlySet<string>): string[] {
  * rule is unchanged from the first version of this guard: on an icon or badge inside a
  * card (the ArrowUpRight nudge in project-card.tsx) that is a nudge, not a lift, and is
  * allowed. It is now enforced rather than assumed: the same token on a card element
- * itself (a Card / SectionCard / ChartContainer / MetricCard className, or the child of
- * `<Card asChild>`, see `cardElementTags`) lifts the card and is reported, and so is the
+ * itself (any card element: the Card primitives and every component derived to render
+ * one, as described in the file header; or the child of `<Card asChild>`, see
+ * `cardElementTags`) lifts the card and is reported, and so is the
  * same token on any element that contains a card element (`cardWrappers`: a
  * `<div className="group-hover:-translate-y-1"><Card>…</Card></div>` wrapper at any depth
  * above the card), because moving the wrapper moves the card with it.
