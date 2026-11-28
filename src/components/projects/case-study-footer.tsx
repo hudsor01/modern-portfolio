@@ -47,7 +47,7 @@ export function CaseStudyFooter() {
       <ul className="grid gap-4 md:grid-cols-3">
         {related.map((project) => (
           <li key={project.slug}>
-            <Card asChild variant="interactive" padding="md" className="group flex h-full flex-col">
+            <Card asChild lift padding="md" className="group flex h-full flex-col">
               <Link
                 data-track="Project Click"
                 data-track-location="case-study-related"

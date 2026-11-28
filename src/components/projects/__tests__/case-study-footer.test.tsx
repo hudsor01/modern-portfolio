@@ -33,4 +33,19 @@ describe('CaseStudyFooter', () => {
     const cta = container.querySelectorAll('a[data-track-location="case-study-cta"]')
     expect([...cta].map((a) => a.getAttribute('href'))).toEqual(['/contact', '/projects'])
   })
+
+  // Whole-card links lift (CONTEXT: interactive card hover), like the blog and project cards.
+  it('renders each related case study as a lifted Card link', () => {
+    path.value = '/projects/revenue-kpi'
+    const { container } = render(<CaseStudyFooter />)
+    const related = container.querySelectorAll('a[data-track-location="case-study-related"]')
+    expect(related).toHaveLength(3)
+    for (const a of related) {
+      const classes = a.className.split(/\s+/)
+      expect(a.getAttribute('data-slot')).toBe('card')
+      expect(classes).toEqual(
+        expect.arrayContaining(['rounded-card', 'hover-lift', 'hover:border-primary/40', 'p-6'])
+      )
+    }
+  })
 })

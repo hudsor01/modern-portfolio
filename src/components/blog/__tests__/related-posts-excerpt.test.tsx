@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ReactElement, ReactNode } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 
 const mocks = vi.hoisted(() => ({ findMany: vi.fn() }))
 
@@ -57,5 +58,23 @@ describe('RelatedPosts excerpts', () => {
     const all = texts(tree)
     expect(all).toContain('Pipeline Velocity')
     expect(all.join(' ')).not.toContain('Richard Hudson')
+  })
+
+  // Whole-card links lift (CONTEXT: interactive card hover), like the blog and project cards.
+  it('renders each related post as a lifted Card link', async () => {
+    mocks.findMany.mockResolvedValue([row('a', 'One.'), row('b', 'Two.')])
+    const tree = await RelatedPosts({ currentSlug: 'x', currentTags: ['Forecasting'] })
+    const html = renderToStaticMarkup(tree as ReactElement)
+    const links = [...html.matchAll(/<a [^>]*data-track-location="blog-related"[^>]*>/g)].map(
+      (m) => m[0]
+    )
+    expect(links).toHaveLength(2)
+    for (const a of links) {
+      expect(a).toContain('data-slot="card"')
+      const classes = /class="([^"]*)"/.exec(a)?.[1]?.split(/\s+/) ?? []
+      expect(classes).toEqual(
+        expect.arrayContaining(['rounded-card', 'hover-lift', 'hover:border-primary/40', 'p-6'])
+      )
+    }
   })
 })

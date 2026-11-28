@@ -88,13 +88,7 @@ export async function RelatedPosts({ currentSlug, currentTags, limit = 3 }: Rela
       </h2>
       <div className="grid items-stretch gap-6 md:grid-cols-3">
         {related.map((post) => (
-          <Card
-            key={post.slug}
-            asChild
-            variant="interactive"
-            padding="md"
-            className="group flex h-full flex-col"
-          >
+          <Card key={post.slug} asChild lift padding="md" className="group flex h-full flex-col">
             <Link
               data-track="Post Click"
               data-track-location="blog-related"
