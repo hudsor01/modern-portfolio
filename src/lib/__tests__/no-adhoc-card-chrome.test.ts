@@ -482,6 +482,12 @@ describe('no ad-hoc card chrome (SCALE-03)', () => {
       ['ghost outer ring', ghostTokens, '<div className="ring-1 ring-white/10">x</div>'],
       ['ghost on a child variant', ghostTokens, '<table className="[&_tr]:border-white/5">'],
       ['ghost stacked variant', ghostTokens, "cn('md:hover:bg-white/[10%]')"],
+      // REVIEW-4 WR-01: the ghost class is the last class of a template interpolation.
+      [
+        'ghost in a template ternary',
+        ghostTokens,
+        `<div className={\`p-4 \${a ? 'bg-muted' : 'border-white/10'}\`}>x</div>`,
+      ],
       // REVIEW-3 IN-03: white shadows and ring offsets; a variant-scoped ring-inset.
       ['ghost white shadow', ghostTokens, '<div className="shadow-lg shadow-white/10">x</div>'],
       ['ghost white drop shadow', ghostTokens, '<div className="drop-shadow-white/20">x</div>'],
@@ -573,6 +579,12 @@ describe('no ad-hoc card chrome (SCALE-03)', () => {
       ['arbitrary top property', perSiteLift, '<div className="relative hover:[top:-2px]" />'],
       ['arbitrary margin-top property', perSiteLift, '<div className="hover:[margin-top:-2px]" />'],
       ['variable translate', perSiteLift, '<div className="hover:translate-y-(--lift)" />'],
+      // REVIEW-4 WR-01: a lift in a template interpolation beside a second interpolation.
+      [
+        'lift in a template ternary',
+        perSiteLift,
+        `<div className={\`p-4 \${a ? 'x' : 'hover:-translate-y-1'}\${b ? ' y' : ''}\`} />`,
+      ],
       [
         'variable translate property',
         perSiteLift,

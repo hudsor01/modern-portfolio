@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import {
   classRegions,
+  classTokenList,
   COLOR_FUNCTION,
   HEX_LITERAL,
   jsxAttributes,
@@ -236,5 +237,61 @@ describe('classRegions', () => {
   it('reports the index of the region start', () => {
     const src = `x\n<a className="p-2">`
     expect(classRegions(src)[0]?.index).toBe(src.indexOf('className'))
+  })
+})
+
+describe('classTokenList', () => {
+  const tokens = (src: string) => classRegions(src).flatMap((r) => classTokenList(r.literals))
+
+  // REVIEW-4 WR-01: a quote is a delimiter outside an arbitrary value, so the last class
+  // of a string inside `${…}` is not glued to `'}` (or dropped beside a second `${`).
+  it('splits a ternary inside a template literal into both branches', () => {
+    expect(tokens(`<button className={\`px-4 \${big ? 'h-12' : 'rounded-xl'}\`}>`)).toEqual([
+      'px-4',
+      'h-12',
+      'rounded-xl',
+    ])
+    expect(tokens(`<div className={\`p-4 \${a ? 'bg-white/10' : 'bg-white/5'}\`}>`)).toEqual([
+      'p-4',
+      'bg-white/10',
+      'bg-white/5',
+    ])
+  })
+
+  it('reads two consecutive interpolations', () => {
+    expect(
+      tokens(`<div className={\`p-4 \${a ? 'x' : 'hover:-translate-y-1'}\${b ? ' y' : ''}\`}>`)
+    ).toEqual(['p-4', 'x', 'hover:-translate-y-1', 'y'])
+  })
+
+  it('splits at an interpolation boundary and drops no complete token beside it', () => {
+    expect(
+      tokens(`<input className={\`\${inputClass} pr-8\${err ? ' border-destructive!' : ''}\`} />`)
+    ).toEqual(['pr-8', 'border-destructive!'])
+  })
+
+  it('keeps a quote inside an arbitrary value as part of its token', () => {
+    expect(
+      tokens(
+        `<div className="[&[data-x='a+b']]:h-12 content-['a_b'] after:content-[''] [&_svg:not([class*='size-'])]:size-4">`
+      )
+    ).toEqual([
+      "[&[data-x='a+b']]:h-12",
+      "content-['a_b']",
+      "after:content-['']",
+      "[&_svg:not([class*='size-'])]:size-4",
+    ])
+    expect(tokens(`cn("[&[data-x='a+b']]:h-12", 'content-["a_b"]')`)).toEqual([
+      "[&[data-x='a+b']]:h-12",
+      'content-["a_b"]',
+    ])
+  })
+
+  it('drops a token built from an interpolation, and the interpolated code', () => {
+    expect(
+      tokens(
+        `<div className={\`bg-\${c} w-[\${n}px] md:\${x} bg-primary/\${a} \${c}-500 \${v}/50 text-sm \${shadow}\`}>`
+      )
+    ).toEqual(['text-sm'])
   })
 })

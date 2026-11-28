@@ -532,6 +532,8 @@ describe('S6 seeded negatives', () => {
     '<Button className="h-12 px-8">x</Button>',
     '<Input className="rounded-xl" />',
     '<SelectTrigger className={cn("min-h-9", a)} />',
+    // REVIEW-4 WR-01: a class in the last string of a template interpolation.
+    `<Button className={\`px-4 \${a ? 'w-full' : 'h-12'}\${b ? ' gap-2' : ''}\`}>x</Button>`,
   ])('R1 reports %s', (src) => {
     expect(primitiveHits(src).length).toBeGreaterThan(0)
   })
@@ -540,6 +542,9 @@ describe('S6 seeded negatives', () => {
     '<button className="py-4 rounded-xl">x</button>',
     '<textarea className="rounded-lg" />',
     '<input className={cn("px-2", "rounded-md")} />',
+    // REVIEW-4 WR-01: the R2 regression probe, and a radius beside a second interpolation.
+    `<button className={\`px-4 \${big ? 'h-12' : 'rounded-xl'}\`}>x</button>`,
+    `<button className={\`px-4 \${a ? 'p-2' : 'rounded-lg'}\${b ? ' w-full' : ''}\`}>x</button>`,
   ])('R2 reports %s', (src) => {
     expect(rawControlHits(planted, src).length).toBeGreaterThan(0)
   })
@@ -626,6 +631,11 @@ describe('S6 seeded negatives', () => {
     ],
     ['filled anchor on p-*', '<Link className="p-4 bg-growth text-white" href="/x">x</Link>'],
     ['bordered anchor on ps-*', '<a className="border ps-4 py-2 rounded-md">x</a>'],
+    // REVIEW-4 WR-01: the legacy radius is the last class of a template interpolation.
+    [
+      'filled anchor with a radius in a template ternary',
+      `<a className={\`px-6 py-3 bg-primary h-control-md \${big ? 'text-lg' : 'rounded-xl'}\`}>x</a>`,
+    ],
   ])('R5 reports %s', (_name, src) => {
     expect(anchorCtaHits(planted, src).length).toBeGreaterThan(0)
   })

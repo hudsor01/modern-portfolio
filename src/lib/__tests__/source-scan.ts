@@ -988,16 +988,104 @@ export function classRegions(text: string): Array<{ index: number; literals: str
   return out
 }
 
+/** A token glued to a following `${` on one of these is the head of a class built from it (`bg-${c}`). */
+const PARTIAL_END = /[-/:[(_.=#]$/
+/** A token glued to a preceding `}` that starts with one of these is its tail (`${c}-500`). */
+const PARTIAL_START = /^[-/:\])_.=]/
+
+/** Class text being read: a top-level literal (`quote` null) or a string inside `${…}` code. */
+interface TextFrame {
+  kind: 'text'
+  quote: string | null
+  token: string
+  /** `[`/`(` depth inside the current token: a quote there is part of an arbitrary value. */
+  depth: number
+  /** The token is built from an interpolation and is dropped. */
+  tainted: boolean
+  /** An interpolation just closed: the next character, if any, is glued to it. */
+  afterInterpolation: boolean
+}
+
 /**
- * Class tokens of a region's literals; tokens built from a `${}` interpolation are dropped.
- * Only the literals' own delimiters are removed (quotes at a token's edge), so a quote
- * inside an arbitrary value stays part of its token (`[&[data-x='a+b']]:h-12` is one token).
+ * Class tokens of a region's literals (`classRegions`). Whitespace and quotes (`'`, `"`,
+ * `` ` ``) delimit tokens, except a quote inside an arbitrary value's `[…]` or `(…)`,
+ * which is part of its token (`[&[data-x='a+b']]:h-12`, `content-['a_b']`). A `${…}`
+ * interpolation delimits too: its code (identifiers, operators) is not class text, the
+ * string literals inside it are read as class text, and the text on either side is
+ * split at its boundaries, so `` `px-4 ${big ? 'h-12' : 'rounded-xl'}` `` yields
+ * `px-4`, `h-12` and `rounded-xl`, and `` `p-4${a ? ' x' : ''}` `` yields `p-4` and `x`.
+ * A token built from an interpolation is dropped: one glued to `${` that ends in a
+ * character a class name cannot end with (`bg-${c}`, `bg-primary/${a}`, `md:${x}`), or
+ * an interpolation inside a bracket (`w-[${n}px]`), or one glued to a closing `}` that
+ * starts with a character a class cannot start with in that position (`${c}-500`,
+ * `${v}/50`). Known limit: `${x}-mt-1` (a negative utility glued after an
+ * interpolation) is read as a tail and dropped.
  */
 export function classTokenList(literals: string): string[] {
-  return literals
-    .split(/\s+/)
-    .map((t) => t.replace(/^['"`]+|['"`]+$/g, ''))
-    .filter((t) => t && !t.includes('$'))
+  const out: string[] = []
+  const text = (quote: string | null): TextFrame => ({
+    kind: 'text',
+    quote,
+    token: '',
+    depth: 0,
+    tainted: false,
+    afterInterpolation: false,
+  })
+  const stack: Array<TextFrame | { kind: 'code'; braces: number }> = [text(null)]
+  const flush = (f: TextFrame) => {
+    if (f.token && !f.tainted && !f.token.includes('$')) out.push(f.token)
+    f.token = ''
+    f.depth = 0
+    f.tainted = false
+    f.afterInterpolation = false
+  }
+  for (let i = 0; i < literals.length; i++) {
+    const frame = stack[stack.length - 1]!
+    const ch = literals[i]!
+    if (frame.kind === 'code') {
+      if (ch === "'" || ch === '"' || ch === '`') stack.push(text(ch))
+      else if (ch === '{') frame.braces++
+      else if (ch === '}') {
+        if (frame.braces > 0) frame.braces--
+        else {
+          stack.pop()
+          const parent = stack[stack.length - 1] as TextFrame
+          parent.afterInterpolation = true
+        }
+      }
+      continue
+    }
+    if (/\s/.test(ch)) {
+      flush(frame)
+      continue
+    }
+    if (/['"`]/.test(ch) && frame.depth === 0) {
+      flush(frame)
+      if (ch === frame.quote) stack.pop()
+      continue
+    }
+    if (ch === '$' && literals[i + 1] === '{') {
+      if (frame.token && frame.depth === 0 && !PARTIAL_END.test(frame.token)) flush(frame)
+      else if (frame.token) frame.tainted = true
+      frame.afterInterpolation = false
+      stack.push({ kind: 'code', braces: 0 })
+      i++
+      continue
+    }
+    if (frame.afterInterpolation) {
+      if (!frame.token && PARTIAL_START.test(ch)) frame.tainted = true
+      frame.afterInterpolation = false
+    }
+    if (ch === '\\' && i + 1 < literals.length) {
+      frame.token += literals[++i]
+      continue
+    }
+    if (ch === '[' || ch === '(') frame.depth++
+    else if ((ch === ']' || ch === ')') && frame.depth > 0) frame.depth--
+    frame.token += ch
+  }
+  for (const f of stack) if (f.kind === 'text') flush(f)
+  return out
 }
 
 /**
