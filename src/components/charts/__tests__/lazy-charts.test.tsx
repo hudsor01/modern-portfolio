@@ -105,7 +105,8 @@ describe('ChartWrapper', () => {
       </ChartWrapper>
     )
     const root = container.firstElementChild as HTMLElement
-    for (const c of ['rounded-xl', 'border', 'bg-card', 'p-6']) {
+    expect(root.getAttribute('data-slot')).toBe('card')
+    for (const c of ['rounded-card', 'border', 'bg-card', 'p-6']) {
       expect(root.className).toContain(c)
     }
   })

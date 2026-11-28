@@ -39,8 +39,17 @@ describe('state variant borders', () => {
     })
     const borders = classes.map(restingBorder)
     expect(borders).not.toContain('border-border')
-    // primary and info share the primary hue at rest but differ on hover.
-    expect(new Set(classes.map((c) => c.match(/hover:border-\S+/)?.[0])).size).toBe(5)
+    expect(borders).toEqual([
+      'border-primary/20',
+      'border-secondary/20',
+      'border-success/20',
+      'border-warning/20',
+      'border-primary/20',
+    ])
+    // D-05: a metric card is not a link, so it has no hover state.
+    for (const c of classes) {
+      expect(c.split(/\s+/).filter((t) => t.includes('hover:'))).toEqual([])
+    }
     expect(borders[2]).toBe('border-success/20')
     expect(borders[3]).toBe('border-warning/20')
   })

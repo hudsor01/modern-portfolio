@@ -123,7 +123,6 @@ export interface ChartContainerProps {
   loading?: boolean
   error?: string
   actions?: ChartAction[]
-  variant?: 'default' | 'elevated' | 'glass'
   padding?: ComponentPadding
   className?: string
 }

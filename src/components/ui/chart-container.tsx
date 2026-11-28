@@ -1,10 +1,10 @@
 'use client'
 
 import * as React from 'react'
-import { cva, type VariantProps } from 'class-variance-authority'
 import { RefreshCw, AlertCircle } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Button } from './button'
+import { Card } from './card'
 import { Skeleton } from './skeleton'
 import { CHART_BOX, type ChartBoxSize } from '@/components/charts/chart-skeleton'
 import type {
@@ -12,31 +12,8 @@ import type {
   ChartContainerProps as DesignChartContainerProps,
 } from '@/types/design-system'
 
-const chartContainerVariants = cva(
-  'relative rounded-xl border bg-card text-card-foreground transition duration-300 ease-out',
-  {
-    variants: {
-      variant: {
-        default: 'border-border shadow-sm',
-        elevated: 'border-border shadow-md hover:shadow-lg',
-        glass: 'border-border backdrop-blur-sm bg-card/80',
-      },
-      padding: {
-        sm: 'p-4',
-        default: 'p-6',
-        lg: 'p-8',
-      },
-    },
-    defaultVariants: {
-      variant: 'default',
-      padding: 'default',
-    },
-  }
-)
-
 type ChartContainerProps = Omit<DesignChartContainerProps, 'title'> &
-  Omit<React.HTMLAttributes<HTMLDivElement>, 'title'> &
-  VariantProps<typeof chartContainerVariants> & {
+  Omit<React.HTMLAttributes<HTMLDivElement>, 'title'> & {
     title?: string
     /** Left-aligned footer line under the chart. */
     caption?: string
@@ -109,7 +86,6 @@ const ChartContainer = React.forwardRef<HTMLDivElement, ChartContainerProps>(
   (
     {
       className,
-      variant,
       padding,
       title,
       description,
@@ -132,10 +108,11 @@ const ChartContainer = React.forwardRef<HTMLDivElement, ChartContainerProps>(
 
     if (loading) {
       return (
-        <div
+        <Card
           ref={ref}
           aria-busy="true"
-          className={cn(chartContainerVariants({ variant, padding }), className)}
+          padding={padding ?? 'md'}
+          className={cn('relative', className)}
           {...props}
         >
           <div className="space-y-4">
@@ -170,17 +147,13 @@ const ChartContainer = React.forwardRef<HTMLDivElement, ChartContainerProps>(
           </div>
           {/* Reserve the caption row the loaded card adds below the box. */}
           {caption && <Skeleton className="mt-4 h-6 w-2/3" />}
-        </div>
+        </Card>
       )
     }
 
     if (error) {
       return (
-        <div
-          ref={ref}
-          className={cn(chartContainerVariants({ variant, padding }), className)}
-          {...props}
-        >
+        <Card ref={ref} padding={padding ?? 'md'} className={cn('relative', className)} {...props}>
           <div className="space-y-4">
             <ChartHeader
               title={title}
@@ -210,16 +183,12 @@ const ChartContainer = React.forwardRef<HTMLDivElement, ChartContainerProps>(
             </div>
           </div>
           {caption && <p className="text-base text-muted-foreground mt-4">{caption}</p>}
-        </div>
+        </Card>
       )
     }
 
     return (
-      <div
-        ref={ref}
-        className={cn(chartContainerVariants({ variant, padding }), className)}
-        {...props}
-      >
+      <Card ref={ref} padding={padding ?? 'md'} className={cn('relative', className)} {...props}>
         <div className="space-y-4">
           <ChartHeader
             title={title}
@@ -234,7 +203,7 @@ const ChartContainer = React.forwardRef<HTMLDivElement, ChartContainerProps>(
           </div>
         </div>
         {caption && <p className="text-base text-muted-foreground mt-4">{caption}</p>}
-      </div>
+      </Card>
     )
   }
 )

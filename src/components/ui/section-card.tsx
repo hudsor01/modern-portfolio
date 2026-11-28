@@ -1,32 +1,9 @@
 'use client'
 
 import * as React from 'react'
-import { cva, type VariantProps } from 'class-variance-authority'
+import { cva } from 'class-variance-authority'
 import { cn } from '@/lib/utils'
-
-const sectionCardVariants = cva(
-  'flex flex-col rounded-2xl border transition duration-300 ease-out',
-  {
-    variants: {
-      variant: {
-        default: 'bg-card border-border shadow-sm',
-        glass: 'glass border-border shadow-sm backdrop-blur-sm',
-        // Formerly a gradient card/card/muted; palette forbids gradients.
-        // Solid card surface with a stronger shadow retains the elevated feel.
-        gradient: 'bg-card border-border shadow-md',
-      },
-      padding: {
-        sm: 'p-4',
-        md: 'p-6',
-        lg: 'p-8',
-      },
-    },
-    defaultVariants: {
-      variant: 'default',
-      padding: 'md',
-    },
-  }
-)
+import { Card } from './card'
 
 const sectionCardHeaderVariants = cva('flex flex-col space-y-2', {
   variants: {
@@ -43,9 +20,8 @@ const sectionCardHeaderVariants = cva('flex flex-col space-y-2', {
 
 type HeadingLevel = 'h2' | 'h3' | 'h4' | 'h5' | 'h6'
 
-interface SectionCardProps
-  extends React.HTMLAttributes<HTMLDivElement>,
-    VariantProps<typeof sectionCardVariants> {
+interface SectionCardProps extends React.HTMLAttributes<HTMLDivElement> {
+  padding?: 'sm' | 'md' | 'lg'
   title: string
   description?: string
   children: React.ReactNode
@@ -59,14 +35,12 @@ interface SectionCardProps
 }
 
 const SectionCard = React.forwardRef<HTMLDivElement, SectionCardProps>(
-  (
-    { className, variant, padding, title, description, children, as: Heading = 'h2', ...props },
-    ref
-  ) => {
+  ({ className, padding, title, description, children, as: Heading = 'h2', ...props }, ref) => {
     return (
-      <div
+      <Card
         ref={ref}
-        className={cn(sectionCardVariants({ variant, padding }), className)}
+        padding={padding ?? 'md'}
+        className={cn('flex flex-col', className)}
         {...props}
       >
         <div className={cn(sectionCardHeaderVariants({ padding }))}>
@@ -74,7 +48,7 @@ const SectionCard = React.forwardRef<HTMLDivElement, SectionCardProps>(
           {description && <p>{description}</p>}
         </div>
         <div className="flex-1">{children}</div>
-      </div>
+      </Card>
     )
   }
 )

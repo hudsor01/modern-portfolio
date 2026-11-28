@@ -173,7 +173,7 @@ export function NarrativeSections({ revenueSaved }: NarrativeSectionsProps) {
       </SectionCard>
 
       {/* Technologies Used */}
-      <SectionCard title="Technologies Used" variant="default" padding="lg">
+      <SectionCard title="Technologies Used" padding="lg">
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           {[
             'React 19',
