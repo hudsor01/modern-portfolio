@@ -9,8 +9,8 @@ import type { BackButtonProps } from '@/types/design-system'
 
 /**
  * Standardized back link for the hard-coded project pages: a plain Next Link, so it is
- * announced as a link and Enter follows it natively (once). It shares the back-link
- * hover role (CONTROL_HOVER.navText) with every other "Back to ..." link, plus the
+ * announced as a link and Enter follows it natively (once). Like every other "Back to ..."
+ * link it rests in text-muted-foreground and hovers with CONTROL_HOVER.navText, plus the
  * motion nudge; the small control box (height, radius, padding) keeps the focus
  * outline where it was.
  */
@@ -21,7 +21,7 @@ export const BackButton = React.forwardRef<HTMLAnchorElement, BackButtonProps>(
       ref={ref}
       className={cn(
         controlVariants({ size: 'sm' }),
-        'inline-flex w-fit shrink-0 items-center justify-center gap-2 whitespace-nowrap px-3 has-[>svg]:px-2.5 text-sm font-medium transition duration-150 ease-out',
+        'inline-flex w-fit shrink-0 items-center justify-center gap-2 whitespace-nowrap px-3 has-[>svg]:px-2.5 text-sm font-medium text-muted-foreground transition duration-150 ease-out',
         CONTROL_HOVER.navText,
         CONTROL_HOVER.nudge,
         'focus-visible:translate-x-[-2px]',

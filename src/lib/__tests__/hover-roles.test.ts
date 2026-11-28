@@ -327,9 +327,10 @@ function pinProblems(pins: Pin[], files: Map<string, string>): string[] {
 
 /**
  * Back links are one role: every "Back to ..." link at the top of a page (blog post,
- * blog category, project detail, and BackButton on the hard-coded case studies) hovers
- * with CONTROL_HOVER.navText (BackButton adds .nudge), writes no hover literal of its
- * own and is not a Button (whose variants each carry a fill hover). `label` locates the
+ * blog category, project detail, and BackButton on the hard-coded case studies) rests in
+ * text-muted-foreground (its own class, not an inherited body colour), hovers with
+ * CONTROL_HOVER.navText (BackButton adds .nudge), writes no hover literal of its own and
+ * is not a Button (whose variants each carry a fill hover). `label` locates the
  * link: the nearest `<Link` opening tag before its first occurrence. The end-of-article
  * "Back to all posts" link rests in primary and is the primaryText role, pinned above.
  */
@@ -366,6 +367,8 @@ function backLinkProblems(file: string, source: string, label: string): string[]
   for (const t of own) {
     if (isOwnHover(splitVariants(t).variants)) out.push(`${file}: "${label}" writes hover ${t}`)
   }
+  if (!own.includes('text-muted-foreground'))
+    out.push(`${file}: "${label}" does not rest in text-muted-foreground`)
   const wrapper = code.lastIndexOf('<Button', start)
   if (wrapper >= 0) {
     const tag = openingTags(code.slice(wrapper), 'Button')[0] ?? ''
@@ -451,6 +454,18 @@ describe('hover roles (STATE-01, D-H1, D-H3)', () => {
         expect(backLinkProblems(at, source, 'Back to Projects').length).toBeGreaterThan(0)
       })
     }
+    it('navText with no resting colour (inherits the body foreground)', () => {
+      const source = `<Link href="/p" className={cn('text-sm font-medium', CONTROL_HOVER.navText)}>Back to Projects</Link>`
+      expect(backLinkProblems(at, source, 'Back to Projects')).toEqual([
+        `${at}: "Back to Projects" does not rest in text-muted-foreground`,
+      ])
+    })
+    it('a responsive-only resting colour', () => {
+      const source = `<Link href="/p" className={cn('md:text-muted-foreground', CONTROL_HOVER.navText)}>Back to Projects</Link>`
+      expect(backLinkProblems(at, source, 'Back to Projects')).toEqual([
+        `${at}: "Back to Projects" does not rest in text-muted-foreground`,
+      ])
+    })
     it('the shared role is clean', () => {
       const ok = `<Link href="/p" className={cn('text-muted-foreground', CONTROL_HOVER.navText)}>Back to Projects</Link>`
       expect(backLinkProblems(at, ok, 'Back to Projects')).toEqual([])
