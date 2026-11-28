@@ -570,19 +570,15 @@ function perSiteLift(
  * badges); a CSS-variable alpha (`/(--a)`) has no readable value and is not matched.
  *
  * Legal: overlays and white that paints over the element's own content, so it shows
- * whatever the page surface is. `bg-black/50`, `text-white` on a dark fill,
- * `bg-white/90` badges, and an inset ring (`ring-inset ring-white/10`, the blog
- * featured-image edge). An outer `ring-white/*` paints on the page surface like an
- * outline, so without `ring-inset` in the same class list it is ghost chrome too. The
- * inset has to apply wherever the ring does: an unprefixed `ring-inset` covers every ring
- * in the list, and `md:ring-inset` covers only rings under `md:`, so `md:ring-inset` or
- * `hover:ring-inset` next to a base `ring-white/10` leaves that ring outer at rest.
- * A white shadow (`shadow-white/10`, `drop-shadow-white/10`, a dark-theme glow) and a
+ * whatever the page surface is. `bg-black/50`, `text-white` on a dark fill and
+ * `bg-white/90` badges. A `ring-white/*` below the line is ghost chrome with or without
+ * `ring-inset`: on a light surface both spellings draw nothing (the blog featured-image
+ * edge `ring-1 ring-inset ring-white/10` was deleted for that reason). A white shadow (`shadow-white/10`, `drop-shadow-white/10`, a dark-theme glow) and a
  * ring offset (`ring-offset-white/10`, painted on the page surface) are ghost chrome
  * under the same alpha rule, and so are Tailwind 4's inset and text colours:
  * `inset-shadow-white/10` (the dark-theme glass top highlight), `inset-ring-white/10`
- * and `text-shadow-white/10`. The `ring-inset` exemption above is the one carve-out: it
- * covers only a `ring-white/*` in the same list, never an `inset-ring-white/*`.
+ * and `text-shadow-white/10`. Both ring spellings, `ring-white/*` and `inset-ring-white/*`,
+ * are banned; there is no carve-out.
  */
 const GHOST_UTILITY =
   /^(bg|border(?:-[trblxyse])?|divide|outline|from|via|to|ring-offset|inset-ring|inset-shadow|text-shadow|ring|shadow|drop-shadow)-white\/(\d*\.?\d+|\[\d*\.?\d+%?\])$/
@@ -591,23 +587,59 @@ const GHOST_MAX_PCT = 40
 function ghostTokens(path: string, source: string): string[] {
   return classText(stripComments(source)).flatMap((lit) => {
     const tokens = classTokenList(lit)
-    const insets = tokens
-      .map((t) => splitVariants(t))
-      .filter((s) => s.utility === 'ring-inset')
-      .map((s) => s.variants)
-    /** An inset applies to a ring when every one of its variants is also on the ring. */
-    const inset = (variants: string[]) => insets.some((iv) => iv.every((v) => variants.includes(v)))
     return tokens
       .filter((t) => {
-        const { variants, utility } = splitVariants(t)
-        const m = GHOST_UTILITY.exec(utility)
-        if (!m || (m[1] === 'ring' && inset(variants))) return false
+        const m = GHOST_UTILITY.exec(splitVariants(t).utility)
+        if (!m) return false
         const pct = alphaPercent(m[2]!)
         return pct > 0 && pct < GHOST_MAX_PCT
       })
       .map((t) => `${path}: ${t}`)
   })
 }
+
+/**
+ * C8: `<Card lift>` without `asChild` puts the lift on a non-link element. The only
+ * legal sites sit directly inside a `<Link>` (the whole card is the link). Returns each
+ * such site with the tag that encloses it.
+ */
+function liftCardSites(path: string, source: string): Array<{ path: string; enclosing: string }> {
+  const src = stripComments(source)
+  const out: Array<{ path: string; enclosing: string }> = []
+  let from = 0
+  for (const open of openingTags(src, 'Card')) {
+    const at = src.indexOf(open, from)
+    from = at + open.length
+    const attrs = jsxAttributes(open)
+    if (!attrs.has('lift') || attrs.has('asChild')) continue
+    const stack: string[] = []
+    const tag = /<(\/?)([A-Za-z][\w.]*)(?=[\s/>])/g
+    for (let m = tag.exec(src.slice(0, at)); m; m = tag.exec(src.slice(0, at))) {
+      const name = m[2]!
+      if (m[1]) {
+        const i = stack.lastIndexOf(name)
+        if (i !== -1) stack.length = i
+        continue
+      }
+      const full = openingTags(src.slice(m.index), name.replace(/\./g, '\\.'))[0] ?? ''
+      if (!full.endsWith('/>')) stack.push(name)
+    }
+    out.push({ path, enclosing: stack.at(-1) ?? '' })
+  }
+  return out
+}
+
+/** C8 violations: a lifted non-asChild Card whose enclosing tag is not a Link. */
+function unlinkedLift(path: string, source: string): string[] {
+  return liftCardSites(path, source)
+    .filter((s) => s.enclosing !== 'Link')
+    .map((s) => `${path}: <Card lift> inside <${s.enclosing || 'nothing'}>, not a Link`)
+}
+
+const LIFT_CARD_FILES = [
+  'src/app/blog/_components/blog-list.tsx',
+  'src/app/blog/category/[slug]/page.tsx',
+]
 
 function sources(): Array<{ path: string; source: string }> {
   return walk('src').map((f) => ({ path: rel(f), source: readFileSync(f, 'utf8') }))
@@ -651,6 +683,32 @@ describe('no ad-hoc card chrome (SCALE-03)', () => {
   it('C7: no dark-theme ghost chrome (white below 40% alpha on fills, borders, dividers)', () => {
     const hits = sources().flatMap((s) => ghostTokens(s.path, s.source))
     expect(hits).toEqual([])
+  })
+
+  it('C8: non-asChild <Card lift> is exactly the two blog cards, each inside a Link', () => {
+    const sites = sources().flatMap((s) => liftCardSites(s.path, s.source))
+    expect(sites.map((s) => s.path).sort()).toEqual([...LIFT_CARD_FILES].sort())
+    expect(sources().flatMap((s) => unlinkedLift(s.path, s.source))).toEqual([])
+  })
+
+  it('C8 seeded: a lifted Card outside a Link is reported', () => {
+    const FILE = 'src/app/example.tsx'
+    expect(
+      unlinkedLift(FILE, '<div><Card lift padding="md">x</Card></div>').length
+    ).toBeGreaterThan(0)
+    expect(
+      unlinkedLift(FILE, '<Link href="/x"><Link2 /><Card lift>x</Card></Link><Card lift>y</Card>')
+        .length
+    ).toBe(1)
+  })
+
+  it('C8 positive: a lifted Card inside a Link, and asChild lift, pass', () => {
+    const FILE = 'src/app/example.tsx'
+    expect(unlinkedLift(FILE, '<Link href="/x"><Card lift>x</Card></Link>')).toEqual([])
+    expect(
+      unlinkedLift(FILE, '<div><Card asChild lift><Link href="/x">x</Link></Card></div>')
+    ).toEqual([])
+    expect(unlinkedLift(FILE, '<div><Card padding="md">x</Card></div>')).toEqual([])
   })
 
   it('C4: every allowlist entry is justified and still present', () => {
@@ -773,6 +831,21 @@ describe('no ad-hoc card chrome (SCALE-03)', () => {
         'ghost ring offset',
         ghostTokens,
         '<div className="ring-2 ring-offset-2 ring-offset-white/10">x</div>',
+      ],
+      [
+        'inset ring (ring-inset no longer exempts)',
+        ghostTokens,
+        '<div className="absolute inset-0 ring-1 ring-inset ring-white/10" />',
+      ],
+      [
+        'ring beside unprefixed ring-inset',
+        ghostTokens,
+        '<div className="ring-inset hover:ring-white/10 md:ring-white/20" />',
+      ],
+      [
+        'stacked-variant ring beside matching ring-inset',
+        ghostTokens,
+        '<div className="md:ring-inset md:ring-white/10 md:hover:ring-white/20" />',
       ],
       [
         'outer ring beside md:ring-inset',
@@ -982,9 +1055,8 @@ describe('no ad-hoc card chrome (SCALE-03)', () => {
         '<div className="absolute inset-0 bg-black/50">x</div>',
         '<span className="bg-primary text-white">x</span>',
         '<div className="bg-white/90 backdrop-blur-sm">x</div>',
-        '<div className="absolute inset-0 ring-1 ring-inset ring-white/10" />',
-        '<div className="ring-inset hover:ring-white/10 md:ring-white/20" />',
-        '<div className="md:ring-inset md:ring-white/10 md:hover:ring-white/20" />',
+        '<div className="ring-1 ring-white/40" />',
+        '<div className="ring-inset ring-white/90" />',
         '<div className="shadow-white/40 shadow-black/10 ring-offset-white" />',
         '<div className="inset-shadow-white/40 inset-ring-white/90 text-shadow-white/50" />',
         '<p className="text-shadow-black/10 inset-shadow-black/5 inset-ring-black/10">x</p>',

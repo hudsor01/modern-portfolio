@@ -27,19 +27,14 @@ describe('ProjectStats', () => {
     expect(grid?.children.length).toBe(4)
   })
 
-  it('renders each tile as the interactive lifted Card', () => {
+  it('renders each tile as a plain Card', () => {
     const { container } = render(<ProjectStats totalProjects={5} />)
     const tiles = container.querySelectorAll('[data-slot="card"]')
     expect(tiles.length).toBe(4)
     for (const t of tiles) {
-      for (const c of [
-        'rounded-card',
-        'hover-lift',
-        'hover:border-primary/40',
-        'hover:shadow-md',
-      ]) {
-        expect(t.classList.contains(c)).toBe(true)
-      }
+      expect(t.classList.contains('rounded-card')).toBe(true)
+      expect(t.classList.contains('hover-lift')).toBe(false)
+      expect([...t.classList].some((c) => c.includes('hover:'))).toBe(false)
     }
   })
 

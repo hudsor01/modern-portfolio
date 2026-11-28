@@ -146,7 +146,6 @@ export function BlogPostLayout({ post }: PostLayoutProps) {
                   {post.featuredImageAlt}
                 </figcaption>
               )}
-              <div className="absolute inset-0 ring-1 ring-inset ring-white/10" />
             </figure>
           )}
 
