@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
-import { databaseAvailable } from './_helpers/database'
+import { databaseAvailable, NEEDS_DATABASE } from './_helpers/database'
 import { getOnly, settlePage } from './_helpers/settle'
 
 /**
@@ -168,16 +168,28 @@ for (const width of [390, 1440]) {
     })
 
     test('/blog: search, tag chips and pagination', async ({ page, request }) => {
-      test.skip(!(await databaseAvailable(request)), 'needs a database')
+      test.skip(!(await databaseAvailable(request)), NEEDS_DATABASE)
       await open(page, '/blog')
       await expectControl(page.getByLabel('Search blog posts'), MD)
       const chips = page.locator('button[aria-pressed]')
-      await eachVisible(chips, (c) => expectPill(c, MD))
-      const pages = page.getByRole('navigation', { name: 'Blog pages' }).locator('a')
-      await eachVisible(pages, async (a) => {
-        const m = await measure(a)
-        expect(Math.abs(m.h - MD)).toBeLessThanOrEqual(TOLERANCE)
-      })
+      expect(await eachVisible(chips, (c) => expectPill(c, MD))).toBeGreaterThan(0)
+      // Pagination renders only when there is more than one page; the result count says
+      // which, so a missing nav is checked against it rather than silently measuring nothing.
+      const nav = page.getByRole('navigation', { name: 'Blog pages' })
+      const count = (await page.getByTestId('blog-result-count').textContent()) ?? ''
+      if (/, page \d+ of \d+/.test(count)) {
+        await expect(nav).toHaveCount(1)
+        const pages = nav.locator('a')
+        expect(
+          await eachVisible(pages, async (a) => {
+            const m = await measure(a)
+            expect(Math.abs(m.h - MD), `page link height ${m.h}`).toBeLessThanOrEqual(TOLERANCE)
+          }),
+        ).toBeGreaterThan(0)
+      } else {
+        await expect(nav).toHaveCount(0)
+        test.info().annotations.push({ type: 'note', description: `single page: ${count}` })
+      }
     })
   })
 }
