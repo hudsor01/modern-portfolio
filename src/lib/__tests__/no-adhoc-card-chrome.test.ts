@@ -66,16 +66,52 @@ function adhocChrome(path: string, source: string): string[] {
   return out
 }
 
-/** C2: chrome restated on the card components. */
+/**
+ * Chrome tokens Card already sets, which an `asChild` child must not restate. Slot
+ * joins the child's className after Card's with no tailwind-merge
+ * (`[slotProps.className, childProps.className].join(' ')`), so both survive and CSS
+ * order picks one: any background, radius, shadow, border width/colour or padding.
+ * Only a `print:` reset is exempt.
+ */
+const CHILD_CHROME = /^(?:bg-|rounded(?:$|-)|shadow(?:$|-)|border(?:$|-)|p[xytrbl]?-)/
+
+/** Screen tokens of an opening tag's className (`print:` tokens dropped, variants stripped). */
+function screenClassTokens(open: string): string[] {
+  return classText(open)
+    .flatMap((lit) => lit.replace(/['"`]/g, ' ').split(/\s+/))
+    .filter((t) => t && !t.includes('$'))
+    .flatMap((t) => {
+      const parts = t.split(':')
+      return parts.includes('print') ? [] : [parts[parts.length - 1]!.replace(/^!|!$/g, '')]
+    })
+}
+
+/** The opening tag of the first element after `from` (the single child of an asChild Card). */
+function firstChildTag(src: string, from: number): string | null {
+  const m = /<([A-Za-z][\w.]*)(?=[\s/>])/.exec(src.slice(from))
+  if (!m) return null
+  return openingTags(src.slice(from + m.index), m[1]!.replace(/\./g, '\\.'))[0] ?? null
+}
+
+/** C2: chrome restated on the card components, or on the child of `<Card asChild>`. */
 function restatedChrome(path: string, source: string): string[] {
   const src = stripComments(source)
   const out: string[] = []
   for (const tag of CARD_TAGS) {
+    let from = 0
     for (const open of openingTags(src, tag)) {
+      const at = src.indexOf(open, from)
+      from = at + open.length
       for (const lit of classText(open)) {
         if (BG_CARD.test(lit) || RADIUS.test(lit) || SHADOW.test(lit)) {
           out.push(`${path}: <${tag}> ${lit.trim()}`)
         }
+      }
+      if (tag !== 'Card' || !jsxAttributes(open).has('asChild') || open.endsWith('/>')) continue
+      const child = firstChildTag(src, from)
+      if (!child) continue
+      for (const t of screenClassTokens(child)) {
+        if (CHILD_CHROME.test(t)) out.push(`${path}: <Card asChild> child restates ${t}`)
       }
     }
   }
@@ -124,6 +160,21 @@ describe('no ad-hoc card chrome (SCALE-03)', () => {
     expect(hits).toEqual([])
   })
 
+  it('C2: every production <Card asChild> has a child the scan reads', () => {
+    const children = sources().flatMap((s) => {
+      const src = stripComments(s.source)
+      let from = 0
+      return openingTags(src, 'Card').flatMap((open) => {
+        const at = src.indexOf(open, from)
+        from = at + open.length
+        if (!jsxAttributes(open).has('asChild')) return []
+        return [`${s.path}: ${firstChildTag(src, from)?.slice(0, 12) ?? 'none'}`]
+      })
+    })
+    expect(children.filter((c) => c.endsWith(': none'))).toEqual([])
+    expect(children.length).toBeGreaterThanOrEqual(9)
+  })
+
   it('C3: no portfolio-card, bare glass, glass/gradient/outline variants or inline radius', () => {
     const hits = sources().flatMap((s) => legacyCardSurface(s.path, s.source))
     expect(hits).toEqual([])
@@ -158,6 +209,26 @@ describe('no ad-hoc card chrome (SCALE-03)', () => {
       ],
       ['Card restating chrome', restatedChrome, '<Card className="bg-card rounded-2xl">'],
       [
+        'asChild child restating a radius',
+        restatedChrome,
+        '<Card asChild lift><Link className="rounded-2xl" href="/x">x</Link></Card>',
+      ],
+      [
+        'asChild child restating shadow and padding',
+        restatedChrome,
+        '<Card asChild padding="lg">\n  <article className="shadow-lg p-8">x</article>\n</Card>',
+      ],
+      [
+        'asChild child restating a border colour',
+        restatedChrome,
+        '<Card asChild><Link href="/x" className={cn("group", "border-primary/40")}>x</Link></Card>',
+      ],
+      [
+        'asChild child restating a breakpoint radius',
+        restatedChrome,
+        '<Card asChild><header className="md:rounded-xl">x</header></Card>',
+      ],
+      [
         'SectionCard shadow',
         restatedChrome,
         '<SectionCard className="shadow-lg" title="t">x</SectionCard>',
@@ -183,6 +254,9 @@ describe('no ad-hoc card chrome (SCALE-03)', () => {
 
     const clean = [
       '<Card className="print:rounded-none print:shadow-none">x</Card>',
+      '<Card asChild lift padding="md"><Link className="group flex h-full flex-col" href="/x">x</Link></Card>',
+      '<Card asChild><fieldset className="print:p-0 print:border-0">x</fieldset></Card>',
+      '<Card asChild><Link href="/x"><div className="rounded-xl bg-primary/5 p-3">x</div></Link></Card>',
       '<span className="bg-accent rounded-full px-3">x</span>',
       '<div className="bg-card/50 rounded-lg">x</div>',
       '<div className="rounded-xl bg-muted p-4">x</div>',
