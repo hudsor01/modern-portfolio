@@ -16,7 +16,7 @@ export function JourneysTab() {
   return (
     <div className="space-y-6 mb-8">
       {/* Customer Journey Visualization */}
-      <div className="glass rounded-2xl p-6 hover:bg-white/[0.07] transition-colors duration-300 ease-out">
+      <div className="p-6">
         <ChartHeader
           title="Customer Journey Stage Analysis"
           description="Multi-touchpoint customer journey mapping with conversion optimization insights"
@@ -29,7 +29,7 @@ export function JourneysTab() {
       </div>
 
       {/* Journey Stages Details */}
-      <div className="glass rounded-2xl p-6 hover:bg-white/[0.07] transition-colors duration-300 ease-out">
+      <div className="p-6">
         <ChartHeader
           title="Journey Stage Performance Metrics"
           description="Detailed conversion funnel analysis with touchpoint optimization opportunities"

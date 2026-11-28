@@ -16,7 +16,7 @@ export function ChannelsTab() {
   return (
     <div className="space-y-6 mb-8">
       {/* Touchpoint Analysis */}
-      <div className="glass rounded-2xl p-6 hover:bg-white/[0.07] transition-colors duration-300 ease-out">
+      <div className="p-6">
         <ChartHeader
           title="Multi-Touch Attribution & Channel Performance"
           description="Advanced touchpoint analysis revealing true cross-channel contribution and ROI optimization"
@@ -29,7 +29,7 @@ export function ChannelsTab() {
       </div>
 
       {/* Channel Performance Table */}
-      <div className="glass rounded-2xl p-6 hover:bg-white/[0.07] transition-colors duration-300 ease-out">
+      <div className="p-6">
         <ChartHeader
           title="Channel Attribution & ROI Performance"
           description="Comprehensive channel analysis with multi-touch attribution insights and investment optimization"

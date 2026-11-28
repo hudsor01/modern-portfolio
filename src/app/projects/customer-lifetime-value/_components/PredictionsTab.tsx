@@ -6,7 +6,7 @@ import { ChartHeader } from '@/components/ui/chart-container'
 
 export function PredictionsTab() {
   return (
-    <div className="glass rounded-2xl p-6 hover:bg-white/[0.07] transition-colors duration-300 ease-out mb-8">
+    <div className="p-6 mb-8">
       <ChartHeader
         title="Real-Time Predictive Analytics Dashboard"
         description="Advanced machine learning predictions for customer behavior and purchase patterns"

@@ -105,10 +105,7 @@ export default function DealStageFunnelChart({ stages }: DealStageFunnelChartPro
       {/* Stage legend */}
       <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-3">
         {data.map((stage, index) => (
-          <div
-            key={stage.stage}
-            className="glass rounded-2xl p-4 transition-colors duration-300 ease-out hover:bg-white/10"
-          >
+          <div key={stage.stage} className="p-4">
             <div className="mb-3 flex items-center gap-2">
               <div
                 className="h-3 w-3 rounded-full"

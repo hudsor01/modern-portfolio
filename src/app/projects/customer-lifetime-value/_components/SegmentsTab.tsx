@@ -21,7 +21,7 @@ export function SegmentsTab() {
   return (
     <div className="space-y-6 mb-8">
       {/* Customer Segment Chart */}
-      <div className="glass rounded-2xl p-6 hover:bg-white/[0.07] transition-colors duration-300 ease-out">
+      <div className="p-6">
         <ChartHeader
           title="Customer Segment Distribution & CLV Analysis"
           description="RFM-based customer segmentation with predictive CLV modeling across behavioral clusters"
@@ -34,7 +34,7 @@ export function SegmentsTab() {
       </div>
 
       {/* Segment Details Table */}
-      <div className="glass rounded-2xl p-6 hover:bg-white/[0.07] transition-colors duration-300 ease-out">
+      <div className="p-6">
         <ChartHeader
           title="Customer Segment Intelligence & Behavioral Insights"
           description="Detailed segment analysis with CLV predictions and engagement probability scores"

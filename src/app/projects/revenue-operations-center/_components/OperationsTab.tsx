@@ -8,10 +8,7 @@ export function OperationsTab() {
   return (
     <div className="space-y-8 mb-12">
       {departmentMetrics.map((dept, index) => (
-        <div
-          key={index}
-          className="glass rounded-2xl p-8 hover:bg-white/[0.07] transition-colors duration-300 ease-out"
-        >
+        <div key={index} className="p-8">
           {/* Avoid "Operations Operations" when the department is itself "Operations" */}
           <ChartHeader
             title={

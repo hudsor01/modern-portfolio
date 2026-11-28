@@ -19,7 +19,7 @@ import { NarrativeSections } from './NarrativeSections'
 // Tab loading skeleton
 function TabSkeleton() {
   return (
-    <div className="glass rounded-2xl p-8 mb-12">
+    <div className="p-8 mb-12">
       <div className="h-8 w-64 bg-muted animate-pulse rounded mb-4" />
       <ChartSkeleton height="lg" />
     </div>
