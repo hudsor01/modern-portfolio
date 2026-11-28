@@ -88,6 +88,15 @@ describe.each(tools.map((t) => [t.name, t] as const))('ToolCard %s', (_n, tool) 
     expect(ps).toEqual([tool.summary])
   })
 
+  it('the article is the interactive lifted Card', () => {
+    const article = /<article\b[^>]*>/.exec(html)![0]
+    expect(article).toContain('data-slot="card"')
+    const cls = classOf(article).split(/\s+/)
+    for (const c of ['rounded-card', 'hover-lift', 'hover:border-primary/40', 'hover:shadow-md']) {
+      expect(cls).toContain(c)
+    }
+  })
+
   it('uses only the allowed type set and no images', () => {
     expect(html).not.toContain('text-[')
     expect(html).not.toContain('font-medium')

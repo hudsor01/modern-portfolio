@@ -27,6 +27,22 @@ describe('ProjectStats', () => {
     expect(grid?.children.length).toBe(4)
   })
 
+  it('renders each tile as the interactive lifted Card', () => {
+    const { container } = render(<ProjectStats totalProjects={5} />)
+    const tiles = container.querySelectorAll('[data-slot="card"]')
+    expect(tiles.length).toBe(4)
+    for (const t of tiles) {
+      for (const c of [
+        'rounded-card',
+        'hover-lift',
+        'hover:border-primary/40',
+        'hover:shadow-md',
+      ]) {
+        expect(t.classList.contains(c)).toBe(true)
+      }
+    }
+  })
+
   it('updates the case studies value when totalProjects changes', () => {
     const { rerender } = render(<ProjectStats totalProjects={11} />)
     expect(screen.getByText('11+')).toBeTruthy()

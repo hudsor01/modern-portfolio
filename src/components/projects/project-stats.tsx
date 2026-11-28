@@ -2,6 +2,7 @@
 
 import type React from 'react'
 import { TrendingUp, BarChart3, Target, Zap } from 'lucide-react'
+import { Card } from '@/components/ui/card'
 import {
   REVENUE_IMPACT,
   REVENUE_IMPACT_LABEL,
@@ -59,10 +60,7 @@ export const ProjectStats: React.FC<ProjectStatsProps> = ({ totalProjects }) => 
   return (
     <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 lg:gap-6">
       {displayStats.map((stat, index) => (
-        <div
-          key={index}
-          className="group relative p-6 bg-card border border-border rounded-xl transition duration-300 ease-out hover:border-primary/20 hover:shadow-md hover:-translate-y-1"
-        >
+        <Card key={index} lift padding="md" className="group relative">
           {/* Icon */}
           <div className="w-10 h-10 flex items-center justify-center bg-primary/5 border border-border rounded-lg mb-4 transition-colors duration-300 ease-out group-hover:bg-primary/10 group-hover:border-primary/20">
             <stat.icon className="w-5 h-5 text-primary" aria-hidden="true" />
@@ -86,7 +84,7 @@ export const ProjectStats: React.FC<ProjectStatsProps> = ({ totalProjects }) => 
 
           {/* Subtle accent line */}
           <div className="absolute bottom-0 left-6 right-6 h-0.5 bg-primary/0 group-hover:bg-primary/30 transition-colors duration-300 ease-out rounded-full" />
-        </div>
+        </Card>
       ))}
     </div>
   )
