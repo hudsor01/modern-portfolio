@@ -130,4 +130,16 @@ describe('ProjectPageLayout', () => {
     expect(mains.length).toBe(1)
     expect(mains[0]?.getAttribute('tabindex')).toBe('-1')
   })
+
+  it('renders the project header (back link, breadcrumbs, timeframes) inside <main>', () => {
+    const { container } = render(
+      <ProjectPageLayout {...baseProps} showTimeframes={true} timeframes={['7d', '30d']} />
+    )
+    const main = container.querySelector('main#main-content')
+    expect(main).toBeTruthy()
+    // Content outside every landmark fails axe `region` (e1fe3025).
+    expect(main?.contains(screen.getByTestId('project-header'))).toBe(true)
+    expect(main?.contains(screen.getByTestId('back-button'))).toBe(true)
+    expect(main?.contains(screen.getByTestId('timeframe-selector'))).toBe(true)
+  })
 })
