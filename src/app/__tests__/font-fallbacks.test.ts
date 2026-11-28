@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { readdirSync, readFileSync, statSync } from 'node:fs'
-import { join, relative } from 'node:path'
+import { join, relative, sep } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { closing, properties } from '../../lib/__tests__/source-scan'
 import { declarations, stripCssComments } from './css-rules'
@@ -10,8 +10,9 @@ import { declarations, stripCssComments } from './css-rules'
  * vitest runs without a build). F1 layout.tsx loads the three families through
  * next/font/google with display swap, the expected variables and next/font's default
  * metric-adjusted fallback (adjustFontFallback absent or true); F2 every font-family
- * stack starts with a next/font variable; F3 the removed size tokens stay removed and
- * every @theme --size-* token has a consumer.
+ * stack starts with a next/font variable; F3 the removed size and z-index tokens stay
+ * removed and every @theme --size-* / --z-* token has a consumer in production source
+ * (tests do not count: a fixture naming a token does not keep it alive).
  */
 
 const FONTS: [call: string, variable: string][] = [
@@ -62,11 +63,18 @@ function srcFiles(): string[] {
   return out
 }
 
-/** F3: @theme --size-* tokens with no reference outside their own declaration. */
-function deadSizeTokens(themeCss: string, consumers: string[]): string[] {
+/** Token families F3 covers. Neither mints a Tailwind utility (z-* reads --z-index-*),
+ * so a reference is the only thing that keeps one alive. */
+const TOKEN_FAMILIES = ['--size-', '--z-']
+
+/** F3: @theme tokens of TOKEN_FAMILIES with no reference outside their own declaration. */
+function deadThemeTokens(themeCss: string, consumers: string[]): string[] {
   const tokens = declarations(stripCssComments(themeCss))
     .filter(
-      (d) => d.context.length === 1 && d.context[0] === '@theme' && d.property.startsWith('--size-')
+      (d) =>
+        d.context.length === 1 &&
+        d.context[0] === '@theme' &&
+        TOKEN_FAMILIES.some((family) => d.property.startsWith(family))
     )
     .map((d) => d.property)
   return tokens.filter((name) => {
@@ -159,16 +167,27 @@ describe('MECH-04 F2: font stacks start with a next/font variable', () => {
   })
 })
 
-describe('MECH-04 F3: no dead size tokens', () => {
+describe('MECH-04 F3: no dead size or z-index tokens', () => {
   it('flags a --size-* token with no consumer and passes one with a consumer', () => {
     const theme = '@theme { --size-foo: 1rem }'
-    expect(deadSizeTokens(theme, [theme])).toEqual(['--size-foo'])
+    expect(deadThemeTokens(theme, [theme])).toEqual(['--size-foo'])
     const consumer = `const c = '${'min-h-('}--size-foo)'`
-    expect(deadSizeTokens(theme, [theme, consumer])).toEqual([])
+    expect(deadThemeTokens(theme, [theme, consumer])).toEqual([])
+  })
+
+  it('flags a --z-* token with no consumer and passes one referenced through var()', () => {
+    const theme = '@theme { --z-foo: 10; --z-bar: 20 }'
+    expect(deadThemeTokens(theme, [theme])).toEqual(['--z-foo', '--z-bar'])
+    expect(deadThemeTokens(theme, [theme, '.x { z-index: var(--z-foo) }'])).toEqual(['--z-bar'])
   })
 
   it('keeps the removed tokens out of src', () => {
-    const removed = ['touch-target', 'input-height', 'button-height'].map((n) => `--size-${n}`)
+    const removed = [
+      ...['touch-target', 'input-height', 'button-height'].map((n) => `--size-${n}`),
+      ...['below', 'base', 'raised', 'overlay', 'dropdown', 'sticky', 'modal', 'popover']
+        .concat(['tooltip', 'notification', 'maximum'])
+        .map((n) => `--z-${n}`),
+    ]
     const hits = srcFiles().flatMap((file) => {
       const text = readFileSync(file, 'utf8')
       return removed
@@ -178,8 +197,10 @@ describe('MECH-04 F3: no dead size tokens', () => {
     expect(hits).toEqual([])
   })
 
-  it('gives every @theme --size-* token a consumer', () => {
-    const files = srcFiles().map((file) => readFileSync(file, 'utf8'))
-    expect(deadSizeTokens(GLOBALS, files)).toEqual([])
+  it('gives every @theme --size-* and --z-* token a consumer in production source', () => {
+    const files = srcFiles()
+      .filter((file) => !file.includes(`${sep}__tests__${sep}`))
+      .map((file) => readFileSync(file, 'utf8'))
+    expect(deadThemeTokens(GLOBALS, files)).toEqual([])
   })
 })

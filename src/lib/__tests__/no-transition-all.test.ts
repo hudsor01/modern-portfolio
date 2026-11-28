@@ -434,7 +434,7 @@ describe('G5 control rules and list', () => {
 
 describe('G6 no --transition-* custom properties', () => {
   it('flags a --transition-* custom property', () => {
-    expect(deadTokens('@theme { --transition-base: 300ms ease; --z-base: 0; }')).toEqual([
+    expect(deadTokens('@theme { --transition-base: 300ms ease; --radius-x: 0; }')).toEqual([
       '--transition-base',
     ])
   })
