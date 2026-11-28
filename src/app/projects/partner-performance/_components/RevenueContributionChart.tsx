@@ -47,6 +47,7 @@ const RevenueContributionChart = memo(function RevenueContributionChart() {
             label={neutralPieLabel((p) => `${p.name}: ${p.value}%`)}
             outerRadius={100}
             fill={chartCssVars.chart3}
+            stroke={chartCssVars.card}
             dataKey="value"
           >
             {data.map((_, index) => (

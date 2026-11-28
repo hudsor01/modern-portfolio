@@ -92,6 +92,7 @@ const OperationalMetricsChart = memo(function OperationalMetricsChart() {
           <PolarRadiusAxis
             angle={90}
             domain={[60, 100]}
+            axisLine={{ stroke: chartCssVars.axisLine }}
             tick={{ fontSize: 12, fill: chartCssVars.axis }}
             tickFormatter={(value) => `${value}%`}
           />

@@ -117,6 +117,13 @@ function scan(path: string, raw: string): string[] {
       out.push(`helper-area-tooltip: ${brief}`)
     }
   }
+  // A Pie without a stroke paints Recharts' default `stroke="#fff"` onto every slice edge:
+  // a hex literal in the SVG that only some charts cover with a CSS override.
+  for (const tag of openingTags(src, 'Pie')) {
+    if (!jsxAttributes(tag).has('stroke')) {
+      out.push(`pie-default-stroke: ${tag.replace(/\s+/g, ' ').slice(0, 80)}`)
+    }
+  }
   return out
 }
 
@@ -259,6 +266,8 @@ describe('the rules match what they are meant to catch', () => {
     ['helper-area-legend', `<Area dataKey="x" stroke={'none'} fill="url(#g)" />`],
     ['helper-area-legend', `<Area dataKey="x" strokeWidth={0} fill="url(#g)" />`],
     ['helper-area-tooltip', `<Area legendType="none" />`],
+    ['pie-default-stroke', `<Pie data={d} dataKey="v" />`],
+    ['pie-default-stroke', `<Pie data={d} dataKey="v" fill={chartCssVars.chart1} />`],
     // IN-02: letter case never decides; colour words reached through a callback, a `let`
     // or a helper are read; a list named for colours is a colour list.
     ['named-colour', `const PALETTE = ['Gold', 'Silver']`],
@@ -321,6 +330,8 @@ describe('the rules match what they are meant to catch', () => {
     `const kind = 'navy'\n<Badge variant={kind} />`,
     `const id = 'revenueGradient'\n<Area fill={gradientUrl(id)} />`,
     `<Bar fill={active ? chartCssVars.chart1 : 'none'} />`,
+    `<Pie data={d} dataKey="v" stroke={chartCssVars.card} />`,
+    `<Pie data={d} dataKey="v" stroke="none" />`,
     `const s = { border: '1px solid var(--color-border)', outline: 'none' }`,
     // WR-06: token-only mixes in every form the shared rule accepts.
     `const s = { fill: \`color-mix(in srgb, \${chartCssVars.chart1} 60%, var(--color-card))\` }`,

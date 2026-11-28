@@ -84,6 +84,7 @@ export default function PartnerGroupPieChart({ groups }: PartnerGroupPieChartPro
             innerRadius="45%"
             outerRadius="75%"
             paddingAngle={2}
+            stroke="none"
             dataKey="value"
             nameKey="name"
           >

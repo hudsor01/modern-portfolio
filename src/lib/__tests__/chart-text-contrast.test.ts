@@ -789,6 +789,16 @@ function textScan(raw: string, file = 'src/seeded.tsx'): string[] {
       if (!neutralTextPaint(attrs.get('tick') ?? '')) hit('polar-tick-fill', tag)
     }
   }
+  // The radius axis line paints Recharts' default #ccc (1.6:1, off-palette) unless its stroke
+  // is a token: a `stroke` prop (already held to chartCssVars.axis above), an axisLine whose
+  // stroke is a graphic token (axisLine or grid), or no line at all.
+  for (const tag of openingTags(src, 'PolarRadiusAxis')) {
+    const attrs = jsxAttributes(tag)
+    if (attrs.has('stroke')) continue
+    const line = attrs.get('axisLine') ?? ''
+    if (line !== '{false}' && !/stroke:\s*chartCssVars\.(axisLine|grid)\b/.test(line))
+      hit('polar-axis-line', tag)
+  }
   for (const name of SERIES_LABEL_TAGS) {
     for (const tag of openingTags(src, name)) {
       const label = jsxAttributes(tag).get('label')
@@ -919,6 +929,12 @@ describe('series colours stay out of chart text positions', () => {
     ['axis-stroke', '<PolarRadiusAxis stroke={chartCssVars.chart2} />'],
     ['polar-tick-fill', '<PolarAngleAxis dataKey="category" />'],
     ['polar-tick-fill', '<PolarRadiusAxis tick={{ fontSize: 12 }} />'],
+    ['polar-axis-line', '<PolarRadiusAxis tick={false} />'],
+    ['polar-axis-line', '<PolarRadiusAxis tick={false} axisLine={{ stroke: "#ccc" }} />'],
+    [
+      'polar-axis-line',
+      '<PolarRadiusAxis tick={false} axisLine={{ stroke: chartCssVars.chart2 }} />',
+    ],
     ['series-label', '<Bar dataKey="v" label />'],
     ['series-label', '<Line dataKey="v" label={{ position: "top" }} />'],
     ['series-label', '<Area dataKey="v" label={{ fill: seriesColors.a }} />'],
@@ -1016,7 +1032,9 @@ describe('series colours stay out of chart text positions', () => {
     '<Pie label={{ fill: chartCssVars.text }} />',
     '<PolarAngleAxis dataKey="category" tick={{ fontSize: 12, fill: chartCssVars.axis }} />',
     '<PolarRadiusAxis stroke={chartCssVars.axis} />',
-    '<PolarRadiusAxis tick={false} />',
+    '<PolarRadiusAxis tick={false} axisLine={false} />',
+    '<PolarRadiusAxis tick={false} axisLine={{ stroke: chartCssVars.axisLine }} />',
+    '<PolarRadiusAxis tick={false} axisLine={{ stroke: chartCssVars.grid }} />',
     '<Bar dataKey="v" fill={chartCssVars.chart1} label={{ position: "top", fill: chartCssVars.text }} />',
     '<Bar dataKey="v" fill={chartCssVars.chart1} label={false} />',
     '<ReferenceLine y={5} stroke={chartCssVars.axisLine} />',

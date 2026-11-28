@@ -106,6 +106,7 @@ const LeadSourcePieChart = memo(function LeadSourcePieChart({ data }: LeadSource
               label={neutralPieLabel(formatSliceLabel)}
               outerRadius={120}
               fill={chartCssVars.chart3}
+              stroke={chartCssVars.card}
               dataKey="value"
               animationBegin={0}
               animationDuration={1500}
