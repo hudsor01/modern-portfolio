@@ -386,6 +386,18 @@ function dead(files: Array<{ path: string; source: string }>): string[] {
     .sort()
 }
 
+/**
+ * SELECTOR_HOOKS rows no file applies as a class token. A substring would not do:
+ * `toaster` is also in the import path `@/components/ui/toaster` and in every
+ * `group-[.toaster]:` variant, which stay when the hook class itself is removed.
+ */
+function staleHooks(files: Array<{ path: string; source: string }>): string[] {
+  const read = new Set(tokensByFile(files).flatMap((f) => f.tokens))
+  return Object.keys(SELECTOR_HOOKS)
+    .filter((hook) => !read.has(hook))
+    .sort()
+}
+
 const scanned = () =>
   walk('src')
     .map((f) => ({ path: rel(f), source: readFileSync(f, 'utf8') }))
@@ -399,11 +411,20 @@ describe('every class token generates CSS', () => {
     expect(dead(scanned()), WHY).toEqual([])
   })
 
-  it('the selector hooks are still written in src', () => {
-    const text = scanned()
-      .map((s) => s.source)
-      .join('\n')
-    for (const hook of Object.keys(SELECTOR_HOOKS)) expect(text, hook).toContain(hook)
+  it('every selector hook is still applied as a class in src', () => {
+    expect(staleHooks(scanned()), 'drop the stale SELECTOR_HOOKS row').toEqual([])
+  })
+
+  it('a selector hook only named by an import path and group-[.x]: variants is stale (IN-02)', () => {
+    const source = [
+      `import { Toaster } from '@/components/ui/toaster'`,
+      `<Sonner className="group print:hidden" toastOptions={{ classNames: {`,
+      `  toast: 'group-[.toaster]:bg-background',`,
+      `  description: 'group-[.toast]:text-muted-foreground',`,
+      `} }} />`,
+      `<text className="recharts-pie-label-text" />`,
+    ].join('\n')
+    expect(staleHooks([{ path: at, source }])).toEqual(['toast', 'toaster'])
   })
 
   it('every NON_CLASS_WORDS row is still read in its file and still generates nothing', () => {
