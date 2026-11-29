@@ -1,4 +1,4 @@
-import { RUNTIME_GLOBAL_IDS } from '../blog-sanitize'
+import { BLOG_ID_PREFIX } from '../blog-sanitize'
 
 /**
  * Shared fixtures for the blog sanitizer tests (vitest and the Chromium parity
@@ -62,7 +62,11 @@ export const PAYLOADS: Record<string, string> = {
   'id clobbering other runtime globals':
     '<p id="__SENTRY__">a</p><p id="$RC">b</p><p id="TURBOPACK">c</p>',
   'id clobbering slug-shaped runtime globals':
-    '<p id="va">a</p><p id="vaq">b</p><p id="si">c</p><p id="next">d</p><p id="navigation">e</p>',
+    '<p id="va">a</p><p id="vaq">b</p><p id="si">c</p><p id="next">d</p><p id="navigation">e</p><p id="gtag">f</p><p id="define">g</p>',
+  'id duplicating page-shell ids':
+    '<h2 id="related-posts-heading">Not related</h2><p id="main-content">m</p><p id="mobile-menu">n</p>',
+  'ARIA references to elements outside the body':
+    '<p aria-owns="mobile-menu" aria-labelledby="related-posts-heading main-content" aria-describedby="nowhere">x</p>',
   'id not slug-shaped': '<p id="Intro">a</p><p id="a_b">b</p><p id="a--b">c</p><p id="-a">d</p>',
   'class overlay with site utilities':
     '<div class="fixed inset-0 z-50 bg-background"><a href="https://e.example/">Sign in</a></div>',
@@ -81,6 +85,16 @@ export const PAYLOADS: Record<string, string> = {
 
 /** Same rule as the sanitizer's, written separately so the checker does not trust it. */
 const SLUG_ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
+const IDREF_ARIA = new Set([
+  'aria-activedescendant',
+  'aria-controls',
+  'aria-describedby',
+  'aria-details',
+  'aria-errormessage',
+  'aria-flowto',
+  'aria-labelledby',
+  'aria-owns',
+])
 
 const FORBIDDEN_ELEMENTS = new Set([
   'script',
@@ -150,8 +164,16 @@ export function activeContent(html: string, parse: (doc: string) => Document): s
       if (URL_ATTRS.has(name) && ['javascript', 'vbscript', 'data'].includes(scheme(attr.value))) {
         found.push(`${tag}[${name}=${attr.value}]`)
       }
-      if (name === 'id' && (!SLUG_ID.test(attr.value) || RUNTIME_GLOBAL_IDS.has(attr.value))) {
+      if (name === 'id' && !(attr.value.startsWith(BLOG_ID_PREFIX) && SLUG_ID.test(attr.value))) {
         found.push(`${tag}[id=${attr.value}]`)
+      }
+      if (IDREF_ARIA.has(name)) {
+        for (const token of attr.value.split(/\s+/).filter(Boolean)) {
+          const target = doc.getElementById(token)
+          if (!token.startsWith(BLOG_ID_PREFIX) || !target || !doc.body.contains(target)) {
+            found.push(`${tag}[${name}] -> ${token}`)
+          }
+        }
       }
       if (name === 'class') {
         for (const token of attr.value.split(/\s+/).filter(Boolean)) {
@@ -202,19 +224,36 @@ export const LEGIT_INLINE = [
   '<div><span>Note</span></div>',
 ].join('')
 
-/** What only the full (HTML/RICH_TEXT) allow-list adds: id, width/height, small. */
+/**
+ * What only the full (HTML/RICH_TEXT) allow-list adds: id, width/height, small.
+ * Stored form; LEGIT_FULL_EXTRA_SERVED is what the sanitizer serves for it.
+ */
 export const LEGIT_FULL_EXTRA = [
-  '<h2 id="pricing">Pricing</h2><h3 id="q3-2026-results">Q3</h3>',
-  '<p><small>Fine print</small></p>',
+  '<p><a href="#pricing">Jump to pricing</a> <a href="#missing">no target</a></p>',
+  '<h2 id="pricing">Pricing</h2><h3 id="q3-2026-results" aria-describedby="q3-note">Q3</h3>',
+  '<p id="q3-note"><small>Fine print</small></p>',
   '<p><img src="/images/b.png" alt="B" width="640" height="360"></p>',
 ].join('')
 
-/** LEGIT_FULL_EXTRA as the inline allow-list leaves it. */
-export const LEGIT_FULL_EXTRA_INLINE =
-  '<h2>Pricing</h2><h3>Q3</h3><p>Fine print</p><p><img src="/images/b.png" alt="B"></p>'
+/** LEGIT_FULL_EXTRA as served: ids prefixed, in-body references following them. */
+export const LEGIT_FULL_EXTRA_SERVED = [
+  '<p><a href="#user-content-pricing">Jump to pricing</a> <a href="#missing">no target</a></p>',
+  // DOMPurify re-creates a prefixed id, so it moves after the element's other attributes.
+  '<h2 id="user-content-pricing">Pricing</h2><h3 aria-describedby="user-content-q3-note" id="user-content-q3-2026-results">Q3</h3>',
+  '<p id="user-content-q3-note"><small>Fine print</small></p>',
+  '<p><img src="/images/b.png" alt="B" width="640" height="360"></p>',
+].join('')
 
-/** Content the full allow-list keeps byte-for-byte. */
+/**
+ * LEGIT_FULL_EXTRA as the inline allow-list leaves it: no ids, so the fragment
+ * link matches nothing and stays, and the ARIA reference goes.
+ */
+export const LEGIT_FULL_EXTRA_INLINE =
+  '<p><a href="#pricing">Jump to pricing</a> <a href="#missing">no target</a></p><h2>Pricing</h2><h3>Q3</h3><p>Fine print</p><p><img src="/images/b.png" alt="B"></p>'
+
+/** Stored content the full allow-list keeps (as LEGIT_FULL_SERVED). */
 export const LEGIT_FULL = LEGIT_INLINE + LEGIT_FULL_EXTRA
+export const LEGIT_FULL_SERVED = LEGIT_INLINE + LEGIT_FULL_EXTRA_SERVED
 
 /**
  * Inputs where runtimes or passes could disagree: ids that are properties of some

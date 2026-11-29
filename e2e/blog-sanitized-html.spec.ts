@@ -1,10 +1,6 @@
 import { type APIRequestContext, expect, type Page, test } from '@playwright/test'
 import { JSDOM } from 'jsdom'
-import {
-  createBlogPurifier,
-  RUNTIME_GLOBAL_IDS,
-  sanitizeBlogHtml,
-} from '../src/lib/blog-sanitize'
+import { BLOG_ID_PREFIX, createBlogPurifier, sanitizeBlogHtml } from '../src/lib/blog-sanitize'
 import { activeContent } from '../src/lib/__tests__/blog-sanitize-fixtures'
 import { postCards } from './_helpers/blog'
 import { databaseAvailable, NEEDS_DATABASE } from './_helpers/database'
@@ -25,10 +21,11 @@ import { getOnly } from './_helpers/settle'
  * src/app/blog/[slug]/__tests__/page-sanitized-html.test.tsx (the real page
  * rendered to HTML with payload bodies, only the DB read mocked), and the
  * browser side by e2e/blog-sanitize-parity.spec.ts (jsdom against Chromium on
- * every payload). The last two tests here do depend on the sanitizer: the
- * hydration test injects the sanitizer's own output (and, as a control, the raw
- * payload) into a served page, and the runtime-globals test checks the id
- * deny-list against the client code actually served.
+ * every payload, on Chromium, Firefox and WebKit). The hydration test does depend
+ * on the sanitizer: it injects the sanitizer's own output for id payloads (and,
+ * as a control, the raw payload) into a served page. The id-namespace test checks
+ * the other half of the id design on every real post: the page shell itself uses
+ * no `user-content-` id, so no prefixed content id can ever equal one of its ids.
  */
 
 const POST_PATH = /^\/blog\/(?!category\/)[^/]+$/
@@ -217,28 +214,62 @@ test.describe('served post pages and the blog sanitizer', () => {
     }
   })
 
-  test('sanitized id="__next_f" content hydrates; the raw payload breaks hydration', async ({
+  test('sanitized id payloads hydrate and collide with nothing; the raw payload breaks hydration', async ({
     browser,
     request,
   }) => {
     test.setTimeout(90_000)
     const post = (await postPaths(request))[0]
     expect(post, 'sitemap lists a post').toBeTruthy()
-    const payload = '<h2 id="__next_f">x</h2><h2 id="va">v</h2><h2 id="timeline">Timeline</h2>'
+    const payload =
+      '<h2 id="__next_f">x</h2><h2 id="va">v</h2><h2 id="related-posts-heading">Not related</h2>' +
+      '<p id="main-content">m</p><h2 id="timeline">Timeline</h2><a href="#timeline">jump</a>'
     // Full mode is where ids are allowed (HTML/RICH_TEXT bodies); the server
     // render produces exactly this string for that stored body part.
     const sanitized = sanitizeBlogHtml(createBlogPurifier(new JSDOM('').window), payload, 'full')
-    expect(sanitized).toBe('<h2>x</h2><h2>v</h2><h2 id="timeline">Timeline</h2>')
+    expect(sanitized).toBe(
+      '<h2>x</h2><h2 id="user-content-va">v</h2><h2 id="user-content-related-posts-heading">Not related</h2>' +
+        '<p id="user-content-main-content">m</p><h2 id="user-content-timeline">Timeline</h2>' +
+        '<a href="#user-content-timeline">jump</a>',
+    )
 
     const safeContext = await browser.newContext()
     const safePage = await safeContext.newPage()
     const safe = await loadWithMarkup(safePage, post as string, sanitized)
     expect(safe.errors, 'no page errors').toEqual([])
     expect(safe.hydrated, 'the article hydrated').toBe(true)
-    await expect(safePage.locator('.blog-content #timeline')).toHaveCount(1)
-    expect(
-      await safePage.evaluate(() => typeof (self as unknown as { __next_f?: unknown }).__next_f),
-    ).toBe('object')
+    await expect(safePage.locator('.blog-content #user-content-timeline')).toHaveCount(1)
+    const state = await safePage.evaluate(() => {
+      const body = document.querySelector('.blog-content')
+      const inside = Array.from(body?.querySelectorAll('[id]') ?? [], (el) => el.id)
+      const outside = Array.from(document.querySelectorAll('[id]'))
+        .filter((el) => !body?.contains(el))
+        .map((el) => el.id)
+      const aside = document.querySelector('aside[aria-labelledby]')
+      const label = aside ? document.getElementById(aside.getAttribute('aria-labelledby') ?? '') : null
+      const main = document.getElementById('main-content')
+      return {
+        inside,
+        collisions: inside.filter((id) => outside.includes(id)),
+        nextF: typeof (self as unknown as { __next_f?: unknown }).__next_f,
+        vaIsElement: (window as unknown as { va?: unknown }).va instanceof Element,
+        asideLabelled: aside !== null,
+        labelInsideBody: label === null ? null : body?.contains(label) === true,
+        mainIsLandmark: main?.localName === 'main',
+      }
+    })
+    expect(state.inside).toEqual([
+      'user-content-va',
+      'user-content-related-posts-heading',
+      'user-content-main-content',
+      'user-content-timeline',
+    ])
+    expect(state.collisions, 'no content id equals a page id').toEqual([])
+    expect(state.nextF).toBe('object')
+    expect(state.vaIsElement).toBe(false)
+    expect(state.asideLabelled, 'the post shows Related reading').toBe(true)
+    expect(state.labelInsideBody, 'the aside is still named by its own heading').toBe(false)
+    expect(state.mainIsLandmark, '#main-content is still the main landmark').toBe(true)
     await safeContext.close()
 
     // Control: the same markup unsanitized is a real attack on this page.
@@ -251,57 +282,38 @@ test.describe('served post pages and the blog sanitizer', () => {
     await rawContext.close()
   })
 
-  test('every slug-shaped global the served client code reads is native or deny-listed', async ({
+  test('no page-shell id uses the user-content- prefix, and no body id equals a shell id', async ({
     browser,
     request,
   }) => {
-    test.setTimeout(90_000)
-    const post = (await postPaths(request))[0] as string
-    const context = await browser.newContext()
-    const page = await context.newPage()
-    await getOnly(page)
-    const sources: Promise<string>[] = []
-    page.on('response', (response) => {
-      const type = response.request().resourceType()
-      if (type === 'script' || type === 'document') sources.push(response.text().catch(() => ''))
-    })
-    await page.goto(post)
-    await page.waitForLoadState('networkidle')
-    // Lazy chunks (idle-time imports) settle a little after networkidle.
-    let last = -1
-    await expect
-      .poll(
-        async () => {
-          const n = await page.evaluate(() => performance.getEntriesByType('resource').length)
-          const stable = n === last
-          last = n
-          return stable
-        },
-        { intervals: [1_500], timeout: 20_000 },
-      )
-      .toBe(true)
-
-    const texts = await Promise.all(sources)
-    expect(texts.length, 'scripts were served').toBeGreaterThan(5)
-    const names = new Set<string>()
-    const dotted = /(?:^|[^A-Za-z0-9_$.])(?:window|self|globalThis)\.([a-z][a-z0-9]*)(?![A-Za-z0-9_$])/g
-    const indexed = /(?:window|self|globalThis)\[\s*["']([a-z0-9]+(?:-[a-z0-9]+)*)["']\s*\]/g
-    for (const text of texts) {
-      for (const m of text.matchAll(dotted)) names.add(m[1] as string)
-      for (const m of text.matchAll(indexed)) names.add(m[1] as string)
+    test.setTimeout(120_000)
+    const paths = await postPaths(request)
+    expect(paths.length).toBeGreaterThanOrEqual(MIN_POSTS)
+    for (const javaScriptEnabled of [false, true]) {
+      const context = await browser.newContext({ javaScriptEnabled })
+      const page = await context.newPage()
+      await getOnly(page)
+      // With JS: the hydrated page (client-rendered shell ids too), on a sample of posts.
+      for (const path of javaScriptEnabled ? paths.slice(0, 3) : paths) {
+        await page.goto(path)
+        if (javaScriptEnabled) await page.waitForLoadState('networkidle')
+        const ids = await page.evaluate(() => {
+          const body = document.querySelector('.blog-content')
+          const all = Array.from(document.querySelectorAll('[id]'))
+          return {
+            shell: all.filter((el) => !body?.contains(el)).map((el) => el.id),
+            body: all.filter((el) => body?.contains(el)).map((el) => el.id),
+          }
+        })
+        expect(ids.shell.length, `${path} has shell ids`).toBeGreaterThan(0)
+        expect(
+          ids.shell.filter((id) => id.startsWith(BLOG_ID_PREFIX)),
+          `${path}: shell ids must not use ${BLOG_ID_PREFIX}`,
+        ).toEqual([])
+        expect(ids.body.filter((id) => !id.startsWith(BLOG_ID_PREFIX)), path).toEqual([])
+        expect(ids.body.filter((id) => ids.shell.includes(id)), path).toEqual([])
+      }
+      await context.close()
     }
-    expect(names.has('next'), 'the scan sees Next.js setting window.next').toBe(true)
-
-    // Native globals cannot be shadowed by an element id; anything else can.
-    const blank = await context.newPage()
-    await blank.goto('about:blank')
-    const native = await blank.evaluate((list) => list.filter((n) => n in window), [...names])
-    const clobberable = [...names].filter((n) => !native.includes(n)).sort()
-    expect(clobberable.length, 'some globals are not native').toBeGreaterThan(0)
-    expect(
-      clobberable.filter((n) => !RUNTIME_GLOBAL_IDS.has(n)),
-      'add these to RUNTIME_GLOBAL_IDS in src/lib/blog-sanitize.ts',
-    ).toEqual([])
-    await context.close()
   })
 })

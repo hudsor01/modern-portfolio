@@ -96,10 +96,14 @@ Defensive controls currently in place:
   hooks again (`src/lib/blog-sanitize.ts`). Beyond the tag/attribute
   allow-lists: `data:` URLs in `href`/`src` are dropped; `style` is not
   allowed; class tokens are limited to the site's own `table-scroll` (div)
-  and `language-*` (code/pre); ids must be slug-shaped and not name a global
-  the client runtime reads (an `id="__next_f"` stopped hydration); every
-  link with a `target` gets `rel="noopener noreferrer"`. jsdom is required at
-  runtime, never bundled (Next.js's default `serverExternalPackages`);
+  and `language-*` (code/pre); ids must be slug-shaped and are served
+  prefixed as `user-content-<id>`, a namespace the page shell never uses and
+  that is no JavaScript identifier, so stored content can neither shadow a
+  page id nor a runtime global (an unprefixed `id="__next_f"` stopped
+  hydration); in-body `#fragment` links and ARIA id references follow the
+  prefix, and ARIA references to anything outside the article are dropped;
+  every link with a `target` gets `rel="noopener noreferrer"`. jsdom is
+  required at runtime, never bundled (Next.js's default `serverExternalPackages`);
   bundling it via `isomorphic-dompurify` is what broke `/blog/[slug]` under
   Turbopack before commit `bdf52f4`
 - **Structured logging** — `console.*` banned in application code; all error

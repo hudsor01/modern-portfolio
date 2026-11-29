@@ -14,10 +14,10 @@ import { TABLE_SCROLL_CLASS } from './table-scroll'
  * `window` (./blog-sanitize.client.ts). Both go through createBlogPurifier, so
  * they run the same DOMPurify version, the same configs and the same hooks. No
  * check depends on the window: DOMPurify's SANITIZE_DOM (`id in document`, whose
- * answer differs between jsdom, Chromium, Firefox and WebKit) is off, and ids go
- * through restrictIds instead. So the server and a browser give the same string
- * for the same input (e2e/blog-sanitize-parity.spec.ts checks jsdom against
- * Chromium on every fixture).
+ * answer differs between jsdom, Chromium, Firefox and WebKit) is off, and every
+ * kept id is namespaced instead (see restrictIds). So the server and a browser
+ * give the same string for the same input (e2e/blog-sanitize-parity.spec.ts
+ * checks jsdom against Chromium, Firefox and WebKit on every fixture).
  *
  * The output is not always a fixed point. When DOMPurify unwraps a forbidden
  * element it keeps its content, which can leave a tree the HTML parser would not
@@ -86,9 +86,15 @@ const DOMPURIFY_BASE = {
   ALLOW_DATA_ATTR: false,
   // Off: it drops an id or name that is a property of the purifier's `document`,
   // so its answer depends on the window (jsdom keeps `id="timeline"`, Chromium
-  // drops it). Ids are policed by restrictIds instead; `name` is not allowed.
+  // drops it). SANITIZE_NAMED_PROPS below makes it unnecessary.
   SANITIZE_DOM: false,
-  RETURN_DOM: false,
+  // Every kept id (and name, though `name` is not allowed) becomes
+  // `user-content-<id>`; a value that already has the prefix is left alone, so a
+  // second pass changes nothing. See restrictIds.
+  SANITIZE_NAMED_PROPS: true,
+  // sanitizeBlogHtml takes the body element and serializes it itself, after
+  // scopeReferences; DOMPurify's own string output is that same `body.innerHTML`.
+  RETURN_DOM: true,
   RETURN_DOM_FRAGMENT: false,
 } as const
 
@@ -152,32 +158,87 @@ const dropDataUrls: UponSanitizeAttributeHook = (_node, data) => {
 }
 
 /**
- * Ids are kept only when slug-shaped: lower-case letters and digits, joined by
- * single hyphens. An element with an id is reachable as a global (`window[id]`)
- * wherever no real global of that name exists, so a stored `id="__next_f"` turned
- * `self.__next_f` into the element and stopped the page hydrating. The slug shape
- * rules out every `__x`, `$x` and camelCase runtime global; RUNTIME_GLOBAL_IDS
- * lists the slug-shaped names this site's client code reads that a browser does
- * not define itself (blog-sanitized-html.spec.ts fails on any new one).
+ * Ids: the stored id must be slug-shaped (lower-case letters and digits, joined
+ * by single hyphens), and DOMPurify then prefixes it (SANITIZE_NAMED_PROPS), so
+ * `<h2 id="pricing">` is served as `<h2 id="user-content-pricing">`.
+ *
+ * Why the prefix. An element id is also a global (`window[id]`) wherever no real
+ * global of that name exists, and the first element in tree order wins every id
+ * lookup. A stored `id="__next_f"` made `self.__next_f` the element and stopped
+ * the page hydrating; a stored `id="related-posts-heading"` would take over the
+ * "Related reading" landmark's name. Every kept id now starts with
+ * `user-content-`, which has hyphens and so is no JavaScript identifier (no bare
+ * or dotted global read can reach it), and no id outside the article uses the
+ * prefix (blog-sanitized-html.spec.ts checks the served page shell). No
+ * deny-list of page or runtime names is needed.
+ *
+ * The slug check runs on the stored value, before the prefix is added. A value
+ * that already carries the prefix is kept as written, which keeps a second pass
+ * (the client's) from prefixing twice.
  */
 const SAFE_ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
-export const RUNTIME_GLOBAL_IDS: ReadonlySet<string> = new Set([
-  'navigation', // feature-detected by Next's router; absent from some browsers
-  'next', // window.next, Next.js
-  'si', // Vercel Speed Insights queue
-  'siq',
-  'va', // Vercel Analytics queue
-  'vam',
-  'vaq',
-])
+export const BLOG_ID_PREFIX = 'user-content-'
 
-/** Whether `id` may be kept on stored content. */
+/** Whether a stored `id` may be kept (it is then served with BLOG_ID_PREFIX). */
 export function isSafeBlogId(id: string): boolean {
-  return SAFE_ID.test(id) && !RUNTIME_GLOBAL_IDS.has(id)
+  return SAFE_ID.test(id)
 }
 
 const restrictIds: UponSanitizeAttributeHook = (_node, data) => {
   if (data.attrName === 'id' && !isSafeBlogId(data.attrValue)) data.keepAttr = false
+}
+
+/** ARIA attributes whose value is a list of id references (IDREFS). */
+const IDREF_ARIA_ATTRS = [
+  'aria-activedescendant',
+  'aria-controls',
+  'aria-describedby',
+  'aria-details',
+  'aria-errormessage',
+  'aria-flowto',
+  'aria-labelledby',
+  'aria-owns',
+] as const
+
+/**
+ * After the walk, references inside the body are scoped to the body, since every
+ * id it keeps was renamed:
+ * - A fragment link `href="#x"` becomes `href="#user-content-x"` when the body
+ *   keeps an element with that id. Any other fragment (one already prefixed, one
+ *   naming a page id such as `#main-content`, or one matching nothing) is left as
+ *   written: following it only scrolls, as before.
+ * - An ARIA id reference (IDREF_ARIA_ATTRS) keeps only the tokens that name an
+ *   element the body keeps, prefixed the same way; if none is left the attribute
+ *   is removed. So stored content can neither relabel nor re-parent (aria-owns)
+ *   anything outside the article. No stored post carries one.
+ * Running it on its own output changes nothing, so the client pass agrees.
+ */
+function scopeReferences(body: Element): void {
+  const ids = new Set<string>()
+  for (const el of body.querySelectorAll('[id]')) ids.add(el.getAttribute('id') ?? '')
+  const inBody = (token: string): string | null => {
+    if (token.startsWith(BLOG_ID_PREFIX) && ids.has(token)) return token
+    const prefixed = BLOG_ID_PREFIX + token
+    return ids.has(prefixed) ? prefixed : null
+  }
+  for (const link of body.querySelectorAll('a[href^="#"]')) {
+    const href = link.getAttribute('href') ?? ''
+    const target = href.slice(1)
+    if (target === '' || target.startsWith(BLOG_ID_PREFIX)) continue
+    if (ids.has(BLOG_ID_PREFIX + target)) link.setAttribute('href', `#${BLOG_ID_PREFIX}${target}`)
+  }
+  for (const name of IDREF_ARIA_ATTRS) {
+    for (const el of body.querySelectorAll(`[${name}]`)) {
+      const value = el.getAttribute(name) ?? ''
+      const kept = value
+        .split(/[\t\n\f\r ]+/)
+        .filter(Boolean)
+        .map(inBody)
+        .filter((token): token is string => token !== null)
+      if (kept.length === 0) el.removeAttribute(name)
+      else if (kept.join(' ') !== value) el.setAttribute(name, kept.join(' '))
+    }
+  }
 }
 
 /**
@@ -248,5 +309,10 @@ export function sanitizeBlogHtml(
   html: string,
   mode: BlogSanitizeMode
 ): string {
-  return purifier.sanitize(html, CONFIGS[mode])
+  // RETURN_DOM: the sanitized <body> of DOMPurify's own document (typed as Node).
+  const node = purifier.sanitize(html, CONFIGS[mode])
+  if (node.nodeType !== 1) throw new Error('DOMPurify did not return an element')
+  const body = node as Element
+  scopeReferences(body)
+  return body.innerHTML
 }

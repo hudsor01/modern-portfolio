@@ -37,19 +37,23 @@ function demoteH1(html: string): string {
 }
 
 /**
- * Render a stored post body to sanitized parts. Runs on the server render
- * (BlogPostBody, with the server purifier), so the served HTML is sanitized.
+ * A stored post body split into the parts BlogPostArticle draws, with every
+ * post-pass applied and nothing sanitized yet:
  *
  * - MARKDOWN: markdownToHtml (which wraps tables), drop a leading title heading,
- *   split out the fences, then each other part gets focusablePre and the inline
- *   allow-list. Empty parts between adjacent fences are kept, as before.
+ *   split out the fences, then each other part gets focusablePre and is marked
+ *   for the inline allow-list. Empty parts between adjacent fences are kept.
  * - HTML / RICH_TEXT: demote h1, wrapTables, focusablePre, drop a leading title
- *   heading, then the full allow-list, as one part.
+ *   heading, as one part for the full allow-list.
+ *
+ * Exported so tests can sanitize exactly what the render sanitizes
+ * (e2e/blog-sanitize-parity.spec.ts runs these parts in real browsers).
  */
-export function renderBlogBody(
-  { content, contentType, title }: BlogBodyInput,
-  purifier: BlogPurifier
-): BlogBodyPart[] {
+export function unsanitizedBlogBody({
+  content,
+  contentType,
+  title,
+}: BlogBodyInput): BlogBodyPart[] {
   if (contentType === 'MARKDOWN') {
     const rendered = markdownToHtml(content)
     const processed = title ? stripLeadingTitleHeading(rendered, title) : rendered
@@ -59,14 +63,24 @@ export function renderBlogBody(
         const [, language, code] = fence
         return { kind: 'code', language: language || 'text', code: decodeHtmlEntities(code || '') }
       }
-      return {
-        kind: 'html',
-        mode: 'inline',
-        html: sanitizeBlogHtml(purifier, focusablePre(part), 'inline'),
-      }
+      return { kind: 'html', mode: 'inline', html: focusablePre(part) }
     })
   }
   const rendered = focusablePre(wrapTables(demoteH1(content)))
   const processed = title ? stripLeadingTitleHeading(rendered, title) : rendered
-  return [{ kind: 'html', mode: 'full', html: sanitizeBlogHtml(purifier, processed, 'full') }]
+  return [{ kind: 'html', mode: 'full', html: processed }]
+}
+
+/**
+ * Render a stored post body to sanitized parts: unsanitizedBlogBody, then each
+ * HTML part through the shared sanitizer with its part's allow-list. Runs on the
+ * server render (BlogPostBody, with the server purifier), so the served HTML is
+ * sanitized.
+ */
+export function renderBlogBody(input: BlogBodyInput, purifier: BlogPurifier): BlogBodyPart[] {
+  return unsanitizedBlogBody(input).map((part) =>
+    part.kind === 'html'
+      ? { ...part, html: sanitizeBlogHtml(purifier, part.html, part.mode) }
+      : part
+  )
 }

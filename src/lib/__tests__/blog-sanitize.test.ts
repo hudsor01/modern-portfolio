@@ -8,8 +8,8 @@ import { renderBlogBody } from '../blog-body'
 import {
   type BlogPurifier,
   type BlogSanitizeMode,
+  BLOG_ID_PREFIX,
   isSafeBlogId,
-  RUNTIME_GLOBAL_IDS,
   sanitizeBlogHtml,
 } from '../blog-sanitize'
 import { clientBlogPurifier } from '../blog-sanitize.client'
@@ -20,6 +20,7 @@ import {
   activeContent as activeIn,
   LEGIT_FULL,
   LEGIT_FULL_EXTRA_INLINE,
+  LEGIT_FULL_SERVED,
   LEGIT_INLINE,
   MARKDOWN_FIXTURE,
   PARITY_INPUTS,
@@ -82,7 +83,9 @@ describe('no payload survives either sanitizer, in either mode', () => {
 describe('legitimate content survives byte-identically', () => {
   for (const [which, purifier] of PURIFIERS) {
     it(`${which} / full keeps every allowed tag and attribute`, () => {
-      expect(sanitize(purifier, LEGIT_FULL, 'full')).toBe(LEGIT_FULL)
+      expect(sanitize(purifier, LEGIT_FULL, 'full')).toBe(LEGIT_FULL_SERVED)
+      // Served output is stable under the client's second pass (ids not prefixed twice).
+      expect(sanitize(purifier, LEGIT_FULL_SERVED, 'full')).toBe(LEGIT_FULL_SERVED)
     })
     it(`${which} / inline keeps every inline-allowed tag and attribute`, () => {
       expect(sanitize(purifier, LEGIT_INLINE, 'inline')).toBe(LEGIT_INLINE)
@@ -101,17 +104,30 @@ describe('legitimate content survives byte-identically', () => {
   }
 })
 
-describe('id policy (restrictIds)', () => {
-  it('keeps slug-shaped ids, including ones that are properties of a document', () => {
+describe('id policy (slug check, then the user-content- prefix)', () => {
+  it('keeps slug-shaped ids, prefixed, including ones that are properties of a document', () => {
     for (const id of ['pricing', 'q3-2026-results', 'a1', 'timeline', 'domain', 'all', 'fonts']) {
       expect(isSafeBlogId(id), id).toBe(true)
-      expect(full(`<h2 id="${id}">x</h2>`)).toBe(`<h2 id="${id}">x</h2>`)
+      expect(full(`<h2 id="${id}">x</h2>`)).toBe(`<h2 id="${BLOG_ID_PREFIX}${id}">x</h2>`)
     }
   })
 
-  it('drops __next_f and every other non-slug or runtime-global id, keeping the element', () => {
+  it('page-shell and slug-shaped runtime names are kept only under the prefix', () => {
+    for (const id of [
+      'related-posts-heading',
+      'main-content',
+      'mobile-menu',
+      'next',
+      'va',
+      'gtag',
+    ]) {
+      expect(full(`<h2 id="${id}">x</h2>`), id).toBe(`<h2 id="${BLOG_ID_PREFIX}${id}">x</h2>`)
+    }
+  })
+
+  it('drops __next_f and every other non-slug id, keeping the element', () => {
     expect(full('<h2 id="__next_f">x</h2>')).toBe('<h2>x</h2>')
-    const bad = [
+    for (const id of [
       '__next_f',
       '__SENTRY__',
       '$RC',
@@ -122,15 +138,66 @@ describe('id policy (restrictIds)', () => {
       '-a',
       'a-',
       '',
-    ]
-    for (const id of [...bad, ...RUNTIME_GLOBAL_IDS]) {
+    ]) {
       expect(isSafeBlogId(id), id).toBe(false)
       expect(full(`<p id="${id}">x</p>`), id).toBe('<p>x</p>')
     }
   })
 
+  it('an already-prefixed id is kept as written, so a second pass is stable', () => {
+    const once = full('<h2 id="pricing">x</h2>')
+    expect(full(once)).toBe(once)
+    expect(sanitize(clientBlogPurifier, once, 'full')).toBe(once)
+  })
+
+  it('every kept id starts with the prefix, on both entries, for every fixture', () => {
+    const inputs = [...Object.values(PAYLOADS), LEGIT_FULL, ...PARITY_INPUTS]
+    let kept = 0
+    for (const [, purifier] of PURIFIERS) {
+      for (const input of inputs) {
+        const doc = new DOMParser().parseFromString(sanitize(purifier, input, 'full'), 'text/html')
+        for (const el of doc.body.querySelectorAll('[id]')) {
+          kept += 1
+          expect(el.id.startsWith(BLOG_ID_PREFIX), el.id).toBe(true)
+        }
+      }
+    }
+    expect(kept).toBeGreaterThan(20)
+  })
+
   it('inline mode keeps no id at all', () => {
     expect(sanitize(serverBlogPurifier, '<h2 id="pricing">x</h2>', 'inline')).toBe('<h2>x</h2>')
+  })
+})
+
+describe('in-body references follow the prefix (scopeReferences)', () => {
+  it('a fragment link is rewritten only when the body keeps that id', () => {
+    expect(full('<a href="#pricing">a</a><h2 id="pricing">P</h2>')).toBe(
+      '<a href="#user-content-pricing">a</a><h2 id="user-content-pricing">P</h2>'
+    )
+    // No such id in the body (or the id was dropped): left as written.
+    for (const href of ['#main-content', '#missing', '#', '#Intro']) {
+      expect(full(`<a href="${href}">a</a><h2 id="Intro">P</h2>`), href).toBe(
+        `<a href="${href}">a</a><h2>P</h2>`
+      )
+    }
+    // Already prefixed: left alone.
+    expect(full('<a href="#user-content-x">a</a><p id="x">t</p>')).toBe(
+      '<a href="#user-content-x">a</a><p id="user-content-x">t</p>'
+    )
+  })
+
+  it('ARIA id references keep only in-body targets and are dropped otherwise', () => {
+    expect(
+      full(
+        '<p id="note">n</p><h3 aria-describedby="note main-content" aria-owns="mobile-menu">x</h3>'
+      )
+    ).toBe('<p id="user-content-note">n</p><h3 aria-describedby="user-content-note">x</h3>')
+    expect(full('<p aria-labelledby="related-posts-heading">x</p>')).toBe('<p>x</p>')
+    // aria-label is text, not a reference: untouched.
+    expect(full('<div class="table-scroll" aria-label="Table 1"><table></table></div>')).toBe(
+      '<div class="table-scroll" aria-label="Table 1"><table></table></div>'
+    )
   })
 })
 
@@ -252,7 +319,7 @@ describe('renderBlogBody (server render path)', () => {
         kind: 'html',
         mode: 'full',
         html:
-          '<h2>Body title</h2><p id="a">x <small>s</small></p>' +
+          '<h2>Body title</h2><p id="user-content-a">x <small>s</small></p>' +
           '<div class="table-scroll" tabindex="0" role="region" aria-label="Table 1"><table><tbody><tr><td>1</td></tr></tbody></table></div>' +
           '<pre tabindex="0">p</pre><img src="/a.png" alt="a" width="1" height="2"><a>bad</a>',
       },
