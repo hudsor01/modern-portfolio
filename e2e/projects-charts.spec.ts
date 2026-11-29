@@ -1,6 +1,6 @@
 import { test, expect, type Locator } from '@playwright/test'
 import { CHART_PAGES, CHART_SKELETON } from './_helpers/chart-pages'
-import { getOnly, settlePage } from './_helpers/settle'
+import { getOnly, settleLayout, settlePage } from './_helpers/settle'
 
 /**
  * Case-study chart geometry (Phase 15 review A-3..A-12): nothing clipped, nothing
@@ -179,29 +179,50 @@ test.describe('every chart title sits in a Card (25.1)', () => {
  * less any Recharts legend drawn beside the plot inside the same box (the ROC radar's),
  * and at least 240px (CHART_BOX sm has a 250px floor). Runs on every desktop engine:
  * WebKit once gave a 350px box's chart 165px (fixed by the box's one-cell grid).
+ *
+ * One test per chart URL: it loads at the first width, then resizes to each wider one.
+ * Every check here is the settled layout, which CSS and the charts' ResizeObserver
+ * recompute on a resize, so each resized read first waits until the document, every
+ * heading and every chart wrapper hold still for three frames. At every width each URL
+ * must show exactly its source's caption count (`captions`; at least 19 across the
+ * URLs), every caption's card must hold a chart box, and every chart box exactly one
+ * plot, so at least as many plots as captions are checked.
  */
+const CAPTION_WIDTHS = [320, 390, 1024] as const
+const CAPTION_URLS = CHART_PAGES.flatMap((p) => p.urls)
+
 test.describe('chart captions sit below full-height plots (25.1)', () => {
-  for (const width of [320, 390, 1024]) {
-    test(`captions fit their card and plots keep the box at ${width}px`, async ({ page }, testInfo) => {
+  test('the chart URLs carry at least 19 captions and 19 charts between them', () => {
+    const sum = (key: 'captions' | 'charts') => CAPTION_URLS.reduce((n, u) => n + u[key], 0)
+    expect(sum('captions'), 'caption= props in source').toBeGreaterThanOrEqual(19)
+    expect(sum('charts'), 'chart roots in source').toBeGreaterThanOrEqual(19)
+  })
+
+  for (const { url, charts, captions: expectedCaptions } of CAPTION_URLS) {
+    test(`captions fit their card and plots keep the box on ${url} at ${CAPTION_WIDTHS.join('/')}px`, async ({
+      page,
+    }, testInfo) => {
       test.skip(testInfo.project.name === 'mobile-chrome', 'Same engine as chromium')
-      test.setTimeout(300_000)
-      await page.setViewportSize({ width, height: 900 })
+      test.setTimeout(120_000)
       const problems: string[] = []
-      let captions = 0
-      let plots = 0
-      for (const { url, charts } of CHART_PAGES.flatMap((p) => p.urls)) {
-        await page.goto(url)
-        await page.waitForLoadState('networkidle')
-        await settlePage(page)
+      for (const width of CAPTION_WIDTHS) {
+        await page.setViewportSize({ width, height: 900 })
+        if (width === CAPTION_WIDTHS[0]) {
+          await page.goto(url)
+          await page.waitForLoadState('networkidle')
+          await settlePage(page)
+        } else if (!(await settleLayout(page))) {
+          problems.push(`@${width}: layout still changing 5s after the resize`)
+        }
         await expect
           .poll(() => page.locator(CHART_SKELETON).count(), {
-            message: `${url}: chart skeletons still showing`,
+            message: `${url} @${width}: chart skeletons still showing`,
             timeout: 20_000,
           })
           .toBe(0)
         await expect
           .poll(() => page.locator('.recharts-wrapper').count(), {
-            message: `${url}: expected ${charts} rendered charts`,
+            message: `${url} @${width}: expected ${charts} rendered charts`,
             timeout: 20_000,
           })
           .toBe(charts)
@@ -234,7 +255,9 @@ test.describe('chart captions sit below full-height plots (25.1)', () => {
               out.problems.push(`${(r.bottom - limit).toFixed(1)}px past card content box: "${text}"`)
             }
             const box = card.querySelector<HTMLElement>('[data-slot="chart-box"]')
-            if (box && r.top < box.getBoundingClientRect().bottom - 0.5) {
+            if (!box) {
+              out.problems.push(`caption's card has no chart box: "${text}"`)
+            } else if (r.top < box.getBoundingClientRect().bottom - 0.5) {
               out.problems.push(`caption overlaps the chart box: "${text}"`)
             }
           }
@@ -249,7 +272,11 @@ test.describe('chart captions sit below full-height plots (25.1)', () => {
               .filter((l) => !l.closest('.recharts-wrapper'))
               .reduce((sum, l) => sum + l.getBoundingClientRect().height, 0)
             const boxH = box.getBoundingClientRect().height
-            for (const plot of box.querySelectorAll<HTMLElement>('.recharts-wrapper')) {
+            const wrappers = box.querySelectorAll<HTMLElement>('.recharts-wrapper')
+            if (wrappers.length !== 1) {
+              out.problems.push(`chart box holds ${wrappers.length} plots, not 1: "${title}"`)
+            }
+            for (const plot of wrappers) {
               out.plots += 1
               const h = plot.getBoundingClientRect().height
               if (h < 240) out.problems.push(`plot ${h.toFixed(0)}px tall (< 240): "${title}"`)
@@ -263,13 +290,12 @@ test.describe('chart captions sit below full-height plots (25.1)', () => {
           }
           return out
         })
-        captions += result.captions
-        plots += result.plots
-        for (const m of result.problems) problems.push(`${url}: ${m}`)
+        for (const m of result.problems) problems.push(`@${width}: ${m}`)
+        if (result.captions !== expectedCaptions) {
+          problems.push(`@${width}: ${result.captions} captions checked, source has ${expectedCaptions}`)
+        }
       }
-      expect(problems).toEqual([])
-      expect(captions, 'captions checked').toBeGreaterThanOrEqual(19)
-      expect(plots, 'ChartContainer plots checked').toBeGreaterThanOrEqual(19)
+      expect(problems, url).toEqual([])
     })
   }
 })

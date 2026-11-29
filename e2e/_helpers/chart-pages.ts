@@ -25,6 +25,8 @@ export interface ChartUrl {
   charts: number
   /** Pies with data labels among them (each one renders `.recharts-pie-label-text`). */
   labelledPies: number
+  /** `caption=` props in those files (each one renders a `[data-slot="chart-caption"]`). */
+  captions: number
 }
 
 const source = (file: string) => stripComments(readFileSync(file, 'utf8'))
@@ -102,12 +104,14 @@ function rendered(slug: string, skip: Set<string>): Omit<ChartUrl, 'url'> {
   }
   let charts = 0
   let labelledPies = 0
+  let captions = 0
   for (const file of seen) {
     const src = source(file)
     for (const name of chartRootNames(src)) charts += openingTags(src, name).length
     labelledPies += openingTags(src, 'Pie').filter(isLabelledPie).length
+    captions += [...src.matchAll(/\scaption=/g)].length
   }
-  return { charts, labelledPies }
+  return { charts, labelledPies, captions }
 }
 
 export const CHART_PAGES: Array<{ slug: string; urls: ChartUrl[] }> = readdirSync(PROJECTS_DIR, {
