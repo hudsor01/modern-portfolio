@@ -10,14 +10,30 @@ export interface TextMetrics {
 }
 
 /**
- * Measures `font` (a CSS `font` shorthand) with a 2D OffscreenCanvas, which uses the
- * document's loaded web fonts. Returns null where no 2D canvas exists (jsdom, very old
- * browsers). The font box is the canvas `fontBoundingBox*`: the box SVG text renders in
- * (12px Spline Sans: ascent 12, descent 3, the 15px line of a rendered tick).
+ * The CSS `font` shorthand for `fontPx` text in the family, weight and style `cs`
+ * computes, and its letter-spacing in px (0 for `normal`). SVG text inherits all of these
+ * from the chart's box, so they are what its tick labels render in.
  */
-export function measureTextMetrics(font: string): TextMetrics | null {
-  if (typeof OffscreenCanvas === 'undefined') return null
-  const ctx = new OffscreenCanvas(1, 1).getContext('2d')
+export function chartFont(
+  cs: Pick<CSSStyleDeclaration, 'fontStyle' | 'fontWeight' | 'fontFamily' | 'letterSpacing'>,
+  fontPx: number
+): { font: string; letterSpacing: number } {
+  const spacing = Number.parseFloat(cs.letterSpacing)
+  return {
+    font: `${cs.fontStyle} ${cs.fontWeight} ${fontPx}px ${cs.fontFamily}`,
+    letterSpacing: Number.isFinite(spacing) ? spacing : 0,
+  }
+}
+
+/**
+ * Measures `font` with a document canvas, which resolves the document's web fonts in
+ * every engine. Letter-spacing is added after each character, as SVG text applies it.
+ * Returns null where there is no 2D canvas (jsdom). The font box is the canvas
+ * `fontBoundingBox*`: the box SVG text renders in (12px Spline Sans: ascent 12,
+ * descent 3, the 15px line of a rendered tick).
+ */
+export function measureTextMetrics(font: string, letterSpacing = 0): TextMetrics | null {
+  const ctx = document.createElement('canvas').getContext('2d')
   if (!ctx) return null
   ctx.font = font
   const size = Number.parseFloat(/(\d+(?:\.\d+)?)px/.exec(font)?.[1] ?? '12')
@@ -27,7 +43,7 @@ export function measureTextMetrics(font: string): TextMetrics | null {
     width: (text) => {
       let w = widths.get(text)
       if (w === undefined) {
-        w = ctx.measureText(text).width
+        w = ctx.measureText(text).width + letterSpacing * [...text].length
         widths.set(text, w)
       }
       return w
@@ -37,19 +53,28 @@ export function measureTextMetrics(font: string): TextMetrics | null {
   }
 }
 
+/** Per-character advance of the estimate, in em. */
+export const ESTIMATE_ADVANCE_EM = 1.1
+
 /**
- * Stand-in where nothing can be measured: 0.65em per character and a 1.3em line box,
- * both above the real chart font (12px Spline Sans runs 0.45-0.55em per character in
- * the radar's labels, with a 1.25em box), so labels get more room, never less.
+ * Stand-in where nothing can be measured (no 2D canvas): ESTIMATE_ADVANCE_EM per
+ * character, plus letter-spacing, and a 1.3em line box. Measured at 12px in Chromium,
+ * Firefox and WebKit, the widest printable ASCII glyph is 0.945em in Spline Sans ('W')
+ * and 1.029em in its fallback stack ('@'), and the font box is at most 1.25em, so for
+ * ASCII text in either the estimate is an upper bound: labels get more room, never less.
  */
-export function estimatedTextMetrics(fontPx: number): TextMetrics {
-  return { width: (text) => text.length * 0.65 * fontPx, ascent: fontPx, descent: fontPx * 0.3 }
+export function estimatedTextMetrics(fontPx: number, letterSpacing = 0): TextMetrics {
+  return {
+    width: (text) => [...text].length * (ESTIMATE_ADVANCE_EM * fontPx + letterSpacing),
+    ascent: fontPx,
+    descent: fontPx * 0.3,
+  }
 }
 
 /**
  * Text metrics of `fontPx` text in the font `ref`'s element computes (the chart's own
- * family and weight). Measured before the first paint, and again once web fonts finish
- * loading, so a late font swap re-derives everything sized from them.
+ * family, weight and letter-spacing). Measured before the first paint, and again once
+ * web fonts finish loading, so a late font swap re-derives everything sized from them.
  */
 export function useTextMetrics(
   ref: RefObject<HTMLElement | null>,
@@ -62,12 +87,13 @@ export function useTextMetrics(
     let live = true
     const measure = () => {
       if (!live) return
-      const cs = getComputedStyle(el)
-      const font = `${cs.fontStyle} ${cs.fontWeight} ${fontPx}px ${cs.fontFamily}`
-      setMetrics(measureTextMetrics(font) ?? estimatedTextMetrics(fontPx))
+      const { font, letterSpacing } = chartFont(getComputedStyle(el), fontPx)
+      setMetrics(
+        measureTextMetrics(font, letterSpacing) ?? estimatedTextMetrics(fontPx, letterSpacing)
+      )
     }
     measure()
-    const fonts = typeof document !== 'undefined' ? document.fonts : undefined
+    const fonts = document.fonts as FontFaceSet | undefined
     fonts?.ready.then(measure)
     fonts?.addEventListener('loadingdone', measure)
     return () => {
