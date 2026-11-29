@@ -16,8 +16,9 @@ const RevenueContributionChart = dynamicImport(() => import('./RevenueContributi
 
 // Read from the export PartnerTierChart plots. Importing it from the chart module
 // instead would pull recharts into this chunk and defeat the dynamic import. The
-// caption is server-rendered here (the chart is ssr: false), so the locale is fixed
-// to keep server and client text identical.
+// caption is rendered twice: prerendered (this tab is TabStateBoundary's fallback,
+// while the chart is ssr: false) and again in the browser. The locale is fixed, so
+// both copies read the same and neither depends on the visitor's locale.
 const certifiedRevenue =
   partnerProgramMetrics.partnerTiers.find((t) => t.tier === 'Certified')?.revenueUsd ?? 0
 const partnerTierCaption = `Certified partners drove $${certifiedRevenue.toLocaleString('en-US')} across ${partnerProgramMetrics.totals.transactions.toLocaleString('en-US')} transactions — legacy partners show the highest revenue per active partner`
