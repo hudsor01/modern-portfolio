@@ -1,22 +1,33 @@
 import AxeBuilder from '@axe-core/playwright'
-import type { APIRequestContext } from '@playwright/test'
+import type { APIRequestContext, Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 import { CHART_PAGES } from './_helpers/chart-pages'
 import { databaseAvailable, NEEDS_DATABASE } from './_helpers/database'
-import { getOnly } from './_helpers/settle'
+import { getOnly, settleLayout } from './_helpers/settle'
 import { focusablePre, tableScrollLabel, wrapTables } from '../src/lib/table-scroll'
 
 /**
  * SCALE-01 narrow-phone guard (25.1): every sitemap URL plus the extra routes
- * and every project tab, at 320/360/375/390, never scrolls sideways and never
- * clips a heading. The sweep is split into width x route-group tests so CI's
- * count-based shards balance; a coverage test proves no URL is dropped.
- * GET-only: getOnly aborts every non-GET, so nothing is ever submitted.
+ * and every project tab, at 320/360/375/390, never scrolls sideways, never clips a
+ * heading, and never makes an H1/H2 word break mid-word. Each URL loads once, at
+ * 320px, and is then resized to each wider width (charts re-render from a
+ * ResizeObserver, so every resized measurement waits for the layout to hold still).
+ * The sweep is split into route-group tests so CI's count-based shards balance; a
+ * coverage test proves no URL is dropped. GET-only: getOnly aborts every non-GET,
+ * so nothing is ever submitted.
+ *
+ * Scrollbars: Chromium and WebKit draw a worst-case 17px classic scrollbar (Windows'
+ * width; CI's Linux Chromium draws a 10px one, macOS none), so the layout is checked
+ * on the narrowest content width a real desktop gives, wherever the suite runs.
+ * Chromium also needs Playwright's --hide-scrollbars dropped, or the scrollbar takes
+ * no space. Firefox keeps its native scrollbars. mobile-chrome is skipped: it is the
+ * Chromium engine again, and its 375px viewport is one of the swept widths.
  */
 
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa', 'best-practice']
+/** The first width is the one each URL loads at; the rest are reached by resizing. */
 const WIDTHS = [320, 360, 375, 390] as const
-const GROUPS = 8
+const GROUPS = 10
 const MAX_PER_GROUP = 12
 const MISSING = '/this-page-does-not-exist'
 const EXTRA = ['/resume/view', '/contact/sent', MISSING]
@@ -25,6 +36,43 @@ const TAB_PATHS = CHART_PAGES.flatMap((p) => p.urls.map((u) => u.url)).filter((u
 )
 if (TAB_PATHS.length === 0) {
   throw new Error('sitemap-overflow: no project ?tab= URLs discovered from source')
+}
+
+/** Classic scrollbar width the Chromium and WebKit runs emulate. */
+const SCROLLBAR = 17
+/**
+ * The page sets `scrollbar-width: thin` and `scrollbar-color`, and either one turns
+ * ::-webkit-scrollbar off for that element, so both are reset everywhere first.
+ */
+const SCROLLBAR_CSS = `
+*, *::before, *::after { scrollbar-width: auto !important; scrollbar-color: auto !important; }
+::-webkit-scrollbar { width: ${SCROLLBAR}px; height: ${SCROLLBAR}px; background: #e5e5e5; }
+::-webkit-scrollbar-track { background: #e5e5e5; }
+::-webkit-scrollbar-thumb { background: #8a8a8a; }
+`
+
+test.use({ launchOptions: { ignoreDefaultArgs: ['--hide-scrollbars'] } })
+
+test.beforeEach(({}, testInfo) => {
+  test.skip(
+    testInfo.project.name === 'mobile-chrome',
+    'Chromium engine again; its 375px viewport is one of the swept widths',
+  )
+})
+
+/**
+ * Chromium and WebKit: a constructed stylesheet, adopted before any page script runs,
+ * so it adds no node for React to hydrate against. Returns the gutter the layout must
+ * then show, or null where scrollbars stay native (Firefox).
+ */
+async function emulateClassicScrollbar(page: Page, browserName: string): Promise<number | null> {
+  if (browserName === 'firefox') return null
+  await page.addInitScript((css) => {
+    const sheet = new CSSStyleSheet()
+    sheet.replaceSync(css)
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet]
+  }, SCROLLBAR_CSS)
+  return SCROLLBAR
 }
 
 interface Sitemap {
@@ -125,55 +173,135 @@ test('route groups cover every URL exactly once', async ({ request }) => {
   }
 })
 
-for (const width of WIDTHS) {
-  for (let index = 0; index < GROUPS; index += 1) {
-    test(`no sideways scroll or clipped heading @${width}px, group ${index + 1}/${GROUPS}`, async ({
-      page,
-      request,
-    }) => {
-      test.setTimeout(120_000)
-      await getOnly(page)
-      await page.setViewportSize({ width, height: 800 })
-      const paths = group(await allPaths(request), index)
-      expect(paths.length).toBeGreaterThan(0)
+interface Measured {
+  sw: number
+  cw: number
+  /** h1/h2/h3 whose content is wider than their box. */
+  clipped: string[]
+  /** h1/h2 words that broke across lines or are wider than the heading's content box. */
+  brokenWords: string[]
+}
 
-      const failures: string[] = []
-      for (const path of paths) {
-        const response = await page.goto(path)
-        const want = path === MISSING ? 404 : 200
-        if (response?.status() !== want) {
-          failures.push(`${path} @${width}: status ${response?.status()} (want ${want})`)
-        }
-        await page.waitForLoadState('networkidle')
-        await page.evaluate(() => document.fonts.ready)
-        const measured = await page.evaluate(() => {
-          const root = document.documentElement
-          const clipped: string[] = []
-          for (const el of document.querySelectorAll<HTMLElement>('h1, h2, h3')) {
-            const rect = el.getBoundingClientRect()
-            if (rect.width <= 1 || rect.height <= 1) continue
-            if (el.closest('.sr-only')) continue
-            if (getComputedStyle(el).textOverflow === 'ellipsis') continue
-            if (el.scrollWidth > el.clientWidth) {
-              const text = (el.textContent ?? '').trim().slice(0, 40)
-              clipped.push(
-                `${el.tagName.toLowerCase()} "${text}" ${el.scrollWidth}/${el.clientWidth}`,
-              )
+/**
+ * The document's width, clipped headings, and H1/H2 words that do not fit. A word is
+ * measured with a Range over its characters: client rects on more than one line mean
+ * the line broke inside it (overflow-wrap: break-word turns what would be an overflow
+ * into such a break, so the clip check alone no longer sees it), and a rect wider than
+ * the heading's content box would overflow it. Words split after a hyphen, dash or slash,
+ * where a line may break between words anyway.
+ */
+function measure(page: Page): Promise<Measured> {
+  return page.evaluate(() => {
+    const root = document.documentElement
+    const visible = (el: HTMLElement) => {
+      const rect = el.getBoundingClientRect()
+      if (rect.width <= 1 || rect.height <= 1) return false
+      if (el.closest('.sr-only')) return false
+      return getComputedStyle(el).textOverflow !== 'ellipsis'
+    }
+    const label = (el: HTMLElement) =>
+      `${el.tagName.toLowerCase()} "${(el.textContent ?? '').trim().slice(0, 40)}"`
+    const clipped: string[] = []
+    for (const el of document.querySelectorAll<HTMLElement>('h1, h2, h3')) {
+      if (!visible(el)) continue
+      if (el.scrollWidth > el.clientWidth) {
+        clipped.push(`${label(el)} ${el.scrollWidth}/${el.clientWidth}`)
+      }
+    }
+    const brokenWords: string[] = []
+    const range = document.createRange()
+    for (const el of document.querySelectorAll<HTMLElement>('h1, h2')) {
+      if (!visible(el)) continue
+      const cs = getComputedStyle(el)
+      const content =
+        el.clientWidth - Number.parseFloat(cs.paddingLeft) - Number.parseFloat(cs.paddingRight)
+      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        const text = node.textContent ?? ''
+        for (const m of text.matchAll(/[^\s\-\u2010-\u2014/]+[\-\u2010-\u2014/]*/g)) {
+          range.setStart(node, m.index)
+          range.setEnd(node, m.index + m[0].length)
+          const rects = [...range.getClientRects()]
+            .filter((r) => r.width > 0 && r.height > 0)
+            .sort((a, b) => a.top - b.top)
+          if (rects.length === 0) continue
+          // Rects whose vertical centre lies within the previous line's box are one line:
+          // Chromium's line-clamp gives a word on the clamped line a second, same-line
+          // rect for the ellipsis, and adjacent lines' boxes may overlap by a pixel or two.
+          let lines = 0
+          let lineBottom = Number.NEGATIVE_INFINITY
+          for (const r of rects) {
+            if ((r.top + r.bottom) / 2 > lineBottom) {
+              lines += 1
+              lineBottom = r.bottom
+            } else {
+              lineBottom = Math.max(lineBottom, r.bottom)
             }
           }
-          return { sw: root.scrollWidth, cw: root.clientWidth, clipped }
-        })
-        if (measured.cw < width - 20 || measured.cw > width) {
-          failures.push(`${path} @${width}: clientWidth ${measured.cw} not within ${width}px`)
+          const widest = Math.max(...rects.map((r) => r.width))
+          if (lines > 1) {
+            brokenWords.push(`${label(el)}: "${m[0]}" breaks across ${lines} lines`)
+          } else if (widest > content + 0.5) {
+            brokenWords.push(
+              `${label(el)}: "${m[0]}" is ${widest.toFixed(1)}px in a ${content.toFixed(1)}px box`,
+            )
+          }
+        }
+      }
+    }
+    return { sw: root.scrollWidth, cw: root.clientWidth, clipped, brokenWords }
+  })
+}
+
+for (let index = 0; index < GROUPS; index += 1) {
+  test(`no sideways scroll, clipped heading or broken heading word @${WIDTHS.join('/')}px, group ${index + 1}/${GROUPS}`, async ({
+    page,
+    request,
+    browserName,
+  }) => {
+    test.setTimeout(180_000)
+    await getOnly(page)
+    const gutter = await emulateClassicScrollbar(page, browserName)
+    const paths = group(await allPaths(request), index)
+    expect(paths.length).toBeGreaterThan(0)
+
+    const failures: string[] = []
+    for (const path of paths) {
+      await page.setViewportSize({ width: WIDTHS[0], height: 800 })
+      const response = await page.goto(path)
+      const want = path === MISSING ? 404 : 200
+      if (response?.status() !== want) {
+        failures.push(`${path}: status ${response?.status()} (want ${want})`)
+      }
+      await page.waitForLoadState('networkidle')
+      await page.evaluate(() => document.fonts.ready)
+      for (const width of WIDTHS) {
+        if (width !== WIDTHS[0]) {
+          await page.setViewportSize({ width, height: 800 })
+          if (!(await settleLayout(page))) {
+            failures.push(`${path} @${width}: layout still changing 5s after the resize`)
+          }
+        }
+        const measured = await measure(page)
+        // The emulated scrollbar must take exactly its width, or the check is on the
+        // wrong layout; native scrollbars (Firefox) take 0-20px.
+        const fits =
+          gutter === null
+            ? measured.cw >= width - 20 && measured.cw <= width
+            : measured.cw === width - gutter
+        if (!fits) {
+          const want = gutter === null ? `within ${width}px` : `${width - gutter}px`
+          failures.push(`${path} @${width}: clientWidth ${measured.cw}, want ${want}`)
         }
         if (measured.sw > measured.cw) {
           failures.push(`${path} @${width}: document scrollWidth ${measured.sw} > ${measured.cw}`)
         }
         for (const c of measured.clipped) failures.push(`${path} @${width}: clipped ${c}`)
+        for (const w of measured.brokenWords) failures.push(`${path} @${width}: ${w}`)
       }
-      expect(failures, `every page in group ${index + 1} fits at ${width}px`).toEqual([])
-    })
-  }
+    }
+    expect(failures, `every page in group ${index + 1} fits at ${WIDTHS.join(', ')}px`).toEqual([])
+  })
 }
 
 // ci-e2e posts carry no tables or code, prod posts do (they reached 602px before
@@ -216,12 +344,17 @@ function injectProbe(html: string, probe: string): string {
   return html.slice(0, at) + probe + html.slice(at)
 }
 
-test('wide tables, code and long tokens stay inside a post @320px', async ({ page, request }) => {
+test('wide tables, code and long tokens stay inside a post @320px', async ({
+  page,
+  request,
+  browserName,
+}) => {
   test.skip(!(await databaseAvailable(request)), NEEDS_DATABASE)
   const post = (await sitemapPaths(request)).find((p) => POST_PATH.test(p))
   expect(post, 'sitemap lists a post').toBeTruthy()
 
   await getOnly(page)
+  const gutter = await emulateClassicScrollbar(page, browserName)
   const probe = overflowProbe()
   const injections: string[] = []
   let injectError: string | undefined
@@ -270,6 +403,7 @@ test('wide tables, code and long tokens stay inside a post @320px', async ({ pag
     sw: document.documentElement.scrollWidth,
     cw: document.documentElement.clientWidth,
   }))
+  if (gutter !== null) expect(doc.cw, 'the emulated scrollbar takes its width').toBe(320 - gutter)
   expect(doc.sw, 'document does not scroll sideways').toBeLessThanOrEqual(doc.cw)
 
   const column = await page.locator('.blog-content').evaluate((el) => {
