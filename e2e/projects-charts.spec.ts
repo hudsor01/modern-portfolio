@@ -1,6 +1,6 @@
 import { test, expect, type Locator } from '@playwright/test'
 import { CHART_PAGES } from './_helpers/chart-pages'
-import { getOnly } from './_helpers/settle'
+import { getOnly, settlePage } from './_helpers/settle'
 
 /**
  * Case-study chart geometry (Phase 15 review A-3..A-12): nothing clipped, nothing
@@ -169,4 +169,55 @@ test.describe('every chart title sits in a Card (25.1)', () => {
       expect(counts.get(hit as string), `${key} showed chart titles`).toBeGreaterThan(0)
     }
   })
+})
+
+test.describe('chart captions fit their chart box (25.1)', () => {
+  for (const width of [390, 1024]) {
+    test(`no caption is clipped or overflows its card at ${width}px`, async ({ page }, testInfo) => {
+      test.skip(testInfo.project.name !== 'chromium', 'Geometry measured once, on chromium')
+      test.setTimeout(300_000)
+      await page.setViewportSize({ width, height: 900 })
+      const urls = CHART_PAGES.flatMap((p) => p.urls).map((u) => u.url)
+      const problems: string[] = []
+      let checked = 0
+      for (const url of urls) {
+        await page.goto(url)
+        await page.waitForLoadState('networkidle')
+        await settlePage(page)
+        const result = await page.evaluate(() => {
+          const out = { checked: 0, problems: [] as string[] }
+          for (const p of document.querySelectorAll<HTMLElement>('p.italic')) {
+            const card = p.closest<HTMLElement>('[data-slot="card"]')
+            if (!card) continue
+            out.checked += 1
+            const text = (p.textContent ?? '').trim().slice(0, 40)
+            const r = p.getBoundingClientRect()
+            for (let el = p.parentElement; el; el = el.parentElement) {
+              const cs = getComputedStyle(el)
+              if (cs.overflowY !== 'visible') {
+                const bottom = el.getBoundingClientRect().bottom
+                if (r.bottom > bottom + 0.5) {
+                  out.problems.push(`clipped by ${el.className.slice(0, 40)}: "${text}"`)
+                }
+              }
+              if (el === card) break
+            }
+            const cc = getComputedStyle(card)
+            const limit =
+              card.getBoundingClientRect().bottom -
+              Number.parseFloat(cc.paddingBottom) -
+              Number.parseFloat(cc.borderBottomWidth)
+            if (r.bottom > limit + 0.5) {
+              out.problems.push(`${(r.bottom - limit).toFixed(1)}px past card content box: "${text}"`)
+            }
+          }
+          return out
+        })
+        checked += result.checked
+        for (const m of result.problems) problems.push(`${url}: ${m}`)
+      }
+      expect(problems).toEqual([])
+      expect(checked, 'captions checked').toBeGreaterThanOrEqual(19)
+    })
+  }
 })
