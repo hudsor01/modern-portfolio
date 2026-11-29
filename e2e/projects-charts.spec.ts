@@ -179,7 +179,7 @@ test.describe('every chart title sits in a Card (25.1)', () => {
  * has a 250px floor), so a caption squeezed into the box would fail here.
  */
 test.describe('chart captions sit below full-height plots (25.1)', () => {
-  for (const width of [390, 1024]) {
+  for (const width of [320, 390, 1024]) {
     test(`captions fit their card and plots keep the box at ${width}px`, async ({ page }, testInfo) => {
       test.skip(testInfo.project.name !== 'chromium', 'Geometry measured once, on chromium')
       test.setTimeout(300_000)
