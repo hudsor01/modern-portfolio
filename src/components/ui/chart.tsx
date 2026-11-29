@@ -4,6 +4,7 @@ import * as React from 'react'
 import * as RechartsPrimitive from 'recharts'
 
 import { cn } from '@/lib/utils'
+import { TOOLTIP_SURFACE_CLASSES } from '@/lib/charts'
 
 // Chart-specific types for Recharts integration (internal-only)
 interface ChartTooltipPayload {
@@ -247,7 +248,8 @@ function ChartTooltipContent({
   return (
     <div
       className={cn(
-        'border-border bg-background grid min-w-32 items-start gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs shadow-xl',
+        TOOLTIP_SURFACE_CLASSES,
+        'grid min-w-32 items-start gap-1.5 px-2.5 py-1.5 text-xs',
         className
       )}
     >

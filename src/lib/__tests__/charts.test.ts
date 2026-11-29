@@ -10,6 +10,7 @@ import {
   legendProps,
   tooltipProps,
   tooltipStyles,
+  TOOLTIP_SURFACE_CLASSES,
   gridStyles,
   axisStyles,
   formatters,
@@ -150,5 +151,79 @@ describe('retired hex palette', () => {
   it('does not export chartColors', async () => {
     const charts = await import('@/lib/charts')
     expect(Object.keys(charts)).not.toContain('chartColors')
+  })
+})
+
+describe('one tooltip surface (25.1)', () => {
+  it('tooltipStyles is popover tokens on the card radius', () => {
+    expect(tooltipStyles).toEqual({
+      backgroundColor: 'var(--color-popover)',
+      borderRadius: 'var(--radius-card)',
+      border: '1px solid var(--color-border)',
+      color: 'var(--color-popover-foreground)',
+      boxShadow: 'var(--shadow-lg)',
+      padding: '12px',
+    })
+  })
+
+  it('class twin matches the style object in both directions', () => {
+    expect(TOOLTIP_SURFACE_CLASSES).toBe(
+      'rounded-card border border-border bg-popover text-popover-foreground shadow-lg'
+    )
+    const pairs: ReadonlyArray<readonly [string, string, readonly string[]]> = [
+      [tooltipStyles.borderRadius, 'var(--radius-card)', ['rounded-card']],
+      [tooltipStyles.backgroundColor, 'var(--color-popover)', ['bg-popover']],
+      [tooltipStyles.color, 'var(--color-popover-foreground)', ['text-popover-foreground']],
+      [tooltipStyles.border, '1px solid var(--color-border)', ['border', 'border-border']],
+      [tooltipStyles.boxShadow, 'var(--shadow-lg)', ['shadow-lg']],
+    ]
+    const classes = TOOLTIP_SURFACE_CLASSES.split(' ')
+    const mapped: string[] = []
+    for (const [actual, expected, cls] of pairs) {
+      expect(actual).toBe(expected)
+      for (const c of cls) {
+        expect(classes, c).toContain(c)
+        mapped.push(c)
+      }
+    }
+    expect([...mapped].sort()).toEqual([...classes].sort())
+  })
+
+  const tooltipRootProblems = (source: string): string[] => {
+    const problems: string[] = []
+    if (
+      !/import\s*\{[^}]*\bTOOLTIP_SURFACE_CLASSES\b[^}]*\}\s*from\s*'@\/lib\/charts'/.test(source)
+    ) {
+      problems.push('missing TOOLTIP_SURFACE_CLASSES import')
+    }
+    const body = source.replace(/^import[^\n]*\n/gm, '')
+    for (const m of body.matchAll(
+      /\b(rounded-lg|rounded-xl|bg-background|shadow-xl|bg-popover)\b/g
+    )) {
+      problems.push(`restates surface: ${m[1]}`)
+    }
+    return problems
+  }
+
+  it('chart.tsx and LeadSourcePieChart.tsx take the surface from charts.ts only', () => {
+    for (const file of [
+      'src/components/ui/chart.tsx',
+      'src/app/projects/lead-attribution/_components/LeadSourcePieChart.tsx',
+    ]) {
+      const source = readFileSync(join(process.cwd(), file), 'utf8')
+      expect(tooltipRootProblems(source), file).toEqual([])
+    }
+  })
+
+  it('the detector reports planted violations', () => {
+    const imp = "import { TOOLTIP_SURFACE_CLASSES } from '@/lib/charts'\n"
+    expect(tooltipRootProblems(imp + "cn(TOOLTIP_SURFACE_CLASSES, 'rounded-xl')")).toContain(
+      'restates surface: rounded-xl'
+    )
+    expect(tooltipRootProblems(imp + "'p-3 rounded-xl bg-popover'")).toEqual([
+      'restates surface: rounded-xl',
+      'restates surface: bg-popover',
+    ])
+    expect(tooltipRootProblems("cn('p-3')")).toContain('missing TOOLTIP_SURFACE_CLASSES import')
   })
 })
