@@ -12,7 +12,7 @@ import {
   Tooltip,
   usePlotArea,
 } from 'recharts'
-import { PolarRadiusTick, PolarWordTick } from '@/components/charts/polar-ticks'
+import { PolarRadiusTick, PolarWordTick, polarRingStep } from '@/components/charts/polar-ticks'
 import { chartCssVars, legendProps, tooltipProps } from '@/lib/charts'
 
 // Operational efficiency metrics across different areas. Row order is spoke order,
@@ -104,12 +104,16 @@ const RADAR_LEGEND_STYLE = { left: 0, width: '100%', paddingTop: LABEL_ROOM_PX }
 
 /** Radius axis between the 12 and 1:30 spokes, so its labels never meet a spoke label. */
 const RADIUS_AXIS_ANGLE = 67.5
+/** Radius-axis ticks: 60, 70, 80, 90 and 100% over the [60, 100] domain. */
+const RADIUS_TICK_COUNT = 5
 /** Ring spacing under which only 60/80/100% are labelled (a 12px label is 15px tall). */
 const RADIUS_LABEL_MIN_STEP_PX = 18
 
 interface Centre {
   cx: number
   cy: number
+  /** The radar's outer radius: outerRadius 100% of the plot area. */
+  radius: number
 }
 
 /**
@@ -120,9 +124,10 @@ function PlotAreaCentre({ onChange }: { onChange: (centre: Centre) => void }) {
   const plot = usePlotArea()
   const cx = plot ? plot.x + plot.width / 2 : undefined
   const cy = plot ? plot.y + plot.height / 2 : undefined
+  const radius = plot ? Math.min(plot.width, plot.height) / 2 : undefined
   useLayoutEffect(() => {
-    if (cx !== undefined && cy !== undefined) onChange({ cx, cy })
-  }, [cx, cy, onChange])
+    if (cx !== undefined && cy !== undefined && radius !== undefined) onChange({ cx, cy, radius })
+  }, [cx, cy, radius, onChange])
   return null
 }
 
@@ -140,9 +145,12 @@ const OperationalMetricsChart = memo(function OperationalMetricsChart() {
   const [centre, setCentre] = useState<Centre>()
   const onCentre = useCallback(
     (next: Centre) =>
-      setCentre((prev) => (prev?.cx === next.cx && prev?.cy === next.cy ? prev : next)),
+      setCentre((prev) =>
+        prev?.cx === next.cx && prev?.cy === next.cy && prev?.radius === next.radius ? prev : next
+      ),
     []
   )
+  const ringStep = polarRingStep(0, centre?.radius ?? 0, RADIUS_TICK_COUNT)
   return (
     <div className="h-full w-full">
       <ResponsiveContainer width="100%" height="100%">
@@ -163,11 +171,14 @@ const OperationalMetricsChart = memo(function OperationalMetricsChart() {
           <PolarRadiusAxis
             angle={RADIUS_AXIS_ANGLE}
             domain={[60, 100]}
+            tickCount={RADIUS_TICK_COUNT}
             axisLine={{ stroke: chartCssVars.axisLine }}
             tick={(props) => (
               <PolarRadiusTick
                 {...props}
                 format={formatRadiusTick}
+                count={RADIUS_TICK_COUNT}
+                stepPx={ringStep}
                 minStepPx={RADIUS_LABEL_MIN_STEP_PX}
               />
             )}

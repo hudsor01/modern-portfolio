@@ -108,6 +108,9 @@ describe('OperationalMetricsChart axes', () => {
     const element = tick({ x: 0, y: 0, index: 4, payload: { value: 100, coordinate: 100 } })
     expect(element.type).toBe(PolarRadiusTick)
     expect((element.props.format as (v: unknown) => string)(100)).toBe('100%')
+    // The drop rule counts the axis' own ticks.
+    expect(radius.tickCount).toBe(5)
+    expect(element.props.count).toBe(radius.tickCount)
   })
 
   it('the spoke check catches a radius axis on a spoke (seeded: the old 90°)', () => {

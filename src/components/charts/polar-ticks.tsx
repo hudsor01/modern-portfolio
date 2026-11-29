@@ -89,12 +89,38 @@ export function PolarWordTick({ x, y, textAnchor, payload }: PolarTickProps): Re
   )
 }
 
+/**
+ * Spacing (px) between neighbouring radius-axis rings: `count` ticks evenly spread from
+ * the inner radius to the outer one (Recharts' radius scale is linear over that range).
+ */
+export function polarRingStep(innerRadius: number, outerRadius: number, count: number): number {
+  if (count < 2) return Number.POSITIVE_INFINITY
+  return (outerRadius - innerRadius) / (count - 1)
+}
+
+/**
+ * Whether radius label `index` of `count` is drawn. With rings at least `minStepPx`
+ * apart every label shows. Closer, every other label is dropped, counted from the
+ * outermost so the outermost (the domain maximum) always survives, for odd and even
+ * counts alike.
+ */
+export function keepRadiusLabel(
+  index: number,
+  count: number,
+  stepPx: number,
+  minStepPx: number
+): boolean {
+  if (stepPx >= minStepPx) return true
+  return (count - 1 - index) % 2 === 0
+}
+
 interface PolarRadiusTickProps extends PolarTickProps {
   format: (value: unknown) => string
-  /**
-   * Ring spacing (px) below which only every other label is drawn. Ticks are evenly
-   * spaced from the centre (tick 0), so tick i sits at i × spacing.
-   */
+  /** Ticks on the axis: the PolarRadiusAxis `tickCount`. */
+  count: number
+  /** Ring spacing in px, from polarRingStep(innerRadius, outerRadius, count). */
+  stepPx: number
+  /** Ring spacing (px) below which only every other label is drawn. */
   minStepPx: number
 }
 
@@ -105,8 +131,8 @@ export const POLAR_RADIUS_LABEL_GAP_EM = 0.5
  * PolarRadiusAxis tick: upright (Recharts rotates radius labels to the axis angle),
  * vertically centred on the tick point and ending POLAR_RADIUS_LABEL_GAP_EM left of it,
  * so an axis leaning right (between 3 and 12 o'clock) runs beside the labels, not through
- * them. When the rings sit closer than `minStepPx`, odd-numbered labels are dropped so
- * the stacked labels never overlap; the rings still draw.
+ * them. When the rings sit closer than `minStepPx`, every other label is dropped (see
+ * keepRadiusLabel) so the stacked labels never overlap; the rings still draw.
  */
 export function PolarRadiusTick({
   x,
@@ -114,10 +140,11 @@ export function PolarRadiusTick({
   payload,
   index = 0,
   format,
+  count,
+  stepPx,
   minStepPx,
 }: PolarRadiusTickProps): ReactElement | null {
-  const step = index > 0 ? (payload?.coordinate ?? 0) / index : Number.POSITIVE_INFINITY
-  if (index % 2 === 1 && step < minStepPx) return null
+  if (!keepRadiusLabel(index, count, stepPx, minStepPx)) return null
   return (
     <text
       x={x}

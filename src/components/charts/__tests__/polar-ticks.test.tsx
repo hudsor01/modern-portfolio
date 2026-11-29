@@ -7,6 +7,8 @@ import {
   POLAR_WORD_LINE_EM,
   PolarRadiusTick,
   PolarWordTick,
+  keepRadiusLabel,
+  polarRingStep,
   polarWordDy,
   polarWordStack,
 } from '../polar-ticks'
@@ -178,24 +180,66 @@ describe('PolarWordTick', () => {
   })
 })
 
+describe('polarRingStep', () => {
+  it('spreads the ticks evenly from the inner radius to the outer one', () => {
+    expect(polarRingStep(0, 100, 5)).toBe(25)
+    expect(polarRingStep(40, 100, 5)).toBe(15)
+    expect(polarRingStep(0, 90, 4)).toBe(30)
+    expect(polarRingStep(0, 90, 1)).toBe(Number.POSITIVE_INFINITY)
+  })
+
+  it('a non-zero inner tick is not mistaken for the spacing (seeded: coordinate / index)', () => {
+    // Inner radius 40, outer 100, 5 ticks: tick 1 sits at 55px. The old rule read
+    // 55 / 1 = 55px of spacing and kept every label; the rings are 15px apart.
+    const seededOldStep = 55 / 1
+    expect(seededOldStep).toBeGreaterThanOrEqual(18)
+    expect(polarRingStep(40, 100, 5)).toBeLessThan(18)
+  })
+})
+
+describe('keepRadiusLabel', () => {
+  const kept = (count: number, step: number) =>
+    Array.from({ length: count }, (_, i) => i).filter((i) => keepRadiusLabel(i, count, step, 18))
+
+  it('keeps every label when the rings are at least minStepPx apart', () => {
+    expect(kept(5, 18)).toEqual([0, 1, 2, 3, 4])
+    expect(kept(4, 30)).toEqual([0, 1, 2, 3])
+  })
+
+  it('drops every other label counted from the outermost, which always survives', () => {
+    expect(kept(5, 13)).toEqual([0, 2, 4])
+    expect(kept(4, 13)).toEqual([1, 3])
+    expect(kept(6, 10)).toEqual([1, 3, 5])
+    expect(kept(2, 10)).toEqual([1])
+  })
+
+  it('an even count keeps the domain maximum (seeded: odd-index parity drops it)', () => {
+    const seededOldRule = (i: number) => i % 2 === 0
+    expect(seededOldRule(3)).toBe(false) // index 3 of 4 is the outermost tick
+    expect(keepRadiusLabel(3, 4, 10, 18)).toBe(true)
+  })
+})
+
 describe('PolarRadiusTick', () => {
   const format = (v: unknown) => `${String(v)}%`
-  const renderRadius = (index: number, coordinate: number, value: number) =>
+  const renderRadius = (index: number, value: number, stepPx: number, count = 5) =>
     render(
       <svg>
         <PolarRadiusTick
           x={50}
           y={60}
           index={index}
-          payload={{ value, coordinate }}
+          payload={{ value, coordinate: index * stepPx }}
           format={format}
+          count={count}
+          stepPx={stepPx}
           minStepPx={18}
         />
       </svg>
     ).container.querySelector('text')
 
   it('draws an upright formatted label ending just left of its tick point', () => {
-    const text = renderRadius(4, 100, 100)
+    const text = renderRadius(4, 100, 25)
     expect(text?.textContent).toBe('100%')
     expect(text?.getAttribute('x')).toBe('50')
     expect(text?.getAttribute('y')).toBe('60')
@@ -208,16 +252,11 @@ describe('PolarRadiusTick', () => {
     expect(Number(text?.getAttribute('font-size'))).toBe(POLAR_TICK_FONT_PX)
   })
 
-  it('keeps every label when the rings are at least minStepPx apart', () => {
-    for (const [index, value] of [60, 70, 80, 90, 100].entries()) {
-      expect(renderRadius(index, index * 18, value)?.textContent).toBe(`${value}%`)
-    }
-  })
-
-  it('drops only the odd-numbered labels when the rings are closer than minStepPx', () => {
-    const shown = [60, 70, 80, 90, 100].map((value, index) =>
-      renderRadius(index, index * 13, value) ? value : null
-    )
-    expect(shown).toEqual([60, null, 80, null, 100])
+  it('renders exactly the labels keepRadiusLabel keeps', () => {
+    const shown = (step: number, count: number, values: number[]) =>
+      values.map((value, index) => (renderRadius(index, value, step, count) ? value : null))
+    expect(shown(18, 5, [60, 70, 80, 90, 100])).toEqual([60, 70, 80, 90, 100])
+    expect(shown(13, 5, [60, 70, 80, 90, 100])).toEqual([60, null, 80, null, 100])
+    expect(shown(13, 4, [70, 80, 90, 100])).toEqual([null, 80, null, 100])
   })
 })
