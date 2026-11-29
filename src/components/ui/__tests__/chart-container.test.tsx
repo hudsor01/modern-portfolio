@@ -87,6 +87,9 @@ describe('ChartContainer heading', () => {
     const box = boxes[0] as HTMLElement
     expect(box.className).toContain('overflow-hidden')
     expect(box.className).toContain('min-h-(--chart-height-sm)')
+    // A one-cell grid stretches the chart root to the box's used size in every engine.
+    const classes = box.className.split(/\s+/)
+    for (const c of ['grid', 'grid-cols-1', 'grid-rows-1']) expect(classes).toContain(c)
     expect(box.querySelector('[data-testid="plot"]')).not.toBeNull()
     expect(box.querySelector('[data-slot="chart-caption"]')).toBeNull()
   })
