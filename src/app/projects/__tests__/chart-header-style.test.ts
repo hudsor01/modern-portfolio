@@ -97,19 +97,26 @@ describe('project chart header style', () => {
     expect(offenders).toEqual([])
   })
 
-  it('every ROC tab that renders ChartHeader wraps it in Card', () => {
+  it('every ROC tab panel sits in a Card (ChartContainer renders one)', () => {
     const dir = 'src/app/projects/revenue-operations-center/_components'
     const checked = readdirSync(join(ROOT, dir))
       .filter((n) => n.endsWith('Tab.tsx'))
       .map((n) => ({ n, src: readFileSync(join(ROOT, dir, n), 'utf8') }))
-      .filter(({ src }) => src.includes('<ChartHeader'))
-    expect(checked.length).toBeGreaterThanOrEqual(4)
-    const offenders = checked.filter(({ src }) => !wrapsChartHeaderInCard(src)).map(({ n }) => n)
+      .filter(({ src }) => /<(ChartHeader|ChartContainer)\b/.test(src))
+    expect(checked.map(({ n }) => n).sort()).toEqual([
+      'ForecastingTab.tsx',
+      'OperationsTab.tsx',
+      'OverviewTab.tsx',
+      'PipelineTab.tsx',
+    ])
+    const offenders = checked.filter(({ src }) => !panelsInCard(src)).map(({ n }) => n)
     expect(offenders).toEqual([])
   })
 })
 
 const CARD_IMPORT = /from\s+['"]@\/components\/ui\/card['"]/
+const CONTAINER_IMPORT =
+  /import\s*\{[^}]*\bChartContainer\b[^}]*\}\s*from\s+['"]@\/components\/ui\/chart-container['"]/
 
 /** Index just past the `>` that ends the JSX tag starting at `from` (braces and quotes respected). */
 function tagEnd(src: string, from: number): number {
@@ -131,59 +138,81 @@ function tagEnd(src: string, from: number): number {
 }
 
 /**
- * Every `<ChartHeader` sits between a `<Card` opening tag and its matching `</Card>`
- * (a stack scan; a self-closing `<Card />` opens nothing), and the file imports Card.
- * Counting tags let an unrelated Card elsewhere in the file offset a bare ChartHeader.
+ * Every `<ChartHeader` and every `<…Chart` element sits between a Card opening tag
+ * (`<Card`, or `<ChartContainer`, whose root is a Card) and its matching close (a
+ * stack scan; a self-closing container opens nothing), and the file imports each
+ * container it uses. A stack, not a count, so an unrelated Card elsewhere in the file
+ * cannot offset a bare panel.
  */
-function wrapsChartHeaderInCard(source: string): boolean {
-  if (!CARD_IMPORT.test(source)) return false
+function panelsInCard(source: string): boolean {
   const src = stripComments(source)
-  const TAG = /<(\/?)(Card|ChartHeader)(?=[\s/>])/g
-  let open = 0
-  let headers = 0
+  if (/<Card[\s/>]/.test(src) && !CARD_IMPORT.test(source)) return false
+  if (/<ChartContainer[\s/>]/.test(src) && !CONTAINER_IMPORT.test(source)) return false
+  const TAG = /<(\/?)(Card|ChartContainer|ChartHeader|[A-Z]\w*Chart)(?=[\s/>])/g
+  const stack: string[] = []
+  let panels = 0
   for (let m = TAG.exec(src); m; m = TAG.exec(src)) {
-    const [, slash, name] = m
-    if (name === 'ChartHeader') {
+    const [, slash, name] = m as unknown as [string, string, string]
+    const container = name === 'Card' || name === 'ChartContainer'
+    if (!container) {
       if (slash) continue
-      headers += 1
-      if (open === 0) return false
+      panels += 1
+      if (stack.length === 0) return false
+      TAG.lastIndex = tagEnd(src, m.index)
       continue
     }
     if (slash) {
-      if (open === 0) return false
-      open -= 1
+      if (stack.pop() !== name) return false
       continue
     }
     const end = tagEnd(src, m.index)
-    if (src[end - 2] !== '/') open += 1
+    if (src[end - 2] !== '/') stack.push(name)
     TAG.lastIndex = end
   }
-  return headers > 0 && open === 0
+  return panels > 0 && stack.length === 0
 }
 
-describe('wrapsChartHeaderInCard detector', () => {
+describe('panelsInCard detector', () => {
+  const CARD = "import { Card } from '@/components/ui/card'\n"
+  const CC = "import { ChartContainer } from '@/components/ui/chart-container'\n"
   it('flags a bare div panel', () => {
-    expect(wrapsChartHeaderInCard('<div className="p-8"><ChartHeader title="x" /></div>')).toBe(
-      false
-    )
+    expect(panelsInCard('<div className="p-8"><ChartHeader title="x" /></div>')).toBe(false)
   })
   it('accepts a Card panel with the import', () => {
-    const src = `import { Card } from '@/components/ui/card'\n<Card padding="lg"><ChartHeader title="x" /></Card>`
-    expect(wrapsChartHeaderInCard(src)).toBe(true)
+    expect(panelsInCard(`${CARD}<Card padding="lg"><ChartHeader title="x" /></Card>`)).toBe(true)
   })
-  const IMPORT = "import { Card } from '@/components/ui/card'\n"
+  it('accepts a ChartContainer panel with the import', () => {
+    const src = `${CC}<ChartContainer title="x" caption="c" padding="lg" size="md"><RevenueOverviewChart /></ChartContainer>`
+    expect(panelsInCard(src)).toBe(true)
+  })
+  it('flags a chart beside, not inside, a ChartContainer', () => {
+    const src = `${CC}<div><ChartContainer title="x"><AChart /></ChartContainer><BChart /></div>`
+    expect(panelsInCard(src)).toBe(false)
+    const before = `${CC}<div><BChart /><ChartContainer title="x"><AChart /></ChartContainer></div>`
+    expect(panelsInCard(before)).toBe(false)
+  })
+  it('flags a ChartContainer without its import, and a file with no panel', () => {
+    expect(panelsInCard('<ChartContainer title="x"><AChart /></ChartContainer>')).toBe(false)
+    expect(panelsInCard(`${CC}<div><p>no panel</p></div>`)).toBe(false)
+  })
   it('flags a ChartHeader beside, not inside, an unrelated Card', () => {
-    const sibling = `${IMPORT}<div><Card padding="lg"><p>kpi</p></Card><div className="p-8"><ChartHeader title="x" /></div></div>`
-    expect(wrapsChartHeaderInCard(sibling)).toBe(false)
-    const before = `${IMPORT}<div><ChartHeader title="x" /><Card><p>kpi</p></Card></div>`
-    expect(wrapsChartHeaderInCard(before)).toBe(false)
+    const sibling = `${CARD}<div><Card padding="lg"><p>kpi</p></Card><div className="p-8"><ChartHeader title="x" /></div></div>`
+    expect(panelsInCard(sibling)).toBe(false)
+    const before = `${CARD}<div><ChartHeader title="x" /><Card><p>kpi</p></Card></div>`
+    expect(panelsInCard(before)).toBe(false)
   })
-  it('flags a ChartHeader after a self-closing Card, and a missing import', () => {
-    expect(wrapsChartHeaderInCard(`${IMPORT}<Card /><ChartHeader title="x" />`)).toBe(false)
-    expect(wrapsChartHeaderInCard('<Card><ChartHeader title="x" /></Card>')).toBe(false)
+  it('flags a panel after a self-closing Card or ChartContainer, and a missing import', () => {
+    expect(panelsInCard(`${CARD}<Card /><ChartHeader title="x" />`)).toBe(false)
+    expect(panelsInCard(`${CC}<ChartContainer title="x" /><AChart />`)).toBe(false)
+    expect(panelsInCard('<Card><ChartHeader title="x" /></Card>')).toBe(false)
+  })
+  it('flags mismatched container tags', () => {
+    expect(
+      panelsInCard(`${CARD}${CC}<Card><ChartContainer><AChart /></Card></ChartContainer>`)
+    ).toBe(false)
   })
   it('accepts nested Cards and attributes holding > or braces', () => {
-    const src = `${IMPORT}<Card className={cn('a', x > 1 && 'b')} onClick={() => {}}><Card><p /></Card><ChartHeader title="x" /></Card><Card><ChartHeader title="y" /></Card>`
-    expect(wrapsChartHeaderInCard(src)).toBe(true)
+    const src = `${CARD}<Card className={cn('a', x > 1 && 'b')} onClick={() => {}}><Card><p /></Card><ChartHeader title="x" /></Card><Card><ChartHeader title="y" /></Card>`
+    expect(panelsInCard(src)).toBe(true)
   })
 })

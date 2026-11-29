@@ -72,93 +72,87 @@ const seriesColors = {
 
 const TouchpointAnalysisChart = memo(function TouchpointAnalysisChart() {
   return (
-    <div className="flex h-full w-full flex-col">
-      <div className="min-h-0 flex-1">
-        <ResponsiveContainer width="100%" height="100%">
-          <LineChart data={data} margin={{ top: 20, right: 30, left: 20, bottom: 20 }}>
-            <CartesianGrid strokeDasharray="3 3" stroke={chartCssVars.grid} vertical={false} />
-            <XAxis
-              dataKey="position"
-              stroke={chartCssVars.axis}
-              fontSize={12}
-              tickLine={false}
-              axisLine={{ stroke: chartCssVars.axisLine }}
-              angle={-45}
-              textAnchor="end"
-              height={80}
-            />
-            <YAxis
-              stroke={chartCssVars.axis}
-              fontSize={12}
-              tickLine={false}
-              axisLine={{ stroke: chartCssVars.axisLine }}
-              tickFormatter={(value) => `${value}%`}
-              domain={[0, 40]}
-            />
-            <Tooltip
-              {...tooltipProps}
-              formatter={(value, name, item) => {
-                const safeName = String(name ?? '')
-                const key = String(item?.dataKey ?? '')
-                const safeValue = Number(value ?? 0)
-                const labels: Record<string, string> = {
-                  paidSearch: 'Paid Search',
-                  email: 'Email Marketing',
-                  social: 'Social Media',
-                  organic: 'Organic Search',
-                  direct: 'Direct Traffic',
-                }
-                return [`${safeValue}%`, labels[key] || safeName]
-              }}
-            />
-            <Legend {...legendProps} />
-            <Line
-              type="monotone"
-              dataKey="paidSearch"
-              stroke={seriesColors.paidSearch}
-              strokeWidth={3}
-              dot={{ fill: seriesColors.paidSearch, strokeWidth: 2, r: 4 }}
-              name="Paid Search"
-            />
-            <Line
-              type="monotone"
-              dataKey="email"
-              stroke={seriesColors.email}
-              strokeWidth={3}
-              dot={{ fill: seriesColors.email, strokeWidth: 2, r: 4 }}
-              name="Email Marketing"
-            />
-            <Line
-              type="monotone"
-              dataKey="social"
-              stroke={seriesColors.social}
-              strokeWidth={3}
-              dot={{ fill: seriesColors.social, strokeWidth: 2, r: 4 }}
-              name="Social Media"
-            />
-            <Line
-              type="monotone"
-              dataKey="organic"
-              stroke={seriesColors.organic}
-              strokeWidth={3}
-              dot={{ fill: seriesColors.organic, strokeWidth: 2, r: 4 }}
-              name="Organic Search"
-            />
-            <Line
-              type="monotone"
-              dataKey="direct"
-              stroke={seriesColors.direct}
-              strokeWidth={3}
-              dot={{ fill: seriesColors.direct, strokeWidth: 2, r: 4 }}
-              name="Direct Traffic"
-            />
-          </LineChart>
-        </ResponsiveContainer>
-      </div>
-      <p className="mt-4 text-center italic">
-        Touchpoint sequence analysis showing channel contribution evolution across customer journey
-        positions
-      </p>
+    <div className="h-full w-full">
+      <ResponsiveContainer width="100%" height="100%">
+        <LineChart data={data} margin={{ top: 20, right: 30, left: 20, bottom: 20 }}>
+          <CartesianGrid strokeDasharray="3 3" stroke={chartCssVars.grid} vertical={false} />
+          <XAxis
+            dataKey="position"
+            stroke={chartCssVars.axis}
+            fontSize={12}
+            tickLine={false}
+            axisLine={{ stroke: chartCssVars.axisLine }}
+            angle={-45}
+            textAnchor="end"
+            height={80}
+          />
+          <YAxis
+            stroke={chartCssVars.axis}
+            fontSize={12}
+            tickLine={false}
+            axisLine={{ stroke: chartCssVars.axisLine }}
+            tickFormatter={(value) => `${value}%`}
+            domain={[0, 40]}
+          />
+          <Tooltip
+            {...tooltipProps}
+            formatter={(value, name, item) => {
+              const safeName = String(name ?? '')
+              const key = String(item?.dataKey ?? '')
+              const safeValue = Number(value ?? 0)
+              const labels: Record<string, string> = {
+                paidSearch: 'Paid Search',
+                email: 'Email Marketing',
+                social: 'Social Media',
+                organic: 'Organic Search',
+                direct: 'Direct Traffic',
+              }
+              return [`${safeValue}%`, labels[key] || safeName]
+            }}
+          />
+          <Legend {...legendProps} />
+          <Line
+            type="monotone"
+            dataKey="paidSearch"
+            stroke={seriesColors.paidSearch}
+            strokeWidth={3}
+            dot={{ fill: seriesColors.paidSearch, strokeWidth: 2, r: 4 }}
+            name="Paid Search"
+          />
+          <Line
+            type="monotone"
+            dataKey="email"
+            stroke={seriesColors.email}
+            strokeWidth={3}
+            dot={{ fill: seriesColors.email, strokeWidth: 2, r: 4 }}
+            name="Email Marketing"
+          />
+          <Line
+            type="monotone"
+            dataKey="social"
+            stroke={seriesColors.social}
+            strokeWidth={3}
+            dot={{ fill: seriesColors.social, strokeWidth: 2, r: 4 }}
+            name="Social Media"
+          />
+          <Line
+            type="monotone"
+            dataKey="organic"
+            stroke={seriesColors.organic}
+            strokeWidth={3}
+            dot={{ fill: seriesColors.organic, strokeWidth: 2, r: 4 }}
+            name="Organic Search"
+          />
+          <Line
+            type="monotone"
+            dataKey="direct"
+            stroke={seriesColors.direct}
+            strokeWidth={3}
+            dot={{ fill: seriesColors.direct, strokeWidth: 2, r: 4 }}
+            name="Direct Traffic"
+          />
+        </LineChart>
+      </ResponsiveContainer>
     </div>
   )
 })

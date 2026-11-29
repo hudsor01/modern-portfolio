@@ -120,56 +120,50 @@ export function ChannelTooltipContent({
 
 const ChannelROIChart = memo(function ChannelROIChart() {
   return (
-    <div className="flex h-full w-full flex-col">
-      <div className="min-h-0 flex-1">
-        <ResponsiveContainer width="100%" height="100%">
-          <ScatterChart data={normalizedData} margin={{ top: 20, right: 30, left: 20, bottom: 20 }}>
-            <CartesianGrid strokeDasharray="3 3" stroke={chartCssVars.grid} />
-            <XAxis
-              type="number"
-              dataKey="attribution"
-              stroke={chartCssVars.axis}
-              fontSize={12}
-              tickLine={false}
-              axisLine={{ stroke: chartCssVars.axisLine }}
-              tickFormatter={(value) => `${value}%`}
-              domain={[5, 30]}
-              label={{
-                value: 'Attribution %',
-                position: 'insideBottom',
-                offset: -10,
-                style: { textAnchor: 'middle', fill: chartCssVars.axis },
-              }}
-            />
-            <YAxis
-              type="number"
-              dataKey="displayROI"
-              stroke={chartCssVars.axis}
-              fontSize={12}
-              tickLine={false}
-              axisLine={{ stroke: chartCssVars.axisLine }}
-              tickFormatter={(value) => (value === 50 ? '∞' : `${value}x`)}
-              domain={[0, 50]}
-              label={{
-                value: 'ROI',
-                angle: -90,
-                position: 'insideLeft',
-                style: { textAnchor: 'middle', fill: chartCssVars.axis },
-              }}
-            />
-            <Tooltip {...tooltipProps} content={ChannelTooltipContent} />
-            <Scatter name="Channels" data={normalizedData} fill={chartCssVars.chart3}>
-              {normalizedData.map((entry, index) => (
-                <Cell key={`cell-${index}`} {...getChannelPaint(entry.channel)} />
-              ))}
-            </Scatter>
-          </ScatterChart>
-        </ResponsiveContainer>
-      </div>
-      <p className="mt-4 text-center italic">
-        Channel attribution vs ROI scatter analysis revealing optimal investment allocation and
-        performance optimization opportunities
-      </p>
+    <div className="h-full w-full">
+      <ResponsiveContainer width="100%" height="100%">
+        <ScatterChart data={normalizedData} margin={{ top: 20, right: 30, left: 20, bottom: 20 }}>
+          <CartesianGrid strokeDasharray="3 3" stroke={chartCssVars.grid} />
+          <XAxis
+            type="number"
+            dataKey="attribution"
+            stroke={chartCssVars.axis}
+            fontSize={12}
+            tickLine={false}
+            axisLine={{ stroke: chartCssVars.axisLine }}
+            tickFormatter={(value) => `${value}%`}
+            domain={[5, 30]}
+            label={{
+              value: 'Attribution %',
+              position: 'insideBottom',
+              offset: -10,
+              style: { textAnchor: 'middle', fill: chartCssVars.axis },
+            }}
+          />
+          <YAxis
+            type="number"
+            dataKey="displayROI"
+            stroke={chartCssVars.axis}
+            fontSize={12}
+            tickLine={false}
+            axisLine={{ stroke: chartCssVars.axisLine }}
+            tickFormatter={(value) => (value === 50 ? '∞' : `${value}x`)}
+            domain={[0, 50]}
+            label={{
+              value: 'ROI',
+              angle: -90,
+              position: 'insideLeft',
+              style: { textAnchor: 'middle', fill: chartCssVars.axis },
+            }}
+          />
+          <Tooltip {...tooltipProps} content={ChannelTooltipContent} />
+          <Scatter name="Channels" data={normalizedData} fill={chartCssVars.chart3}>
+            {normalizedData.map((entry, index) => (
+              <Cell key={`cell-${index}`} {...getChannelPaint(entry.channel)} />
+            ))}
+          </Scatter>
+        </ScatterChart>
+      </ResponsiveContainer>
     </div>
   )
 })
