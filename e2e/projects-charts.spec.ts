@@ -300,8 +300,13 @@ test.describe('/projects/revenue-operations-center radar labels (25.1)', () => {
       await settlePage(page)
       await card.scrollIntoViewIfNeeded()
 
+      // Each read first waits two animation frames, so consecutive reads are separated by
+      // at least one rendered frame (layout, ResizeObserver callbacks and Recharts' rAF work).
       const measure = () =>
-        card.evaluate((el) => {
+        card.evaluate(async (el) => {
+          await new Promise<void>((resolve) =>
+            requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+          )
           type Box = { left: number; top: number; right: number; bottom: number }
           const box = (e: Element): Box => {
             const r = e.getBoundingClientRect()
@@ -355,19 +360,22 @@ test.describe('/projects/revenue-operations-center radar labels (25.1)', () => {
           }
         })
 
-      // Recharts sizes the chart from a ResizeObserver: measure until two reads agree.
+      // Recharts sizes the chart from a ResizeObserver and animates in rAF: measure until
+      // SETTLED_READS consecutive reads, each a frame apart, are identical.
+      const SETTLED_READS = 3
       let geometry = await measure()
+      let streak = 1
       await expect
         .poll(
           async () => {
             const next = await measure()
-            const same = JSON.stringify(next) === JSON.stringify(geometry)
+            streak = JSON.stringify(next) === JSON.stringify(geometry) ? streak + 1 : 1
             geometry = next
-            return same
+            return streak
           },
-          { message: 'radar geometry settles', timeout: 10_000 }
+          { message: `radar geometry settles over ${SETTLED_READS} frame-separated reads`, timeout: 10_000 }
         )
-        .toBe(true)
+        .toBeGreaterThanOrEqual(SETTLED_READS)
 
       const { wrapper, content, labels, radius, legend, axisLine } = geometry
       expect(wrapper, 'radar .recharts-wrapper').not.toBeNull()
