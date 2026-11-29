@@ -1,6 +1,6 @@
 'use client'
 
-import { chartColors } from '@/lib/charts'
+import { chartCssVars } from '@/lib/charts'
 import { formatNumber } from '@/lib/data-formatters'
 
 interface FunnelStage {
@@ -13,13 +13,14 @@ interface DealStageFunnelChartProps {
   stages: FunnelStage[]
 }
 
-// Fills are dark enough for white text (>= 4.5:1).
+// Fills are dark enough for white text (>= 4.5:1). No chart-5: it is too close to
+// primary (chart-1) to share a chart.
 const FUNNEL_COLORS = [
-  chartColors.primary, // Working
-  chartColors.secondary, // Closed Won
-  chartColors.destructive, // Closed Lost
-  chartColors.chart4,
-  chartColors.chart5,
+  chartCssVars.primary, // Working
+  chartCssVars.secondary, // Closed Won
+  chartCssVars.destructive, // Closed Lost
+  chartCssVars.chart4,
+  chartCssVars.chart3,
 ]
 
 /** Share of all opportunities (not a stage-to-stage rate: the stages are outcomes, not steps). */
@@ -85,7 +86,9 @@ export default function DealStageFunnelChart({ stages }: DealStageFunnelChartPro
                   backgroundColor: FUNNEL_COLORS[index % FUNNEL_COLORS.length],
                 }}
               >
-                <span className="typography-h4">{formatNumber(stage.count)}</span>
+                <span className="text-(length:--font-size-xl) font-semibold tracking-(--letter-spacing-tight)">
+                  {formatNumber(stage.count)}
+                </span>
                 <span className="text-xs">deals</span>
               </div>
             </li>
@@ -102,10 +105,7 @@ export default function DealStageFunnelChart({ stages }: DealStageFunnelChartPro
       {/* Stage legend */}
       <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-3">
         {data.map((stage, index) => (
-          <div
-            key={stage.stage}
-            className="glass rounded-2xl p-4 transition-all duration-300 ease-out hover:bg-white/10"
-          >
+          <div key={stage.stage} className="p-4">
             <div className="mb-3 flex items-center gap-2">
               <div
                 className="h-3 w-3 rounded-full"
@@ -113,7 +113,9 @@ export default function DealStageFunnelChart({ stages }: DealStageFunnelChartPro
               />
               <p>{stage.stage}</p>
             </div>
-            <p className="typography-h4">{stage.share}</p>
+            <p className="text-(length:--font-size-xl) font-semibold tracking-(--letter-spacing-tight)">
+              {stage.share}
+            </p>
             <p className="typography-small">{formatNumber(stage.count)} deals</p>
           </div>
         ))}

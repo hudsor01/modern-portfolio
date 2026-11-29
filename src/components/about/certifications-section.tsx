@@ -46,7 +46,7 @@ interface CertificationCardProps {
 
 function CertificationCard({ certification }: CertificationCardProps) {
   return (
-    <Card className="h-full bg-card border border-border rounded-2xl hover:border-primary/50 transition-all duration-300">
+    <Card className="h-full">
       <CardHeader className="pb-4">
         <div className="flex items-start gap-4">
           <CertificationBadge badge={certification.badge} name={certification.name} />
@@ -97,7 +97,7 @@ function SkillTags({ skills }: SkillTagsProps) {
         <Badge
           key={skill}
           variant="outline"
-          className="text-xs border-border text-muted-foreground hover:border-primary/50 hover:text-foreground transition-colors"
+          className="text-xs border-border text-muted-foreground"
         >
           {skill}
         </Badge>

@@ -1,10 +1,13 @@
 'use client'
 
+import { SECTION_RHYTHM } from '@/lib/section-rhythm'
+import { cn } from '@/lib/utils'
 import { RESUME_PDF_DOWNLOAD_NAME, RESUME_PDF_PATH } from '@/lib/resume-pdf'
 import React, { useState } from 'react'
 import { Navbar } from '@/components/layout/navbar'
 import { Download, FileText, ExternalLink } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
 import { DecorativeBlob } from '@/components/ui/decorative-blob'
 import Link from 'next/link'
 import { CONTACT } from '@/lib/contact-info'
@@ -40,7 +43,10 @@ const ResumeViewClient = React.memo(function ResumeViewClient() {
         <DecorativeBlob position="top-right" />
         <DecorativeBlob position="bottom-left" />
 
-        <div className="relative max-w-7xl mx-auto px-6 lg:px-8 pt-24 pb-16 lg:pt-32 lg:pb-20">
+        <div
+          className={cn('relative max-w-7xl mx-auto px-6 lg:px-8', SECTION_RHYTHM.top)}
+          data-rhythm="top"
+        >
           {/* Header */}
           <div className="mb-12 text-center">
             <h1 className="mb-4">Richard Hudson - Resume</h1>
@@ -56,30 +62,20 @@ const ResumeViewClient = React.memo(function ResumeViewClient() {
                 data-track-target={RESUME_PDF_PATH}
                 onClick={handleDownload}
                 size="lg"
-                className="h-14 px-8 text-base font-medium"
+                className="px-8 text-base font-medium"
               >
                 <Download className="mr-2 h-5 w-5" />
                 Download PDF
               </Button>
 
-              <Button
-                variant="outline"
-                size="lg"
-                asChild
-                className="h-14 px-8 text-base font-semibold"
-              >
+              <Button variant="outline" size="lg" asChild className="px-8 text-base font-semibold">
                 <Link href="/resume" className="flex items-center">
                   <FileText className="mr-2 h-5 w-5" />
                   View Web Version
                 </Link>
               </Button>
 
-              <Button
-                variant="outline"
-                size="lg"
-                asChild
-                className="h-14 px-8 text-base font-semibold"
-              >
+              <Button variant="outline" size="lg" asChild className="px-8 text-base font-semibold">
                 <a
                   data-track="Resume Open"
                   data-track-location="resume-view"
@@ -97,7 +93,7 @@ const ResumeViewClient = React.memo(function ResumeViewClient() {
 
           {/* PDF Viewer */}
           <div className="max-w-5xl mx-auto">
-            <div className="bg-card border border-border rounded-2xl overflow-hidden">
+            <Card padding="none" className="overflow-hidden">
               {isLoading && (
                 <div className="flex items-center justify-center h-96">
                   <div className="text-center">
@@ -150,7 +146,7 @@ const ResumeViewClient = React.memo(function ResumeViewClient() {
                   </p>
                 </object>
               )}
-            </div>
+            </Card>
 
             {/* Mobile Fallback Message */}
             <div className="md:hidden mt-6 p-4 bg-muted/50 border border-border rounded-xl">

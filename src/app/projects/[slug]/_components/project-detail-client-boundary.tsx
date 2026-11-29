@@ -1,8 +1,11 @@
 'use client'
 
+import { SECTION_RHYTHM } from '@/lib/section-rhythm'
+import { cn } from '@/lib/utils'
 import { Navbar } from '@/components/layout/navbar'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
+import { CONTROL_HOVER } from '@/components/ui/control'
 import { SectionCard } from '@/components/ui/section-card'
 import { ExternalLink, ArrowRight } from 'lucide-react'
 import { Github } from '@/components/ui/brand-icons'
@@ -41,13 +44,16 @@ export default function ProjectDetailClientBoundary({
         <DecorativeBlob position="top-right" />
         <DecorativeBlob position="bottom-left" />
 
-        <div className="relative pt-24 pb-16 lg:pt-32 lg:pb-20">
+        <div className={cn('relative', SECTION_RHYTHM.top)} data-rhythm="top">
           {/* Hero Section */}
           <div className="container mx-auto px-6 mb-16">
             <div className="max-w-4xl mx-auto">
               <Link
                 href="/projects"
-                className="inline-flex items-center text-base text-muted-foreground hover:text-foreground transition-colors mb-8"
+                className={cn(
+                  'inline-flex items-center text-base text-muted-foreground transition-colors mb-8',
+                  CONTROL_HOVER.navText
+                )}
               >
                 <ArrowRight className="mr-2 h-4 w-4 rotate-180" />
                 Back to Projects
@@ -147,9 +153,7 @@ export default function ProjectDetailClientBoundary({
             <div className="container mx-auto px-6 mb-16">
               <div className="max-w-4xl mx-auto">
                 <SectionCard title="Overview">
-                  <div className="prose prose-gray max-w-none">
-                    <p>{project.longDescription}</p>
-                  </div>
+                  <p>{project.longDescription}</p>
                 </SectionCard>
               </div>
             </div>

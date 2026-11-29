@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { palette } from '../src/lib/palette'
 
 /**
  * UX-05 guard: with the OS in dark mode, pages and toasts still render light.
@@ -28,7 +29,7 @@ for (const path of PAGES) {
     await expect(page.locator('meta[name="color-scheme"]')).toHaveAttribute('content', 'light')
     await expect(page.locator('meta[name="theme-color"]').first()).toHaveAttribute(
       'content',
-      '#ffffff',
+      palette.background,
     )
 
     const context = await browser.newContext({

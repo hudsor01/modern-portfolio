@@ -45,10 +45,10 @@ describe('PersonalInfo', () => {
   })
 
   it('splits bio on double-newline into separate paragraphs', () => {
-    const { container } = render(<PersonalInfo personalInfo={fixture} />)
-    const proseDiv = container.querySelector('.prose')
-    expect(proseDiv).toBeTruthy()
-    const paragraphs = proseDiv!.querySelectorAll('p')
+    render(<PersonalInfo personalInfo={fixture} />)
+    const bio = screen.getByText('First paragraph.').parentElement
+    expect(bio).toBeTruthy()
+    const paragraphs = bio!.querySelectorAll('p')
     expect(paragraphs.length).toBe(2)
     expect(paragraphs[0]?.textContent).toBe('First paragraph.')
     expect(paragraphs[1]?.textContent).toBe('Second paragraph.')

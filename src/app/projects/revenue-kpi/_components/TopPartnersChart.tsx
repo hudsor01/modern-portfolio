@@ -9,23 +9,24 @@ import {
 } from '@/components/ui/chart'
 import { LazyBarChart as BarChart } from '@/components/charts/lazy-charts'
 import { Bar, XAxis, YAxis, CartesianGrid, Cell } from 'recharts'
-import { chartColors } from '@/lib/charts'
+import { chartCssVars, chartTints } from '@/lib/charts'
 import { formatCompactCurrency } from '@/lib/data-formatters'
 
 const chartConfig = {
   revenue: {
     label: 'Revenue',
-    color: chartColors.primary,
+    color: chartCssVars.primary,
   },
 } satisfies ChartThemeConfig
 
-// Gradient colors for visual hierarchy
+// One distinct paint per bar (top 5). chart-5 is too close to chart-1 to sit in the
+// same chart, so the fifth bar is the chart-1 tint.
 const BAR_COLORS = [
-  chartColors.primary,
-  chartColors.chart1,
-  chartColors.secondary,
-  chartColors.chart3,
-  chartColors.chart4,
+  chartCssVars.chart1,
+  chartCssVars.chart2,
+  chartCssVars.chart3,
+  chartCssVars.chart4,
+  chartTints.chart1,
 ]
 
 const LABEL_MAX_CHARS = 15
@@ -82,7 +83,7 @@ export function PartnerTick({ x = 0, y = 0, payload }: TickProps) {
   const lines = wrapLabel(name)
   const firstDy = `${(0.35 - (lines.length - 1) * 0.6).toFixed(2)}em`
   return (
-    <text x={x} y={y} textAnchor="end" fill={chartColors.axis} fontSize={12}>
+    <text x={x} y={y} textAnchor="end" fill={chartCssVars.axis} fontSize={12}>
       <title>{name}</title>
       {lines.map((line, i) => (
         // Index key: lines are positional and can repeat.
@@ -140,12 +141,12 @@ export default function TopPartnersChart({ partners }: TopPartnersChartProps) {
             strokeDasharray="3 3"
             horizontal={true}
             vertical={false}
-            stroke={chartColors.grid}
+            stroke={chartCssVars.grid}
           />
           <XAxis
             type="number"
-            stroke={chartColors.axis}
-            tick={{ fill: chartColors.axis, fontSize: 12 }}
+            stroke={chartCssVars.axis}
+            tick={{ fill: chartCssVars.axis, fontSize: 12 }}
             tickLine={false}
             axisLine={false}
             tickFormatter={(value) => formatCompactCurrency(Number(value))}
@@ -153,7 +154,7 @@ export default function TopPartnersChart({ partners }: TopPartnersChartProps) {
           <YAxis
             type="category"
             dataKey="name"
-            stroke={chartColors.axis}
+            stroke={chartCssVars.axis}
             tick={<PartnerTick />}
             tickLine={false}
             axisLine={false}
@@ -170,9 +171,9 @@ export default function TopPartnersChart({ partners }: TopPartnersChartProps) {
                 )}
               />
             }
-            cursor={{ fill: chartColors.primary, fillOpacity: 0.1 }}
+            cursor={{ fill: chartCssVars.primary, fillOpacity: 0.1 }}
           />
-          <Bar dataKey="revenue" radius={[0, 4, 4, 0]}>
+          <Bar dataKey="revenue" name="Revenue" radius={[0, 4, 4, 0]}>
             {chartData.map((_, index) => (
               <Cell key={`cell-${index}`} fill={BAR_COLORS[index % BAR_COLORS.length]} />
             ))}

@@ -1,9 +1,12 @@
 'use client'
 
+import { SECTION_RHYTHM } from '@/lib/section-rhythm'
 import * as React from 'react'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
+import { Card } from '@/components/ui/card'
+import { CONTROL_HOVER } from '@/components/ui/control'
 import { BackButton } from '@/components/navigation/back-button'
 import { NavigationBreadcrumbs } from '@/components/navigation/navigation-breadcrumbs'
 import { Navbar } from '@/components/layout/navbar'
@@ -51,7 +54,7 @@ export const ProjectPageLayout = React.forwardRef<HTMLDivElement, ProjectPageLay
       >
         {/* Global site nav — these hardcoded project pages otherwise had only a
             "Back to Projects" link (the dynamic [slug] route renders Navbar via
-            project-detail-client-boundary). The pt-24 content offset below already
+            project-detail-client-boundary). The SECTION_RHYTHM.top content offset below already
             clears the fixed h-16 navbar. */}
         <Navbar />
 
@@ -59,82 +62,77 @@ export const ProjectPageLayout = React.forwardRef<HTMLDivElement, ProjectPageLay
         <DecorativeBlob position="top-right" />
         <DecorativeBlob position="bottom-left" />
 
-        <div className="relative z-10 max-w-7xl mx-auto px-6 lg:px-8 pt-24 pb-16 lg:pt-32 lg:pb-20">
-          {/* Header Navigation */}
-          <div className="flex items-center justify-between mb-12" data-testid="project-header">
-            {/* Back Navigation and Breadcrumbs */}
-            <div className="flex flex-col gap-3">
-              {/* Back Button */}
-              <BackButton
-                href={navigation?.backUrl || '/projects'}
-                label={navigation?.backLabel || 'Back to Projects'}
-                variant="ghost"
-                size="sm"
-                className="transition-all duration-150 ease-out"
-                style={{
-                  transitionDuration: designTokens.animations.duration.normal,
-                  transitionTimingFunction: designTokens.animations.ease.out,
-                }}
-              />
-
-              {/* Breadcrumbs */}
-              {navigation?.breadcrumbs && navigation.breadcrumbs.length > 0 && (
-                <NavigationBreadcrumbs
-                  items={navigation.breadcrumbs}
-                  currentPage={title}
-                  showHome={true}
-                  homeLabel="Home"
-                  homeHref="/"
-                />
-              )}
-            </div>
-
-            {/* Header Controls */}
-            <div className="flex items-center gap-3">
-              {/* Timeframe Selector */}
-              {showTimeframes && timeframes.length > 0 && (
-                <div
-                  className="flex items-center gap-1 bg-card border border-border rounded-xl p-1 shadow-sm"
-                  data-testid="timeframe-selector"
-                >
-                  {timeframes.map((timeframe) => (
-                    <Button
-                      key={timeframe}
-                      variant={activeTimeframe === timeframe ? 'default' : 'ghost'}
-                      size="sm"
-                      aria-pressed={activeTimeframe === timeframe}
-                      onClick={() => onTimeframeChange?.(timeframe)}
-                      className={cn(
-                        'px-4 py-2 rounded-lg text-sm font-medium',
-                        activeTimeframe === timeframe
-                          ? 'bg-primary text-primary-foreground shadow-sm'
-                          : 'text-muted-foreground hover:text-foreground hover:bg-muted'
-                      )}
-                      style={{
-                        transitionDuration: designTokens.animations.duration.normal,
-                        transitionTimingFunction: designTokens.animations.ease.out,
-                      }}
-                    >
-                      {timeframe}
-                    </Button>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Main Content */}
+        <div
+          className={cn('relative z-10 max-w-7xl mx-auto px-6 lg:px-8', SECTION_RHYTHM.top)}
+          data-rhythm="top"
+        >
+          {/* The page header (back link, breadcrumbs, timeframe controls) is page content, so it
+              sits inside <main>: content outside every landmark fails axe `region`. */}
           <main id="main-content" tabIndex={-1}>
+            {/* Header Navigation */}
+            <div className="flex items-center justify-between mb-12" data-testid="project-header">
+              {/* Back Navigation and Breadcrumbs */}
+              <div className="flex flex-col gap-3">
+                {/* Back Button */}
+                <BackButton
+                  href={navigation?.backUrl || '/projects'}
+                  label={navigation?.backLabel || 'Back to Projects'}
+                  className="transition duration-150 ease-out"
+                  style={{
+                    transitionDuration: designTokens.animations.duration.normal,
+                    transitionTimingFunction: designTokens.animations.ease.out,
+                  }}
+                />
+
+                {/* Breadcrumbs */}
+                {navigation?.breadcrumbs && navigation.breadcrumbs.length > 0 && (
+                  <NavigationBreadcrumbs
+                    items={navigation.breadcrumbs}
+                    currentPage={title}
+                    showHome={true}
+                    homeLabel="Home"
+                    homeHref="/"
+                  />
+                )}
+              </div>
+
+              {/* Header Controls */}
+              <div className="flex items-center gap-3">
+                {/* Timeframe Selector */}
+                {showTimeframes && timeframes.length > 0 && (
+                  <div
+                    className="flex items-center gap-1 bg-card border border-border rounded-xl p-1 shadow-sm"
+                    data-testid="timeframe-selector"
+                  >
+                    {timeframes.map((timeframe) => (
+                      <Button
+                        key={timeframe}
+                        variant={activeTimeframe === timeframe ? 'default' : 'ghost'}
+                        size="sm"
+                        aria-pressed={activeTimeframe === timeframe}
+                        onClick={() => onTimeframeChange?.(timeframe)}
+                        className={cn(
+                          'px-4 text-sm font-medium',
+                          activeTimeframe === timeframe
+                            ? 'bg-primary text-primary-foreground shadow-sm'
+                            : ['text-muted-foreground', CONTROL_HOVER.muted]
+                        )}
+                        style={{
+                          transitionDuration: designTokens.animations.duration.normal,
+                          transitionTimingFunction: designTokens.animations.ease.out,
+                        }}
+                      >
+                        {timeframe}
+                      </Button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+
             {/* Project Title Section */}
             <div className="mb-8 animate-fade-in-up" data-testid="project-title-section">
-              <h1
-                className="mb-4"
-                data-testid="project-title"
-                style={{
-                  fontSize: designTokens.typography.fontSize['4xl'],
-                  lineHeight: designTokens.typography.lineHeight.tight,
-                }}
-              >
+              <h1 className="mb-4" data-testid="project-title">
                 {title}
               </h1>
 
@@ -189,29 +187,13 @@ export const ProjectPageLayout = React.forwardRef<HTMLDivElement, ProjectPageLay
                 data-testid="key-metrics-section"
                 style={{ marginBottom: designTokens.spacing['2xl'] }}
               >
-                <h2
-                  className="mb-6"
-                  style={{
-                    fontSize: designTokens.typography.fontSize['2xl'],
-                    fontWeight: designTokens.typography.fontWeight.semibold,
-                    marginBottom: designTokens.spacing.lg,
-                  }}
-                >
-                  Key Metrics
-                </h2>
+                <h2 className="look-h3 mb-6">Key Metrics</h2>
                 <div
                   className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6"
                   style={{ gap: designTokens.spacing.lg }}
                 >
                   {metrics.map((metric, _index) => (
-                    <div
-                      key={metric.id}
-                      className="bg-card border border-border rounded-xl p-6 shadow-sm"
-                      style={{
-                        padding: designTokens.spacing.lg,
-                        borderRadius: designTokens.radius.xl,
-                      }}
-                    >
+                    <Card key={metric.id} padding="md">
                       <div className="flex items-center justify-between mb-4">
                         {metric.icon && (
                           <div className="p-2 rounded-lg bg-primary/10 text-primary">
@@ -230,7 +212,7 @@ export const ProjectPageLayout = React.forwardRef<HTMLDivElement, ProjectPageLay
                         </p>
                         {metric.subtitle && <p>{metric.subtitle}</p>}
                       </div>
-                    </div>
+                    </Card>
                   ))}
                 </div>
               </div>

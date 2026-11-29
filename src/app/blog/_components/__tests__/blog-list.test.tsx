@@ -15,6 +15,7 @@ vi.mock('../blog-tag-filter', () => ({ BlogTagFilter: () => null }))
 vi.mock('@/components/blog/blog-featured-image', () => ({ BlogFeaturedImage: () => null }))
 
 import { CATEGORY_CHIP_CLASSES } from '@/lib/blog-list'
+import { paginationLinkClass } from '@/lib/blog-pagination'
 import { BlogList } from '../blog-list'
 
 const CHIP_CLASSES = `${CATEGORY_CHIP_CLASSES} mb-2`
@@ -121,5 +122,47 @@ describe('BlogList cards', () => {
     const description = container.querySelector('[data-slot="card-description"]')
     expect(description?.textContent).toBe(excerpt)
     expect(description?.querySelectorAll('em, strong')).toHaveLength(0)
+  })
+})
+
+// The e2e database holds fewer posts than BLOG_PAGE_SIZE, so the real nav never renders
+// there; e2e/focus-states.spec.ts probes paginationLinkClass's strings instead. This ties
+// every rendered pagination link to exactly those strings.
+describe('BlogList pagination', () => {
+  beforeEach(() => cleanup())
+
+  it('renders every pagination link with paginationLinkClass for its kind', () => {
+    const { container } = render(
+      <BlogList
+        posts={[post({})]}
+        categoryNames={[]}
+        categoryCounts={{}}
+        total={72}
+        page={2}
+        totalPages={3}
+        query=""
+        selectedCategory="All"
+      />
+    )
+    const nav = container.querySelector('nav[aria-label="Blog pages"]')
+    expect(nav).not.toBeNull()
+    const links = Array.from(nav?.querySelectorAll('a') ?? [])
+    expect(links.map((a) => a.textContent?.trim())).toEqual(['Previous', '1', '2', '3', 'Next'])
+    const kinds = links.map((a) =>
+      a.getAttribute('rel')
+        ? 'step'
+        : a.getAttribute('aria-current') === 'page'
+          ? 'current'
+          : 'page'
+    )
+    expect(kinds).toEqual(['step', 'page', 'current', 'page', 'step'])
+    links.forEach((a, i) => {
+      expect(a.className, a.textContent ?? '').toBe(paginationLinkClass(kinds[i] as never))
+    })
+  })
+
+  it('renders no pagination on a single page', () => {
+    const { container } = renderList([post({})])
+    expect(container.querySelector('nav[aria-label="Blog pages"]')).toBeNull()
   })
 })

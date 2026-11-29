@@ -4,7 +4,7 @@ import { memo } from 'react'
 import { LazyBarChart as BarChart } from '@/components/charts/lazy-charts'
 import { Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts'
 import { formatCompactCurrency } from '@/lib/data-formatters'
-import { chartColors as baseChartColors, chartCssVars } from '@/lib/charts'
+import { chartCssVars, tooltipProps } from '@/lib/charts'
 import { partnerProgramMetrics } from '@/data/partner-program-metrics'
 
 // Real figures, derived from the 2024 partner-platform export by
@@ -23,11 +23,9 @@ const data = partnerProgramMetrics.partnerTiers
   }))
   .sort((a, b) => b.revenue - a.revenue)
 
-const chartColors = {
-  revenue: baseChartColors.primary,
-  perPartner: baseChartColors.success,
-  grid: baseChartColors.grid,
-  axis: baseChartColors.axis,
+const seriesColors = {
+  revenue: chartCssVars.primary,
+  perPartner: chartCssVars.success,
 }
 
 const PartnerTierChart = memo(function PartnerTierChart() {
@@ -35,42 +33,36 @@ const PartnerTierChart = memo(function PartnerTierChart() {
     <div className="h-full w-full">
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={data} margin={{ top: 20, right: 30, left: 20, bottom: 20 }}>
-          <CartesianGrid strokeDasharray="3 3" stroke={chartColors.grid} vertical={false} />
+          <CartesianGrid strokeDasharray="3 3" stroke={chartCssVars.grid} vertical={false} />
           <XAxis
             dataKey="tier"
-            stroke={chartColors.axis}
+            stroke={chartCssVars.axis}
             fontSize={12}
             tickLine={false}
-            axisLine={{ stroke: chartColors.axis, strokeOpacity: 0.5 }}
+            axisLine={{ stroke: chartCssVars.axisLine }}
             angle={-45}
             textAnchor="end"
             height={80}
           />
           <YAxis
             yAxisId="revenue"
-            stroke={chartColors.axis}
+            stroke={chartCssVars.axis}
             fontSize={12}
             tickLine={false}
-            axisLine={{ stroke: chartColors.axis, strokeOpacity: 0.5 }}
+            axisLine={{ stroke: chartCssVars.axisLine }}
             tickFormatter={(value) => formatCompactCurrency(Number(value))}
           />
           <YAxis
             yAxisId="perPartner"
             orientation="right"
-            stroke={chartColors.axis}
+            stroke={chartCssVars.axis}
             fontSize={12}
             tickLine={false}
-            axisLine={{ stroke: chartColors.axis, strokeOpacity: 0.5 }}
+            axisLine={{ stroke: chartCssVars.axisLine }}
             tickFormatter={(value) => formatCompactCurrency(Number(value))}
           />
           <Tooltip
-            contentStyle={{
-              backgroundColor: chartCssVars.popover,
-              borderRadius: '12px',
-              border: `1px solid ${chartCssVars.border}`,
-              backdropFilter: 'blur(10px)',
-              color: chartCssVars.cardForeground,
-            }}
+            {...tooltipProps}
             formatter={(value, name) => {
               const safeName = String(name ?? '')
               const safeValue = Number(value ?? 0)
@@ -83,14 +75,14 @@ const PartnerTierChart = memo(function PartnerTierChart() {
           <Bar
             yAxisId="revenue"
             dataKey="revenue"
-            fill={chartColors.revenue}
+            fill={seriesColors.revenue}
             radius={[4, 4, 0, 0]}
             name="revenue"
           />
           <Bar
             yAxisId="perPartner"
             dataKey="perPartner"
-            fill={chartColors.perPartner}
+            fill={seriesColors.perPartner}
             radius={[4, 4, 0, 0]}
             name="perPartner"
           />

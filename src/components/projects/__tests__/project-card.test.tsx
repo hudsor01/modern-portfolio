@@ -35,6 +35,15 @@ describe('ProjectCard', () => {
     expect(screen.getByText('A short description.')).toBeTruthy()
   })
 
+  it('renders the article as the interactive lifted Card', () => {
+    const { container } = render(<ProjectCard project={baseProject} />)
+    const card = container.querySelector('article[data-slot="card"]')
+    expect(card).toBeTruthy()
+    for (const c of ['rounded-card', 'hover-lift', 'hover:border-primary/40', 'hover:shadow-md']) {
+      expect(card?.classList.contains(c)).toBe(true)
+    }
+  })
+
   it('links to /projects/<slug>', () => {
     render(<ProjectCard project={baseProject} />)
     const link = screen.getByRole('link')

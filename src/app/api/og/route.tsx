@@ -1,5 +1,6 @@
 import { ImageResponse } from 'next/og'
 import type { NextRequest } from 'next/server'
+import { palette } from '@/lib/palette'
 import { OG_CARD_BACKGROUND } from '@/lib/og-card'
 import { type ShowcaseProject, showcaseProjects } from '@/data/projects'
 import { buildProjectPreview } from '@/lib/project-preview'
@@ -85,7 +86,7 @@ export async function GET(request: NextRequest) {
         style={{
           width: '1200px',
           height: '8px',
-          backgroundColor: '#1a1a2e',
+          backgroundColor: palette.primary,
           flexShrink: 0,
         }}
       />
@@ -112,8 +113,8 @@ export async function GET(request: NextRequest) {
               style={{
                 fontSize: '18px',
                 fontWeight: 600,
-                // Accent/bronze approximating --color-accent (oklch 0.55 0.12 55)
-                color: '#a66a30',
+                // Accent text token (palette.accentText), 6.5:1 on OG_CARD_BACKGROUND (palette.background)
+                color: palette.accentText,
                 textTransform: 'uppercase',
                 letterSpacing: '0.1em',
               }}
@@ -128,7 +129,7 @@ export async function GET(request: NextRequest) {
           style={{
             fontSize: '48px',
             fontWeight: 700,
-            color: '#1a1a2e',
+            color: palette.foreground,
             lineHeight: 1.2,
             marginBottom: '20px',
             display: '-webkit-box',
@@ -146,7 +147,7 @@ export async function GET(request: NextRequest) {
             style={{
               fontSize: '24px',
               fontWeight: 400,
-              color: '#6b7280',
+              color: palette.mutedForeground,
               marginBottom: '24px',
               display: '-webkit-box',
               WebkitLineClamp: 2,
@@ -163,7 +164,7 @@ export async function GET(request: NextRequest) {
           style={{
             fontSize: '28px',
             fontWeight: 600,
-            color: '#374151',
+            color: palette.foreground,
             marginTop: 'auto',
           }}
         >
@@ -175,7 +176,7 @@ export async function GET(request: NextRequest) {
           style={{
             fontSize: '20px',
             fontWeight: 400,
-            color: '#9ca3af',
+            color: palette.mutedForeground,
             marginTop: '8px',
           }}
         >
@@ -221,7 +222,9 @@ function projectOgCard({
         fontFamily: 'system-ui, -apple-system, sans-serif',
       }}
     >
-      <div style={{ width: '1200px', height: '8px', backgroundColor: '#1a1a2e', flexShrink: 0 }} />
+      <div
+        style={{ width: '1200px', height: '8px', backgroundColor: palette.primary, flexShrink: 0 }}
+      />
       <div style={{ display: 'flex', flexDirection: 'row', flex: 1, padding: '60px', gap: '60px' }}>
         <div style={{ display: 'flex', flexDirection: 'column', width: '580px' }}>
           <div
@@ -229,7 +232,7 @@ function projectOgCard({
               display: 'block',
               fontSize: '20px',
               fontWeight: 600,
-              color: '#8f4700',
+              color: palette.accentText,
               textTransform: 'uppercase',
               letterSpacing: '0.1em',
               marginBottom: '20px',
@@ -242,7 +245,7 @@ function projectOgCard({
               display: 'block',
               fontSize: '48px',
               fontWeight: 700,
-              color: '#1a1a2e',
+              color: palette.foreground,
               lineHeight: 1.2,
               lineClamp: 3,
               textOverflow: 'ellipsis',
@@ -256,7 +259,7 @@ function projectOgCard({
               display: 'block',
               fontSize: '24px',
               fontWeight: 400,
-              color: '#6b7280',
+              color: palette.mutedForeground,
               marginTop: '20px',
               lineClamp: 2,
               textOverflow: 'ellipsis',
@@ -266,10 +269,17 @@ function projectOgCard({
             {subtitle}
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', marginTop: 'auto' }}>
-            <div style={{ fontSize: '28px', fontWeight: 600, color: '#374151' }}>
+            <div style={{ fontSize: '28px', fontWeight: 600, color: palette.foreground }}>
               Richard Hudson
             </div>
-            <div style={{ fontSize: '20px', fontWeight: 400, color: '#6b7280', marginTop: '8px' }}>
+            <div
+              style={{
+                fontSize: '20px',
+                fontWeight: 400,
+                color: palette.mutedForeground,
+                marginTop: '8px',
+              }}
+            >
               richardwhudsonjr.com
             </div>
           </div>
@@ -281,8 +291,8 @@ function projectOgCard({
               flexDirection: 'column',
               alignSelf: 'center',
               width: `${PANEL_WIDTH_PX}px`,
-              backgroundColor: '#fcfdff',
-              border: `${PANEL_BORDER_PX}px solid #d5d8db`,
+              backgroundColor: palette.card,
+              border: `${PANEL_BORDER_PX}px solid ${palette.border}`,
               borderRadius: '16px',
               padding: `${PANEL_PADDING_PX}px`,
               gap: '24px',
@@ -292,12 +302,14 @@ function projectOgCard({
               <div
                 style={{ display: 'flex', flexDirection: 'row', alignItems: 'center', gap: '8px' }}
               >
-                <div style={{ width: '12px', height: '12px', backgroundColor: '#5b646f' }} />
-                <div style={{ fontSize: '18px', color: '#4d5660', marginRight: '16px' }}>
+                <div style={{ width: '12px', height: '12px', backgroundColor: palette.chart4 }} />
+                <div
+                  style={{ fontSize: '18px', color: palette.mutedForeground, marginRight: '16px' }}
+                >
                   Before
                 </div>
-                <div style={{ width: '12px', height: '12px', backgroundColor: '#003b75' }} />
-                <div style={{ fontSize: '18px', color: '#4d5660' }}>After</div>
+                <div style={{ width: '12px', height: '12px', backgroundColor: palette.primary }} />
+                <div style={{ fontSize: '18px', color: palette.mutedForeground }}>After</div>
               </div>
             )}
             {model.kind === 'rows' &&
@@ -307,7 +319,7 @@ function projectOgCard({
                     style={{
                       display: 'block',
                       fontSize: '20px',
-                      color: '#4d5660',
+                      color: palette.mutedForeground,
                       whiteSpace: 'nowrap',
                       overflow: 'hidden',
                       textOverflow: 'ellipsis',
@@ -315,7 +327,7 @@ function projectOgCard({
                   >
                     {row.metric}
                   </div>
-                  <div style={{ fontSize: '28px', color: '#1a1a2e', marginTop: '4px' }}>
+                  <div style={{ fontSize: '28px', color: palette.foreground, marginTop: '4px' }}>
                     {row.kind === 'paired'
                       ? `${row.before} → ${row.after}`
                       : `${row.improvement} improvement`}
@@ -328,7 +340,7 @@ function projectOgCard({
                           style={{
                             height: '12px',
                             borderRadius: '6px',
-                            backgroundColor: '#5b646f',
+                            backgroundColor: palette.chart4,
                             width: `${Math.round(row.beforeWidth * PANEL_BAR_SCALE)}px`,
                           }}
                         />,
@@ -338,7 +350,7 @@ function projectOgCard({
                             height: '12px',
                             borderRadius: '6px',
                             marginTop: '4px',
-                            backgroundColor: '#003b75',
+                            backgroundColor: palette.primary,
                             width: `${Math.round(row.afterWidth * PANEL_BAR_SCALE)}px`,
                           }}
                         />,
@@ -348,7 +360,7 @@ function projectOgCard({
                         style={{
                           height: '12px',
                           borderRadius: '6px',
-                          backgroundColor: '#2c6330',
+                          backgroundColor: palette.success,
                           width: `${Math.round(row.width * PANEL_BAR_SCALE)}px`,
                         }}
                       />
@@ -359,8 +371,10 @@ function projectOgCard({
             {model.kind === 'metrics' &&
               model.items.map((item) => (
                 <div key={item.label} style={{ display: 'flex', flexDirection: 'column' }}>
-                  <div style={{ fontSize: '44px', color: '#1a1a2e' }}>{item.value}</div>
-                  <div style={{ fontSize: '20px', color: '#4d5660' }}>{item.label}</div>
+                  <div style={{ fontSize: '44px', color: palette.foreground }}>{item.value}</div>
+                  <div style={{ fontSize: '20px', color: palette.mutedForeground }}>
+                    {item.label}
+                  </div>
                 </div>
               ))}
           </div>
@@ -390,7 +404,7 @@ function blogCoverCard({ title, category }: { title: string; category: string })
         style={{
           width: `${COVER_WIDTH_PX}px`,
           height: '16px',
-          backgroundColor: '#1a1a2e',
+          backgroundColor: palette.primary,
           flexShrink: 0,
         }}
       />
@@ -409,7 +423,7 @@ function blogCoverCard({ title, category }: { title: string; category: string })
               display: 'block',
               fontSize: '48px',
               fontWeight: 700,
-              color: '#8f4700',
+              color: palette.accentText,
               textTransform: 'uppercase',
               letterSpacing: '0.08em',
               marginBottom: '32px',
@@ -423,7 +437,7 @@ function blogCoverCard({ title, category }: { title: string; category: string })
             display: '-webkit-box',
             fontSize: '96px',
             fontWeight: 700,
-            color: '#1a1a2e',
+            color: palette.foreground,
             lineHeight: 1.12,
             WebkitLineClamp: 4,
             WebkitBoxOrient: 'vertical',
@@ -437,7 +451,7 @@ function blogCoverCard({ title, category }: { title: string; category: string })
             display: 'flex',
             fontSize: '48px',
             fontWeight: 600,
-            color: '#374151',
+            color: palette.mutedForeground,
             marginTop: 'auto',
           }}
         >

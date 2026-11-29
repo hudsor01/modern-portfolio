@@ -1,3 +1,5 @@
+import { SECTION_RHYTHM } from '@/lib/section-rhythm'
+import { cn } from '@/lib/utils'
 import type { Metadata } from 'next'
 import { cache } from 'react'
 import { headers } from 'next/headers'
@@ -8,6 +10,7 @@ import { BlogFeaturedImage } from '@/components/blog/blog-featured-image'
 import { BlogCategoryJsonLd } from '@/components/seo/blog-json-ld'
 import { BreadcrumbListJsonLd } from '@/components/seo/json-ld/breadcrumb-json-ld'
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card'
+import { CONTROL_HOVER } from '@/components/ui/control'
 import { and, desc, eq, isNull } from 'drizzle-orm'
 import { db } from '@/lib/db'
 import { blogPosts, categories } from '@/db/schema'
@@ -204,12 +207,15 @@ export default async function BlogCategoryPage({ params }: BlogCategoryPageProps
           <DecorativeBlob position="top-right" />
           <DecorativeBlob position="bottom-left" />
 
-          <div className="relative pt-24 pb-16 lg:pt-32 lg:pb-20">
+          <div className={cn('relative', SECTION_RHYTHM.top)} data-rhythm="top">
             <div className="max-w-7xl mx-auto px-6 lg:px-8">
               <div className="mb-12">
                 <Link
                   href="/blog"
-                  className="text-sm text-muted-foreground hover:text-primary transition-colors"
+                  className={cn(
+                    'text-sm text-muted-foreground transition-colors',
+                    CONTROL_HOVER.navText
+                  )}
                 >
                   ← All articles
                 </Link>
@@ -228,9 +234,9 @@ export default async function BlogCategoryPage({ params }: BlogCategoryPageProps
                       data-track="Post Click"
                       data-track-location="blog-category"
                       href={`/blog/${post.slug}`}
-                      className="group block h-full"
+                      className="group block h-full rounded-card"
                     >
-                      <Card className="hover-lift hover:border-primary/50 transition-all h-full overflow-hidden">
+                      <Card lift className="h-full overflow-hidden">
                         {post.featuredImage && (
                           <div className="relative aspect-16/10 overflow-hidden">
                             <BlogFeaturedImage

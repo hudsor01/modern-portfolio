@@ -41,9 +41,9 @@ function Skeleton({
   const variantClasses = {
     default: 'h-4 w-full',
     text: 'h-4 w-full',
-    card: 'h-[320px] w-full rounded-xl',
+    card: 'h-[320px] w-full rounded-card',
     avatar: 'h-12 w-12 rounded-full',
-    button: 'h-10 w-24 rounded-lg',
+    button: 'h-control-md w-24 rounded-control',
     image: 'aspect-video w-full rounded-lg',
     table: 'h-8 w-full',
   }
@@ -53,7 +53,7 @@ function Skeleton({
       data-slot="skeleton"
       data-variant={variant}
       className={cn(
-        'bg-card/50 backdrop-blur-xs border border-border rounded-lg',
+        'bg-card/50 border border-border rounded-lg',
         animationClasses,
         variantClasses[variant],
         // Shimmer effect: solid muted highlight with an opacity mask for the

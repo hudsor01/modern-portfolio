@@ -9,20 +9,25 @@ import {
 } from '@/components/ui/chart'
 import { LazyPieChart as PieChart } from '@/components/charts/lazy-charts'
 import { Pie, Cell, Legend } from 'recharts'
-import { chartColors } from '@/lib/charts'
+import { chartCssVars, legendProps } from '@/lib/charts'
 
-const COLORS = [chartColors.primary, chartColors.secondary, chartColors.chart3, chartColors.chart4]
+const COLORS = [
+  chartCssVars.primary,
+  chartCssVars.secondary,
+  chartCssVars.chart3,
+  chartCssVars.chart4,
+]
 
 /** Tier names carry colour meaning: gold reads copper, silver slate, bronze terracotta. */
 const TIER_COLORS: Record<string, string> = {
-  platinum: chartColors.primary,
-  gold: chartColors.chart3,
-  silver: chartColors.chart4,
-  bronze: chartColors.destructive,
+  platinum: chartCssVars.primary,
+  gold: chartCssVars.chart3,
+  silver: chartCssVars.chart4,
+  bronze: chartCssVars.destructive,
 }
 
 export function tierColor(name: string, index: number): string {
-  return TIER_COLORS[name.toLowerCase()] ?? COLORS[index % COLORS.length] ?? chartColors.primary
+  return TIER_COLORS[name.toLowerCase()] ?? COLORS[index % COLORS.length] ?? chartCssVars.primary
 }
 
 type PartnerGroupPieChartProps = {
@@ -79,6 +84,7 @@ export default function PartnerGroupPieChart({ groups }: PartnerGroupPieChartPro
             innerRadius="45%"
             outerRadius="75%"
             paddingAngle={2}
+            stroke="none"
             dataKey="value"
             nameKey="name"
           >
@@ -87,6 +93,7 @@ export default function PartnerGroupPieChart({ groups }: PartnerGroupPieChartPro
             ))}
           </Pie>
           <Legend
+            {...legendProps}
             verticalAlign="bottom"
             iconType="circle"
             wrapperStyle={{ fontSize: 12 }}
@@ -96,7 +103,18 @@ export default function PartnerGroupPieChart({ groups }: PartnerGroupPieChartPro
               </span>
             )}
           />
-          <ChartTooltip content={<ChartTooltipContent nameKey="name" />} />
+          <ChartTooltip
+            content={
+              <ChartTooltipContent
+                nameKey="name"
+                formatter={(value, name) => (
+                  <span>
+                    {name}: {value}%
+                  </span>
+                )}
+              />
+            }
+          />
         </PieChart>
       </ChartFrame>
     </ChartContainer>

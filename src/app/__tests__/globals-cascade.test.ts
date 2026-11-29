@@ -2,53 +2,15 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { parse, stripCssComments } from './css-rules'
 
 /**
  * Guard for UI-03 / A11Y-02: unlayered element rules beat every Tailwind utility,
  * so element typography must live in `@layer base`. Transitions and the focus
- * ring are deliberately unlayered and not checked here.
+ * ring are deliberately unlayered; the transition rules are pinned by
+ * `src/lib/__tests__/no-transition-all.test.ts`.
  */
-const css = readFileSync(join(process.cwd(), 'src/app/globals.css'), 'utf8').replace(
-  /\/\*[\s\S]*?\*\//g,
-  ''
-)
-
-interface Rule {
-  selector: string
-  body: string
-  /** enclosing at-rule preludes (empty = top level) */
-  parents: string[]
-}
-
-function parse(source: string): Rule[] {
-  const rules: Rule[] = []
-  const walk = (text: string, parents: string[]) => {
-    let i = 0
-    while (i < text.length) {
-      const open = text.indexOf('{', i)
-      const semi = text.indexOf(';', i)
-      if (open === -1) return
-      if (semi !== -1 && semi < open) {
-        i = semi + 1
-        continue
-      }
-      let depth = 1
-      let j = open + 1
-      while (j < text.length && depth > 0) {
-        if (text[j] === '{') depth++
-        else if (text[j] === '}') depth--
-        j++
-      }
-      const head = text.slice(i, open).trim()
-      const body = text.slice(open + 1, j - 1)
-      if (head.startsWith('@')) walk(body, [...parents, head])
-      else rules.push({ selector: head, body, parents })
-      i = j
-    }
-  }
-  walk(source, [])
-  return rules
-}
+const css = stripCssComments(readFileSync(join(process.cwd(), 'src/app/globals.css'), 'utf8'))
 
 const rules = parse(css)
 const ELEMENTS = new Set([
@@ -80,6 +42,44 @@ function subjectType(selector: string): string | undefined {
       .pop() ?? ''
   return /^([a-z][a-z0-9]*)(?![\w-])/.exec(compound)?.[1]
 }
+type Rules = ReturnType<typeof parse>
+
+/** G2: `:focus` rules that draw a focus shadow or ring, declared or through `@apply`. */
+function focusShadowOffenders(list: Rules): string[] {
+  return list
+    .filter((r) => r.selector.includes(':focus'))
+    .filter(
+      (r) =>
+        /(^|[\s;{])(box-shadow|--tw-ring[\w-]*|--tw-shadow[\w-]*)\s*:/.test(r.body) ||
+        /@apply[^;]*(?<![\w-])(?:[\w-]+:)*!?(?:ring|inset-ring|shadow|inset-shadow)(?:-|\s|;|!|$)/.test(
+          r.body
+        )
+    )
+    .map((r) => r.selector)
+}
+
+/** The two carve-outs that may drop the outline under :focus-visible (D-F1). */
+const OUTLINE_CARVE_OUTS = [
+  '[data-focus-target]:focus-visible',
+  'main[tabindex="-1"]:focus-visible',
+]
+
+/**
+ * G3: `:focus` rules other than the one global `*:focus-visible` that change the outline,
+ * declared (`outline`, `outline-width|style|color|offset`) or through `@apply outline-*`.
+ */
+function outlineOverrides(list: Rules): string[] {
+  return list
+    .filter((r) => r.selector.includes(':focus') && r.selector !== '*:focus-visible')
+    .filter(
+      (r) =>
+        /(^|[\s;{])outline(-width|-style|-color|-offset)?\s*:/.test(r.body) ||
+        /@apply[^;]*(?<![\w-])(?:[\w-]+:)*!?outline(?:-|\s|;|!|$)/.test(r.body)
+    )
+    .map((r) => r.selector)
+    .sort()
+}
+
 const TYPOGRAPHIC =
   /(^|;|\s)(font-family|font-size|font-weight|line-height|letter-spacing|color|text-transform)\s*:/
 
@@ -136,6 +136,63 @@ describe('globals.css cascade', () => {
   it('makes Tailwind font-sans resolve to Spline via the theme token (no shadowed custom utility)', () => {
     expect(css).toMatch(/@theme\s*\{[^}]*--font-sans:\s*var\(--font-spline\)/)
     expect(css).not.toMatch(/@utility\s+font-sans\b/)
+  })
+
+  it('G1: exactly one unlayered *:focus-visible rule draws the 2px solid ring outline at offset 2px', () => {
+    const matches = rules.filter((r) => r.selector === '*:focus-visible')
+    expect(matches).toHaveLength(1)
+    expect(matches[0]?.parents).toEqual([])
+    const body = (matches[0]?.body ?? '').replace(/\s+/g, ' ')
+    expect(body).toContain('outline: 2px solid var(--color-ring)')
+    expect(body).toContain('outline-offset: 2px')
+  })
+
+  it('G2: no :focus rule in globals.css declares a box-shadow or a ring', () => {
+    expect(focusShadowOffenders(rules)).toEqual([])
+  })
+
+  it('G2 seeded negatives: a focus shadow, a ring variable and an @apply ring are reported', () => {
+    expect(focusShadowOffenders(parse('.x:focus { box-shadow: 0 0 0 2px red }'))).toEqual([
+      '.x:focus',
+    ])
+    expect(focusShadowOffenders(parse('.x:focus-visible { --tw-ring-color: red }'))).toEqual([
+      '.x:focus-visible',
+    ])
+    expect(focusShadowOffenders(parse('.x:focus-visible { @apply ring-2 ring-ring; }'))).toEqual([
+      '.x:focus-visible',
+    ])
+    expect(focusShadowOffenders(parse('.x:focus-within { @apply shadow-md; }'))).toEqual([
+      '.x:focus-within',
+    ])
+    expect(
+      focusShadowOffenders(parse('.x:focus { color: red } .x:hover { box-shadow: none }'))
+    ).toEqual([])
+  })
+
+  it('G3: only the two carve-outs change the outline under :focus, and they only drop it', () => {
+    expect(outlineOverrides(rules)).toEqual(OUTLINE_CARVE_OUTS)
+    for (const selector of OUTLINE_CARVE_OUTS) {
+      const body = (rules.find((r) => r.selector === selector)?.body ?? '').trim()
+      expect(body.replace(/\s+/g, ' '), selector).toBe('outline: none;')
+    }
+  })
+
+  it('G3 seeded negatives: outline overrides in other :focus rules are reported', () => {
+    const cases: Array<[string, string]> = [
+      ['.card:focus-visible { outline: none }', '.card:focus-visible'],
+      ['a:focus-visible { outline-width: 0 }', 'a:focus-visible'],
+      ['.x:focus { outline: 0 }', '.x:focus'],
+      ['.x:focus-visible { outline-style: none }', '.x:focus-visible'],
+      ['.x:focus-visible { outline-color: transparent }', '.x:focus-visible'],
+      ['.x:focus-visible { @apply outline-none; }', '.x:focus-visible'],
+      ['@utility y { &:focus-visible { outline: none } }', '&:focus-visible'],
+      ['@layer base { button:focus { outline: none !important } }', 'button:focus'],
+    ]
+    for (const [source, selector] of cases) {
+      expect(outlineOverrides(parse(source)), source).toEqual([selector])
+    }
+    expect(outlineOverrides(parse('*:focus-visible { outline: 2px solid red }'))).toEqual([])
+    expect(outlineOverrides(parse('.x:focus-visible { border-radius: 2px }'))).toEqual([])
   })
 
   it('keeps the skip-link target focus rule unlayered', () => {

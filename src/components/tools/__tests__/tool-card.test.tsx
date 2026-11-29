@@ -47,7 +47,8 @@ describe.each(tools.map((t) => [t.name, t] as const))('ToolCard %s', (_n, tool) 
       'after:inset-0',
       'bg-primary',
       'text-primary-foreground',
-      'min-h-[44px]',
+      'min-h-control-lg',
+      'rounded-control',
       'mt-auto',
     ]) {
       expect(cls).toContain(c)
@@ -55,11 +56,12 @@ describe.each(tools.map((t) => [t.name, t] as const))('ToolCard %s', (_n, tool) 
     expect(cls).not.toContain('focus:outline-none')
   })
 
-  it('renders the title as an h2 with explicit size and weight', () => {
+  it('renders the title as an h2 with the card-title look', () => {
     const h2 = /<h2([^>]*)>(.*?)<\/h2>/.exec(html)!
     expect(decode(h2[2]!)).toBe(tool.name)
-    expect(classOf(h2[1]!)).toContain('text-lg')
-    expect(classOf(h2[1]!)).toContain('font-semibold')
+    expect(classOf(h2[1]!)).toContain('look-h3')
+    expect(classOf(h2[1]!)).not.toContain('text-lg')
+    expect(classOf(h2[1]!)).not.toContain('font-semibold')
   })
 
   it('keeps the icon tile above the link overlay, navigating and hidden from AT', () => {
@@ -84,6 +86,15 @@ describe.each(tools.map((t) => [t.name, t] as const))('ToolCard %s', (_n, tool) 
     expect(dds).toEqual([tool.outcome, tool.effort])
     const ps = [...html.matchAll(/<p(?:\s[^>]*)?>(.*?)<\/p>/g)].map((m) => decode(m[1]!))
     expect(ps).toEqual([tool.summary])
+  })
+
+  it('the article is the interactive lifted Card', () => {
+    const article = /<article\b[^>]*>/.exec(html)![0]
+    expect(article).toContain('data-slot="card"')
+    const cls = classOf(article).split(/\s+/)
+    for (const c of ['rounded-card', 'hover-lift', 'hover:border-primary/40', 'hover:shadow-md']) {
+      expect(cls).toContain(c)
+    }
   })
 
   it('uses only the allowed type set and no images', () => {

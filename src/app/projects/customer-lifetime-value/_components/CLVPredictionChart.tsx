@@ -11,8 +11,10 @@ import {
   ResponsiveContainer,
   CartesianGrid,
   ReferenceLine,
+  DefaultTooltipContent,
+  type TooltipPayloadEntry,
 } from 'recharts'
-import { chartColors, segmentColors, chartCssVars } from '@/lib/charts'
+import { chartCssVars, segmentColors, tooltipProps } from '@/lib/charts'
 import { clvPredictionData } from '../data/constants'
 
 const scatterSegmentColors = {
@@ -23,6 +25,42 @@ const scatterSegmentColors = {
   "Can't Lose": segmentColors["Can't Lose"],
 }
 
+type PredictionDatum = (typeof clvPredictionData)[number]
+
+// A scatter point's tooltip payload holds the x/y axis values under their raw dataKeys,
+// so the rows are built from the point: segment as the label, then each figure.
+function predictionTooltipRows(point: PredictionDatum): TooltipPayloadEntry[] {
+  const row = (name: string, value: string, dataKey: string): TooltipPayloadEntry => ({
+    name,
+    value,
+    dataKey,
+    graphicalItemId: dataKey,
+  })
+  return [
+    row('Predicted CLV', formatCompactCurrency(point.predicted), 'predicted'),
+    row('Actual CLV', formatCompactCurrency(point.actual), 'actual'),
+    row('Accuracy', `${point.accuracy}%`, 'accuracy'),
+  ]
+}
+
+export function PredictionTooltipContent({
+  active,
+  payload,
+}: {
+  active?: boolean
+  payload?: ReadonlyArray<{ payload?: PredictionDatum }>
+}) {
+  const point = payload?.[0]?.payload
+  if (!active || !point) return null
+  return (
+    <DefaultTooltipContent
+      {...tooltipProps}
+      label={`Segment: ${point.segment}`}
+      payload={predictionTooltipRows(point)}
+    />
+  )
+}
+
 const CLVPredictionChart = memo(function CLVPredictionChart() {
   return (
     <div className="h-full w-full">
@@ -31,62 +69,37 @@ const CLVPredictionChart = memo(function CLVPredictionChart() {
           data={clvPredictionData}
           margin={{ top: 20, right: 30, left: 20, bottom: 20 }}
         >
-          <CartesianGrid strokeDasharray="3 3" stroke={chartColors.grid} />
+          <CartesianGrid strokeDasharray="3 3" stroke={chartCssVars.grid} />
           <XAxis
             type="number"
             dataKey="predicted"
-            stroke={chartColors.axis}
+            stroke={chartCssVars.axis}
             fontSize={12}
             tickLine={false}
-            axisLine={{ stroke: chartColors.axis, strokeOpacity: 0.5 }}
+            axisLine={{ stroke: chartCssVars.axisLine }}
             tickFormatter={(value) => formatCompactCurrency(Number(value))}
             domain={['dataMin - 100', 'dataMax + 100']}
           />
           <YAxis
             type="number"
             dataKey="actual"
-            stroke={chartColors.axis}
+            stroke={chartCssVars.axis}
             fontSize={12}
             tickLine={false}
-            axisLine={{ stroke: chartColors.axis, strokeOpacity: 0.5 }}
+            axisLine={{ stroke: chartCssVars.axisLine }}
             tickFormatter={(value) => formatCompactCurrency(Number(value))}
             domain={['dataMin - 100', 'dataMax + 100']}
           />
           {/* Perfect prediction reference line */}
           <ReferenceLine
-            stroke={chartColors.muted}
+            stroke={chartCssVars.axisLine}
             strokeDasharray="5 5"
             segment={[
               { x: 1000, y: 1000 },
               { x: 3500, y: 3500 },
             ]}
           />
-          <Tooltip
-            contentStyle={{
-              backgroundColor: chartCssVars.popover,
-              borderRadius: '12px',
-              border: `1px solid ${chartCssVars.border}`,
-              backdropFilter: 'blur(10px)',
-              color: chartCssVars.cardForeground,
-            }}
-            formatter={(value, name) => {
-              const safeValue = Number(value ?? 0)
-              const safeName = String(name ?? '')
-              if (safeName === 'actual') return [formatCompactCurrency(safeValue), 'Actual CLV']
-              return [safeValue, safeName]
-            }}
-            labelFormatter={(label, payload) => {
-              if (payload?.[0]) {
-                const point = payload[0].payload
-                return [
-                  `Segment: ${point.segment}`,
-                  `Predicted: ${formatCompactCurrency(point.predicted)}`,
-                  `Accuracy: ${point.accuracy}%`,
-                ]
-              }
-              return label
-            }}
-          />
+          <Tooltip {...tooltipProps} content={PredictionTooltipContent} />
           {Object.entries(scatterSegmentColors).map(([segment, color]) => (
             <Scatter
               key={segment}

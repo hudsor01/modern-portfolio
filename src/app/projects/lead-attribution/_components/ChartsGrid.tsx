@@ -23,7 +23,7 @@ const LeadSourcePieChart = dynamic(
 type IconComponent = ComponentType<SVGProps<SVGSVGElement>>
 
 interface ChartsGridProps {
-  leadSources: Array<{ name: string; value: number; growth?: string; color?: string }>
+  leadSources: Array<{ name: string; value: number; growth?: string }>
   conversionSources: Array<{
     source: string
     conversions: number
@@ -37,7 +37,7 @@ export function ChartsGrid({ bestSource, leadSources, conversionSources }: Chart
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-12">
       {/* Lead Source Distribution */}
-      <div className="glass rounded-2xl p-8 hover:bg-white/[0.07] transition-all duration-300 ease-out">
+      <div className="p-8">
         <ChartHeader
           title="Lead Source Distribution"
           description="Breakdown of leads by acquisition channel"
@@ -48,7 +48,7 @@ export function ChartsGrid({ bestSource, leadSources, conversionSources }: Chart
       </div>
 
       {/* Channel Performance */}
-      <div className="glass rounded-2xl p-8 hover:bg-white/[0.07] transition-all duration-300 ease-out">
+      <div className="p-8">
         <ChartHeader
           title="Channel Performance"
           description="Conversion rates by source"
@@ -59,12 +59,9 @@ export function ChartsGrid({ bestSource, leadSources, conversionSources }: Chart
           {conversionSources.map((source) => {
             const Icon = source.icon
             return (
-              <div
-                key={source.source}
-                className="flex items-center justify-between p-3 bg-white/5 rounded-xl hover:bg-white/10 transition-all duration-300 ease-out"
-              >
+              <div key={source.source} className="flex items-center justify-between p-3">
                 <div className="flex items-center gap-3">
-                  <div className="p-2 bg-white/10 rounded-lg">
+                  <div className="p-2">
                     <Icon className="h-5 w-5 text-foreground" />
                   </div>
                   <div>

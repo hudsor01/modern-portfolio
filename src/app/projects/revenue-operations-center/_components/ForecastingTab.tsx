@@ -20,7 +20,7 @@ const ForecastAccuracyChart = dynamic(
 
 export function ForecastingTab() {
   return (
-    <div className="glass rounded-2xl p-8 hover:bg-white/[0.07] transition-all duration-300 ease-out mb-12">
+    <div className="p-8 mb-12">
       <ChartHeader
         title="Revenue Forecasting & Accuracy Analysis"
         description="Predictive revenue modeling with confidence intervals and scenario planning"

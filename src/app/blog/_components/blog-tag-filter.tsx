@@ -1,5 +1,8 @@
 'use client'
 
+import { CONTROL_HOVER, controlVariants } from '@/components/ui/control'
+import { cn } from '@/lib/utils'
+
 interface TagFilterProps {
   tags: string[]
   selectedTag: string
@@ -16,20 +19,25 @@ export function BlogTagFilter({ tags, selectedTag, tagCounts, onTagChange }: Tag
           type="button"
           aria-pressed={selectedTag === tag}
           onClick={() => onTagChange(tag)}
-          className={`
-            inline-flex items-center gap-2 px-4 py-2 rounded-full transition-all duration-300 ease-out
-            ${
-              selectedTag === tag
-                ? 'bg-primary/20 text-primary border border-primary/30'
-                : 'bg-transparent text-muted-foreground border border-border hover:border-primary/50 hover:text-primary'
-            }
-          `}
+          className={cn(
+            controlVariants({ size: 'md', shape: 'pill' }),
+            'inline-flex max-w-full items-center gap-2 whitespace-nowrap px-4 transition-colors duration-300 ease-out',
+            // The selected chip is inert, like the current page link and the selected
+            // scorecard option: only unselected chips take the pill hover.
+            selectedTag === tag
+              ? 'bg-primary/20 text-primary border border-primary/30'
+              : cn('bg-transparent text-muted-foreground border border-border', CONTROL_HOVER.pill)
+          )}
         >
-          <span>{tag}</span>
+          {/* A long DB category name truncates visually; the button text keeps the full name
+              and the title shows it to pointer users. */}
+          <span className="min-w-0 truncate" title={tag}>
+            {tag}
+          </span>
           {tagCounts?.[tag] !== undefined && (
             <span
               className={`
-                text-size-xs px-2 py-0.5 rounded-md font-medium
+                shrink-0 text-xs px-2 py-0.5 rounded-md font-medium
                 ${
                   selectedTag === tag
                     ? 'bg-primary text-primary-foreground'

@@ -3,6 +3,7 @@
 import { CheckCircle } from 'lucide-react'
 import { SectionCard } from '@/components/ui/section-card'
 import { formatCurrency, formatPercentage } from '@/lib/data-formatters'
+import { Card } from '@/components/ui/card'
 
 interface Module {
   title: string
@@ -43,10 +44,7 @@ export function IntelligenceModulesGrid({ modules }: IntelligenceModulesGridProp
       >
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {modules.map((module, index) => (
-            <div
-              key={index}
-              className="bg-card border border-border rounded-xl p-6 hover:border-primary/50 transition-all"
-            >
+            <Card padding="md" key={index}>
               <h3 className="mb-3">{module.title}</h3>
               <p className="mb-4">{module.description}</p>
               <ul className="space-y-2">
@@ -57,7 +55,7 @@ export function IntelligenceModulesGrid({ modules }: IntelligenceModulesGridProp
                   </li>
                 ))}
               </ul>
-            </div>
+            </Card>
           ))}
         </div>
       </SectionCard>
@@ -66,7 +64,6 @@ export function IntelligenceModulesGrid({ modules }: IntelligenceModulesGridProp
       <SectionCard
         title="Business Impact"
         description="Measurable improvements in forecasting accuracy and pipeline management"
-        variant="gradient"
         className="mb-8"
       >
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -98,22 +95,22 @@ export function IntelligenceModulesGrid({ modules }: IntelligenceModulesGridProp
         className="mb-8"
       >
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <div className="bg-card border border-border rounded-xl p-6">
+          <Card padding="md">
             <h3 className="mb-4">Deal Health Signals (50+)</h3>
             <ul className="space-y-2 text-muted-foreground text-sm">
               {dealHealthSignals.map((signal, idx) => (
                 <li key={idx}>• {signal}</li>
               ))}
             </ul>
-          </div>
-          <div className="bg-card border border-border rounded-xl p-6">
+          </Card>
+          <Card padding="md">
             <h3 className="mb-4">Forecasting Signals</h3>
             <ul className="space-y-2 text-muted-foreground text-sm">
               {forecastingSignals.map((signal, idx) => (
                 <li key={idx}>• {signal}</li>
               ))}
             </ul>
-          </div>
+          </Card>
         </div>
       </SectionCard>
     </>

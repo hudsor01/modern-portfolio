@@ -1,4 +1,5 @@
 import { Body, Container, Head, Heading, Hr, Html, Preview, Section, Text } from 'react-email'
+import { palette } from '@/lib/palette'
 import type { ContactFormData } from '@/types/api'
 
 type AutoReplyProps = {
@@ -7,23 +8,27 @@ type AutoReplyProps = {
 
 const styles = {
   body: {
-    backgroundColor: '#ffffff',
+    backgroundColor: palette.card,
     fontFamily:
       '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen-Sans, Ubuntu, sans-serif',
   },
   container: { margin: '0 auto', maxWidth: '600px', padding: '20px' },
-  heading: { color: '#1f2937', borderBottom: '2px solid #3b82f6', paddingBottom: '10px' },
-  paragraph: { color: '#374151', fontSize: '16px', lineHeight: '1.6' },
+  heading: {
+    color: palette.foreground,
+    borderBottom: `2px solid ${palette.primary}`,
+    paddingBottom: '10px',
+  },
+  paragraph: { color: palette.mutedForeground, fontSize: '16px', lineHeight: '1.6' },
   quote: {
-    background: '#f8fafc',
+    background: palette.background,
     padding: '20px',
     borderRadius: '8px',
     margin: '20px 0',
-    borderLeft: '4px solid #3b82f6',
+    borderLeft: `4px solid ${palette.primary}`,
   },
-  quoteHeading: { color: '#374151', marginTop: 0 },
-  quoteText: { color: '#1f2937', fontStyle: 'italic', marginBottom: 0 },
-  footer: { fontSize: '14px', color: '#6b7280' },
+  quoteHeading: { color: palette.mutedForeground, marginTop: 0 },
+  quoteText: { color: palette.foreground, fontStyle: 'italic', marginBottom: 0 },
+  footer: { fontSize: '14px', color: palette.mutedForeground },
 } as const
 
 export function AutoReplyEmail({ data }: AutoReplyProps) {

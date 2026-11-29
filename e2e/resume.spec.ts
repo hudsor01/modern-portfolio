@@ -139,7 +139,7 @@ test.describe('Resume Page', () => {
 
   test('every role renders as one card with its header inside', async ({ page }) => {
     const main = page.locator('main')
-    const cards = main.locator('div.rounded-2xl').filter({ has: page.locator('h3 + p.font-semibold') })
+    const cards = main.locator('[data-slot="card"]').filter({ has: page.locator('h3 + p.font-semibold') })
     const count = await cards.count()
     expect(count).toBeGreaterThan(0)
     for (let i = 0; i < count; i++) {
@@ -153,7 +153,7 @@ test.describe('Resume Page', () => {
   test('only the role flagged current carries the Current pill (Present end date)', async ({
     page,
   }) => {
-    const cards = page.locator('main div.rounded-2xl').filter({ has: page.locator('h3 + p.font-semibold') })
+    const cards = page.locator('main [data-slot="card"]').filter({ has: page.locator('h3 + p.font-semibold') })
     await expect(cards.getByText('Current', { exact: true })).toHaveCount(1)
     const current = cards.filter({ hasText: /Present/ })
     await expect(current).toHaveCount(1)
@@ -165,7 +165,7 @@ test.describe('Resume Page', () => {
 
   test('current role is a compact card with a Current pill', async ({ page }) => {
     const card = page
-      .locator('main div.rounded-2xl')
+      .locator('main [data-slot="card"]')
       .filter({ hasText: 'HomeVestors of America, Inc.' })
       .first()
     await expect(card.getByText('Current', { exact: true })).toBeVisible()

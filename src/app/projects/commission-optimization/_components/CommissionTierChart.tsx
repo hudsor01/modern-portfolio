@@ -13,7 +13,7 @@ import {
   CartesianGrid,
   Legend,
 } from 'recharts'
-import { chartColors as baseChartColors, chartCssVars } from '@/lib/charts'
+import { chartCssVars, legendProps, tooltipProps } from '@/lib/charts'
 
 // Commission tier performance data
 const data = [
@@ -63,14 +63,12 @@ const data = [
   },
 ]
 
-const chartColors = {
-  earnings: baseChartColors.success,
-  roi: baseChartColors.primary,
-  commissionRate: baseChartColors.warning,
-  retention: baseChartColors.secondary,
-  satisfaction: baseChartColors.destructive,
-  grid: baseChartColors.grid,
-  axis: baseChartColors.axis,
+// One distinct chart token per series; none of these is a loss, so no destructive.
+const seriesColors = {
+  earnings: chartCssVars.chart2,
+  commissionRate: chartCssVars.chart3,
+  retention: chartCssVars.chart1,
+  satisfaction: chartCssVars.chart4,
 }
 
 const CommissionTierChart = memo(function CommissionTierChart() {
@@ -78,58 +76,53 @@ const CommissionTierChart = memo(function CommissionTierChart() {
     <div className="h-full w-full">
       <ResponsiveContainer width="100%" height="100%">
         <ComposedChart data={data} margin={{ top: 20, right: 30, left: 20, bottom: 20 }}>
-          <CartesianGrid strokeDasharray="3 3" stroke={chartColors.grid} vertical={false} />
+          <CartesianGrid strokeDasharray="3 3" stroke={chartCssVars.grid} vertical={false} />
           <XAxis
             dataKey="tier"
-            stroke={chartColors.axis}
+            stroke={chartCssVars.axis}
             fontSize={12}
             tickLine={false}
-            axisLine={{ stroke: chartColors.axis, strokeOpacity: 0.5 }}
+            axisLine={{ stroke: chartCssVars.axisLine }}
           />
           <YAxis
             yAxisId="earnings"
-            stroke={chartColors.axis}
+            stroke={chartCssVars.axis}
             fontSize={12}
             tickLine={false}
-            axisLine={{ stroke: chartColors.axis, strokeOpacity: 0.5 }}
+            axisLine={{ stroke: chartCssVars.axisLine }}
             tickFormatter={(value) => formatCompactCurrency(Number(value))}
           />
           <YAxis
             yAxisId="percentage"
             orientation="right"
-            stroke={chartColors.axis}
+            stroke={chartCssVars.axis}
             fontSize={12}
             tickLine={false}
-            axisLine={{ stroke: chartColors.axis, strokeOpacity: 0.5 }}
+            axisLine={{ stroke: chartCssVars.axisLine }}
             tickFormatter={(value) => `${value}%`}
             domain={[0, 100]}
           />
           <Tooltip
-            contentStyle={{
-              backgroundColor: chartCssVars.popover,
-              borderRadius: '12px',
-              border: `1px solid ${chartCssVars.border}`,
-              backdropFilter: 'blur(10px)',
-              color: chartCssVars.cardForeground,
-            }}
-            formatter={(value, name) => {
+            {...tooltipProps}
+            formatter={(value, name, item) => {
               const safeValue = Number(value ?? 0)
               const safeName = String(name ?? '')
-              if (safeName === 'totalEarnings')
+              const key = String(item?.dataKey ?? '')
+              if (key === 'totalEarnings')
                 return [formatCompactCurrency(safeValue), 'Total Earnings']
-              if (safeName === 'avgEarnings')
-                return [formatCompactCurrency(safeValue), 'Avg Earnings']
-              if (safeName === 'commissionRate') return [`${safeValue}%`, 'Commission Rate']
-              if (safeName === 'roi') return [`${safeValue}x`, 'ROI']
-              if (safeName === 'retentionRate') return [`${safeValue}%`, 'Retention Rate']
-              if (safeName === 'satisfactionScore') return [`${safeValue}%`, 'Satisfaction Score']
-              if (safeName === 'performanceBonus') return [`${safeValue}%`, 'Performance Bonus']
-              if (safeName === 'partners') return [safeValue, 'Partner Count']
+              if (key === 'avgEarnings') return [formatCompactCurrency(safeValue), 'Avg Earnings']
+              if (key === 'commissionRate') return [`${safeValue}%`, 'Commission Rate']
+              if (key === 'roi') return [`${safeValue}x`, 'ROI']
+              if (key === 'retentionRate') return [`${safeValue}%`, 'Retention Rate']
+              if (key === 'satisfactionScore') return [`${safeValue}%`, 'Satisfaction Score']
+              if (key === 'performanceBonus') return [`${safeValue}%`, 'Performance Bonus']
+              if (key === 'partners') return [safeValue, 'Partner Count']
               return [safeValue, safeName]
             }}
             labelFormatter={(label) => `${label} Tier Performance`}
           />
           <Legend
+            {...legendProps}
             wrapperStyle={{
               paddingTop: '20px',
               fontSize: '12px',
@@ -138,39 +131,39 @@ const CommissionTierChart = memo(function CommissionTierChart() {
           <Bar
             yAxisId="earnings"
             dataKey="totalEarnings"
-            fill={chartColors.earnings}
+            fill={seriesColors.earnings}
             radius={[4, 4, 0, 0]}
-            name="totalEarnings"
+            name="Total Earnings"
           />
           <Line
             yAxisId="percentage"
             type="monotone"
             dataKey="retentionRate"
-            stroke={chartColors.retention}
+            stroke={seriesColors.retention}
             strokeWidth={3}
-            dot={{ fill: chartColors.retention, strokeWidth: 2, r: 6 }}
-            activeDot={{ r: 8, stroke: chartColors.retention, strokeWidth: 2 }}
-            name="retentionRate"
+            dot={{ fill: seriesColors.retention, strokeWidth: 2, r: 6 }}
+            activeDot={{ r: 8, stroke: seriesColors.retention, strokeWidth: 2 }}
+            name="Retention Rate"
           />
           <Line
             yAxisId="percentage"
             type="monotone"
             dataKey="satisfactionScore"
-            stroke={chartColors.satisfaction}
+            stroke={seriesColors.satisfaction}
             strokeWidth={2}
             strokeDasharray="5 5"
-            dot={{ fill: chartColors.satisfaction, strokeWidth: 2, r: 4 }}
-            name="satisfactionScore"
+            dot={{ fill: seriesColors.satisfaction, strokeWidth: 2, r: 4 }}
+            name="Satisfaction Score"
           />
           <Line
             yAxisId="percentage"
             type="monotone"
             dataKey="commissionRate"
-            stroke={chartColors.commissionRate}
+            stroke={seriesColors.commissionRate}
             strokeWidth={2}
             strokeDasharray="8 3"
-            dot={{ fill: chartColors.commissionRate, strokeWidth: 2, r: 4 }}
-            name="commissionRate"
+            dot={{ fill: seriesColors.commissionRate, strokeWidth: 2, r: 4 }}
+            name="Commission Rate"
           />
         </ComposedChart>
       </ResponsiveContainer>

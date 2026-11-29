@@ -1,3 +1,5 @@
+import { SECTION_RHYTHM } from '@/lib/section-rhythm'
+import { cn } from '@/lib/utils'
 import type { Metadata } from 'next'
 import { cache } from 'react'
 import { headers } from 'next/headers'
@@ -447,7 +449,7 @@ export default async function BlogHomePage({
           <DecorativeBlob position="top-right" />
           <DecorativeBlob position="bottom-left" />
 
-          <div className="relative pt-24 pb-16 lg:pt-32 lg:pb-20">
+          <div className={cn('relative', SECTION_RHYTHM.top)} data-rhythm="top">
             <BlogList
               posts={listing.posts}
               categoryNames={categories.map((c) => c.name)}

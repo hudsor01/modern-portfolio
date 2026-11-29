@@ -13,15 +13,18 @@ import {
   Legend,
   Area,
 } from 'recharts'
-import { chartColors, chartCssVars } from '@/lib/charts'
+import { chartCssVars, legendProps, tooltipProps } from '@/lib/charts'
 import { clvTrendData } from '../data/constants'
 
-const trendChartColors = {
-  actual: chartColors.success,
-  predicted: chartColors.primary,
-  confidence: `${chartColors.primary}33`, // 20% opacity hex
-  grid: chartColors.grid,
-  axis: chartColors.axis,
+type CLVTrendPoint = (typeof clvTrendData)[number]
+
+// Range dataKey: Recharts draws an Area between the two values. Module-level so the
+// tooltip formatter can identify the band by reference.
+const confidenceRange = (d: CLVTrendPoint) => [d.confidence_low, d.confidence_high]
+
+const seriesColors = {
+  actual: chartCssVars.success,
+  predicted: chartCssVars.primary,
 }
 
 const CLVTrendChart = memo(function CLVTrendChart() {
@@ -29,87 +32,80 @@ const CLVTrendChart = memo(function CLVTrendChart() {
     <div className="h-full w-full">
       <ResponsiveContainer width="100%" height="100%">
         <ComposedChart data={clvTrendData} margin={{ top: 20, right: 30, left: 20, bottom: 20 }}>
-          <CartesianGrid strokeDasharray="3 3" stroke={trendChartColors.grid} vertical={false} />
+          <CartesianGrid strokeDasharray="3 3" stroke={chartCssVars.grid} vertical={false} />
           <XAxis
             dataKey="month"
-            stroke={trendChartColors.axis}
+            stroke={chartCssVars.axis}
             fontSize={12}
             tickLine={false}
-            axisLine={{ stroke: trendChartColors.axis, strokeOpacity: 0.5 }}
+            axisLine={{ stroke: chartCssVars.axisLine }}
             angle={-45}
             textAnchor="end"
             height={80}
           />
           <YAxis
-            stroke={trendChartColors.axis}
+            stroke={chartCssVars.axis}
             fontSize={12}
             tickLine={false}
-            axisLine={{ stroke: trendChartColors.axis, strokeOpacity: 0.5 }}
+            axisLine={{ stroke: chartCssVars.axisLine }}
             tickFormatter={(value) => formatCompactCurrency(Number(value))}
           />
           <Tooltip
-            contentStyle={{
-              backgroundColor: chartCssVars.popover,
-              borderRadius: '12px',
-              border: `1px solid ${chartCssVars.border}`,
-              backdropFilter: 'blur(10px)',
-              color: chartCssVars.cardForeground,
-            }}
-            formatter={(value, name) => {
+            {...tooltipProps}
+            formatter={(value, name, item) => {
               const safeName = String(name ?? '')
-              if (value === null) return ['N/A', safeName]
-              if (safeName === 'actual') return [formatCompactCurrency(Number(value)), 'Actual CLV']
-              if (safeName === 'predicted')
+              const key = String(item?.dataKey ?? '')
+              if (key === 'actual') return [formatCompactCurrency(Number(value)), 'Actual CLV']
+              if (key === 'predicted')
                 return [formatCompactCurrency(Number(value)), 'Predicted CLV']
-              if (safeName === 'confidence_high')
-                return [formatCompactCurrency(Number(value)), 'Upper Confidence']
-              if (safeName === 'confidence_low')
-                return [formatCompactCurrency(Number(value)), 'Lower Confidence']
-              if (safeName === 'customers')
-                return [Number(value).toLocaleString(), 'Customer Count']
+              if (item?.dataKey === confidenceRange) {
+                // A range Area's value is the [low, high] pair.
+                const [low, high] = Array.isArray(value) ? value : []
+                return typeof low === 'number' && typeof high === 'number'
+                  ? [
+                      `${formatCompactCurrency(low)} – ${formatCompactCurrency(high)}`,
+                      'Confidence Interval',
+                    ]
+                  : ['N/A', 'Confidence Interval']
+              }
+              if (key === 'customers') return [Number(value).toLocaleString(), 'Customer Count']
               return [String(value), safeName]
             }}
           />
-          <Legend />
+          <Legend {...legendProps} />
 
-          {/* Confidence interval area */}
+          {/* Confidence interval: one range Area from low to high, so nothing paints
+              over the gridlines below the band */}
           <Area
             type="monotone"
-            dataKey="confidence_high"
+            dataKey={confidenceRange}
             stroke="none"
-            fill={trendChartColors.confidence}
-            fillOpacity={0.3}
+            fill={chartCssVars.chart1}
+            fillOpacity={0.12}
             name="Confidence Interval"
-          />
-          <Area
-            type="monotone"
-            dataKey="confidence_low"
-            stroke="none"
-            fill="white"
-            fillOpacity={1}
-            name=""
+            legendType="rect"
           />
 
           {/* Actual CLV line */}
           <Line
             type="monotone"
             dataKey="actual"
-            stroke={trendChartColors.actual}
+            stroke={seriesColors.actual}
             strokeWidth={3}
-            dot={{ fill: trendChartColors.actual, strokeWidth: 2, r: 4 }}
+            dot={{ fill: seriesColors.actual, strokeWidth: 2, r: 4 }}
             connectNulls={false}
-            name="actual"
+            name="Actual CLV"
           />
 
           {/* Predicted CLV line */}
           <Line
             type="monotone"
             dataKey="predicted"
-            stroke={trendChartColors.predicted}
+            stroke={seriesColors.predicted}
             strokeWidth={3}
-            dot={{ fill: trendChartColors.predicted, strokeWidth: 2, r: 4 }}
+            dot={{ fill: seriesColors.predicted, strokeWidth: 2, r: 4 }}
             strokeDasharray="5 5"
-            name="predicted"
+            name="Predicted CLV"
           />
         </ComposedChart>
       </ResponsiveContainer>

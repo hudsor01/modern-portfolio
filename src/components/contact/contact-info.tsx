@@ -1,6 +1,9 @@
 'use client'
 
 import { ArrowRight, MessageSquare } from 'lucide-react'
+import { Card } from '@/components/ui/card'
+import { CONTROL_HOVER } from '@/components/ui/control'
+import { cn } from '@/lib/utils'
 import { Github, Linkedin } from '@/components/ui/brand-icons'
 import { CONTACT } from '@/lib/contact-info'
 
@@ -19,8 +22,8 @@ const socialLinks = {
 
 export function ContactInfo() {
   return (
-    <div className="bg-card border border-border rounded-2xl p-8">
-      <h3 className="typography-h4 mb-6 flex items-center gap-2">
+    <Card padding="lg">
+      <h3 className="look-h3 mb-6 flex items-center gap-2">
         <MessageSquare className="w-5 h-5 text-primary" />
         Connect Socially
       </h3>
@@ -31,7 +34,10 @@ export function ContactInfo() {
           href={socialLinks.linkedin}
           target="_blank"
           rel="noopener noreferrer"
-          className="flex items-center gap-4 p-4 bg-muted/30 rounded-xl hover:bg-primary/10 hover:border-primary/30 border border-border transition-all duration-300 ease-out group"
+          className={cn(
+            'flex items-center gap-4 p-4 bg-muted/30 rounded-xl border border-border transition-colors duration-300 ease-out group',
+            CONTROL_HOVER.tile
+          )}
         >
           <Linkedin className="w-6 h-6 text-primary" />
           <div className="flex-1">
@@ -46,7 +52,10 @@ export function ContactInfo() {
           href={socialLinks.github}
           target="_blank"
           rel="noopener noreferrer"
-          className="flex items-center gap-4 p-4 bg-muted/30 rounded-xl hover:bg-secondary/10 hover:border-secondary/30 border border-border transition-all duration-300 ease-out group"
+          className={cn(
+            'flex items-center gap-4 p-4 bg-muted/30 rounded-xl border border-border transition-colors duration-300 ease-out group',
+            CONTROL_HOVER.tile
+          )}
         >
           <Github className="w-6 h-6 text-foreground" />
           <div className="flex-1">
@@ -56,6 +65,6 @@ export function ContactInfo() {
           <ArrowRight className="w-4 h-4 ml-auto text-muted-foreground group-hover:translate-x-1 transition-transform" />
         </a>
       </div>
-    </div>
+    </Card>
   )
 }

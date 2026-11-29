@@ -187,7 +187,8 @@ test.describe('/ homepage', () => {
             const cs = getComputedStyle(el)
             return [cs.paddingTop, cs.paddingBottom]
           })
-          expect(pad).toEqual(['56px', '56px'])
+          // SECTION_RHYTHM.band (and .cta, the same value): py-16 lg:py-20 = 70px at >=1024px.
+          expect(pad).toEqual(['70px', '70px'])
           expect(Math.abs(box!.y - prevBottom!)).toBeLessThanOrEqual(1)
         }
         prevBottom = box!.y + box!.height

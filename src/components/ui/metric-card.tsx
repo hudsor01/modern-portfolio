@@ -1,37 +1,24 @@
 'use client'
 
 import * as React from 'react'
-import { cva, type VariantProps } from 'class-variance-authority'
+import { cva } from 'class-variance-authority'
 import { TrendingUp, TrendingDown, Minus } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { Card } from './card'
 import { Skeleton } from './skeleton'
 import type { MetricCardProps as DesignMetricCardProps } from '@/types/design-system'
 
-const metricCardVariants = cva(
-  'relative group rounded-xl border bg-card text-card-foreground transition-all duration-300 ease-out hover:shadow-md hover:-translate-y-1',
-  {
-    variants: {
-      variant: {
-        primary: 'border-primary/20 hover:border-primary/40 hover:shadow-primary/10',
-        secondary: 'border-secondary/20 hover:border-secondary/40 hover:shadow-secondary/10',
-        success: 'border-success/20 hover:border-success/30 hover:shadow-success/10',
-        warning: 'border-warning/20 hover:border-warning/30 hover:shadow-warning/10',
-        info: 'border-primary/20 hover:border-primary/30 hover:shadow-primary/10',
-      },
-      size: {
-        sm: 'p-4',
-        default: 'p-6',
-        lg: 'p-8',
-      },
-    },
-    defaultVariants: {
-      variant: 'primary',
-      size: 'default',
-    },
-  }
-)
+const METRIC_TINT = {
+  primary: 'border-primary/20',
+  secondary: 'border-secondary/20',
+  success: 'border-success/20',
+  warning: 'border-warning/20',
+  info: 'border-primary/20',
+} as const
 
-const iconVariants = cva('rounded-xl p-3 transition-colors duration-150 ease-out', {
+const METRIC_PADDING = { sm: 'sm', default: 'md', lg: 'lg' } as const
+
+const iconVariants = cva('rounded-xl p-3', {
   variants: {
     variant: {
       primary: 'bg-primary/10 text-primary',
@@ -59,9 +46,7 @@ const trendVariants = cva('inline-flex items-center gap-1.5 text-base font-semib
   },
 })
 
-type MetricCardProps = DesignMetricCardProps &
-  React.HTMLAttributes<HTMLDivElement> &
-  VariantProps<typeof metricCardVariants>
+type MetricCardProps = DesignMetricCardProps & React.HTMLAttributes<HTMLDivElement>
 
 function getTrendIcon(direction?: 'up' | 'down' | 'neutral') {
   switch (direction) {
@@ -108,9 +93,10 @@ const MetricCard = React.forwardRef<HTMLDivElement, MetricCardProps>(
 
     if (loading) {
       return (
-        <div
+        <Card
           ref={ref}
-          className={cn(metricCardVariants({ variant, size }), className)}
+          padding={METRIC_PADDING[size ?? 'default']}
+          className={cn('relative', METRIC_TINT[variant ?? 'primary'], className)}
           style={{ animationDelay: `${animationDelay}ms` }}
           {...props}
         >
@@ -121,30 +107,23 @@ const MetricCard = React.forwardRef<HTMLDivElement, MetricCardProps>(
           <Skeleton className="h-9 w-28 mb-2" />
           {subtitle && <Skeleton className="h-4 w-20" />}
           {trend && <Skeleton className="h-4 w-16 mt-2" />}
-        </div>
+        </Card>
       )
     }
 
     return (
-      <div
+      <Card
         ref={ref}
-        className={cn(metricCardVariants({ variant, size }), 'animate-fade-in-up', className)}
+        padding={METRIC_PADDING[size ?? 'default']}
+        className={cn(
+          'relative',
+          METRIC_TINT[variant ?? 'primary'],
+          'animate-fade-in-up',
+          className
+        )}
         style={{ animationDelay: `${animationDelay}ms` }}
         {...props}
       >
-        {/* Subtle glow effect — solid tint + blur-xl achieves the halo
-             without a gradient (palette rule: no gradients). */}
-        <div
-          className={cn(
-            'absolute inset-0 rounded-xl blur-xl opacity-0 group-hover:opacity-20 transition-opacity duration-300 ease-out',
-            variant === 'primary' && 'bg-primary/15',
-            variant === 'secondary' && 'bg-secondary/15',
-            variant === 'success' && 'bg-success/15',
-            variant === 'warning' && 'bg-warning/15',
-            variant === 'info' && 'bg-primary/15'
-          )}
-        />
-
         {/* Card content */}
         <div className="relative">
           <div className="flex items-center justify-between mb-4">
@@ -182,7 +161,7 @@ const MetricCard = React.forwardRef<HTMLDivElement, MetricCardProps>(
             )}
           </div>
         </div>
-      </div>
+      </Card>
     )
   }
 )

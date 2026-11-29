@@ -12,6 +12,8 @@ import { CATEGORY_CHIP_CLASSES } from '@/lib/blog-list'
 import { normalizeTitle } from '@/lib/markdown'
 import { displayPostTitle } from '@/lib/brand'
 import { Card } from '@/components/ui/card'
+import { CONTROL_HOVER } from '@/components/ui/control'
+import { cn } from '@/lib/utils'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { ReadComplete } from '@/components/analytics/read-complete'
 import { ViewBeacon } from '@/components/blog/view-beacon'
@@ -52,65 +54,81 @@ export function BlogPostLayout({ post }: PostLayoutProps) {
       {/* Back Link */}
       <Link
         href="/blog"
-        className="inline-flex items-center gap-2 text-muted-foreground hover:text-primary transition-colors"
+        className={cn(
+          'inline-flex items-center gap-2 text-muted-foreground transition-colors',
+          CONTROL_HOVER.navText
+        )}
       >
-        <ArrowLeft className="icon-sm" />
+        <ArrowLeft className="size-4" />
         Back to Blog
       </Link>
 
       <div className="mt-8 grid gap-12 lg:grid-cols-[minmax(0,1fr)_280px]">
         <div>
           {/* Header */}
-          <header className="relative overflow-hidden rounded-md border border-border bg-card p-8 shadow-sm">
-            <div className="relative">
-              {/* Category + Date */}
-              <div className="flex flex-wrap items-center gap-3 text-body-sm text-muted-foreground">
-                {post.category && (
-                  <Link
-                    href={`/blog/category/${post.category.slug}`}
-                    className="hover:opacity-80 transition-opacity"
-                  >
-                    <span className={CATEGORY_CHIP_CLASSES}>{post.category.name}</span>
-                  </Link>
-                )}
-                {publishedDate && (
-                  <span className="inline-flex items-center gap-2">
-                    <CalendarDays className="icon-sm" />
-                    <time dateTime={post.publishedAt}>{publishedDate}</time>
-                  </span>
-                )}
-                {readingTime > 0 && (
-                  <span className="inline-flex items-center gap-2">
-                    <Clock className="icon-sm" />
-                    {readingTime} min read
-                  </span>
-                )}
-              </div>
+          <Card asChild padding="lg" className="relative overflow-hidden">
+            <header>
+              <div className="relative">
+                {/* Category + Date */}
+                <div className="flex flex-wrap items-center gap-3 text-(length:--font-size-sm) md:text-(length:--font-size-base) font-normal leading-(--line-height-relaxed) text-muted-foreground">
+                  {post.category && (
+                    <Link
+                      href={`/blog/category/${post.category.slug}`}
+                      className={cn(
+                        CATEGORY_CHIP_CLASSES,
+                        CONTROL_HOVER.pill,
+                        'transition-colors duration-300 ease-out'
+                      )}
+                    >
+                      {post.category.name}
+                    </Link>
+                  )}
+                  {publishedDate && (
+                    <span className="inline-flex items-center gap-2">
+                      <CalendarDays className="size-4" />
+                      <time dateTime={post.publishedAt}>{publishedDate}</time>
+                    </span>
+                  )}
+                  {readingTime > 0 && (
+                    <span className="inline-flex items-center gap-2">
+                      <Clock className="size-4" />
+                      {readingTime} min read
+                    </span>
+                  )}
+                </div>
 
-              {/* Title */}
-              <h1 className="heading-page mt-6 mb-4">
-                <InlineMarkdown value={title} />
-              </h1>
+                {/* Title */}
+                <h1 className="mt-6 mb-4 py-2">
+                  <InlineMarkdown value={title} />
+                </h1>
 
-              {/* Excerpt: resolveExcerpt output (getBlogPost), already plain text, so it
+                {/* Excerpt: resolveExcerpt output (getBlogPost), already plain text, so it
                   renders as text. A markdown pass could only misread literal characters. */}
-              {post.excerpt && <p className="text-body-lg">{post.excerpt}</p>}
+                {post.excerpt && (
+                  <p
+                    data-slot="post-lede"
+                    className="text-(length:--font-size-lg) md:text-(length:--font-size-xl) font-normal leading-(--line-height-relaxed) text-muted-foreground"
+                  >
+                    {post.excerpt}
+                  </p>
+                )}
 
-              <div className="mt-6 flex flex-wrap items-center gap-4">
-                <div className="flex items-center gap-3">
-                  <Avatar className="h-12 w-12 ring-2 ring-border/60">
-                    <AvatarImage src={authorImage} alt={authorName} />
-                    <AvatarFallback className="text-sm font-semibold">
-                      {authorInitials}
-                    </AvatarFallback>
-                  </Avatar>
-                  <div>
-                    <p>{authorName}</p>
+                <div className="mt-6 flex flex-wrap items-center gap-4">
+                  <div className="flex items-center gap-3">
+                    <Avatar className="h-12 w-12 ring-2 ring-border/60">
+                      <AvatarImage src={authorImage} alt={authorName} />
+                      <AvatarFallback className="text-sm font-semibold">
+                        {authorInitials}
+                      </AvatarFallback>
+                    </Avatar>
+                    <div>
+                      <p>{authorName}</p>
+                    </div>
                   </div>
                 </div>
               </div>
-            </div>
-          </header>
+            </header>
+          </Card>
 
           {/* Featured Image */}
           {post.featuredImage && (
@@ -122,7 +140,7 @@ export function BlogPostLayout({ post }: PostLayoutProps) {
                 postCategory={post.category?.name}
                 fill
                 className="object-cover"
-                priority
+                preload
                 sizes="(max-width: 768px) 100vw, 960px"
               />
               {showCaption && <div className="absolute inset-0 bg-black/20" />}
@@ -131,7 +149,6 @@ export function BlogPostLayout({ post }: PostLayoutProps) {
                   {post.featuredImageAlt}
                 </figcaption>
               )}
-              <div className="absolute inset-0 ring-1 ring-inset ring-white/10" />
             </figure>
           )}
 
@@ -163,16 +180,16 @@ export function BlogPostLayout({ post }: PostLayoutProps) {
           <div className="mt-12 pt-8 border-t border-border">
             <Link
               href="/blog"
-              className="inline-flex items-center gap-2 text-primary hover:text-primary/80 transition-colors"
+              className={`inline-flex items-center gap-2 text-primary transition-colors ${CONTROL_HOVER.primaryText}`}
             >
-              <ArrowLeft className="icon-sm" />
+              <ArrowLeft className="size-4" />
               Back to all posts
             </Link>
           </div>
         </div>
 
         <aside className="space-y-6 lg:sticky lg:top-24 self-start">
-          <Card variant="outline" className="p-6">
+          <Card padding="md" className="flex flex-col gap-6">
             <p className="uppercase tracking-wide">Post details</p>
             <div className="mt-3 space-y-3 text-base">
               {detailItems.map((detail) => (
@@ -188,7 +205,7 @@ export function BlogPostLayout({ post }: PostLayoutProps) {
           </Card>
 
           {post.author?.bio && (
-            <Card variant="outline" className="p-6">
+            <Card padding="md" className="flex flex-col gap-6">
               <p className="uppercase tracking-wide">About {authorName}</p>
               <p className="mt-3">{post.author.bio}</p>
             </Card>

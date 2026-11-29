@@ -3,8 +3,18 @@ import { memo } from 'react'
 import { formatCompactCurrency } from '@/lib/data-formatters'
 
 import { LazyScatterChart as ScatterChart } from '@/components/charts/lazy-charts'
-import { Scatter, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Cell } from 'recharts'
-import { chartColors as baseChartColors, chartCssVars } from '@/lib/charts'
+import {
+  Scatter,
+  XAxis,
+  YAxis,
+  Tooltip,
+  ResponsiveContainer,
+  CartesianGrid,
+  Cell,
+  DefaultTooltipContent,
+  type TooltipPayloadEntry,
+} from 'recharts'
+import { chartCssVars, tooltipProps } from '@/lib/charts'
 
 // Channel performance data for scatter plot
 const data = [
@@ -50,21 +60,62 @@ const normalizedData = data.map((d) => ({
   displayROI: d.roi === 999 ? 50 : d.roi,
 }))
 
-const getChannelColor = (channel: string) => {
-  const colors: Record<string, string> = {
-    'Email Marketing': baseChartColors.success,
-    'Organic Search': baseChartColors.primary,
-    'Paid Search': baseChartColors.warning,
-    'Social Media': baseChartColors.secondary,
-    'Direct Traffic': baseChartColors.destructive,
-    'Display Ads': baseChartColors.secondary,
-  }
-  return colors[channel] || baseChartColors.muted
+type ChannelPaint = { fill: string; fillOpacity: number }
+
+// Six channels on one plot. chart-5 is too close to chart-1 to tell apart here, so
+// Direct Traffic and Display Ads are tints (fillOpacity over --color-card): chart-1 at
+// 0.6 = 3.63:1, chart-2 at 0.7 = 3.49:1. None of these channels is a loss, so
+// destructive is not used.
+const CHANNEL_PAINTS: Record<string, ChannelPaint> = {
+  'Email Marketing': { fill: chartCssVars.chart2, fillOpacity: 1 },
+  'Organic Search': { fill: chartCssVars.chart1, fillOpacity: 1 },
+  'Paid Search': { fill: chartCssVars.chart3, fillOpacity: 1 },
+  'Social Media': { fill: chartCssVars.chart4, fillOpacity: 1 },
+  'Direct Traffic': { fill: chartCssVars.chart1, fillOpacity: 0.6 },
+  'Display Ads': { fill: chartCssVars.chart2, fillOpacity: 0.7 },
 }
 
-const chartColors = {
-  grid: baseChartColors.grid,
-  axis: baseChartColors.axis,
+const FALLBACK_PAINT: ChannelPaint = { fill: chartCssVars.chart4, fillOpacity: 1 }
+
+const getChannelPaint = (channel: string): ChannelPaint => CHANNEL_PAINTS[channel] ?? FALLBACK_PAINT
+
+type ChannelDatum = (typeof normalizedData)[number]
+
+// A scatter point's tooltip payload has one entry per axis (x and y), so a formatter
+// that returns the whole summary repeats it. The channel becomes the label and each
+// figure its own row.
+export function channelTooltipRows(point: ChannelDatum): TooltipPayloadEntry[] {
+  const row = (name: string, value: string, dataKey: string): TooltipPayloadEntry => ({
+    name,
+    value,
+    dataKey,
+    graphicalItemId: dataKey,
+  })
+  return [
+    row('Attribution', `${point.attribution}%`, 'attribution'),
+    row('ROI', point.roi === 999 ? '∞' : `${point.roi}x`, 'roi'),
+    row('Cost', formatCompactCurrency(point.cost), 'cost'),
+    row('Revenue', formatCompactCurrency(point.revenue), 'revenue'),
+    row('Conversions', point.size.toLocaleString(), 'size'),
+  ]
+}
+
+export function ChannelTooltipContent({
+  active,
+  payload,
+}: {
+  active?: boolean
+  payload?: ReadonlyArray<{ payload?: ChannelDatum }>
+}) {
+  const point = payload?.[0]?.payload
+  if (!active || !point) return null
+  return (
+    <DefaultTooltipContent
+      {...tooltipProps}
+      label={point.channel}
+      payload={channelTooltipRows(point)}
+    />
+  )
 }
 
 const ChannelROIChart = memo(function ChannelROIChart() {
@@ -72,66 +123,43 @@ const ChannelROIChart = memo(function ChannelROIChart() {
     <div className="h-full w-full">
       <ResponsiveContainer width="100%" height="100%">
         <ScatterChart data={normalizedData} margin={{ top: 20, right: 30, left: 20, bottom: 20 }}>
-          <CartesianGrid strokeDasharray="3 3" stroke={chartColors.grid} />
+          <CartesianGrid strokeDasharray="3 3" stroke={chartCssVars.grid} />
           <XAxis
             type="number"
             dataKey="attribution"
-            stroke={chartColors.axis}
+            stroke={chartCssVars.axis}
             fontSize={12}
             tickLine={false}
-            axisLine={{ stroke: chartColors.axis, strokeOpacity: 0.5 }}
+            axisLine={{ stroke: chartCssVars.axisLine }}
             tickFormatter={(value) => `${value}%`}
             domain={[5, 30]}
             label={{
               value: 'Attribution %',
               position: 'insideBottom',
               offset: -10,
-              style: { textAnchor: 'middle', fill: chartColors.axis },
+              style: { textAnchor: 'middle', fill: chartCssVars.axis },
             }}
           />
           <YAxis
             type="number"
             dataKey="displayROI"
-            stroke={chartColors.axis}
+            stroke={chartCssVars.axis}
             fontSize={12}
             tickLine={false}
-            axisLine={{ stroke: chartColors.axis, strokeOpacity: 0.5 }}
+            axisLine={{ stroke: chartCssVars.axisLine }}
             tickFormatter={(value) => (value === 50 ? '∞' : `${value}x`)}
             domain={[0, 50]}
             label={{
               value: 'ROI',
               angle: -90,
               position: 'insideLeft',
-              style: { textAnchor: 'middle', fill: chartColors.axis },
+              style: { textAnchor: 'middle', fill: chartCssVars.axis },
             }}
           />
-          <Tooltip
-            contentStyle={{
-              backgroundColor: chartCssVars.popover,
-              borderRadius: '12px',
-              border: `1px solid ${chartCssVars.border}`,
-              backdropFilter: 'blur(10px)',
-              color: chartCssVars.cardForeground,
-            }}
-            formatter={(value, name, props: unknown) => {
-              const payload = (props as { payload?: (typeof normalizedData)[0] })?.payload
-              if (!payload) return [String(value), String(name ?? '')]
-              return [
-                [
-                  `Attribution: ${payload.attribution}%`,
-                  `ROI: ${payload.roi === 999 ? '∞' : `${payload.roi}x`}`,
-                  `Cost: ${formatCompactCurrency(payload.cost)}`,
-                  `Revenue: ${formatCompactCurrency(payload.revenue)}`,
-                  `Conversions: ${payload.size.toLocaleString()}`,
-                ],
-                payload.channel,
-              ]
-            }}
-            labelFormatter={() => ''}
-          />
-          <Scatter name="Channels" data={normalizedData} fill={baseChartColors.chart3}>
+          <Tooltip {...tooltipProps} content={ChannelTooltipContent} />
+          <Scatter name="Channels" data={normalizedData} fill={chartCssVars.chart3}>
             {normalizedData.map((entry, index) => (
-              <Cell key={`cell-${index}`} fill={getChannelColor(entry.channel)} />
+              <Cell key={`cell-${index}`} {...getChannelPaint(entry.channel)} />
             ))}
           </Scatter>
         </ScatterChart>

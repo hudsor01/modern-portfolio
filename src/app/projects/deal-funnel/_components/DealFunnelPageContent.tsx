@@ -8,6 +8,7 @@ import { MetricsGrid } from '@/components/projects/metrics-grid'
 import { SectionCard } from '@/components/ui/section-card'
 import { ProjectJsonLd } from '@/components/seo/json-ld/project-json-ld'
 import { formatCurrency, formatNumber } from '@/lib/data-formatters'
+import { chartCssVars } from '@/lib/charts'
 
 import {
   initialFunnelStages,
@@ -42,6 +43,7 @@ export default function DealFunnel() {
   // Win rate of deals that have closed (won / (won + lost)).
   const winRate = closedTotal > 0 ? ((closedDeals / closedTotal) * 100).toFixed(1) : '0.0'
 
+  // One distinct chart token per stage bar (chart-5 is too close to chart-1 to share a chart).
   const stageConversions =
     initialConversionRates.length > 0
       ? [
@@ -49,26 +51,26 @@ export default function DealFunnel() {
             stage: 'Leads → Qualified',
             conversion:
               initialConversionRates[initialConversionRates.length - 1]?.lead_to_qualified ?? 0,
-            color: 'var(--color-primary)',
+            color: chartCssVars.chart1,
           },
           {
             stage: 'Qualified → Proposal',
             conversion:
               initialConversionRates[initialConversionRates.length - 1]?.qualified_to_proposal ?? 0,
-            color: 'var(--color-secondary)',
+            color: chartCssVars.chart2,
           },
           {
             stage: 'Proposal → Negotiation',
             conversion:
               initialConversionRates[initialConversionRates.length - 1]?.proposal_to_negotiation ??
               0,
-            color: 'var(--color-secondary)',
+            color: chartCssVars.chart3,
           },
           {
             stage: 'Negotiation → Closed',
             conversion:
               initialConversionRates[initialConversionRates.length - 1]?.negotiation_to_closed ?? 0,
-            color: 'var(--color-chart-5)',
+            color: chartCssVars.chart4,
           },
         ]
       : []

@@ -90,4 +90,12 @@ describe('MetricCard', () => {
     const l = renderCard('up', false, { loading: true })
     expect(l.querySelector('.h-9.w-28')).not.toBeNull()
   })
+
+  // D-05 removed the hover/group states, so nothing on the card animates.
+  it('carries no transition with no state left to animate', () => {
+    const c = renderCard('up')
+    const icon = c.querySelector('[data-slot="card"] .rounded-xl.p-3')
+    expect(icon).not.toBeNull()
+    expect(c.innerHTML).not.toMatch(/(?:^|[\s"])(?:transition(?:-colors)?|duration-150)(?=[\s"])/)
+  })
 })

@@ -4,7 +4,8 @@ import { formatCompactCurrency } from '@/lib/data-formatters'
 
 import { LazyPieChart as PieChart } from '@/components/charts/lazy-charts'
 import { Pie, Cell, Tooltip, ResponsiveContainer, Legend } from 'recharts'
-import { chartColors as baseChartColors, chartCssVars } from '@/lib/charts'
+import { neutralPieLabel } from '@/components/charts/pie-label'
+import { chartCssVars, legendProps, tooltipProps } from '@/lib/charts'
 
 // Partner revenue distribution demonstrating 80/20 rule
 const data = [
@@ -13,21 +14,21 @@ const data = [
     value: 80.2,
     revenue: 725840,
     count: 7,
-    color: baseChartColors.primary,
+    color: chartCssVars.primary,
   },
   {
     name: 'Middle Partners',
     value: 17.1,
     revenue: 154689,
     count: 20,
-    color: baseChartColors.secondary,
+    color: chartCssVars.secondary,
   },
   {
     name: 'Bottom Partners',
     value: 2.7,
     revenue: 23858,
     count: 7,
-    color: baseChartColors.chart4,
+    color: chartCssVars.chart4,
   },
 ]
 
@@ -43,9 +44,10 @@ const RevenueContributionChart = memo(function RevenueContributionChart() {
             cx="50%"
             cy="50%"
             labelLine={false}
-            label={({ name, value }) => `${name}: ${value}%`}
+            label={neutralPieLabel((p) => `${p.name}: ${p.value}%`)}
             outerRadius={100}
-            fill={baseChartColors.chart3}
+            fill={chartCssVars.chart3}
+            stroke={chartCssVars.card}
             dataKey="value"
           >
             {data.map((_, index) => (
@@ -53,31 +55,20 @@ const RevenueContributionChart = memo(function RevenueContributionChart() {
             ))}
           </Pie>
           <Tooltip
-            contentStyle={{
-              backgroundColor: chartCssVars.popover,
-              borderRadius: '12px',
-              border: `1px solid ${chartCssVars.border}`,
-              backdropFilter: 'blur(10px)',
-              color: chartCssVars.cardForeground,
-            }}
+            {...tooltipProps}
             formatter={(value, name, props: unknown) => {
               if (value === undefined) return ['', String(name ?? '')]
               const payload = (props as { payload?: (typeof data)[0] })?.payload
               if (!payload) return [String(value), String(name ?? '')]
+              // One string: DefaultTooltipContent renders an array value as adjacent
+              // React children with no separator.
               return [
-                [
-                  `${value}% (${formatCompactCurrency(payload.revenue)})`,
-                  `${payload.count} partners`,
-                ],
+                `${value}% (${formatCompactCurrency(payload.revenue)}), ${payload.count} partners`,
                 String(name ?? ''),
               ]
             }}
           />
-          <Legend
-            verticalAlign="bottom"
-            height={36}
-            wrapperStyle={{ color: chartCssVars.mutedForeground }}
-          />
+          <Legend {...legendProps} verticalAlign="bottom" height={36} />
         </PieChart>
       </ResponsiveContainer>
       <p className="mt-4 text-center italic">

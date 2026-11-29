@@ -4,7 +4,7 @@ import { experience } from '../../data/constants'
 import { ExperienceSection } from '../ExperienceSection'
 
 function cards(container: HTMLElement) {
-  return Array.from(container.querySelectorAll<HTMLElement>('div.rounded-2xl.border'))
+  return Array.from(container.querySelectorAll<HTMLElement>('[data-slot="card"]'))
 }
 
 describe('ExperienceSection', () => {
@@ -20,7 +20,7 @@ describe('ExperienceSection', () => {
       expect(card.textContent).toContain(job.period)
     })
     for (const h3 of container.querySelectorAll('h3')) {
-      expect(h3.closest('div.rounded-2xl.border')).not.toBeNull()
+      expect(h3.closest('[data-slot="card"]')).not.toBeNull()
     }
   })
 

@@ -3,14 +3,16 @@ import type { APIRequestContext } from '@playwright/test'
 /**
  * Whether the server under test has a working database.
  *
- * Most of this suite needs no database — every test but 52 passes against an
- * app built and served with no `DATABASE_URL`, because the DB-backed routes
- * degrade to empty states. Those 52 (5 in audit-regressions, 26 in blog, 1 in
- * rss-feed, 2 in review-b-geometry, 2 in timezone-hydration, 5 in
- * layout-stability, 3 in a11y-axe, 3 in a11y-typography, 3 in skip-link, 2 in
- * case-redirects) genuinely need a database: they read real post cards or
- * posts, assert 404 behaviour for a slug that has to be absent from a
- * populated table, or land on /api/health or a post after a redirect.
+ * Most of this suite needs no database: the DB-backed routes degrade to empty
+ * states, so most tests pass against an app built and served with no
+ * `DATABASE_URL`. The tests that skip with `NEEDS_DATABASE` genuinely need one:
+ * they read real post cards or posts, assert 404 behaviour for a slug that has
+ * to be absent from a populated table, or land on /api/health or a post after a
+ * redirect. They live in a11y-axe, a11y-typography, audit-regressions,
+ * blog, case-redirects, control-scale, layout-stability, review-b-geometry,
+ * rss-feed, skip-link and timezone-hydration (`grep -l NEEDS_DATABASE e2e`);
+ * the list is not counted here because loops over widths and pages change the
+ * per-file totals whenever a spec grows.
  *
  * Locally that is invisible — `.env`, `.env.local` and `.env.development.local`
  * all carry a `DATABASE_URL`, and Next loads `.env.local` + `.env` itself even

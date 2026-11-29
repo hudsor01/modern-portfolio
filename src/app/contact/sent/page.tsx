@@ -1,3 +1,5 @@
+import { SECTION_RHYTHM } from '@/lib/section-rhythm'
+import { cn } from '@/lib/utils'
 import Link from 'next/link'
 import { CheckCircle } from 'lucide-react'
 import { Navbar } from '@/components/layout/navbar'
@@ -28,7 +30,8 @@ export default function ContactSentPage() {
       <main
         id="main-content"
         tabIndex={-1}
-        className="min-h-[70vh] grid place-items-center px-6 pt-24 pb-20 lg:pt-32"
+        className={cn('min-h-[70vh] grid place-items-center px-6', SECTION_RHYTHM.top)}
+        data-rhythm="top"
       >
         <div className="text-center max-w-md">
           <CheckCircle className="mx-auto mb-6 h-12 w-12 text-success" aria-hidden="true" />

@@ -3,6 +3,7 @@
 import type React from 'react'
 import { Component, type ErrorInfo, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
 import { AlertTriangle, RefreshCw, Home } from 'lucide-react'
 import { createContextLogger } from '@/lib/logger'
 
@@ -84,12 +85,12 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
       return (
         <div className="flex items-center justify-center min-h-[400px] p-6">
           <div className="w-full max-w-md text-center">
-            <div className="p-8 bg-card border border-border rounded-xl shadow-xs">
+            <Card padding="lg">
               <div className="flex items-center justify-center w-16 h-16 mx-auto mb-6 bg-destructive/10 rounded-full">
                 <AlertTriangle className="w-8 h-8 text-destructive" />
               </div>
 
-              <h3 className="typography-h4 mb-4">Something went wrong</h3>
+              <h3 className="mb-4">Something went wrong</h3>
 
               {this.props.showErrorDetails &&
                 this.state.error &&
@@ -128,7 +129,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
                   </Button>
                 </div>
               )}
-            </div>
+            </Card>
           </div>
         </div>
       )

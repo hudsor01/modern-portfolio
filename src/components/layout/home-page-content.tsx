@@ -1,5 +1,7 @@
 'use client'
 
+import { SECTION_RHYTHM } from '@/lib/section-rhythm'
+import { cn } from '@/lib/utils'
 import Image from 'next/image'
 import Link from 'next/link'
 import {
@@ -19,6 +21,7 @@ import {
 import { Navbar } from '@/components/layout/navbar'
 import { NumberTicker } from '@/components/ui/number-ticker'
 import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
 import { AvailabilityBadge } from '@/components/ui/availability-badge'
 import {
   REVENUE_IMPACT_VALUE,
@@ -92,7 +95,7 @@ export default function HomePageContent({ featuredProjects }: { featuredProjects
       {/* Skip-link target (layout.tsx). The navbar stays outside the landmark. */}
       <main id="main-content" tabIndex={-1}>
         {/* Hero Section */}
-        <section className="relative pt-24 pb-12 lg:pt-32 lg:pb-16 overflow-clip">
+        <section className={cn('relative overflow-clip', SECTION_RHYTHM.top)} data-rhythm="top">
           {/* Sophisticated Background */}
           <div className="absolute inset-0 -z-10">
             {/* Base surface — solid (palette: no gradients) */}
@@ -165,7 +168,7 @@ export default function HomePageContent({ featuredProjects }: { featuredProjects
                   <Button
                     asChild
                     size="lg"
-                    className="group h-14 px-8 text-base font-semibold w-full sm:w-auto"
+                    className="group px-8 text-base font-semibold w-full sm:w-auto"
                   >
                     <Link data-track="CTA Click" data-track-location="home-hero" href="/projects">
                       <Briefcase className="w-5 h-5" />
@@ -177,7 +180,7 @@ export default function HomePageContent({ featuredProjects }: { featuredProjects
                     asChild
                     variant="outline"
                     size="lg"
-                    className="h-14 px-8 text-base font-semibold w-full sm:w-auto"
+                    className="px-8 text-base font-semibold w-full sm:w-auto"
                   >
                     <Link data-track="CTA Click" data-track-location="home-hero" href="/resume">
                       <FileText className="w-5 h-5" />
@@ -188,7 +191,7 @@ export default function HomePageContent({ featuredProjects }: { featuredProjects
                     asChild
                     variant="ghost"
                     size="lg"
-                    className="h-14 px-8 text-base font-semibold w-full sm:w-auto"
+                    className="px-8 text-base font-semibold w-full sm:w-auto"
                   >
                     <Link data-track="CTA Click" data-track-location="home-hero" href="/contact">
                       <MessageCircle className="w-5 h-5" />
@@ -203,10 +206,10 @@ export default function HomePageContent({ featuredProjects }: { featuredProjects
                 {/* Card with depth */}
                 <div className="relative">
                   {/* Shadow layer */}
-                  <div className="absolute inset-0 bg-foreground/5 rounded-3xl transform translate-x-4 translate-y-4" />
+                  <div className="absolute inset-0 bg-foreground/5 rounded-card transform translate-x-4 translate-y-4" />
 
                   {/* Main card */}
-                  <div className="relative bg-card border border-border rounded-3xl p-8">
+                  <Card padding="lg" className="relative">
                     {/* Profile header */}
                     <div className="flex items-center gap-6">
                       <div className="relative">
@@ -231,7 +234,7 @@ export default function HomePageContent({ featuredProjects }: { featuredProjects
                         <p className="mt-1">{CONTACT.location.display}</p>
                       </div>
                     </div>
-                  </div>
+                  </Card>
                 </div>
               </div>
             </div>
@@ -239,7 +242,10 @@ export default function HomePageContent({ featuredProjects }: { featuredProjects
         </section>
 
         {/* Impact Section */}
-        <section className="py-12 lg:py-16 bg-muted/30 relative overflow-hidden">
+        <section
+          className={cn('bg-muted/30 relative overflow-hidden', SECTION_RHYTHM.band)}
+          data-rhythm="band"
+        >
           {/* Decorative elements */}
           <div className="absolute top-0 left-0 w-full h-px bg-border/60" />
           <div className="absolute bottom-0 left-0 w-full h-px bg-border/60" />
@@ -291,7 +297,7 @@ export default function HomePageContent({ featuredProjects }: { featuredProjects
         </section>
 
         {/* Value Proposition Section */}
-        <section className="py-12 lg:py-16">
+        <section className={SECTION_RHYTHM.band} data-rhythm="band">
           <div className="max-w-7xl mx-auto px-6 lg:px-8">
             <div className="grid lg:grid-cols-2 gap-16 items-center">
               {/* Left - Text content */}
@@ -336,7 +342,7 @@ export default function HomePageContent({ featuredProjects }: { featuredProjects
 
               {/* Right - Feature cards */}
               <div className="grid gap-4">
-                <div className="group p-6 bg-card border border-border rounded-2xl hover:border-primary/30 hover:shadow-lg transition-all duration-300">
+                <Card padding="md">
                   <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center mb-4">
                     <BarChart3 className="w-5 h-5 text-primary" aria-hidden="true" />
                   </div>
@@ -344,23 +350,23 @@ export default function HomePageContent({ featuredProjects }: { featuredProjects
                   <p>
                     Transform raw data into actionable intelligence that drives revenue decisions.
                   </p>
-                </div>
+                </Card>
 
-                <div className="group p-6 bg-card border border-border rounded-2xl hover:border-secondary/30 hover:shadow-lg transition-all duration-300">
+                <Card padding="md">
                   <div className="w-10 h-10 rounded-xl bg-secondary/10 flex items-center justify-center mb-4">
                     <Workflow className="w-5 h-5 text-secondary" aria-hidden="true" />
                   </div>
                   <h3 className="mb-2">Process Automation</h3>
                   <p>Eliminate manual work and scale operations with intelligent automation.</p>
-                </div>
+                </Card>
 
-                <div className="group p-6 bg-card border border-border rounded-2xl hover:border-accent/30 hover:shadow-lg transition-all duration-300">
+                <Card padding="md">
                   <div className="w-10 h-10 rounded-xl bg-accent/10 flex items-center justify-center mb-4">
                     <Plug className="w-5 h-5 text-accent" aria-hidden="true" />
                   </div>
                   <h3 className="mb-2">System Integration</h3>
                   <p>Connect your tech stack for seamless data flow and unified reporting.</p>
-                </div>
+                </Card>
               </div>
             </div>
           </div>
@@ -371,7 +377,7 @@ export default function HomePageContent({ featuredProjects }: { featuredProjects
           content closer to home is crawled faster. Selecting 4 flagship
           projects (not all 8) preserves clear hierarchy. */}
         {featuredProjects.length > 0 && (
-          <section className="relative py-12 lg:py-16">
+          <section className={cn('relative', SECTION_RHYTHM.band)} data-rhythm="band">
             <div className="relative max-w-7xl mx-auto px-6 lg:px-8">
               <div className="mb-8 lg:mb-10">
                 <h2 className="mb-4">Featured Work</h2>
@@ -400,7 +406,7 @@ export default function HomePageContent({ featuredProjects }: { featuredProjects
         )}
 
         {/* Final CTA Section - Clean & Consistent */}
-        <section className="relative py-12 lg:py-16 overflow-clip">
+        <section className={cn('relative overflow-clip', SECTION_RHYTHM.cta)} data-rhythm="cta">
           {/* Subtle decorative elements */}
           <DecorativeBlob position="top-right" />
           <DecorativeBlob position="bottom-left" className="bottom-1/4" />
@@ -422,7 +428,7 @@ export default function HomePageContent({ featuredProjects }: { featuredProjects
 
               {/* CTA buttons - inline, not in a card */}
               <div className="flex flex-col sm:flex-row items-center justify-center gap-4 pt-4">
-                <Button asChild size="lg" className="h-14 px-8 text-base font-semibold">
+                <Button asChild size="lg" className="px-8 text-base font-semibold">
                   <Link data-track="CTA Click" data-track-location="home-cta" href="/contact">
                     <MessageCircle className="w-5 h-5" />
                     Start a Conversation
@@ -433,7 +439,7 @@ export default function HomePageContent({ featuredProjects }: { featuredProjects
                   asChild
                   variant="outline"
                   size="lg"
-                  className="h-14 px-8 text-base font-semibold"
+                  className="px-8 text-base font-semibold"
                 >
                   <Link data-track="CTA Click" data-track-location="home-cta" href="/resume">
                     <FileText className="w-5 h-5" />

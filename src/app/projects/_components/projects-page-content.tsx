@@ -1,5 +1,6 @@
 'use client'
 
+import { SECTION_RHYTHM } from '@/lib/section-rhythm'
 import { useState, useEffect } from 'react'
 import { useQueryState } from 'nuqs'
 import { ProjectCard } from '@/components/projects/project-card'
@@ -8,6 +9,7 @@ import { ProjectCTASection } from '@/components/projects/project-cta-section'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
 import {
   Select,
   SelectContent,
@@ -76,7 +78,7 @@ export function ProjectsPageContent({ initialProjects }: ProjectsPageContentProp
 
       <div className="w-full relative z-10 px-6 lg:px-8 mx-auto max-w-7xl">
         {/* Hero Section */}
-        <section className="pt-24 pb-16 lg:pt-32 lg:pb-20">
+        <section className={SECTION_RHYTHM.top} data-rhythm="top">
           {/* Eyebrow */}
           <p className="text-center tracking-widest uppercase mb-6 animate-fade-in-up">Portfolio</p>
 
@@ -102,10 +104,10 @@ export function ProjectsPageContent({ initialProjects }: ProjectsPageContentProp
         </section>
 
         {/* Divider */}
-        <div className="w-16 h-px bg-border mx-auto mb-20" />
+        <div className="w-16 h-px bg-border mx-auto" />
 
         {/* Projects Section */}
-        <section className="pb-16">
+        <section className={SECTION_RHYTHM.band} data-rhythm="band">
           {/* Section Header */}
           <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-4 mb-12">
             <div>
@@ -147,13 +149,13 @@ export function ProjectsPageContent({ initialProjects }: ProjectsPageContentProp
                 </SelectContent>
               </Select>
             ) : (
-              <Skeleton className="h-10 w-full sm:w-48 rounded-md" />
+              <Skeleton className="h-control-md w-full sm:w-48 rounded-control" />
             )}
           </div>
 
           {/* Projects Grid */}
           {filteredProjects.length === 0 ? (
-            <div className="text-center py-24 bg-card border border-border rounded-2xl">
+            <Card padding="md" className="text-center py-24">
               <div className="flex justify-center mb-4">
                 <BarChart3 className="h-10 w-10 text-muted-foreground" />
               </div>
@@ -177,7 +179,7 @@ export function ProjectsPageContent({ initialProjects }: ProjectsPageContentProp
                   Clear filters
                 </Button>
               )}
-            </div>
+            </Card>
           ) : (
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
               {filteredProjects.map((project: Project, index: number) => (

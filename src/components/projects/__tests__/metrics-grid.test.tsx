@@ -87,4 +87,16 @@ describe('MetricsGrid', () => {
     const grid = screen.getByTestId('metrics-grid')
     expect(grid.className).toContain('my-grid-custom')
   })
+
+  // IN-04: gap and skeleton radii come from classes; an inline style would beat them.
+  it('carries its gap and skeleton radii as classes, with no inline style', () => {
+    const { container } = render(<MetricsGrid metrics={sampleMetrics} columns={4} loading={true} />)
+    const grid = screen.getByTestId('metrics-grid')
+    expect(grid.getAttribute('style')).toBeNull()
+    expect(grid.className.split(/\s+/)).toContain('gap-6')
+    expect(container.querySelectorAll('[style]')).toHaveLength(0)
+    const bars = [...container.querySelectorAll('.animate-pulse .bg-muted')]
+    expect(bars.length).toBeGreaterThan(0)
+    for (const bar of bars) expect(bar.className).toMatch(/(?:^|\s)rounded-(?:lg|sm)(?:\s|$)/)
+  })
 })

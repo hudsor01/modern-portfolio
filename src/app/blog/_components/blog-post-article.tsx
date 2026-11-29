@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react'
 
 import { Copy, Check } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { CONTROL_HOVER } from '@/components/ui/control'
 import { cn } from '@/lib/utils'
 import { markdownToHtml, decodeHtmlEntities, stripLeadingTitleHeading } from '@/lib/markdown'
 import type { ContentType } from '@/types/blog'
@@ -136,7 +137,10 @@ function CodeBlock({ children, className, language = 'text', allowCopy }: CodeBl
           size="sm"
           variant="ghost"
           aria-label={copied ? 'Copied' : 'Copy code'}
-          className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity z-10 bg-black/50 hover:bg-black/70 text-white"
+          className={cn(
+            'absolute top-2 right-2 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity z-10 bg-black/50 text-white',
+            CONTROL_HOVER.overlay
+          )}
           onClick={copyToClipboard}
         >
           {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
@@ -196,7 +200,6 @@ export function BlogPostArticle({
           key={index}
           // biome-ignore lint/security/noDangerouslySetInnerHtml: blog HTML from trusted token-gated DB, sanitized client-side via DOMPurify
           dangerouslySetInnerHTML={{ __html: sanitizeHtml(part, DOMPURIFY_INLINE_CONFIG) }}
-          className="prose prose-lg max-w-none"
         />
       )
     })
@@ -217,22 +220,7 @@ export function BlogPostArticle({
   const sanitizedContent = sanitizeHtml(processedContent, DOMPURIFY_CONFIG)
 
   return (
-    <div
-      className={cn(
-        'blog-content animate-fade-in-up',
-        'prose prose-lg max-w-none',
-        'prose-headings:font-bold prose-headings:text-foreground',
-        'prose-p:text-muted-foreground prose-p:leading-relaxed',
-        'prose-a:text-primary prose-a:no-underline hover:prose-a:underline',
-        'prose-strong:text-foreground prose-strong:font-semibold',
-        'prose-code:text-accent-text prose-code:bg-muted prose-code:px-1.5 prose-code:py-0.5 prose-code:rounded',
-        'prose-blockquote:border-l-primary prose-blockquote:bg-primary/5 prose-blockquote:text-muted-foreground',
-        'prose-ul:text-muted-foreground prose-ol:text-muted-foreground',
-        'prose-li:text-muted-foreground',
-        'prose-img:rounded-lg prose-img:shadow-lg',
-        className
-      )}
-    >
+    <div className={cn('blog-content animate-fade-in-up', className)}>
       {contentType === 'MARKDOWN' ? (
         renderMarkdownWithCodeBlocks(processedContent)
       ) : (

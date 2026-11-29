@@ -1,5 +1,7 @@
 'use client'
 
+import { SECTION_RHYTHM } from '@/lib/section-rhythm'
+import { cn } from '@/lib/utils'
 import { Zap, Shield, CheckCircle } from 'lucide-react'
 import { Navbar } from '@/components/layout/navbar'
 import { ContactForm } from '@/components/contact/contact-form'
@@ -27,14 +29,14 @@ export default function ContactPageClient({
       <Navbar />
       <main id="main-content" tabIndex={-1} className="min-h-screen bg-background">
         {/* Hero Section */}
-        <section className="relative pt-24 pb-8 lg:pt-32 lg:pb-20 overflow-clip">
+        <section className={cn('relative overflow-clip', SECTION_RHYTHM.top)} data-rhythm="top">
           {/* Decorative background elements */}
           <DecorativeBlob position="top-right" />
           <DecorativeBlob position="bottom-left" className="bottom-1/4" />
 
           <div className="relative max-w-7xl mx-auto px-6 lg:px-8">
             {/* Header */}
-            <div className="text-center mb-12">
+            <div className="text-center">
               <AvailabilityBadge className="mx-auto mb-6" />
               <h1 className="mb-6">
                 Let's <span className="text-primary">Connect</span>
@@ -71,7 +73,7 @@ export default function ContactPageClient({
         </section>
 
         {/* Form Section */}
-        <section className="relative py-10 lg:py-20 bg-muted/30">
+        <section className={cn('relative bg-muted/30', SECTION_RHYTHM.band)} data-rhythm="band">
           <div className="max-w-7xl mx-auto px-6 lg:px-8">
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-stretch">
               {/* Contact Form */}

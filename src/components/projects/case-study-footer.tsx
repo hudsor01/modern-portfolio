@@ -3,6 +3,9 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { ArrowRight } from 'lucide-react'
+import { CONTROL_HOVER, controlVariants } from '@/components/ui/control'
+import { Card } from '@/components/ui/card'
+import { cn } from '@/lib/utils'
 import { showcaseProjects, type ShowcaseProject } from '@/data/projects'
 
 const RELATED_COUNT = 3
@@ -44,19 +47,20 @@ export function CaseStudyFooter() {
       <ul className="grid gap-4 md:grid-cols-3">
         {related.map((project) => (
           <li key={project.slug}>
-            <Link
-              data-track="Project Click"
-              data-track-location="case-study-related"
-              href={`/projects/${project.slug}`}
-              className="group flex h-full flex-col rounded-xl border border-border bg-card p-5 transition-colors hover:border-primary/40"
-            >
-              <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                {project.client}
-              </span>
-              <span className="mt-2 font-semibold text-foreground group-hover:text-primary">
-                {project.title}
-              </span>
-            </Link>
+            <Card asChild lift padding="md" className="group flex h-full flex-col">
+              <Link
+                data-track="Project Click"
+                data-track-location="case-study-related"
+                href={`/projects/${project.slug}`}
+              >
+                <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  {project.client}
+                </span>
+                <span className="mt-2 font-semibold text-foreground group-hover:text-primary">
+                  {project.title}
+                </span>
+              </Link>
+            </Card>
           </li>
         ))}
       </ul>
@@ -65,7 +69,11 @@ export function CaseStudyFooter() {
           data-track="CTA Click"
           data-track-location="case-study-cta"
           href="/contact"
-          className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg bg-primary px-5 py-2 text-base font-semibold text-primary-foreground shadow-sm transition-colors hover:bg-primary/95"
+          className={cn(
+            controlVariants({ size: 'lg', fit: 'min' }),
+            'inline-flex items-center justify-center gap-2 bg-primary px-5 py-2 text-base font-semibold text-primary-foreground shadow-sm transition-colors',
+            CONTROL_HOVER.primary
+          )}
         >
           Start a conversation
           <ArrowRight className="size-4" aria-hidden="true" />
@@ -74,7 +82,10 @@ export function CaseStudyFooter() {
           data-track="CTA Click"
           data-track-location="case-study-cta"
           href="/projects"
-          className="inline-flex min-h-[44px] items-center justify-center rounded-lg px-5 py-2 text-base font-semibold text-link"
+          className={cn(
+            controlVariants({ size: 'lg', fit: 'min' }),
+            'inline-flex items-center justify-center px-5 py-2 text-base font-semibold text-link'
+          )}
         >
           All case studies
         </Link>

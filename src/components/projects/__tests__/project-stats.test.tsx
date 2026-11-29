@@ -27,6 +27,19 @@ describe('ProjectStats', () => {
     expect(grid?.children.length).toBe(4)
   })
 
+  it('renders each tile as a plain Card', () => {
+    const { container } = render(<ProjectStats totalProjects={5} />)
+    const tiles = container.querySelectorAll('[data-slot="card"]')
+    expect(tiles.length).toBe(4)
+    // e2e/hover-states.spec.ts selects all four tiles by this id ("Case Studies" has no data-stat).
+    expect(container.querySelectorAll('[data-testid="project-stat-tile"]')).toHaveLength(4)
+    for (const t of tiles) {
+      expect(t.classList.contains('rounded-card')).toBe(true)
+      expect(t.classList.contains('hover-lift')).toBe(false)
+      expect([...t.classList].some((c) => c.includes('hover:'))).toBe(false)
+    }
+  })
+
   it('updates the case studies value when totalProjects changes', () => {
     const { rerender } = render(<ProjectStats totalProjects={11} />)
     expect(screen.getByText('11+')).toBeTruthy()

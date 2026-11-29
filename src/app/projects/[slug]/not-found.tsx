@@ -1,3 +1,5 @@
+import { SECTION_RHYTHM } from '@/lib/section-rhythm'
+import { cn } from '@/lib/utils'
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { Navbar } from '@/components/layout/navbar'
@@ -20,7 +22,8 @@ export default function ProjectNotFound() {
       <main
         id="main-content"
         tabIndex={-1}
-        className="min-h-[70vh] grid place-items-center px-6 pt-24"
+        className={cn('min-h-[70vh] grid place-items-center px-6', SECTION_RHYTHM.top)}
+        data-rhythm="top"
       >
         <div className="text-center max-w-md">
           <p aria-hidden="true" className="uppercase tracking-wide">

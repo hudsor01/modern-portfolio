@@ -3,16 +3,14 @@ import { memo } from 'react'
 
 import { LazyLineChart as LineChart } from '@/components/charts/lazy-charts'
 import { Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Legend } from 'recharts'
-import { chartColors, chartCssVars } from '@/lib/charts'
+import { chartCssVars, legendProps, tooltipProps } from '@/lib/charts'
 import { formatCompactCurrency } from '@/lib/data-formatters'
 import { unitEconomicsTrendData } from '../data/constants'
 
-const unitEconColors = {
-  ltv: chartColors.success,
-  cac: chartColors.destructive,
-  ratio: chartColors.primary,
-  grid: chartColors.grid,
-  axis: chartColors.axis,
+const seriesColors = {
+  ltv: chartCssVars.success,
+  cac: chartCssVars.destructive,
+  ratio: chartCssVars.primary,
 }
 
 const UnitEconomicsChart = memo(function UnitEconomicsChart() {
@@ -24,73 +22,67 @@ const UnitEconomicsChart = memo(function UnitEconomicsChart() {
             data={unitEconomicsTrendData}
             margin={{ top: 20, right: 30, left: 20, bottom: 20 }}
           >
-            <CartesianGrid strokeDasharray="3 3" stroke={unitEconColors.grid} vertical={false} />
+            <CartesianGrid strokeDasharray="3 3" stroke={chartCssVars.grid} vertical={false} />
             <XAxis
               dataKey="month"
-              stroke={unitEconColors.axis}
+              stroke={chartCssVars.axis}
               fontSize={12}
               tickLine={false}
-              axisLine={{ stroke: unitEconColors.axis, strokeOpacity: 0.5 }}
+              axisLine={{ stroke: chartCssVars.axisLine }}
             />
             <YAxis
               yAxisId="currency"
-              stroke={unitEconColors.axis}
+              stroke={chartCssVars.axis}
               fontSize={12}
               tickLine={false}
-              axisLine={{ stroke: unitEconColors.axis, strokeOpacity: 0.5 }}
+              axisLine={{ stroke: chartCssVars.axisLine }}
               tickFormatter={(value) => formatCompactCurrency(Number(value))}
             />
             <YAxis
               yAxisId="ratio"
               orientation="right"
-              stroke={unitEconColors.axis}
+              stroke={chartCssVars.axis}
               fontSize={12}
               tickLine={false}
-              axisLine={{ stroke: unitEconColors.axis, strokeOpacity: 0.5 }}
+              axisLine={{ stroke: chartCssVars.axisLine }}
               tickFormatter={(value) => `${value}:1`}
             />
             <Tooltip
-              contentStyle={{
-                backgroundColor: chartCssVars.popover,
-                borderRadius: '12px',
-                border: `1px solid ${chartCssVars.border}`,
-                backdropFilter: 'blur(10px)',
-                color: chartCssVars.cardForeground,
-              }}
-              formatter={(value, name) => {
+              {...tooltipProps}
+              formatter={(value, name, item) => {
                 const safeValue = Number(value ?? 0)
                 const safeName = String(name ?? '')
-                if (safeName === 'ratio') return [`${safeValue.toFixed(1)}:1`, 'LTV:CAC Ratio']
-                if (safeName === 'payback') return [`${safeValue.toFixed(1)} mo`, 'Payback Period']
-                return [formatCompactCurrency(safeValue), safeName.toUpperCase()]
+                // Match the series by dataKey: the display name ("LTV:CAC Ratio") is not the key.
+                if (item?.dataKey === 'ratio') return [`${safeValue.toFixed(1)}:1`, safeName]
+                return [formatCompactCurrency(safeValue), safeName]
               }}
             />
-            <Legend />
+            <Legend {...legendProps} />
             <Line
               yAxisId="currency"
               type="monotone"
               dataKey="ltv"
-              stroke={unitEconColors.ltv}
+              stroke={seriesColors.ltv}
               strokeWidth={3}
-              dot={{ fill: unitEconColors.ltv, strokeWidth: 2, r: 4 }}
+              dot={{ fill: seriesColors.ltv, strokeWidth: 2, r: 4 }}
               name="LTV"
             />
             <Line
               yAxisId="currency"
               type="monotone"
               dataKey="cac"
-              stroke={unitEconColors.cac}
+              stroke={seriesColors.cac}
               strokeWidth={3}
-              dot={{ fill: unitEconColors.cac, strokeWidth: 2, r: 4 }}
+              dot={{ fill: seriesColors.cac, strokeWidth: 2, r: 4 }}
               name="CAC"
             />
             <Line
               yAxisId="ratio"
               type="monotone"
               dataKey="ratio"
-              stroke={unitEconColors.ratio}
+              stroke={seriesColors.ratio}
               strokeWidth={3}
-              dot={{ fill: unitEconColors.ratio, strokeWidth: 2, r: 4 }}
+              dot={{ fill: seriesColors.ratio, strokeWidth: 2, r: 4 }}
               name="LTV:CAC Ratio"
             />
           </LineChart>

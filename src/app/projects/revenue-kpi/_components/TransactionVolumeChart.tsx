@@ -11,7 +11,7 @@ import {
 } from '@/components/charts/lazy-charts'
 import { Line } from 'recharts'
 import { formatCompactNumber, formatNumber } from '@/lib/data-formatters'
-import { chartColors, chartConfig, chartTypeConfigs } from '@/lib/charts'
+import { chartCssVars, chartConfig, chartTypeConfigs } from '@/lib/charts'
 import type { YearOverYearData } from '@/types/analytics'
 
 type YearOverYearSeries = Pick<
@@ -23,30 +23,10 @@ type TransactionVolumeChartProps = {
   data: YearOverYearSeries[]
 }
 
-type TooltipProps = {
-  active?: boolean
-  payload?: Array<{ payload?: { transactions: number } }>
-  label?: string | number
-}
-
-function CustomTooltip({ active, payload, label }: TooltipProps) {
-  if (!active || !payload || payload.length === 0) return null
-  const point = payload[0]?.payload
-  if (!point) return null
-  return (
-    <StandardTooltip
-      active={active}
-      payload={[
-        {
-          name: 'Transactions',
-          value: formatNumber(point.transactions),
-          color: chartColors.transactions,
-        },
-      ]}
-      label={label}
-    />
-  )
-}
+export const transactionTooltipFormatter = (value: unknown): [string, string] => [
+  formatNumber(Number(value)),
+  'Transactions',
+]
 
 const TransactionVolumeChart = memo(({ data }: TransactionVolumeChartProps): React.JSX.Element => {
   const series = useMemo(
@@ -89,21 +69,21 @@ const TransactionVolumeChart = memo(({ data }: TransactionVolumeChartProps): Rea
             value: 'Transactions',
             angle: -90,
             position: 'insideLeft',
-            fill: chartColors.transactions,
+            fill: chartCssVars.axis,
             fontSize: 12,
             fontWeight: 600,
           }}
         />
-        <CustomTooltip />
+        <StandardTooltip formatter={transactionTooltipFormatter} />
         <Line
           {...chartTypeConfigs.line}
           dataKey="transactions"
-          stroke={chartColors.transactions}
-          dot={{ ...chartTypeConfigs.line.dot, stroke: chartColors.transactions }}
+          stroke={chartCssVars.transactions}
+          dot={{ ...chartTypeConfigs.line.dot, stroke: chartCssVars.transactions }}
           activeDot={{
             ...chartTypeConfigs.line.activeDot,
-            stroke: chartColors.transactions,
-            fill: chartColors.transactions,
+            stroke: chartCssVars.transactions,
+            fill: chartCssVars.transactions,
           }}
           animationDuration={chartConfig.animation.duration}
           name="Transactions"

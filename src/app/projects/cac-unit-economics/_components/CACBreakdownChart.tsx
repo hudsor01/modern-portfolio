@@ -9,7 +9,7 @@ import {
   StandardTooltip,
 } from '@/components/charts/lazy-charts'
 import { Bar, ResponsiveContainer } from 'recharts'
-import { chartColors, chartConfig, chartTypeConfigs } from '@/lib/charts'
+import { chartConfig, chartCssVars, chartTypeConfigs } from '@/lib/charts'
 import { formatCompactCurrency } from '@/lib/data-formatters'
 
 // Real data based on partner analysis
@@ -22,8 +22,8 @@ const data = [
 
 // Chart data colors
 const dataColors = {
-  cac: chartColors.negative, // red for cost
-  ltv: chartColors.positive, // green for value
+  cac: chartCssVars.negative, // red for cost
+  ltv: chartCssVars.positive, // green for value
 }
 
 const CACBreakdownChart = memo(function CACBreakdownChart() {

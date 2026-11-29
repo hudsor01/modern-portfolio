@@ -12,7 +12,7 @@ import {
   Legend,
   Area,
 } from 'recharts'
-import { chartColors, chartCssVars } from '@/lib/charts'
+import { chartCssVars, legendProps, tooltipProps } from '@/lib/charts'
 
 type ChurnDatum = {
   month: string
@@ -44,7 +44,6 @@ const ChurnLineChart = memo(function ChurnLineChart({ data }: ChurnLineChartProp
   const chartData = data.map((item) => ({
     month: item.month,
     churn: item.churnRate,
-    retention: 100 - item.churnRate,
   }))
 
   return (
@@ -53,66 +52,50 @@ const ChurnLineChart = memo(function ChurnLineChart({ data }: ChurnLineChartProp
         <ComposedChart data={chartData} margin={{ top: 10, right: 30, left: 0, bottom: 0 }}>
           <defs>
             <linearGradient id="churnGradient" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="5%" stopColor={chartColors.destructive} stopOpacity={0.3} />
-              <stop offset="95%" stopColor={chartColors.destructive} stopOpacity={0} />
-            </linearGradient>
-            <linearGradient id="retentionGradient" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="5%" stopColor={chartColors.success} stopOpacity={0.3} />
-              <stop offset="95%" stopColor={chartColors.success} stopOpacity={0} />
+              <stop offset="5%" stopColor={chartCssVars.destructive} stopOpacity={0.3} />
+              <stop offset="95%" stopColor={chartCssVars.destructive} stopOpacity={0} />
             </linearGradient>
           </defs>
-          <CartesianGrid strokeDasharray="3 3" stroke={chartColors.grid} vertical={false} />
+          <CartesianGrid strokeDasharray="3 3" stroke={chartCssVars.grid} vertical={false} />
           <XAxis
             dataKey="month"
-            stroke={chartColors.axis}
+            stroke={chartCssVars.axis}
             fontSize={12}
             tickLine={false}
-            axisLine={{ stroke: chartColors.muted }}
+            axisLine={{ stroke: chartCssVars.axisLine }}
           />
           <YAxis
-            stroke={chartColors.axis}
+            stroke={chartCssVars.axis}
             fontSize={12}
             tickLine={false}
-            axisLine={{ stroke: chartColors.muted }}
+            axisLine={{ stroke: chartCssVars.axisLine }}
             domain={[0, 10]}
             ticks={[0, 2, 4, 6, 8, 10]}
             tickFormatter={(value) => `${value}%`}
           />
           <Tooltip
-            contentStyle={{
-              backgroundColor: chartCssVars.popover,
-              borderRadius: '12px',
-              border: `1px solid ${chartCssVars.border}`,
-              backdropFilter: 'blur(10px)',
-              color: chartCssVars.cardForeground,
-            }}
-            itemStyle={{ color: chartCssVars.cardForeground }}
-            formatter={(value, name) => [
-              `${Number(value ?? 0).toFixed(1)}%`,
-              String(name ?? '') === 'churn' ? 'Churn Rate' : 'Retention Rate',
-            ]}
+            {...tooltipProps}
+            formatter={(value, name) => [`${Number(value ?? 0).toFixed(1)}%`, String(name ?? '')]}
           />
-          <Legend
-            iconType="line"
-            wrapperStyle={{ paddingTop: '20px' }}
-            formatter={(value) => (value === 'churn' ? 'Churn Rate' : 'Retention Rate')}
-          />
+          <Legend {...legendProps} iconType="line" wrapperStyle={{ paddingTop: '20px' }} />
           <Area
             type="monotone"
             dataKey="churn"
-            stroke="transparent"
+            stroke="none"
             fill="url(#churnGradient)"
             fillOpacity={1}
+            legendType="none"
+            tooltipType="none"
           />
           <Line
             type="monotone"
             dataKey="churn"
-            stroke={chartColors.destructive}
+            stroke={chartCssVars.destructive}
             strokeWidth={3}
-            dot={{ fill: chartColors.destructive, strokeWidth: 2, r: 4 }}
-            activeDot={{ r: 6, fill: chartColors.destructive }}
+            dot={{ fill: chartCssVars.destructive, strokeWidth: 2, r: 4 }}
+            activeDot={{ r: 6, fill: chartCssVars.destructive }}
             animationDuration={1500}
-            name="churn"
+            name="Churn Rate"
           />
         </ComposedChart>
       </ResponsiveContainer>

@@ -4,7 +4,7 @@ import { formatCompactCurrency } from '@/lib/data-formatters'
 
 import { LazyBarChart as BarChart } from '@/components/charts/lazy-charts'
 import { Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts'
-import { chartColors as baseChartColors, chartCssVars } from '@/lib/charts'
+import { chartCssVars, tooltipProps } from '@/lib/charts'
 
 // Attribution model comparison data
 const data = [
@@ -16,12 +16,10 @@ const data = [
   { model: 'Data-Driven (ML)', accuracy: 92.4, conversions: 2847, roi: 1200000 },
 ]
 
-const chartColors = {
-  accuracy: baseChartColors.warning,
-  conversions: baseChartColors.primary,
-  roi: baseChartColors.success,
-  grid: baseChartColors.grid,
-  axis: baseChartColors.axis,
+const seriesColors = {
+  accuracy: chartCssVars.warning,
+  conversions: chartCssVars.primary,
+  roi: chartCssVars.success,
 }
 
 const AttributionModelChart = memo(function AttributionModelChart() {
@@ -29,43 +27,37 @@ const AttributionModelChart = memo(function AttributionModelChart() {
     <div className="h-full w-full">
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={data} margin={{ top: 20, right: 30, left: 20, bottom: 20 }}>
-          <CartesianGrid strokeDasharray="3 3" stroke={chartColors.grid} vertical={false} />
+          <CartesianGrid strokeDasharray="3 3" stroke={chartCssVars.grid} vertical={false} />
           <XAxis
             dataKey="model"
-            stroke={chartColors.axis}
+            stroke={chartCssVars.axis}
             fontSize={12}
             tickLine={false}
-            axisLine={{ stroke: chartColors.axis, strokeOpacity: 0.5 }}
+            axisLine={{ stroke: chartCssVars.axisLine }}
             angle={-45}
             textAnchor="end"
             height={100}
           />
           <YAxis
             yAxisId="accuracy"
-            stroke={chartColors.axis}
+            stroke={chartCssVars.axis}
             fontSize={12}
             tickLine={false}
-            axisLine={{ stroke: chartColors.axis, strokeOpacity: 0.5 }}
+            axisLine={{ stroke: chartCssVars.axisLine }}
             tickFormatter={(value) => `${value}%`}
             domain={[60, 100]}
           />
           <YAxis
             yAxisId="roi"
             orientation="right"
-            stroke={chartColors.axis}
+            stroke={chartCssVars.axis}
             fontSize={12}
             tickLine={false}
-            axisLine={{ stroke: chartColors.axis, strokeOpacity: 0.5 }}
+            axisLine={{ stroke: chartCssVars.axisLine }}
             tickFormatter={(value) => formatCompactCurrency(Number(value))}
           />
           <Tooltip
-            contentStyle={{
-              backgroundColor: chartCssVars.popover,
-              borderRadius: '12px',
-              border: `1px solid ${chartCssVars.border}`,
-              backdropFilter: 'blur(10px)',
-              color: chartCssVars.cardForeground,
-            }}
+            {...tooltipProps}
             formatter={(value, name) => {
               const safeValue = Number(value ?? 0)
               const safeName = String(name ?? '')
@@ -80,14 +72,14 @@ const AttributionModelChart = memo(function AttributionModelChart() {
           <Bar
             yAxisId="accuracy"
             dataKey="accuracy"
-            fill={chartColors.accuracy}
+            fill={seriesColors.accuracy}
             radius={[4, 4, 0, 0]}
             name="accuracy"
           />
           <Bar
             yAxisId="roi"
             dataKey="roi"
-            fill={chartColors.roi}
+            fill={seriesColors.roi}
             radius={[4, 4, 0, 0]}
             name="roi"
           />

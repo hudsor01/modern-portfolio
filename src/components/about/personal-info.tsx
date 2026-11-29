@@ -34,7 +34,7 @@ export function PersonalInfo({ personalInfo, className = '' }: PersonalInfoProps
             <ContactInfo personalInfo={personalInfo} />
           </div>
 
-          <div className="prose prose-lg max-w-none">
+          <div>
             {personalInfo.bio.split('\n\n').map((paragraph, index) => (
               <p key={index} className="mb-4 last:mb-0">
                 {paragraph}
@@ -43,18 +43,13 @@ export function PersonalInfo({ personalInfo, className = '' }: PersonalInfoProps
           </div>
 
           <div className="flex flex-wrap gap-4 pt-6">
-            <Button asChild size="lg" className="h-12 px-8 text-base font-semibold">
+            <Button asChild size="lg" className="px-8 text-base font-semibold">
               <Link data-track="CTA Click" data-track-location="about-hero" href="/projects">
                 <Briefcase className="mr-2 h-5 w-5" />
                 View Case Studies
               </Link>
             </Button>
-            <Button
-              asChild
-              variant="outline"
-              size="lg"
-              className="h-12 px-8 text-base font-semibold"
-            >
+            <Button asChild variant="outline" size="lg" className="px-8 text-base font-semibold">
               <Link data-track="CTA Click" data-track-location="about-hero" href="/resume">
                 <Eye className="mr-2 h-5 w-5" />
                 View Resume
@@ -98,7 +93,7 @@ function ContactInfo({ personalInfo }: ContactInfoProps) {
 function ProfileImage() {
   return (
     <div className="relative @container">
-      <Card className="bg-card border border-border rounded-2xl overflow-hidden">
+      <Card className="overflow-hidden">
         <CardContent className="p-6 @md:p-8">
           <div className="relative mx-auto w-64 h-64 @md:w-80 @md:h-80 rounded-full overflow-hidden bg-muted">
             <Image

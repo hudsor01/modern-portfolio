@@ -1,3 +1,5 @@
+import { cn } from '@/lib/utils'
+import { SECTION_RHYTHM } from '@/lib/section-rhythm'
 import { generateMetadata } from '@/app/shared-metadata'
 import { BreadcrumbListJsonLd } from '@/components/seo/json-ld/breadcrumb-json-ld'
 import { ProfilePageJsonLd } from '@/components/seo/json-ld/profile-page-json-ld'
@@ -98,28 +100,36 @@ export default function AboutPage() {
 
       <main id="main-content" tabIndex={-1}>
         {/* 1. Hero - Personal Information */}
-        <section aria-label="Introduction" className="pt-24 pb-16 lg:pt-32 lg:pb-20">
+        <section aria-label="Introduction" className={SECTION_RHYTHM.top} data-rhythm="top">
           <div className="max-w-7xl mx-auto px-6 lg:px-8">
             <PersonalInfo personalInfo={PERSONAL_INFO} />
           </div>
         </section>
 
         {/* 2. What I Bring */}
-        <section aria-label="Working principles" className="py-16 lg:py-20 bg-muted/30">
+        <section
+          aria-label="Working principles"
+          className={cn('bg-muted/30', SECTION_RHYTHM.band)}
+          data-rhythm="band"
+        >
           <div className="max-w-7xl mx-auto px-6 lg:px-8">
             <WhatIBring />
           </div>
         </section>
 
         {/* 3. Impact & Experience Stats */}
-        <section aria-label="Impact metrics" className="py-16 lg:py-20">
+        <section aria-label="Impact metrics" className={SECTION_RHYTHM.band} data-rhythm="band">
           <div className="max-w-7xl mx-auto px-6 lg:px-8">
             <ExperienceStats stats={EXPERIENCE_STATS} />
           </div>
         </section>
 
         {/* 4. Expertise + Certifications — paired: how the work happens, then what proves it */}
-        <section aria-label="Expertise and certifications" className="py-16 lg:py-24 bg-muted/30">
+        <section
+          aria-label="Expertise and certifications"
+          className={cn('bg-muted/30', SECTION_RHYTHM.band)}
+          data-rhythm="band"
+        >
           <div className="max-w-7xl mx-auto px-6 lg:px-8 space-y-20 lg:space-y-24">
             <ExpertiseNarrative />
             <div className="border-t border-border pt-16 lg:pt-20">
@@ -129,7 +139,7 @@ export default function AboutPage() {
         </section>
 
         {/* 5. Final CTA */}
-        <section aria-label="Contact" className="py-20 lg:py-28">
+        <section aria-label="Contact" className={SECTION_RHYTHM.cta} data-rhythm="cta">
           <div className="max-w-3xl mx-auto px-6 lg:px-8 text-center">
             <h2 className="mb-6">Let's talk about your goals</h2>
             <p className="mb-10">
@@ -137,18 +147,13 @@ export default function AboutPage() {
               touch directly.
             </p>
             <div className="flex flex-wrap justify-center gap-4">
-              <Button asChild size="lg" className="h-12 px-8 text-base font-semibold">
+              <Button asChild size="lg" className="px-8 text-base font-semibold">
                 <Link data-track="CTA Click" data-track-location="about-cta" href="/projects">
                   View Case Studies
                   <ArrowRight className="ml-2 h-5 w-5" />
                 </Link>
               </Button>
-              <Button
-                asChild
-                variant="outline"
-                size="lg"
-                className="h-12 px-8 text-base font-semibold"
-              >
+              <Button asChild variant="outline" size="lg" className="px-8 text-base font-semibold">
                 <Link data-track="CTA Click" data-track-location="about-cta" href="/contact">
                   <Mail className="mr-2 h-5 w-5" />
                   Get in Touch

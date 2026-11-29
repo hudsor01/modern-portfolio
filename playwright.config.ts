@@ -44,7 +44,8 @@ export default defineConfig({
   // reproducibility" (https://playwright.dev/docs/ci) — so it stays. The cost is
   // wall-clock: 588 tests serially overran a 20-minute job the first time e2e
   // actually ran in CI. The documented remedy for that is sharding, not more
-  // workers, so `.github/workflows/ci.yml` splits the run across 4 shards.
+  // workers, so `.github/workflows/ci.yml` shards each project separately
+  // (`--project=X --shard=i/n`; the comment on its `e2e` job explains why).
   workers: process.env.CI ? 1 : undefined,
 
   // Reporters. On CI each shard emits a blob report; the `e2e-report` job merges

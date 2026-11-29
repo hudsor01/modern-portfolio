@@ -5,7 +5,11 @@ import { render, screen, cleanup } from '@testing-library/react'
 type Props = Record<string, unknown>
 type AxisTickFormatter = (value: number) => string
 
-const captured = vi.hoisted(() => ({ axes: [] as Props[], lines: [] as Props[] }))
+const captured = vi.hoisted(() => ({
+  axes: [] as Props[],
+  lines: [] as Props[],
+  tooltips: [] as Props[],
+}))
 
 vi.mock('@/components/charts/lazy-charts', () => ({
   LazyLineChart: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
@@ -21,7 +25,10 @@ vi.mock('@/components/charts/lazy-charts', () => ({
     captured.axes.push(props)
     return null
   },
-  StandardTooltip: () => null,
+  StandardTooltip: (props: Props) => {
+    captured.tooltips.push(props)
+    return null
+  },
 }))
 
 vi.mock('recharts', () => ({
@@ -31,7 +38,7 @@ vi.mock('recharts', () => ({
   },
 }))
 
-import TransactionVolumeChart from '../TransactionVolumeChart'
+import TransactionVolumeChart, { transactionTooltipFormatter } from '../TransactionVolumeChart'
 
 const data = [
   { year: 2025, total_revenue: 2_000_000, total_transactions: 9_000, total_commissions: 800_000 },
@@ -48,6 +55,7 @@ describe('TransactionVolumeChart', () => {
     cleanup()
     captured.axes.length = 0
     captured.lines.length = 0
+    captured.tooltips.length = 0
   })
 
   it('renders the title and a transactions line', () => {
@@ -65,5 +73,13 @@ describe('TransactionVolumeChart', () => {
   it('renders the empty state', () => {
     render(<TransactionVolumeChart data={[]} />)
     expect(screen.getAllByText('No data available').length).toBeGreaterThan(0)
+  })
+
+  it('wires a real tooltip whose formatter yields the Transactions row', () => {
+    render(<TransactionVolumeChart data={data} />)
+    expect(captured.tooltips).toHaveLength(1)
+    const formatter = captured.tooltips[0]?.formatter as typeof transactionTooltipFormatter
+    expect(formatter).toBe(transactionTooltipFormatter)
+    expect(formatter(12_000)).toEqual(['12,000', 'Transactions'])
   })
 })

@@ -17,6 +17,25 @@ describe('cn', () => {
   })
 })
 
+describe('cn with the control scale keys', () => {
+  it.each([
+    [['h-control-md', 'h-12'], 'h-12'],
+    [['h-12', 'h-control-md'], 'h-control-md'],
+    [['h-control-md', 'h-control-sm'], 'h-control-sm'],
+    [['min-h-control-lg', 'min-h-[44px]'], 'min-h-[44px]'],
+    [['min-h-[44px]', 'min-h-control-lg'], 'min-h-control-lg'],
+    [['h-control-md', 'min-h-control-md'], 'h-control-md min-h-control-md'],
+    [['rounded-control', 'rounded-xl'], 'rounded-xl'],
+    [['rounded-xl', 'rounded-control'], 'rounded-control'],
+    [['rounded-control', 'rounded-full'], 'rounded-full'],
+    [['rounded-card', 'rounded-xl'], 'rounded-xl'],
+    [['rounded-2xl', 'rounded-card'], 'rounded-card'],
+    [['rounded-card', 'rounded-t-none'], 'rounded-card rounded-t-none'],
+  ])('cn(%j) is %s', (input, expected) => {
+    expect(cn(...input)).toBe(expected)
+  })
+})
+
 describe('escapeRegExp', () => {
   it('escapes regex metacharacters', () => {
     expect(escapeRegExp('a.b*c')).toBe('a\\.b\\*c')

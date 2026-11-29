@@ -222,6 +222,33 @@ test.describe('Security Headers', () => {
 
   })
 
+  test.describe('Page cache headers', () => {
+    // CDN-Cache-Control is Vercel's edge TTL; Cache-Control reaches the browser
+    // as is once CDN-Cache-Control is set. A stale-while-revalidate there let
+    // Chrome serve day-old RSC payloads from its own cache and revalidate them
+    // in a background request networkidle waited ~30 s on. Requested as both
+    // the document and the RSC prefetch the nav links issue.
+    for (const path of ['/blog', '/projects', '/tools', '/blog?q=revenue']) {
+      for (const rsc of [false, true]) {
+        test(`${path}${rsc ? ' (RSC prefetch)' : ''} is fresh-only in the browser`, async ({
+          request,
+        }) => {
+          const response = await request.get(
+            rsc ? `${path}${path.includes('?') ? '&' : '?'}_rsc=e2e` : path,
+            rsc ? { headers: { rsc: '1', 'next-router-prefetch': '1' } } : undefined
+          )
+          expect(response.status()).toBe(200)
+          const browser = response.headers()['cache-control'] ?? ''
+          expect(browser).toContain('max-age=0')
+          expect(browser).not.toContain('stale-while-revalidate')
+          expect(response.headers()['cdn-cache-control']).toBe(
+            path.includes('?q=') ? 'max-age=60' : 'max-age=3600'
+          )
+        })
+      }
+    }
+  })
+
   test.describe('API Route Headers', () => {
 
     test('GET /api/blog/tags returns defined Cache-Control header', async ({ request }) => {

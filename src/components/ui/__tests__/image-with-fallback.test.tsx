@@ -1,6 +1,13 @@
 import { fireEvent, render } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
+import { OG_CARD_BACKGROUND } from '@/lib/og-card'
 import { ImageWithFallback } from '../image-with-fallback'
+
+// The letterbox must match the card ground the /api/og route paints.
+const ogGroundRgb = (() => {
+  const n = Number.parseInt(OG_CARD_BACKGROUND.slice(1), 16)
+  return `rgb(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255})`
+})()
 
 describe('ImageWithFallback', () => {
   it('serves /api/og srcs directly, not through /_next/image', () => {
@@ -31,7 +38,7 @@ describe('ImageWithFallback', () => {
     const img = container.querySelector('img') as HTMLImageElement
     expect(img.style.objectFit).toBe('contain')
     expect(img.style.objectPosition).toBe('left center')
-    expect(img.style.backgroundColor).toBe('rgb(250, 250, 250)')
+    expect(img.style.backgroundColor).toBe(ogGroundRgb)
   })
 
   it('leaves ordinary photos to the caller (cropped by object-cover)', () => {

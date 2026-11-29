@@ -3,7 +3,7 @@ import { memo } from 'react'
 
 import { LazyBarChart as BarChart } from '@/components/charts/lazy-charts'
 import { Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Legend } from 'recharts'
-import { chartColors as baseChartColors, chartCssVars } from '@/lib/charts'
+import { chartCssVars, legendProps, tooltipProps } from '@/lib/charts'
 import { formatCompactCurrency } from '@/lib/data-formatters'
 
 // Performance incentive program data
@@ -46,13 +46,10 @@ const data = [
   },
 ]
 
-const chartColors = {
-  payout: baseChartColors.success,
-  budget: baseChartColors.primary,
-  effectiveness: baseChartColors.warning,
-  participants: baseChartColors.secondary,
-  grid: baseChartColors.grid,
-  axis: baseChartColors.axis,
+const seriesColors = {
+  payout: chartCssVars.success,
+  budget: chartCssVars.primary,
+  effectiveness: chartCssVars.warning,
 }
 
 const PerformanceIncentiveChart = memo(function PerformanceIncentiveChart() {
@@ -60,56 +57,52 @@ const PerformanceIncentiveChart = memo(function PerformanceIncentiveChart() {
     <div className="h-full w-full">
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={data} margin={{ top: 20, right: 30, left: 20, bottom: 20 }}>
-          <CartesianGrid strokeDasharray="3 3" stroke={chartColors.grid} vertical={false} />
+          <CartesianGrid strokeDasharray="3 3" stroke={chartCssVars.grid} vertical={false} />
           <XAxis
             dataKey="program"
-            stroke={chartColors.axis}
+            stroke={chartCssVars.axis}
             fontSize={12}
             tickLine={false}
-            axisLine={{ stroke: chartColors.axis, strokeOpacity: 0.5 }}
+            axisLine={{ stroke: chartCssVars.axisLine }}
             angle={-45}
             textAnchor="end"
             height={80}
           />
           <YAxis
             yAxisId="budget"
-            stroke={chartColors.axis}
+            stroke={chartCssVars.axis}
             fontSize={12}
             tickLine={false}
-            axisLine={{ stroke: chartColors.axis, strokeOpacity: 0.5 }}
+            axisLine={{ stroke: chartCssVars.axisLine }}
             tickFormatter={(value) => formatCompactCurrency(Number(value))}
           />
           <YAxis
             yAxisId="effectiveness"
             orientation="right"
-            stroke={chartColors.axis}
+            stroke={chartCssVars.axis}
             fontSize={12}
             tickLine={false}
-            axisLine={{ stroke: chartColors.axis, strokeOpacity: 0.5 }}
+            axisLine={{ stroke: chartCssVars.axisLine }}
             tickFormatter={(value) => `${value}%`}
           />
           <Tooltip
-            contentStyle={{
-              backgroundColor: chartCssVars.popover,
-              borderRadius: '12px',
-              border: `1px solid ${chartCssVars.border}`,
-              backdropFilter: 'blur(10px)',
-              color: chartCssVars.cardForeground,
-            }}
-            formatter={(value, name) => {
+            {...tooltipProps}
+            formatter={(value, name, item) => {
               const safeName = String(name ?? '')
+              const key = String(item?.dataKey ?? '')
               const safeValue = Number(value ?? 0)
-              if (safeName === 'budget') return [formatCompactCurrency(safeValue), 'Budget']
-              if (safeName === 'payout') return [formatCompactCurrency(safeValue), 'Payout']
-              if (safeName === 'effectiveness') return [`${safeValue}%`, 'Effectiveness']
-              if (safeName === 'avgBonus') return [formatCompactCurrency(safeValue), 'Avg Bonus']
-              if (safeName === 'performanceLift') return [`${safeValue}%`, 'Performance Lift']
-              if (safeName === 'participants') return [safeValue, 'Participants']
+              if (key === 'budget') return [formatCompactCurrency(safeValue), 'Budget']
+              if (key === 'payout') return [formatCompactCurrency(safeValue), 'Payout']
+              if (key === 'effectiveness') return [`${safeValue}%`, 'Effectiveness']
+              if (key === 'avgBonus') return [formatCompactCurrency(safeValue), 'Avg Bonus']
+              if (key === 'performanceLift') return [`${safeValue}%`, 'Performance Lift']
+              if (key === 'participants') return [safeValue, 'Participants']
               return [safeValue, safeName]
             }}
             labelFormatter={(label) => `${label} Program`}
           />
           <Legend
+            {...legendProps}
             wrapperStyle={{
               paddingTop: '20px',
               fontSize: '12px',
@@ -118,23 +111,23 @@ const PerformanceIncentiveChart = memo(function PerformanceIncentiveChart() {
           <Bar
             yAxisId="budget"
             dataKey="budget"
-            fill={chartColors.budget}
+            fill={seriesColors.budget}
             radius={[4, 4, 0, 0]}
-            name="budget"
+            name="Budget"
           />
           <Bar
             yAxisId="budget"
             dataKey="payout"
-            fill={chartColors.payout}
+            fill={seriesColors.payout}
             radius={[4, 4, 0, 0]}
-            name="payout"
+            name="Payout"
           />
           <Bar
             yAxisId="effectiveness"
             dataKey="effectiveness"
-            fill={chartColors.effectiveness}
+            fill={seriesColors.effectiveness}
             radius={[4, 4, 0, 0]}
-            name="effectiveness"
+            name="Effectiveness"
           />
         </BarChart>
       </ResponsiveContainer>

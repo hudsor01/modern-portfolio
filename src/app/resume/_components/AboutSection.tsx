@@ -4,6 +4,7 @@
  */
 
 import Image from 'next/image'
+import { Card } from '@/components/ui/card'
 import { CONTACT } from '@/lib/contact-info'
 import { YEARS_EXPERIENCE, YEARS_EXPERIENCE_LABEL } from '@/lib/stats'
 import { summary } from '../data/constants'
@@ -11,7 +12,10 @@ import { summary } from '../data/constants'
 export function AboutSection() {
   return (
     <section className="print:break-inside-avoid">
-      <div className="bg-card border border-border rounded-2xl p-8 hover:border-primary/30 transition-all duration-300 print:border-0 print:bg-transparent print:p-0 print:rounded-none print:shadow-none">
+      <Card
+        padding="lg"
+        className="print:border-0 print:bg-transparent print:p-0 print:rounded-none print:shadow-none"
+      >
         <div className="flex flex-col lg:flex-row items-center gap-8 print:block">
           {/* Profile Image */}
           <div className="relative w-32 h-32 lg:w-40 lg:h-40 rounded-xl overflow-hidden border-4 border-border shadow-xl shadow-primary/20 shrink-0 print:hidden">
@@ -21,7 +25,7 @@ export function AboutSection() {
               fill
               sizes="(max-width: 768px) 128px, 160px"
               className="object-cover"
-              priority
+              preload
             />
           </div>
 
@@ -36,7 +40,7 @@ export function AboutSection() {
             <p className="print:text-base print:leading-snug print:text-foreground">{summary}</p>
           </div>
         </div>
-      </div>
+      </Card>
     </section>
   )
 }

@@ -47,7 +47,7 @@ describe('ProjectPageLayout', () => {
 
   it('renders the back button with default href and label', () => {
     render(<ProjectPageLayout {...baseProps} />)
-    const link = screen.getByRole('button', { name: /navigate back: back to projects/i })
+    const link = screen.getByRole('link', { name: 'Back to Projects' })
     expect(link.getAttribute('href')).toBe('/projects')
     expect(link.textContent).toMatch(/back to projects/i)
   })
@@ -62,7 +62,7 @@ describe('ProjectPageLayout', () => {
         }}
       />
     )
-    const link = screen.getByRole('button', { name: /navigate back: go back home/i })
+    const link = screen.getByRole('link', { name: 'Go back home' })
     expect(link.getAttribute('href')).toBe('/custom-back')
     expect(link.textContent).toMatch(/go back home/i)
   })
@@ -129,5 +129,17 @@ describe('ProjectPageLayout', () => {
     const mains = container.querySelectorAll('main#main-content')
     expect(mains.length).toBe(1)
     expect(mains[0]?.getAttribute('tabindex')).toBe('-1')
+  })
+
+  it('renders the project header (back link, breadcrumbs, timeframes) inside <main>', () => {
+    const { container } = render(
+      <ProjectPageLayout {...baseProps} showTimeframes={true} timeframes={['7d', '30d']} />
+    )
+    const main = container.querySelector('main#main-content')
+    expect(main).toBeTruthy()
+    // Content outside every landmark fails axe `region` (e1fe3025).
+    expect(main?.contains(screen.getByTestId('project-header'))).toBe(true)
+    expect(main?.contains(screen.getByTestId('back-button'))).toBe(true)
+    expect(main?.contains(screen.getByTestId('timeframe-selector'))).toBe(true)
   })
 })

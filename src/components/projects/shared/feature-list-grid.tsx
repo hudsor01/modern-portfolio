@@ -4,6 +4,7 @@ import type { LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Check } from 'lucide-react'
 import { SectionCard } from '@/components/ui/section-card'
+import { Card } from '@/components/ui/card'
 
 interface FeatureListItem {
   /** Card heading. */
@@ -57,10 +58,7 @@ export function FeatureListGrid({
       <SectionCard title={featureTitle} description={featureDescription} className="mb-8">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {items.map((item) => (
-            <div
-              key={item.title}
-              className="bg-card border border-border rounded-xl p-6 hover:border-primary/50 transition-all"
-            >
+            <Card padding="md" key={item.title}>
               <h3 className="mb-3 flex items-center gap-2">
                 {Icon && <Icon className="h-5 w-5 text-primary" />}
                 {item.title}
@@ -74,17 +72,12 @@ export function FeatureListGrid({
                   </li>
                 ))}
               </ul>
-            </div>
+            </Card>
           ))}
         </div>
       </SectionCard>
 
-      <SectionCard
-        title={impactTitle}
-        description={impactDescription}
-        variant="gradient"
-        className="mb-8"
-      >
+      <SectionCard title={impactTitle} description={impactDescription} className="mb-8">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {impactStats.map((stat) => (
             <div key={stat.label} className="text-center p-4">

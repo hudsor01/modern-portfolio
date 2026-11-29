@@ -20,7 +20,9 @@ export function FunnelChart({ stages, winRate }: FunnelChartProps) {
         />
         <div className="text-right">
           <p className="typography-small">Win Rate (of closed deals)</p>
-          <p className="typography-h3">{winRate}%</p>
+          <p className="text-(length:--font-size-2xl) font-semibold tracking-(--letter-spacing-tight)">
+            {winRate}%
+          </p>
         </div>
       </div>
       <DealStageFunnelChart stages={stages} />

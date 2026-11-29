@@ -1,69 +1,63 @@
 /**
  * Comprehensive Chart System
- * Consolidates chart colors, themes, styles, and value formatters
+ * Consolidates chart colors, themes, styles, and value formatters.
+ *
+ * Chart colours are `var(--color-*)` tokens from globals.css. Recharts passes colour
+ * strings straight into SVG presentation attributes and inline styles, and both
+ * resolve `var()` in every engine. Surfaces that cannot resolve CSS variables
+ * (OG image, email, theme-color) use `src/lib/palette.ts`.
  */
 
 import { CHART_FORMAT_TYPES } from '@/types/chart'
 import type { ChartFormatType } from '@/types/chart'
 import { formatCurrency, formatPercentage, formatCompactNumber } from '@/lib/data-formatters'
 
-// ============================================================================
-// CHART COLORS - Hardcoded hex values for SVG compatibility
-// ============================================================================
-// Recharts uses SVG which cannot resolve CSS variables in fill/stroke attributes
-
-export const chartColors = {
-  // Primary palette
-  primary: '#1e4a7d', // Navy Blue - oklch(0.35 0.12 250)
-  secondary: '#2d6b50', // Forest Green - oklch(0.45 0.10 145)
-
-  // Status colors
-  success: '#2d6b50', // Forest Green
-  warning: '#9a7535', // Bronze/Copper - oklch(0.55 0.12 55)
-  destructive: '#b84848', // Terracotta Red - oklch(0.50 0.18 25)
-
-  // Chart series colors (for multi-series charts)
-  chart1: '#1e4a7d', // Navy Blue
-  chart2: '#2d6b50', // Forest Green
-  chart3: '#9a7535', // Bronze/Copper
-  chart4: '#6b7280', // Slate Gray
-  chart5: '#1a2b42', // Deep Navy
-
-  // Semantic data colors
-  revenue: '#1e4a7d', // chart1
-  transactions: '#2d6b50', // chart2
-  commissions: '#9a7535', // chart3
-  cac: '#6b7280', // chart4
-  ltv: '#1a2b42', // chart5
-  positive: '#2d6b50', // success
-  negative: '#b84848', // destructive
-  neutral: '#1e4a7d', // primary
-
-  // UI colors (axes, grid, etc.)
-  grid: '#e5e7eb', // Light gray for grid lines
-  axis: '#6b7280', // Gray for axis text
-  muted: '#9ca3af', // Muted text
-  border: '#e5e7eb', // Border color
-} as const
-
-// Chart color palette using CSS custom properties (for components that support them)
+// Chart color palette using CSS custom properties (token-only: no hex, no rgb)
+//
+// Several keys are aliases that resolve to ONE colour in globals.css, so picking two
+// different key names does not give two different colours:
+//   primary = neutral = chart1 = revenue                     (navy, oklch 0.35 0.12 250)
+//   success = positive = secondary = chart2 = transactions   (green, oklch 0.45 0.10 145)
+//   warning = copper = chart3 = commissions                  (copper, oklch 0.55 0.12 55)
+//   chart4 = cac (slate), destructive = negative (red)
+// --color-chart-5 (dark navy) is deliberately not a key: it is too close to chart-1 to
+// tell apart in one chart, so it stays in globals.css and palette.ts (palette parity)
+// only. Categorical series, slices and bars in one chart use chart1..chart4, then tints
+// (chartTints, or a fillOpacity tint on a Cell), and destructive only for a
+// loss/negative/target-miss series; keep the semantic aliases for single-meaning uses.
 export const chartCssVars = {
-  // Primary data colors
+  // Series
   revenue: 'var(--color-chart-1)',
   transactions: 'var(--color-chart-2)',
   commissions: 'var(--color-chart-3)',
   cac: 'var(--color-chart-4)',
-  ltv: 'var(--color-chart-5)',
+  chart1: 'var(--color-chart-1)',
+  chart2: 'var(--color-chart-2)',
+  chart3: 'var(--color-chart-3)',
+  chart4: 'var(--color-chart-4)',
 
-  // Semantic colors
+  // Semantic
   positive: 'var(--color-success)',
   negative: 'var(--color-destructive)',
   neutral: 'var(--color-primary)',
   warning: 'var(--color-warning)',
+  primary: 'var(--color-primary)',
+  secondary: 'var(--color-secondary)',
+  success: 'var(--color-success)',
+  destructive: 'var(--color-destructive)',
+  copper: 'var(--color-accent)',
+  copperText: 'var(--color-accent-text)',
 
-  // UI colors
+  // UI lines
   grid: 'var(--color-border)',
   axis: 'var(--color-muted-foreground)',
+  axisLine: 'var(--color-input)', // non-text axis/reference lines, 3.56:1 vs card
+
+  // Text
+  text: 'var(--color-muted-foreground)', // legend / axis title / pie label text, 7.33:1
+  textStrong: 'var(--color-popover-foreground)', // tooltip label and item text, 18.49:1
+
+  // Surfaces
   background: 'var(--color-background)',
   card: 'var(--color-card)',
   cardForeground: 'var(--color-card-foreground)',
@@ -73,25 +67,33 @@ export const chartCssVars = {
   mutedForeground: 'var(--color-muted-foreground)',
 } as const
 
-// Segment color mapping for categorical data
+// Opaque tints: a chart token mixed with --color-card in sRGB. A tint is a colour, not
+// an opacity, so it also reaches Recharts' legend icon (which ignores
+// fill/strokeOpacity). chart1 at 60% renders #5989ac, 3.71:1 against the card.
+export const chartTints = {
+  chart1: 'color-mix(in srgb, var(--color-chart-1) 60%, var(--color-card))',
+} as const
+
+// Segment color mapping for categorical data. Segments drawn together get pairwise
+// distinct chart tokens; destructive only marks the loss-risk segment.
 export const segmentColors = {
   // Customer segments
-  Champions: chartColors.success,
-  Loyal: chartColors.primary,
-  Potential: chartColors.secondary,
-  'At Risk': chartColors.warning,
-  "Can't Lose": chartColors.destructive,
+  Champions: chartCssVars.chart2,
+  Loyal: chartCssVars.chart1,
+  Potential: chartCssVars.chart4,
+  'At Risk': chartCssVars.chart3,
+  "Can't Lose": chartCssVars.destructive,
 
   // Channel segments
-  'Certified Partners': chartColors.success,
-  'Legacy Partners': chartColors.primary,
-  'Direct Sales': chartColors.destructive,
-  'Inactive Partners': chartColors.chart4,
+  'Certified Partners': chartCssVars.chart2,
+  'Legacy Partners': chartCssVars.chart1,
+  'Direct Sales': chartCssVars.chart3,
+  'Inactive Partners': chartCssVars.chart4,
 
   // Generic segments
-  high: chartColors.success,
-  medium: chartColors.warning,
-  low: chartColors.destructive,
+  high: chartCssVars.success,
+  medium: chartCssVars.warning,
+  low: chartCssVars.destructive,
 } as const
 
 // ============================================================================
@@ -149,9 +151,8 @@ export const tooltipStyles = {
   backgroundColor: 'var(--color-card)',
   borderRadius: '12px',
   border: '1px solid var(--color-border)',
-  backdropFilter: 'blur(10px)',
   color: 'var(--color-card-foreground)',
-  boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05)',
+  boxShadow: 'var(--shadow-lg)',
   padding: '12px',
 } as const
 
@@ -168,9 +169,18 @@ export const axisStyles = {
   fontSize: chartConfig.fontSize.medium,
   tickLine: false,
   axisLine: {
-    stroke: chartCssVars.axis,
-    strokeOpacity: 0.5,
+    stroke: chartCssVars.axisLine,
   },
+} as const
+
+// Recharts colours legend item text with the series colour unless labelStyle.color is set.
+export const legendProps = { labelStyle: { color: chartCssVars.text } } as const
+
+// Recharts colours tooltip item text with the series colour unless itemStyle/labelStyle are set.
+export const tooltipProps = {
+  contentStyle: tooltipStyles,
+  itemStyle: { color: chartCssVars.textStrong },
+  labelStyle: { color: chartCssVars.textStrong },
 } as const
 
 // Common dot/point styling for line charts

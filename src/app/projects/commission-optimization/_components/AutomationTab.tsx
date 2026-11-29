@@ -8,7 +8,6 @@ export function AutomationTab() {
     <SectionCard
       title="Automated Commission Processing System"
       description="Real-time commission calculation and payout automation with 87.5% efficiency improvement"
-      variant="glass"
       padding="lg"
       className="mb-12"
     >

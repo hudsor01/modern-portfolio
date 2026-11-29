@@ -38,10 +38,7 @@ export interface BackButtonProps {
   href: string
   label?: string
   className?: string
-  variant?: 'ghost' | 'outline' | 'secondary'
-  size?: 'sm' | 'default' | 'lg'
   showIcon?: boolean
-  disabled?: boolean
   style?: React.CSSProperties
 }
 
@@ -123,7 +120,6 @@ export interface ChartContainerProps {
   loading?: boolean
   error?: string
   actions?: ChartAction[]
-  variant?: 'default' | 'elevated' | 'glass'
   padding?: ComponentPadding
   className?: string
 }

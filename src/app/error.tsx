@@ -3,6 +3,7 @@
 import { useEffect } from 'react'
 import * as Sentry from '@sentry/nextjs'
 import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
 import { RefreshCw, AlertTriangle } from 'lucide-react'
 
 export default function ErrorPage({
@@ -23,12 +24,12 @@ export default function ErrorPage({
       className="flex items-center justify-center min-h-screen p-4 bg-background"
     >
       <div className="w-full max-w-md text-center">
-        <div className="p-8 bg-card border border-border rounded-xl shadow-xs">
+        <Card padding="lg">
           <div className="flex items-center justify-center w-16 h-16 mx-auto mb-6 bg-destructive/10 rounded-full">
             <AlertTriangle className="w-8 h-8 text-destructive" />
           </div>
 
-          <h1 className="typography-h3 mb-4">Something went wrong</h1>
+          <h1 className="mb-4">Something went wrong</h1>
 
           <p className="mb-8">
             We're sorry, but something unexpected happened. Please try again or contact support if
@@ -50,7 +51,7 @@ export default function ErrorPage({
               Go Home
             </Button>
           </div>
-        </div>
+        </Card>
       </div>
     </main>
   )

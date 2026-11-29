@@ -3,7 +3,7 @@ import { memo } from 'react'
 import { useState, useEffect } from 'react'
 import { LazyBarChart as BarChart } from '@/components/charts/lazy-charts'
 import { Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Legend, CartesianGrid } from 'recharts'
-import { chartColors, chartCssVars } from '@/lib/charts'
+import { chartCssVars, legendProps, tooltipProps } from '@/lib/charts'
 
 type ChurnDatum = {
   month: string
@@ -43,50 +43,30 @@ const RetentionHeatmap = memo(function RetentionHeatmap({ data }: RetentionHeatm
     <div className="h-full w-full">
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={chartData} margin={{ top: 10, right: 30, left: 0, bottom: 0 }}>
-          <defs>
-            <linearGradient id="retentionBarGradient" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor={chartColors.success} stopOpacity={1} />
-              <stop offset="100%" stopColor={chartColors.success} stopOpacity={1} />
-            </linearGradient>
-            <linearGradient id="churnBarGradient" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor={chartColors.destructive} stopOpacity={1} />
-              <stop offset="100%" stopColor={chartColors.destructive} stopOpacity={1} />
-            </linearGradient>
-          </defs>
-          <CartesianGrid strokeDasharray="3 3" stroke={chartColors.grid} vertical={false} />
+          <CartesianGrid strokeDasharray="3 3" stroke={chartCssVars.grid} vertical={false} />
           <XAxis
             dataKey="month"
-            stroke={chartColors.axis}
+            stroke={chartCssVars.axis}
             fontSize={12}
             tickLine={false}
-            axisLine={{ stroke: chartColors.muted }}
+            axisLine={{ stroke: chartCssVars.axisLine }}
           />
           <YAxis
-            stroke={chartColors.axis}
+            stroke={chartCssVars.axis}
             fontSize={12}
             tickLine={false}
-            axisLine={{ stroke: chartColors.muted }}
+            axisLine={{ stroke: chartCssVars.axisLine }}
             domain={[0, 100]}
             ticks={[0, 25, 50, 75, 100]}
             tickFormatter={(value) => `${value}%`}
           />
-          <Tooltip
-            contentStyle={{
-              backgroundColor: chartCssVars.popover,
-              borderRadius: '12px',
-              border: `1px solid ${chartCssVars.border}`,
-              backdropFilter: 'blur(10px)',
-              color: chartCssVars.cardForeground,
-            }}
-            itemStyle={{ color: chartCssVars.cardForeground }}
-            formatter={(value) => `${Number(value ?? 0).toFixed(1)}%`}
-          />
-          <Legend iconType="rect" wrapperStyle={{ paddingTop: '20px' }} />
+          <Tooltip {...tooltipProps} formatter={(value) => `${Number(value ?? 0).toFixed(1)}%`} />
+          <Legend {...legendProps} iconType="rect" wrapperStyle={{ paddingTop: '20px' }} />
           <Bar
             dataKey="retained"
             name="Retained"
             stackId="a"
-            fill="url(#retentionBarGradient)"
+            fill={chartCssVars.success}
             radius={[0, 0, 0, 0]}
             animationDuration={1500}
           />
@@ -94,7 +74,7 @@ const RetentionHeatmap = memo(function RetentionHeatmap({ data }: RetentionHeatm
             dataKey="churned"
             name="Churned"
             stackId="a"
-            fill="url(#churnBarGradient)"
+            fill={chartCssVars.destructive}
             radius={[8, 8, 0, 0]}
             animationDuration={1500}
           />

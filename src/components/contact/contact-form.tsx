@@ -1,6 +1,7 @@
 'use client'
 
 import { CONTACT, mailtoHref } from '@/lib/contact-info'
+import { Card } from '@/components/ui/card'
 import {
   Mail,
   Send,
@@ -14,6 +15,8 @@ import {
 } from 'lucide-react'
 import Link from 'next/link'
 import { Input } from '@/components/ui/input'
+import { CONTROL_HOVER, controlVariants, FIELD_STATE } from '@/components/ui/control'
+import { cn } from '@/lib/utils'
 import { Field, FieldError } from '@/components/ui/field'
 import { Label } from '@/components/ui/label'
 import { CONTACT_LIMITS, CONTACT_MINIMUMS, contactMessageLength } from '@/lib/schemas'
@@ -77,8 +80,8 @@ export function ContactForm({ form: formHook }: ContactFormProps) {
     : {}
 
   return (
-    <div className="relative flex h-full flex-col bg-card rounded-2xl p-8 border border-border shadow-sm">
-      <h2 className="typography-h3 mb-6">Send a Message</h2>
+    <Card padding="lg" className="relative flex h-full flex-col">
+      <h2 className="look-h3 mb-6">Send a Message</h2>
 
       <form
         // First interaction sends one 'Contact Started' event via the layout
@@ -119,7 +122,7 @@ export function ContactForm({ form: formHook }: ContactFormProps) {
                 <Field data-invalid={hasError}>
                   <Label htmlFor={field.name}>Name *</Label>
                   <div className="relative">
-                    <div className="pointer-events-none absolute left-3 top-0 flex h-9 items-center text-muted-foreground">
+                    <div className="pointer-events-none absolute left-3 top-0 flex h-control-md items-center text-muted-foreground">
                       <User className="w-5 h-5" />
                     </div>
                     <Input
@@ -158,7 +161,7 @@ export function ContactForm({ form: formHook }: ContactFormProps) {
                 <Field data-invalid={hasError}>
                   <Label htmlFor={field.name}>Email *</Label>
                   <div className="relative">
-                    <div className="pointer-events-none absolute left-3 top-0 flex h-9 items-center text-muted-foreground">
+                    <div className="pointer-events-none absolute left-3 top-0 flex h-control-md items-center text-muted-foreground">
                       <Mail className="w-5 h-5" />
                     </div>
                     <Input
@@ -194,7 +197,7 @@ export function ContactForm({ form: formHook }: ContactFormProps) {
                 <Field data-invalid={hasError}>
                   <Label htmlFor={field.name}>Company / Organization</Label>
                   <div className="relative">
-                    <div className="pointer-events-none absolute left-3 top-0 flex h-9 items-center text-muted-foreground">
+                    <div className="pointer-events-none absolute left-3 top-0 flex h-control-md items-center text-muted-foreground">
                       <Building2 className="w-5 h-5" />
                     </div>
                     <Input
@@ -226,7 +229,7 @@ export function ContactForm({ form: formHook }: ContactFormProps) {
                 <Field data-invalid={hasError}>
                   <Label htmlFor={field.name}>Phone number</Label>
                   <div className="relative">
-                    <div className="pointer-events-none absolute left-3 top-0 flex h-9 items-center text-muted-foreground">
+                    <div className="pointer-events-none absolute left-3 top-0 flex h-control-md items-center text-muted-foreground">
                       <Phone className="w-5 h-5" />
                     </div>
                     <Input
@@ -272,11 +275,11 @@ export function ContactForm({ form: formHook }: ContactFormProps) {
                     minLength={CONTACT_MINIMUMS.message}
                     maxLength={CONTACT_LIMITS.message}
                     rows={6}
-                    className={`min-h-40 w-full flex-1 pl-12 pr-4 py-3 bg-background border rounded-xl focus:outline-hidden focus:ring-[3px] text-foreground placeholder-muted-foreground resize-none transition-all duration-300 ease-out ${
-                      hasError
-                        ? 'border-destructive focus:ring-destructive/50'
-                        : 'border-border focus:ring-primary/50'
-                    }`}
+                    className={cn(
+                      'min-h-40 w-full flex-1 pl-12 pr-4 py-3 bg-background border rounded-control text-foreground placeholder-muted-foreground resize-none transition duration-300 ease-out',
+                      FIELD_STATE
+                    )}
+                    aria-invalid={hasError}
                     placeholder="What would you like to discuss?"
                   />
                   <div className="absolute bottom-3 right-3 typography-small text-muted-foreground">
@@ -317,7 +320,11 @@ export function ContactForm({ form: formHook }: ContactFormProps) {
           <button
             type="submit"
             disabled={isSubmitting}
-            className="w-full bg-primary hover:bg-primary/90 text-primary-foreground py-4 px-6 rounded-xl transition-all duration-300 ease-out flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed group shadow-sm hover:shadow-md"
+            className={cn(
+              controlVariants({ size: 'lg' }),
+              'w-full bg-primary text-primary-foreground px-6 transition duration-300 ease-out flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed group shadow-sm',
+              CONTROL_HOVER.primary
+            )}
           >
             {isSubmitting ? (
               <>
@@ -378,6 +385,6 @@ export function ContactForm({ form: formHook }: ContactFormProps) {
           </div>
         )}
       </form>
-    </div>
+    </Card>
   )
 }

@@ -10,8 +10,9 @@ import {
   Radar,
   ResponsiveContainer,
   Legend,
+  Tooltip,
 } from 'recharts'
-import { chartColors as baseChartColors, chartCssVars } from '@/lib/charts'
+import { chartCssVars, legendProps, tooltipProps } from '@/lib/charts'
 
 // Operational efficiency metrics across different areas
 const data = [
@@ -65,12 +66,16 @@ const data = [
   },
 ]
 
-const chartColors = {
-  current: baseChartColors.success,
-  target: baseChartColors.primary,
-  industry: baseChartColors.secondary,
-  grid: baseChartColors.grid,
-  axis: baseChartColors.axis,
+// One distinct paint per radar series (success/secondary/chart-2 are one colour).
+const seriesColors = {
+  current: chartCssVars.chart2,
+  target: chartCssVars.chart1,
+  industry: chartCssVars.chart4,
+}
+
+/** Radar tooltip value: every series is a percentage score. */
+export function formatRadarValue(value: unknown): string {
+  return `${Number(value ?? 0).toFixed(1)}%`
 }
 
 const OperationalMetricsChart = memo(function OperationalMetricsChart() {
@@ -78,31 +83,32 @@ const OperationalMetricsChart = memo(function OperationalMetricsChart() {
     <div className={CHART_BOX.md}>
       <ResponsiveContainer width="100%" height="100%">
         <RadarChart data={data} margin={{ top: 20, right: 30, left: 20, bottom: 20 }}>
-          <PolarGrid stroke={chartColors.grid} />
+          <PolarGrid stroke={chartCssVars.grid} />
           <PolarAngleAxis
             dataKey="category"
-            tick={{ fontSize: 12, fill: chartColors.axis }}
+            tick={{ fontSize: 12, fill: chartCssVars.axis }}
             className="text-xs"
           />
           <PolarRadiusAxis
             angle={90}
             domain={[60, 100]}
-            tick={{ fontSize: 12, fill: chartColors.axis }}
+            axisLine={{ stroke: chartCssVars.axisLine }}
+            tick={{ fontSize: 12, fill: chartCssVars.axis }}
             tickFormatter={(value) => `${value}%`}
           />
           <Radar
             name="Current Performance"
             dataKey="current"
-            stroke={chartColors.current}
-            fill={chartColors.current}
+            stroke={seriesColors.current}
+            fill={seriesColors.current}
             fillOpacity={0.3}
             strokeWidth={3}
           />
           <Radar
             name="Target"
             dataKey="target"
-            stroke={chartColors.target}
-            fill={chartColors.target}
+            stroke={seriesColors.target}
+            fill={seriesColors.target}
             fillOpacity={0.1}
             strokeWidth={2}
             strokeDasharray="5 5"
@@ -110,13 +116,14 @@ const OperationalMetricsChart = memo(function OperationalMetricsChart() {
           <Radar
             name="Industry Avg"
             dataKey="industry"
-            stroke={chartColors.industry}
-            fill={chartColors.industry}
+            stroke={seriesColors.industry}
+            fill={seriesColors.industry}
             fillOpacity={0.1}
             strokeWidth={2}
             strokeDasharray="3 3"
           />
-          <Legend wrapperStyle={{ color: chartCssVars.mutedForeground }} />
+          <Tooltip {...tooltipProps} formatter={formatRadarValue} />
+          <Legend {...legendProps} />
         </RadarChart>
       </ResponsiveContainer>
       <p className="mt-4 text-center italic">

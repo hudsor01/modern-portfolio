@@ -1,5 +1,7 @@
 'use client'
 
+import { Card } from '@/components/ui/card'
+
 const technicalDetails = [
   {
     title: 'Partner Onboarding Automation',
@@ -34,10 +36,7 @@ export function TechnicalDetails() {
     <div className="space-y-12 mb-16">
       <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
         {technicalDetails.map((detail, index) => (
-          <div
-            key={index}
-            className="bg-card border border-border rounded-2xl p-8 hover:border-primary/50 transition-all duration-300 ease-out"
-          >
+          <Card padding="lg" key={index}>
             <h3 className="mb-4">{detail.title}</h3>
             <p className="mb-6">{detail.description}</p>
             <div className="flex flex-wrap gap-2">
@@ -50,7 +49,7 @@ export function TechnicalDetails() {
                 </span>
               ))}
             </div>
-          </div>
+          </Card>
         ))}
       </div>
     </div>

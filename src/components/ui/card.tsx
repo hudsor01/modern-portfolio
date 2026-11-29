@@ -1,44 +1,57 @@
-'use client'
-
+/**
+ * The one card chrome (D-05): rounded-card, border-border, bg-card,
+ * text-card-foreground, shadow-sm. Hover only on clickable cards
+ * (`variant="interactive"`; `lift` adds .hover-lift for whole-card links).
+ * Padding: `stacked` for CardHeader/CardContent layouts, `none` for
+ * edge-to-edge media, `sm`/`md`/`lg` = p-4/p-6/p-8. Never put an inline
+ * `style` radius or padding on a Card: inline style beats the classes.
+ */
 import type * as React from 'react'
+import { Slot as SlotPrimitive } from 'radix-ui'
 import { cva, type VariantProps } from 'class-variance-authority'
 
 import { cn } from '@/lib/utils'
+import { CONTROL_HOVER } from './control'
 
 const cardVariants = cva(
-  'flex flex-col rounded-md border text-card-foreground transition-all duration-300 ease-out',
+  'rounded-card border border-border bg-card text-card-foreground shadow-sm',
   {
     variants: {
       variant: {
-        default: 'bg-card shadow-sm border-border',
-        luxury:
-          'bg-card border-border shadow-sm hover:border-border-hover hover:shadow-md hover:-translate-y-1',
-        elevated: 'bg-card border-border shadow-md hover:shadow-lg hover:-translate-y-1',
-        primary: 'bg-primary/5 border-border shadow-sm hover:border-primary/40 hover:shadow-md',
-        stat: 'bg-card border-border p-6 text-center shadow-sm hover:shadow-md hover:-translate-y-1',
-        outline: 'bg-transparent border-border hover:bg-card/50 hover:border-border-hover',
+        default: '',
+        interactive: `transition duration-300 ease-out ${CONTROL_HOVER.card}`,
       },
-      size: {
-        sm: 'gap-4 py-4',
-        default: 'gap-6 py-6',
-        lg: 'gap-8 py-8',
+      lift: { true: 'hover-lift', false: '' },
+      padding: {
+        stacked: 'flex flex-col gap-6 py-6',
+        none: '',
+        sm: 'p-4',
+        md: 'p-6',
+        lg: 'p-8',
       },
     },
-    defaultVariants: {
-      variant: 'default',
-      size: 'default',
-    },
+    defaultVariants: { variant: 'default', lift: false, padding: 'stacked' },
   }
 )
 
 function Card({
   className,
   variant,
-  size,
+  lift,
+  padding,
+  asChild = false,
   ...props
-}: React.ComponentProps<'div'> & VariantProps<typeof cardVariants>) {
+}: React.ComponentProps<'div'> & VariantProps<typeof cardVariants> & { asChild?: boolean }) {
+  const Comp = asChild ? SlotPrimitive.Root : 'div'
   return (
-    <div data-slot="card" className={cn(cardVariants({ variant, size }), className)} {...props} />
+    <Comp
+      data-slot="card"
+      className={cn(
+        cardVariants({ variant: lift ? 'interactive' : variant, lift, padding }),
+        className
+      )}
+      {...props}
+    />
   )
 }
 

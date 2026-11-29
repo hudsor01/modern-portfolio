@@ -2,6 +2,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { classRegions } from './source-scan'
 
 /**
  * Guard for A11Y-02: copper text (`text-accent` / `text-warning`) on a copper
@@ -12,63 +13,8 @@ import { describe, expect, it } from 'vitest'
  */
 const SRC = join(process.cwd(), 'src')
 
-const LITERAL = /'[^'\n]*'|"[^"\n]*"|`[^`]*`/g
-// A class list is scoped to one `className=...` / `className: ...` value or one
-// cn()/clsx()/cva()/twMerge() call, so classes split across several literals,
-// conditionals and ternaries of the same expression are still seen together.
-const REGION_START = /(?<![\w$])(?:className\s*[=:]\s*|(?:cn|clsx|cva|twMerge)\s*\()/g
 const TINT = /(?<![\w-])bg-(?:accent|warning)\/\d+/
 const BARE_TEXT = /(?<![\w-])text-(?:accent|warning)(?![\w-])/
-
-function skipString(text: string, i: number): number {
-  const quote = text[i]
-  let j = i + 1
-  while (j < text.length && text[j] !== quote) {
-    if (text[j] === '\\') j++
-    if (quote !== '`' && text[j] === '\n') return j
-    j++
-  }
-  return j + 1
-}
-
-/** End index (exclusive) of the expression that starts at `start`. */
-function regionEnd(text: string, start: number, openedParen: boolean): number {
-  const first = text[start]
-  if (!openedParen && (first === "'" || first === '"' || first === '`')) {
-    return skipString(text, start)
-  }
-  let depth = openedParen ? 1 : 0
-  let j = start
-  if (!openedParen) {
-    if (first !== '{') return start
-    depth = 1
-    j++
-  }
-  while (j < text.length && depth > 0) {
-    const ch = text[j]
-    if (ch === "'" || ch === '"' || ch === '`') {
-      j = skipString(text, j)
-      continue
-    }
-    if (ch === '{' || ch === '(') depth++
-    else if (ch === '}' || ch === ')') depth--
-    j++
-  }
-  return j
-}
-
-function classRegions(text: string): Array<{ index: number; literals: string }> {
-  const out: Array<{ index: number; literals: string }> = []
-  for (const m of text.matchAll(REGION_START)) {
-    const start = (m.index ?? 0) + m[0].length
-    const opened = m[0].trimEnd().endsWith('(')
-    const end = regionEnd(text, start, opened)
-    const region = text.slice(start, end)
-    const literals = (region.match(LITERAL) ?? []).join(' ')
-    out.push({ index: m.index ?? 0, literals })
-  }
-  return out
-}
 
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir).flatMap((entry) => {

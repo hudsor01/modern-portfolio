@@ -34,7 +34,7 @@ export function OverviewTab() {
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-12">
       {/* Revenue Overview */}
-      <div className="glass rounded-2xl p-8 hover:bg-white/[0.07] transition-all duration-300 ease-out">
+      <div className="p-8">
         <ChartHeader
           title="Revenue Performance Overview"
           description="Multi-channel revenue tracking with growth trends and target progress"
@@ -45,7 +45,7 @@ export function OverviewTab() {
       </div>
 
       {/* Operational Efficiency */}
-      <div className="glass rounded-2xl p-8 hover:bg-white/[0.07] transition-all duration-300 ease-out">
+      <div className="p-8">
         <ChartHeader
           title="Operational Efficiency Metrics"
           description="Key operational KPIs across sales, marketing, and partner channels"

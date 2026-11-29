@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, afterEach } from 'vitest'
 import { render, screen, cleanup, within, fireEvent } from '@testing-library/react'
+import { FOCUS_PROXY } from '@/components/ui/control'
 import { PILLARS, QUESTIONS } from '@/lib/revops-maturity'
 import { RevOpsMaturityScorecard } from '../revops-maturity-scorecard'
 
@@ -71,12 +72,11 @@ describe('RevOpsMaturityScorecard selected option', () => {
 })
 
 describe('RevOpsMaturityScorecard keyboard focus', () => {
-  it('shows a ring on the label when its sr-only radio has focus-visible', () => {
+  it('shows the outline proxy on the label when its sr-only radio has focus-visible', () => {
     const { container } = render(<RevOpsMaturityScorecard />)
     const label = container.querySelector('fieldset label')
-    expect(label?.className).toContain('has-focus-visible:ring-2')
-    expect(label?.className).toContain('has-focus-visible:ring-ring')
-    expect(label?.className).toContain('has-focus-visible:ring-offset-2')
+    for (const token of FOCUS_PROXY.split(' ')) expect(label?.className).toContain(token)
+    expect(label?.className).not.toContain('has-focus-visible:ring')
   })
 })
 

@@ -9,9 +9,15 @@ import {
   ChartYAxis,
   StandardTooltip,
 } from '@/components/charts/lazy-charts'
-import { Line, Legend } from 'recharts'
-import { formatCompactCurrency } from '@/lib/data-formatters'
-import { chartColors, chartConfig, chartTypeConfigs, formatters } from '@/lib/charts'
+import { DefaultTooltipContent, Line, Legend, type TooltipPayloadEntry } from 'recharts'
+import { formatCompactCurrency, formatPercentPlain } from '@/lib/data-formatters'
+import {
+  chartCssVars,
+  chartConfig,
+  chartTypeConfigs,
+  legendProps,
+  tooltipProps,
+} from '@/lib/charts'
 import type { YearOverYearData } from '@/types/analytics'
 import type { ExtendedRevenueData, TypedTooltipProps } from '@/types/chart'
 
@@ -21,66 +27,51 @@ const calculateGrowthRate = (current: number, previous: number): number => {
   return previous > 0 ? ((current - previous) / previous) * 100 : 0
 }
 
-// Note: This quarterly data is kept for potential future use
-// const quarterlyData: ExtendedRevenueData[] = growthData.map((quarterData, index) => {
-//   const previousQuarter = index > 0 ? growthData[index - 1] : null;
-//   const baseGrowth = previousQuarter ? ((quarterData.revenue - previousQuarter.revenue) / previousQuarter.revenue) * 100 : 0;
-//
-//   return {
-//     name: quarterData.quarter,
-//     value: quarterData.revenue / 1000000,
-//     revenue: quarterData.revenue / 1000000,
-//     period: new Date(quarterData.quarter.replace('Q', '').replace(' ', '-01-')),
-//     growth: baseGrowth,
-//     metadata: {
-//       tooltip: `Revenue: $${(quarterData.revenue / 1000000).toFixed(1)}M`,
-//       source: 'Partner Analytics Data'
-//     }
-//   };
-// });
+// Tooltip rows built from the hovered datum (Growth is not a plotted series, so a
+// formatter alone cannot add it). Rendered through Recharts' DefaultTooltipContent so
+// the rows get the shared neutral tooltipProps text styles.
+function revenueTooltipRows(point: ExtendedRevenueData): TooltipPayloadEntry[] {
+  return [
+    {
+      name: 'Revenue',
+      value: formatCompactCurrency(point.revenue * 1_000_000),
+      dataKey: 'revenue',
+      graphicalItemId: 'revenue',
+    },
+    ...(point.commissions
+      ? [
+          {
+            name: 'Commissions',
+            value: formatCompactCurrency(point.commissions * 1_000_000),
+            dataKey: 'commissions',
+            graphicalItemId: 'commissions',
+          },
+        ]
+      : []),
+    // growth is already in percent (80 = 80%), so it must not go through the Intl
+    // percent formatter, which multiplies by 100.
+    ...(point.growth !== undefined && point.growth !== 0
+      ? [
+          {
+            name: 'Growth',
+            value: formatPercentPlain(point.growth),
+            dataKey: 'growth',
+            graphicalItemId: 'growth',
+          },
+        ]
+      : []),
+  ]
+}
 
-// Add year-over-year data for additional context
-// Move data calculation inside component to use useMemo
-
-// Using centralized chart colors
-
-// Custom tooltip for revenue data
-function CustomTooltip({ active, payload, label }: TypedTooltipProps<ExtendedRevenueData>) {
-  if (!active || !payload || payload.length === 0) return null
-
-  const dataPoint = payload[0]?.payload
-  if (!dataPoint) return null
-
+export function RevenueTooltipContent({
+  active,
+  payload,
+  label,
+}: TypedTooltipProps<ExtendedRevenueData>) {
+  const point = payload?.[0]?.payload
+  if (!active || !point) return null
   return (
-    <StandardTooltip
-      active={active}
-      payload={[
-        {
-          name: 'Revenue',
-          value: formatCompactCurrency(dataPoint.revenue * 1_000_000),
-          color: chartColors.revenue,
-        },
-        ...(dataPoint.commissions
-          ? [
-              {
-                name: 'Commissions',
-                value: formatCompactCurrency(dataPoint.commissions * 1_000_000),
-                color: chartColors.commissions,
-              },
-            ]
-          : []),
-        ...(dataPoint.growth !== undefined && dataPoint.growth !== 0
-          ? [
-              {
-                name: 'Growth',
-                value: formatters.percentage(dataPoint.growth),
-                color: chartColors.positive,
-              },
-            ]
-          : []),
-      ]}
-      label={label}
-    />
+    <DefaultTooltipContent {...tooltipProps} label={label} payload={revenueTooltipRows(point)} />
   )
 }
 
@@ -150,7 +141,7 @@ const RevenueLineChart = memo(({ data }: RevenueLineChartProps): React.JSX.Eleme
             value: 'Revenue',
             angle: -90,
             position: 'insideLeft',
-            fill: chartColors.revenue,
+            fill: chartCssVars.axis,
             fontSize: 12,
             fontWeight: 600,
           }}
@@ -163,23 +154,23 @@ const RevenueLineChart = memo(({ data }: RevenueLineChartProps): React.JSX.Eleme
             value: 'Commissions',
             angle: 90,
             position: 'insideRight',
-            fill: chartColors.commissions,
+            fill: chartCssVars.axis,
             fontSize: 12,
             fontWeight: 600,
           }}
         />
-        <CustomTooltip />
-        <Legend />
+        <StandardTooltip content={RevenueTooltipContent} />
+        <Legend {...legendProps} />
         <Line
           {...chartTypeConfigs.line}
           dataKey="revenue"
           yAxisId="left"
-          stroke={chartColors.revenue}
-          dot={{ ...chartTypeConfigs.line.dot, stroke: chartColors.revenue }}
+          stroke={chartCssVars.revenue}
+          dot={{ ...chartTypeConfigs.line.dot, stroke: chartCssVars.revenue }}
           activeDot={{
             ...chartTypeConfigs.line.activeDot,
-            stroke: chartColors.revenue,
-            fill: chartColors.revenue,
+            stroke: chartCssVars.revenue,
+            fill: chartCssVars.revenue,
           }}
           animationDuration={chartConfig.animation.duration}
           name="Revenue"
@@ -188,12 +179,12 @@ const RevenueLineChart = memo(({ data }: RevenueLineChartProps): React.JSX.Eleme
           {...chartTypeConfigs.line}
           dataKey="commissions"
           yAxisId="right"
-          stroke={chartColors.commissions}
-          dot={{ ...chartTypeConfigs.line.dot, stroke: chartColors.commissions }}
+          stroke={chartCssVars.commissions}
+          dot={{ ...chartTypeConfigs.line.dot, stroke: chartCssVars.commissions }}
           activeDot={{
             ...chartTypeConfigs.line.activeDot,
-            stroke: chartColors.commissions,
-            fill: chartColors.commissions,
+            stroke: chartCssVars.commissions,
+            fill: chartCssVars.commissions,
           }}
           animationDuration={chartConfig.animation.duration}
           animationBegin={chartConfig.animation.stagger}

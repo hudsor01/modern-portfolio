@@ -91,8 +91,10 @@ describe('BlogPostLayout', () => {
 
   it('uses the same category chip as the /blog cards', () => {
     const { container } = render(<BlogPostLayout post={makePost()} />)
-    const chip = container.querySelector('a[href^="/blog/category/"] span')
-    expect(chip?.className).toBe(CATEGORY_CHIP_CLASSES)
+    const chip = container.querySelector('a[href^="/blog/category/"]')
+    expect(chip?.querySelector('span')).toBeNull()
+    const classes = (chip?.className ?? '').split(/\s+/)
+    for (const token of CATEGORY_CHIP_CLASSES.split(/\s+/)) expect(classes).toContain(token)
   })
 
   it('has no top padding on the article', () => {
@@ -110,6 +112,24 @@ describe('BlogPostLayout', () => {
     )
     expect(container.textContent).toContain('Post details')
     expect(container.querySelectorAll('[data-post-reads]')).toHaveLength(1)
+  })
+
+  // The old Card was flex flex-col gap-6: label to content = gap-6 + mt-3 (24 + 12 = 36px).
+  it('keeps the sidebar cards flex with gap-6 above the mt-3 content', () => {
+    const { container } = render(
+      <BlogPostLayout
+        post={makePost({
+          author: { name: 'Richard Hudson', bio: 'Bio text' },
+        } as Partial<BlogPostData>)}
+      />
+    )
+    const cards = [...container.querySelectorAll('aside [data-slot="card"]')]
+    expect(cards).toHaveLength(2)
+    for (const card of cards) {
+      const classes = card.className.split(/\s+/)
+      expect(classes).toEqual(expect.arrayContaining(['flex', 'flex-col', 'gap-6', 'p-6']))
+      expect(card.children[1]?.className.split(/\s+/)).toContain('mt-3')
+    }
   })
 
   it.each([
@@ -134,7 +154,8 @@ describe('BlogPostLayout', () => {
   it('renders the lede as plain text, not markdown', () => {
     const excerpt = 'Track lead_source and deal_stage, keep *must* literal and leave ** alone.'
     const { container } = render(<BlogPostLayout post={makePost({ excerpt })} />)
-    const lede = container.querySelector('p.text-body-lg')
+    const lede = container.querySelector('[data-slot="post-lede"]')
+    expect(lede?.tagName).toBe('P')
     expect(lede?.textContent).toBe(excerpt)
     expect(lede?.querySelectorAll('em, strong')).toHaveLength(0)
   })

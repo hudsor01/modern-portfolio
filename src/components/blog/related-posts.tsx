@@ -6,6 +6,7 @@ import { BLOG_CONTENT_HEAD_EXTRAS } from '@/lib/blog-content-head'
 import { resolveExcerpt } from '@/lib/blog-excerpt'
 import { displayPostTitle } from '@/lib/brand'
 import { createContextLogger } from '@/lib/logger'
+import { Card } from '@/components/ui/card'
 import { selectRelatedPosts, type RelatedPostInput } from './related-posts-utils'
 
 const logger = createContextLogger('RelatedPosts')
@@ -87,16 +88,16 @@ export async function RelatedPosts({ currentSlug, currentTags, limit = 3 }: Rela
       </h2>
       <div className="grid items-stretch gap-6 md:grid-cols-3">
         {related.map((post) => (
-          <Link
-            key={post.slug}
-            data-track="Post Click"
-            data-track-location="blog-related"
-            href={`/blog/${post.slug}`}
-            className="group flex h-full flex-col rounded-xl border border-border bg-card p-5 hover:border-primary transition-colors"
-          >
-            <h3 className="mb-2 transition-colors">{post.title}</h3>
-            {post.excerpt && <p className="line-clamp-2">{post.excerpt}</p>}
-          </Link>
+          <Card key={post.slug} asChild lift padding="md" className="group flex h-full flex-col">
+            <Link
+              data-track="Post Click"
+              data-track-location="blog-related"
+              href={`/blog/${post.slug}`}
+            >
+              <h3 className="mb-2 transition-colors">{post.title}</h3>
+              {post.excerpt && <p className="line-clamp-2">{post.excerpt}</p>}
+            </Link>
+          </Card>
         ))}
       </div>
     </aside>

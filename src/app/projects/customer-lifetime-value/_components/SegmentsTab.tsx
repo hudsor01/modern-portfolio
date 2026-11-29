@@ -21,7 +21,7 @@ export function SegmentsTab() {
   return (
     <div className="space-y-6 mb-8">
       {/* Customer Segment Chart */}
-      <div className="glass rounded-2xl p-6 hover:bg-white/[0.07] transition-all duration-300 ease-out">
+      <div className="p-6">
         <ChartHeader
           title="Customer Segment Distribution & CLV Analysis"
           description="RFM-based customer segmentation with predictive CLV modeling across behavioral clusters"
@@ -34,7 +34,7 @@ export function SegmentsTab() {
       </div>
 
       {/* Segment Details Table */}
-      <div className="glass rounded-2xl p-6 hover:bg-white/[0.07] transition-all duration-300 ease-out">
+      <div className="p-6">
         <ChartHeader
           title="Customer Segment Intelligence & Behavioral Insights"
           description="Detailed segment analysis with CLV predictions and engagement probability scores"
@@ -45,7 +45,7 @@ export function SegmentsTab() {
         <div className="overflow-x-auto">
           <table className="w-full">
             <thead>
-              <tr className="border-b border-white/10">
+              <tr>
                 <th className="text-left py-3 px-4 font-semibold">Segment</th>
                 <th className="text-left py-3 px-4 font-semibold">Customers</th>
                 <th className="text-left py-3 px-4 font-semibold">Avg CLV</th>
@@ -55,10 +55,7 @@ export function SegmentsTab() {
             </thead>
             <tbody>
               {customerSegments.map((segment, index) => (
-                <tr
-                  key={index}
-                  className="border-b border-white/5 hover:bg-white/5 transition-colors"
-                >
+                <tr key={index}>
                   <td className="py-4 px-4">
                     <div className="flex items-center gap-3">
                       <div
