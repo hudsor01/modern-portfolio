@@ -94,16 +94,16 @@ test.describe('transitions: hover cards', () => {
     await expectRecorded(card, ['transform', 'box-shadow', 'border-top-color'])
   })
 
-  test('only colour animates on a main-nav link', async ({ page }) => {
+  test('a main-nav link eases its hover fill and colour like a button', async ({ page }) => {
     await page.setViewportSize(DESKTOP)
     await page.goto('/privacy')
     await page.waitForLoadState('networkidle')
     const link = page.getByTestId('main-nav-list').locator('a:not([aria-current])').first()
     await record(link)
     await link.hover()
-    await expectRecorded(link, ['color'])
+    await expectRecorded(link, ['background-color', 'color'])
     await settleTransitions(page)
-    expect([...new Set(await recorded(link))]).toEqual(['color'])
+    expect([...new Set(await recorded(link))].sort()).toEqual(['background-color', 'color'])
   })
 })
 
@@ -192,6 +192,92 @@ test.describe('transitions: control rules', () => {
     const widthAfter = await submit.evaluate((el) => getComputedStyle(el).outlineWidth)
     const seen = await recorded(submit)
     expect(seen.includes('outline-width')).toBe(widthBefore !== widthAfter)
+  })
+})
+
+test.describe('transitions: anchors match buttons (25.1)', () => {
+  const triple = (el: Element) => {
+    const style = getComputedStyle(el)
+    return JSON.stringify({
+      property: style.transitionProperty,
+      duration: style.transitionDuration,
+      timing: style.transitionTimingFunction,
+    })
+  }
+  const BUTTON_TRIPLE = JSON.stringify({
+    property: CONTROL_LIST,
+    duration: '0.3s',
+    timing: 'cubic-bezier(0, 0, 0.2, 1)',
+  })
+
+  for (const route of ['/', '/blog', '/projects/revenue-kpi']) {
+    test(`every anchor computes the button transition on ${route}`, async ({ page }) => {
+      await page.setViewportSize(DESKTOP)
+      await getOnly(page)
+      await page.goto(route)
+      await page.waitForLoadState('networkidle')
+      expect(await page.locator('button').first().evaluate(triple)).toBe(BUTTON_TRIPLE)
+      const anchors = await page.locator('a:not(.hover-lift)').evaluateAll((els) =>
+        els.map((el) => {
+          const style = getComputedStyle(el)
+          return JSON.stringify({
+            property: style.transitionProperty,
+            duration: style.transitionDuration,
+            timing: style.transitionTimingFunction,
+          })
+        })
+      )
+      expect(anchors.length).toBeGreaterThan(0)
+      expect([...new Set(anchors)]).toEqual([BUTTON_TRIPLE])
+      if (route === '/') {
+        await expect(page.locator('[data-testid="main-nav-list"] a').first()).toBeAttached()
+        await expect(page.locator('a[data-slot="button"]').first()).toBeAttached()
+        await expect(page.locator('footer a').first()).toBeAttached()
+      }
+      if (route === '/projects/revenue-kpi') {
+        expect(await page.getByTestId('back-button').evaluate(triple)).toBe(BUTTON_TRIPLE)
+      }
+    })
+  }
+
+  test('the back button eases its hover nudge', async ({ page }, testInfo) => {
+    skipMobile(testInfo.project.name)
+    await page.setViewportSize(DESKTOP)
+    await page.goto('/projects/revenue-kpi')
+    await page.waitForLoadState('networkidle')
+    const back = page.getByTestId('back-button')
+    await record(back)
+    await back.hover()
+    await expectRecorded(back, ['translate'])
+  })
+
+  test('a link eases its focus outline like a button', async ({ page }, testInfo) => {
+    test.skip(
+      !['chromium', 'firefox'].includes(testInfo.project.name),
+      "WebKit's Tab skips links; the touch device has no keyboard Tab model"
+    )
+    await page.setViewportSize(DESKTOP)
+    await page.goto('/privacy')
+    await page.waitForLoadState('networkidle')
+    const link = page.getByTestId('main-nav-list').locator('a:not([aria-current])').first()
+    await record(link)
+    const widthBefore = await link.evaluate((el) => getComputedStyle(el).outlineWidth)
+    await tabTo(page, () => link.evaluate((el) => el === document.activeElement))
+    await expectRecorded(link, ['outline-offset'])
+    await settleTransitions(page)
+    const widthAfter = await link.evaluate((el) => getComputedStyle(el).outlineWidth)
+    expect((await recorded(link)).includes('outline-width')).toBe(widthBefore !== widthAfter)
+  })
+
+  test('a Button-styled link eases its fill on the button clock', async ({ page }, testInfo) => {
+    skipMobile(testInfo.project.name)
+    await page.setViewportSize(DESKTOP)
+    await page.goto('/')
+    await page.waitForLoadState('networkidle')
+    const cta = page.locator('main a[data-slot="button"][class*="hover:bg-"]').first()
+    await record(cta)
+    await cta.hover()
+    await expectRecorded(cta, ['background-color'])
   })
 })
 
