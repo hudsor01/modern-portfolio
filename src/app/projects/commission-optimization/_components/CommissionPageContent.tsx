@@ -2,6 +2,8 @@
 
 import { DollarSign, Percent, TrendingUp, Calculator } from 'lucide-react'
 import { useTabQueryState } from '@/components/projects/use-tab-query-state'
+import { TabStateBoundary } from '@/components/projects/tab-state-boundary'
+import { TabSkeleton } from '@/components/projects/tab-skeleton'
 
 import { ProjectPageLayout } from '@/components/projects/project-page-layout'
 import { MetricsGrid } from '@/components/projects/metrics-grid'
@@ -107,10 +109,12 @@ export default function CommissionOptimization() {
         <ProcessingMetrics />
 
         {/* Tab Content */}
-        {activeTab === 'overview' && <OverviewTab />}
-        {activeTab === 'tiers' && <TiersTab />}
-        {activeTab === 'incentives' && <IncentivesTab />}
-        {activeTab === 'automation' && <AutomationTab />}
+        <TabStateBoundary fallback={<TabSkeleton />}>
+          {activeTab === 'overview' && <OverviewTab />}
+          {activeTab === 'tiers' && <TiersTab />}
+          {activeTab === 'incentives' && <IncentivesTab />}
+          {activeTab === 'automation' && <AutomationTab />}
+        </TabStateBoundary>
 
         {/* Professional Narrative Sections */}
         <NarrativeSections />

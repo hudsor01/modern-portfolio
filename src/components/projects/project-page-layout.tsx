@@ -14,6 +14,42 @@ import type { ProjectPageLayoutProps } from '@/types/design-system'
 import { designTokens } from '@/lib/tokens'
 import { DecorativeBlob } from '@/components/ui/decorative-blob'
 import { CaseStudyFooter } from './case-study-footer'
+import { TabStateBoundary } from './tab-state-boundary'
+
+function TimeframeSelector({
+  timeframes,
+  activeTimeframe,
+  onTimeframeChange,
+}: {
+  timeframes: string[]
+  activeTimeframe?: string
+  onTimeframeChange?: (timeframe: string) => void
+}) {
+  return (
+    <div
+      className="flex items-center gap-1 bg-card border border-border rounded-xl p-1 shadow-sm"
+      data-testid="timeframe-selector"
+    >
+      {timeframes.map((timeframe) => (
+        <Button
+          key={timeframe}
+          variant={activeTimeframe === timeframe ? 'default' : 'ghost'}
+          size="sm"
+          aria-pressed={activeTimeframe === timeframe}
+          onClick={() => onTimeframeChange?.(timeframe)}
+          className={cn(
+            'px-4 text-sm font-medium',
+            activeTimeframe === timeframe
+              ? 'bg-primary text-primary-foreground shadow-sm'
+              : ['text-muted-foreground', CONTROL_HOVER.muted]
+          )}
+        >
+          {timeframe}
+        </Button>
+      ))}
+    </div>
+  )
+}
 
 /**
  * Standardized Project Page Layout Component
@@ -93,30 +129,18 @@ export const ProjectPageLayout = React.forwardRef<HTMLDivElement, ProjectPageLay
 
               {/* Header Controls */}
               <div className="flex items-center gap-3">
-                {/* Timeframe Selector */}
+                {/* Timeframe Selector. The pressed pill follows the URL's ?tab=, which the
+                    static prerender cannot see, so the pills are browser-rendered (see
+                    TabStateBoundary); the fallback is the same pills with none pressed,
+                    so the header keeps its size. */}
                 {showTimeframes && timeframes.length > 0 && (
-                  <div
-                    className="flex items-center gap-1 bg-card border border-border rounded-xl p-1 shadow-sm"
-                    data-testid="timeframe-selector"
-                  >
-                    {timeframes.map((timeframe) => (
-                      <Button
-                        key={timeframe}
-                        variant={activeTimeframe === timeframe ? 'default' : 'ghost'}
-                        size="sm"
-                        aria-pressed={activeTimeframe === timeframe}
-                        onClick={() => onTimeframeChange?.(timeframe)}
-                        className={cn(
-                          'px-4 text-sm font-medium',
-                          activeTimeframe === timeframe
-                            ? 'bg-primary text-primary-foreground shadow-sm'
-                            : ['text-muted-foreground', CONTROL_HOVER.muted]
-                        )}
-                      >
-                        {timeframe}
-                      </Button>
-                    ))}
-                  </div>
+                  <TabStateBoundary fallback={<TimeframeSelector timeframes={timeframes} />}>
+                    <TimeframeSelector
+                      timeframes={timeframes}
+                      activeTimeframe={activeTimeframe}
+                      onTimeframeChange={onTimeframeChange}
+                    />
+                  </TabStateBoundary>
                 )}
               </div>
             </div>
