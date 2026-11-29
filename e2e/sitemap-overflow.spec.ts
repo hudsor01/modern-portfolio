@@ -1,8 +1,10 @@
+import AxeBuilder from '@axe-core/playwright'
 import type { APIRequestContext } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 import { CHART_PAGES } from './_helpers/chart-pages'
 import { databaseAvailable, NEEDS_DATABASE } from './_helpers/database'
 import { getOnly } from './_helpers/settle'
+import { focusablePre, tableScrollLabel, wrapTables } from '../src/lib/table-scroll'
 
 /**
  * SCALE-01 narrow-phone guard (25.1): every sitemap URL plus the extra routes
@@ -12,6 +14,7 @@ import { getOnly } from './_helpers/settle'
  * GET-only: getOnly aborts every non-GET, so nothing is ever submitted.
  */
 
+const TAGS = ['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa', 'best-practice']
 const WIDTHS = [320, 360, 375, 390] as const
 const GROUPS = 8
 const MAX_PER_GROUP = 12
@@ -126,3 +129,71 @@ for (const width of WIDTHS) {
     })
   }
 }
+
+// ci-e2e posts carry no tables or code, prod posts do (they reached 602px before
+// 25.1), so wide content is injected with the shipped post-pass markup helpers.
+// Content set through dangerouslySetInnerHTML is not re-diffed by React, so the
+// injection is stable.
+test('wide tables and code scroll inside their own box on a post @320px', async ({
+  page,
+  request,
+}) => {
+  test.skip(!(await databaseAvailable(request)), NEEDS_DATABASE)
+  const post = (await sitemapPaths(request)).find((p) => /^\/blog\/(?!category\/)[^/]+$/.test(p))
+  expect(post, 'sitemap lists a post').toBeTruthy()
+
+  await getOnly(page)
+  await page.setViewportSize({ width: 320, height: 800 })
+  await page.goto(post as string)
+  await page.waitForLoadState('networkidle')
+  await page.evaluate(() => document.fonts.ready)
+
+  const cells = (tag: 'th' | 'td', word: string) =>
+    Array.from({ length: 60 }, (_, i) => `<${tag}>${word} ${i + 1}</${tag}>`).join('')
+  const table = `<table><thead><tr>${cells('th', 'Column')}</tr></thead><tbody><tr>${cells('td', 'Value')}</tr></tbody></table>`
+  const probe =
+    '<div data-overflow-probe>' +
+    wrapTables(table + table) +
+    focusablePre(`<pre>${'x'.repeat(300)}</pre>`) +
+    '</div>'
+
+  const content = page.locator('.blog-content')
+  await expect(content).toHaveCount(1)
+  await content.evaluate((el, html) => el.insertAdjacentHTML('beforeend', html), probe)
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      ),
+  )
+
+  const doc = await page.evaluate(() => ({
+    sw: document.documentElement.scrollWidth,
+    cw: document.documentElement.clientWidth,
+  }))
+  expect(doc.sw, 'document does not scroll sideways').toBeLessThanOrEqual(doc.cw)
+
+  const scrollers = page.locator('[data-overflow-probe] .table-scroll')
+  await expect(scrollers).toHaveCount(2)
+  for (let i = 0; i < 2; i += 1) {
+    const box = scrollers.nth(i)
+    expect(await box.evaluate((el) => el.scrollWidth > el.clientWidth), `table ${i + 1} scrolls`).toBe(
+      true,
+    )
+    await expect(box).toHaveAttribute('tabindex', '0')
+    await expect(box).toHaveAttribute('role', 'region')
+    await expect(box).toHaveAttribute('aria-label', tableScrollLabel(i + 1))
+  }
+
+  const pre = page.locator('[data-overflow-probe] pre')
+  await expect(pre).toHaveCount(1)
+  expect(await pre.evaluate((el) => el.scrollWidth > el.clientWidth), 'pre scrolls').toBe(true)
+  expect(await pre.evaluate((el) => getComputedStyle(el).overflowX)).toBe('auto')
+  await expect(pre).toHaveAttribute('tabindex', '0')
+
+  const results = await new AxeBuilder({ page })
+    .include('[data-overflow-probe]')
+    .withTags(TAGS)
+    .analyze()
+  expect(results.violations).toEqual([])
+})
