@@ -217,10 +217,10 @@ describe('one tooltip surface (25.1)', () => {
 
   it('the detector reports planted violations', () => {
     const imp = "import { TOOLTIP_SURFACE_CLASSES } from '@/lib/charts'\n"
-    expect(tooltipRootProblems(imp + "cn(TOOLTIP_SURFACE_CLASSES, 'rounded-xl')")).toContain(
+    expect(tooltipRootProblems(`${imp}cn(TOOLTIP_SURFACE_CLASSES, 'rounded-xl')`)).toContain(
       'restates surface: rounded-xl'
     )
-    expect(tooltipRootProblems(imp + "'p-3 rounded-xl bg-popover'")).toEqual([
+    expect(tooltipRootProblems(`${imp}'p-3 rounded-xl bg-popover'`)).toEqual([
       'restates surface: rounded-xl',
       'restates surface: bg-popover',
     ])
