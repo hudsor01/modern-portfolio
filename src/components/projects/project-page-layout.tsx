@@ -112,10 +112,6 @@ export const ProjectPageLayout = React.forwardRef<HTMLDivElement, ProjectPageLay
                             ? 'bg-primary text-primary-foreground shadow-sm'
                             : ['text-muted-foreground', CONTROL_HOVER.muted]
                         )}
-                        style={{
-                          transitionDuration: designTokens.animations.duration.normal,
-                          transitionTimingFunction: designTokens.animations.ease.out,
-                        }}
                       >
                         {timeframe}
                       </Button>
