@@ -3,7 +3,7 @@ import type { ReactElement, ReactNode } from 'react'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render } from '@testing-library/react'
 import { polarLabelRoom } from '@/components/charts/polar-label-room'
-import { PolarRadiusTick, PolarWordTick } from '@/components/charts/polar-ticks'
+import { PolarRadiusTick, PolarWordTick, polarRingStep } from '@/components/charts/polar-ticks'
 import type { TextMetrics } from '@/components/charts/text-metrics'
 
 type Props = Record<string, unknown>
@@ -180,6 +180,19 @@ describe('OperationalMetricsChart axes', () => {
     // Seeded: the old order, wrapperStyle before the spread, let the spread replace it.
     const before = Object.assign({ wrapperStyle: radarLegendStyle({}, 38) }, shared)
     expect(before.wrapperStyle.paddingTop).toBe(0)
+  })
+
+  it('centres the radar on the plot area Recharts reports, and then shows it', () => {
+    captured.plot = { x: 63, y: 39, width: 105, height: 200 }
+    const { container } = render(<OperationalMetricsChart />)
+    const chart = captured.chart.at(-1) ?? {}
+    expect(chart.cx).toBe(63 + 105 / 2)
+    expect(chart.cy).toBe(39 + 200 / 2)
+    expect((container.firstElementChild as HTMLElement).style.visibility).toBe('')
+    // The ring step comes from the same plot area: radius 52.5px over 4 gaps.
+    const tick = captured.radius.at(-1)?.tick as (p: Props) => ReactElement<Props>
+    const element = tick({ x: 0, y: 0, index: 1, payload: { value: 70, coordinate: 13 } })
+    expect(element.props.stepPx).toBe(polarRingStep(0, 52.5, 5))
   })
 
   it('stays hidden until Recharts has laid the radar out under those margins', () => {

@@ -266,7 +266,8 @@ test.describe('chart captions sit below full-height plots (25.1)', () => {
  * Each `.recharts-polar-angle-axis-tick` text's own textContent is one category, spaces
  * included (never re-joined from its tspans), sits inside the chart's `.recharts-wrapper` and the card's content box, and
  * overlaps no other spoke label, no radius-axis label and no legend item. Radius-axis
- * labels overlap no other radius label, and the radius axis line crosses no label.
+ * labels include 60/80/100%, stay inside the chart, overlap no other radius label or
+ * legend item, and the radius axis line crosses no label.
  */
 const RADAR_CATEGORIES = [
   'Sales Efficiency',
@@ -373,7 +374,9 @@ test.describe('/projects/revenue-operations-center radar labels (25.1)', () => {
       expect(axisLine, 'radius axis line').not.toBeNull()
       if (!wrapper || !axisLine) return
       expect(labels.map((l) => l.text).sort()).toEqual([...RADAR_CATEGORIES].sort())
-      expect(radius.length, 'radius-axis tick labels').toBeGreaterThan(0)
+      // The drop rule keeps the outermost label and every other one inward: 60/80/100%
+      // always show (70/90% only where the rings are 18px apart).
+      expect(radius.map((r) => r.text)).toEqual(expect.arrayContaining(['60%', '80%', '100%']))
       expect(legend.length, 'legend items').toBe(3)
 
       type Box = (typeof labels)[number]['box']
@@ -427,6 +430,10 @@ test.describe('/projects/revenue-operations-center radar labels (25.1)', () => {
         }
       }
       for (const [i, tick] of radius.entries()) {
+        if (!inside(tick.box, wrapper)) problems.push(`radius "${tick.text}" runs outside the chart`)
+        for (const other of legend) {
+          if (overlaps(tick.box, other.box)) problems.push(`radius "${tick.text}" overlaps "${other.text}"`)
+        }
         for (const other of radius.slice(i + 1)) {
           if (overlaps(tick.box, other.box)) problems.push(`radius "${tick.text}" overlaps "${other.text}"`)
         }
