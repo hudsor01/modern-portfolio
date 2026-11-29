@@ -202,7 +202,10 @@ const ChartContainer = React.forwardRef<HTMLDivElement, ChartContainerProps>(
           />
 
           {/* Chart content */}
-          <div className={size === 'auto' ? undefined : cn(CHART_BOX[size], 'overflow-hidden')}>
+          <div
+            data-slot="chart-box"
+            className={size === 'auto' ? undefined : cn(CHART_BOX[size], 'overflow-hidden')}
+          >
             {children}
           </div>
         </div>

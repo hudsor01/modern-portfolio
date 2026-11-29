@@ -76,6 +76,21 @@ describe('ChartContainer heading', () => {
     expect(root.hasAttribute('caption')).toBe(false)
   })
 
+  it('marks the sized chart box data-slot="chart-box", holding the children', () => {
+    const { container } = render(
+      <ChartContainer title="T" size="sm" caption="Foo">
+        <span data-testid="plot" />
+      </ChartContainer>
+    )
+    const boxes = container.querySelectorAll('[data-slot="chart-box"]')
+    expect(boxes).toHaveLength(1)
+    const box = boxes[0] as HTMLElement
+    expect(box.className).toContain('overflow-hidden')
+    expect(box.className).toContain('min-h-(--chart-height-sm)')
+    expect(box.querySelector('[data-testid="plot"]')).not.toBeNull()
+    expect(box.querySelector('[data-slot="chart-caption"]')).toBeNull()
+  })
+
   it('renders description and merges className in a standalone ChartHeader', () => {
     const { container } = render(<ChartHeader title="T" description="D" className="extra" />)
     const root = container.firstElementChild as HTMLElement
