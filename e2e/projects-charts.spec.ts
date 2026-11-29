@@ -263,8 +263,8 @@ test.describe('chart captions sit below full-height plots (25.1)', () => {
 
 /**
  * Revenue Operations Center radar (25.1): every spoke label shows in full at every width.
- * Each `.recharts-polar-angle-axis-tick` text is one category (its tspans joined by a
- * space), sits inside the chart's `.recharts-wrapper` and the card's content box, and
+ * Each `.recharts-polar-angle-axis-tick` text's own textContent is one category, spaces
+ * included (never re-joined from its tspans), sits inside the chart's `.recharts-wrapper` and the card's content box, and
  * overlaps no other spoke label, no radius-axis label and no legend item. Radius-axis
  * labels overlap no other radius label, and the radius axis line crosses no label.
  */
@@ -319,14 +319,13 @@ test.describe('/projects/revenue-operations-center radar labels (25.1)', () => {
               Number.parseFloat(cs.borderBottomWidth) -
               Number.parseFloat(cs.paddingBottom),
           }
+          // The element's own text, not re-joined: it must keep the space between words.
           const labels = [...el.querySelectorAll('.recharts-polar-angle-axis-tick text')].map(
-            (t) => {
-              const spans = [...t.querySelectorAll('tspan')]
-              const text = spans.length
-                ? spans.map((s) => (s.textContent ?? '').trim()).join(' ')
-                : (t.textContent ?? '').trim()
-              return { text, box: box(t), fontSize: Number.parseFloat(getComputedStyle(t).fontSize) }
-            }
+            (t) => ({
+              text: t.textContent ?? '',
+              box: box(t),
+              fontSize: Number.parseFloat(getComputedStyle(t).fontSize),
+            })
           )
           const radius = [...el.querySelectorAll('.recharts-polar-radius-axis-tick text')].map(
             (t) => ({ text: (t.textContent ?? '').trim(), box: box(t) })

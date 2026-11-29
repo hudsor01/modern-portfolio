@@ -23,7 +23,13 @@ function renderWordTick(value: string, coordinate: number, textAnchor: 'start' |
   )
   const text = container.querySelector('text')
   if (!text) throw new Error('PolarWordTick rendered no <text>')
-  return { text, spans: [...text.querySelectorAll('tspan')] }
+  const all = [...text.querySelectorAll('tspan')]
+  // A line is a tspan with a dy; the spaces between words are dy-less chunks.
+  return {
+    text,
+    spans: all.filter((s) => s.hasAttribute('dy')),
+    gaps: all.filter((s) => !s.hasAttribute('dy')),
+  }
 }
 
 describe('polarWordStack', () => {
@@ -89,21 +95,49 @@ describe('PolarWordTick', () => {
     'Revenue Recognition',
   ]
 
-  it('renders one tspan per word whose words, joined, are the full category', () => {
+  it('renders one line per word, and its own text is the full category with its spaces', () => {
     categories.forEach((category, i) => {
-      const { spans } = renderWordTick(category, SPOKES[i] ?? 0, 'middle')
-      expect(spans).toHaveLength(category.split(' ').length)
-      expect(spans.map((s) => s.textContent).join(' ')).toBe(category)
+      const { text, spans } = renderWordTick(category, SPOKES[i] ?? 0, 'middle')
+      expect(spans.map((s) => s.textContent)).toEqual(category.split(' '))
+      // Not re-joined: the element's own text keeps the space between the words.
+      expect(text.textContent).toBe(category)
     })
+  })
+
+  it('puts each space in a chunk of its own at the anchor, on the line before the next word', () => {
+    const { text, gaps } = renderWordTick('Forecast Reliability', -45, 'end')
+    expect(gaps).toHaveLength(1)
+    const [gap] = gaps
+    expect(gap?.textContent).toBe(' ')
+    expect(gap?.getAttribute('x')).toBe('120')
+    expect(gap?.hasAttribute('dy')).toBe(false)
+    // Document order: first word, its trailing space chunk, then the next line.
+    expect([...text.querySelectorAll('tspan')].map((s) => s.textContent)).toEqual([
+      'Forecast',
+      ' ',
+      'Reliability',
+    ])
+  })
+
+  it('a label run together without its space is caught (seeded)', () => {
+    const { container } = render(
+      <svg>
+        <text>
+          <tspan>Sales</tspan>
+          <tspan>Efficiency</tspan>
+        </text>
+      </svg>
+    )
+    expect(container.querySelector('text')?.textContent).not.toBe('Sales Efficiency')
   })
 
   it('keeps Recharts’ anchor: every line restarts at the anchor x in its text-anchor', () => {
     for (const anchor of ['start', 'middle', 'end'] as const) {
-      const { text, spans } = renderWordTick('Process Automation', 0, anchor)
+      const { text } = renderWordTick('Process Automation', 0, anchor)
       expect(text.getAttribute('text-anchor')).toBe(anchor)
       expect(text.getAttribute('x')).toBe('120')
       expect(text.getAttribute('y')).toBe('40')
-      for (const span of spans) expect(span.getAttribute('x')).toBe('120')
+      for (const span of text.querySelectorAll('tspan')) expect(span.getAttribute('x')).toBe('120')
     }
   })
 
@@ -136,10 +170,11 @@ describe('PolarWordTick', () => {
   })
 
   it('splits on runs of whitespace without empty lines, and renders nothing for no label', () => {
-    expect(
-      renderWordTick('  Net  Revenue Retention ', 90, 'middle').spans.map((s) => s.textContent)
-    ).toEqual(['Net', 'Revenue', 'Retention'])
-    expect(renderWordTick('', 90, 'middle').spans).toHaveLength(0)
+    const { text, spans } = renderWordTick('  Net  Revenue Retention ', 90, 'middle')
+    expect(spans.map((s) => s.textContent)).toEqual(['Net', 'Revenue', 'Retention'])
+    expect(text.textContent).toBe('Net Revenue Retention')
+    expect(renderWordTick('', 90, 'middle').text.textContent).toBe('')
+    expect(renderWordTick('Revenue', 90, 'middle').gaps).toHaveLength(0)
   })
 })
 

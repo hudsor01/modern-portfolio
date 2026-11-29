@@ -1,4 +1,4 @@
-import type { ReactElement } from 'react'
+import { Fragment, type ReactElement } from 'react'
 import { chartCssVars } from '@/lib/charts'
 
 /**
@@ -55,7 +55,16 @@ interface PolarTickProps {
   index?: number
 }
 
-/** PolarAngleAxis tick: the category, one word per line, in Recharts' text-anchor. */
+/**
+ * PolarAngleAxis tick: the category, one word per line, in Recharts' text-anchor.
+ *
+ * Each word is a `<tspan>` with its own `x` (a new text chunk per line). The space between
+ * two words is a `<tspan x={x}> </tspan>` chunk of its own on the earlier line, so the
+ * element's text (and accessible name) reads "Sales Efficiency", while no line's anchoring
+ * changes: a space inside a word's chunk would widen it and shift a middle- or
+ * end-anchored line by half or all of a space (measured in Chromium, Firefox and WebKit),
+ * and a lone space chunk is narrower than either line, so it never widens the label box.
+ */
 export function PolarWordTick({ x, y, textAnchor, payload }: PolarTickProps): ReactElement {
   const words = wordsOf(String(payload?.value ?? ''))
   const dy = polarWordDy(words.length, polarWordStack(payload?.coordinate ?? 0))
@@ -69,9 +78,12 @@ export function PolarWordTick({ x, y, textAnchor, payload }: PolarTickProps): Re
       className="recharts-polar-angle-axis-tick-value"
     >
       {words.map(({ word, at }, i) => (
-        <tspan key={at} x={x} dy={dy[i]}>
-          {word}
-        </tspan>
+        <Fragment key={at}>
+          {i > 0 && <tspan x={x}> </tspan>}
+          <tspan x={x} dy={dy[i]}>
+            {word}
+          </tspan>
+        </Fragment>
       ))}
     </text>
   )
