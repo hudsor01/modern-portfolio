@@ -159,4 +159,10 @@ describe('BlogPostLayout', () => {
     expect(lede?.textContent).toBe(excerpt)
     expect(lede?.querySelectorAll('em, strong')).toHaveLength(0)
   })
+
+  it('L1: the article column can shrink below its content (min-w-0)', () => {
+    const { container } = render(<BlogPostLayout post={makePost()} />)
+    const grid = container.querySelector('[class*="lg:grid-cols-[minmax(0,1fr)_280px]"]')
+    expect(grid?.firstElementChild?.classList.contains('min-w-0')).toBe(true)
+  })
 })

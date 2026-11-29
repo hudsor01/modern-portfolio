@@ -64,7 +64,9 @@ export function BlogPostLayout({ post }: PostLayoutProps) {
       </Link>
 
       <div className="mt-8 grid gap-12 lg:grid-cols-[minmax(0,1fr)_280px]">
-        <div>
+        {/* min-w-0: below lg the grid has one implicit auto track sized by this
+            child's min-content, so a long word, code block or table widened the page (25.1). */}
+        <div className="min-w-0">
           {/* Header */}
           <Card asChild padding="lg" className="relative overflow-hidden">
             <header>

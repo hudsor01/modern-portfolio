@@ -184,11 +184,25 @@ label[for],
     box-shadow: var(--shadow-lg);
   }
 
+  /* Wide tables and code scroll inside their own box, never the page (25.1).
+     The wrapper comes from wrapTables (src/lib/table-scroll.ts); tables keep
+     display: table, so spacing lives on the wrapper. */
+  .blog-content .table-scroll {
+    overflow-x: auto;
+    max-width: 100%;
+    margin: 1.5rem 0;
+  }
+
+  .blog-content pre {
+    overflow-x: auto;
+    max-width: 100%;
+  }
+
   .blog-content table {
     width: 100%;
     border-collapse: collapse;
     border: 1px solid var(--color-border);
-    margin: 1.5rem 0;
+    margin: 0;
     border-radius: 0.5rem;
     overflow: hidden;
   }
