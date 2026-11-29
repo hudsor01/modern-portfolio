@@ -260,3 +260,179 @@ test.describe('chart captions sit below full-height plots (25.1)', () => {
     })
   }
 })
+
+/**
+ * Revenue Operations Center radar (25.1): every spoke label shows in full at every width.
+ * Each `.recharts-polar-angle-axis-tick` text is one category (its tspans joined by a
+ * space), sits inside the chart's `.recharts-wrapper` and the card's content box, and
+ * overlaps no other spoke label, no radius-axis label and no legend item. Radius-axis
+ * labels overlap no other radius label, and the radius axis line crosses no label.
+ */
+const RADAR_CATEGORIES = [
+  'Sales Efficiency',
+  'Lead Quality',
+  'Process Automation',
+  'Data Accuracy',
+  'Forecast Reliability',
+  'Partner Enablement',
+  'Customer Success',
+  'Revenue Recognition',
+]
+
+test.describe('/projects/revenue-operations-center radar labels (25.1)', () => {
+  for (const width of [320, 360, 390, 768, 1024, 1440]) {
+    test(`every spoke label is whole, inside the card and clear of other text at ${width}px`, async ({
+      page,
+    }, testInfo) => {
+      test.skip(testInfo.project.name !== 'chromium', 'Geometry measured once, on chromium')
+      await page.setViewportSize({ width, height: 900 })
+      await page.goto('/projects/revenue-operations-center')
+      await page.waitForLoadState('networkidle')
+      const card = page
+        .getByRole('heading', { name: 'Operational Efficiency Metrics', exact: true })
+        .locator('xpath=ancestor::*[@data-slot="card"][1]')
+      await card.scrollIntoViewIfNeeded()
+      await expect(card.locator('.recharts-polar-angle-axis-tick text')).toHaveCount(
+        RADAR_CATEGORIES.length,
+        { timeout: 20_000 }
+      )
+      await settlePage(page)
+      await card.scrollIntoViewIfNeeded()
+
+      const measure = () =>
+        card.evaluate((el) => {
+          type Box = { left: number; top: number; right: number; bottom: number }
+          const box = (e: Element): Box => {
+            const r = e.getBoundingClientRect()
+            return { left: r.left, top: r.top, right: r.right, bottom: r.bottom }
+          }
+          const wrapper = el.querySelector('.recharts-wrapper')
+          const cs = getComputedStyle(el)
+          const r = el.getBoundingClientRect()
+          const content: Box = {
+            left: r.left + Number.parseFloat(cs.borderLeftWidth) + Number.parseFloat(cs.paddingLeft),
+            top: r.top + Number.parseFloat(cs.borderTopWidth) + Number.parseFloat(cs.paddingTop),
+            right:
+              r.right - Number.parseFloat(cs.borderRightWidth) - Number.parseFloat(cs.paddingRight),
+            bottom:
+              r.bottom -
+              Number.parseFloat(cs.borderBottomWidth) -
+              Number.parseFloat(cs.paddingBottom),
+          }
+          const labels = [...el.querySelectorAll('.recharts-polar-angle-axis-tick text')].map(
+            (t) => {
+              const spans = [...t.querySelectorAll('tspan')]
+              const text = spans.length
+                ? spans.map((s) => (s.textContent ?? '').trim()).join(' ')
+                : (t.textContent ?? '').trim()
+              return { text, box: box(t), fontSize: Number.parseFloat(getComputedStyle(t).fontSize) }
+            }
+          )
+          const radius = [...el.querySelectorAll('.recharts-polar-radius-axis-tick text')].map(
+            (t) => ({ text: (t.textContent ?? '').trim(), box: box(t) })
+          )
+          const legend = [...el.querySelectorAll('.recharts-legend-item')].map((t) => ({
+            text: (t.textContent ?? '').trim(),
+            box: box(t),
+          }))
+          // The radius axis line in client coordinates, to check it strikes through no label.
+          const line = el.querySelector<SVGLineElement>('.recharts-polar-radius-axis-line')
+          const ctm = line?.getScreenCTM()
+          const end = (x: SVGAnimatedLength, y: SVGAnimatedLength) => {
+            const p = new DOMPoint(x.baseVal.value, y.baseVal.value).matrixTransform(ctm ?? undefined)
+            return { x: p.x, y: p.y }
+          }
+          type Point = { x: number; y: number }
+          const axisLine: [Point, Point] | null =
+            line && ctm ? [end(line.x1, line.y1), end(line.x2, line.y2)] : null
+          return {
+            wrapper: wrapper ? box(wrapper) : null,
+            content,
+            labels,
+            radius,
+            legend,
+            axisLine,
+          }
+        })
+
+      // Recharts sizes the chart from a ResizeObserver: measure until two reads agree.
+      let geometry = await measure()
+      await expect
+        .poll(
+          async () => {
+            const next = await measure()
+            const same = JSON.stringify(next) === JSON.stringify(geometry)
+            geometry = next
+            return same
+          },
+          { message: 'radar geometry settles', timeout: 10_000 }
+        )
+        .toBe(true)
+
+      const { wrapper, content, labels, radius, legend, axisLine } = geometry
+      expect(wrapper, 'radar .recharts-wrapper').not.toBeNull()
+      expect(axisLine, 'radius axis line').not.toBeNull()
+      if (!wrapper || !axisLine) return
+      expect(labels.map((l) => l.text).sort()).toEqual([...RADAR_CATEGORIES].sort())
+      expect(radius.length, 'radius-axis tick labels').toBeGreaterThan(0)
+      expect(legend.length, 'legend items').toBe(3)
+
+      type Box = (typeof labels)[number]['box']
+      const inside = (a: Box, b: Box) =>
+        a.left >= b.left - 0.5 &&
+        a.top >= b.top - 0.5 &&
+        a.right <= b.right + 0.5 &&
+        a.bottom <= b.bottom + 0.5
+      const overlaps = (a: Box, b: Box) =>
+        Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 &&
+        Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5
+
+      // Liang-Barsky: does the segment enter the box (shrunk by 0.5px)?
+      const crosses = ([a, b]: NonNullable<typeof axisLine>, r: Box) => {
+        const [x0, x1, y0, y1] = [r.left + 0.5, r.right - 0.5, r.top + 0.5, r.bottom - 0.5]
+        const dx = b.x - a.x
+        const dy = b.y - a.y
+        let t0 = 0
+        let t1 = 1
+        for (const [p, q] of [
+          [-dx, a.x - x0],
+          [dx, x1 - a.x],
+          [-dy, a.y - y0],
+          [dy, y1 - a.y],
+        ] as const) {
+          if (p === 0) {
+            if (q < 0) return false
+            continue
+          }
+          const t = q / p
+          if (p < 0) t0 = Math.max(t0, t)
+          else t1 = Math.min(t1, t)
+          if (t0 > t1) return false
+        }
+        return true
+      }
+
+      const problems: string[] = []
+      for (const item of [...labels, ...radius]) {
+        if (crosses(axisLine, item.box)) problems.push(`the radius axis line crosses "${item.text}"`)
+      }
+      for (const [i, label] of labels.entries()) {
+        if (label.fontSize < 12) problems.push(`"${label.text}" is ${label.fontSize}px`)
+        if (!inside(label.box, wrapper)) problems.push(`"${label.text}" runs outside the chart`)
+        if (!inside(label.box, content)) problems.push(`"${label.text}" runs outside the card`)
+        for (const other of labels.slice(i + 1)) {
+          if (overlaps(label.box, other.box)) problems.push(`"${label.text}" overlaps "${other.text}"`)
+        }
+        for (const other of [...radius, ...legend]) {
+          if (overlaps(label.box, other.box)) problems.push(`"${label.text}" overlaps "${other.text}"`)
+        }
+      }
+      for (const [i, tick] of radius.entries()) {
+        for (const other of radius.slice(i + 1)) {
+          if (overlaps(tick.box, other.box)) problems.push(`radius "${tick.text}" overlaps "${other.text}"`)
+        }
+      }
+      expect(problems).toEqual([])
+    })
+  }
+})
