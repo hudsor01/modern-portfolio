@@ -8,7 +8,7 @@ import ProjectDetailClientBoundary from './_components/project-detail-client-bou
 
 // Force runtime rendering. notFound() inside Next.js 16's ISR-rendered
 // Server Components doesn't propagate HTTP 404 — fake project slugs were
-// 500-ing instead of returning 404. force-dynamic + s-maxage=60 CDN
+// 500-ing instead of returning 404. force-dynamic + 1-hour CDN
 // caching gets the same performance for real slugs while fixing 404s
 // for unknown ones. Upstream: https://github.com/vercel/next.js/issues/79465
 export const dynamic = 'force-dynamic'

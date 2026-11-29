@@ -27,7 +27,7 @@ import { resolveSeoTitle, seoTitleMetadata } from '@/lib/post-title'
 // in Search Console. force-dynamic skips the ISR pipeline so notFound()
 // reliably yields HTTP 404 from the runtime render path.
 //
-// Performance: s-maxage=60 + stale-while-revalidate=86400 in next.config.js
+// Performance: the 1-hour CDN-Cache-Control TTL in next.config.js
 // caches successful responses at the CDN, so real-slug requests are still
 // served without function invocation after the first hit. Net effect for
 // real slugs is nearly identical to ISR; the difference is that fake

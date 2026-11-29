@@ -153,10 +153,20 @@ const nextConfig = {
       // Vercel's CDN takes its TTL from CDN-Cache-Control (1 hour), not from
       // Cache-Control; s-maxage matches it so any other shared cache agrees
       // (it said 60, which read as a 60-second edge TTL but never was one).
+      //
+      // Cache-Control is the BROWSER's policy here, so it carries max-age=0 and
+      // no stale-while-revalidate. Once CDN-Cache-Control is set, Vercel stops
+      // consuming Cache-Control and forwards it to the client as is
+      // (https://vercel.com/docs/caching/cache-control-headers#behavior), and
+      // SWR applies to private caches too. With no max-age, every response was
+      // stale on arrival yet reusable for 24 h: Chrome answered repeat RSC
+      // prefetches (`/blog?_rsc=…`) from its own cache with a day-old payload and
+      // fired a background revalidation that Playwright's networkidle counted
+      // as in flight until Chrome aborted it ~30 s later.
       {
         source: '/(projects|blog|tools)/:path*',
         headers: [
-          { key: 'Cache-Control', value: 's-maxage=3600, stale-while-revalidate=86400' },
+          { key: 'Cache-Control', value: 'max-age=0, s-maxage=3600' },
           { key: 'CDN-Cache-Control', value: 'max-age=3600' },
         ],
       },
@@ -178,7 +188,7 @@ const nextConfig = {
         source: '/blog',
         has: [{ type: 'query', key: 'q' }],
         headers: [
-          { key: 'Cache-Control', value: 's-maxage=60, stale-while-revalidate=300' },
+          { key: 'Cache-Control', value: 'max-age=0, s-maxage=60' },
           { key: 'CDN-Cache-Control', value: 'max-age=60' },
         ],
       },
