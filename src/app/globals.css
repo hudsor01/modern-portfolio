@@ -474,6 +474,16 @@ label[for],
      src/app/__tests__/css-units.test.ts. */
   --hover-lift-offset: calc(-2rem / 14);
   --fade-in-up-offset: calc(20rem / 14);
+  /*
+   * The one H1 size (SCALE-01, audit 25.1): 32px at 320, linear to 42px at 640
+   * (22px + 3.125vw), 42px from 640 up. The floor fits the longest real title
+   * word ("Implementation", 7.0em at weight 600) in the narrowest H1 box at 320
+   * (234px, blog post header card), so never raise it above about 33px. A :root
+   * custom property, not @theme (an @theme --font-size-* token mints a text
+   * utility) and not an ordinary declaration (Lightning CSS rounds
+   * calc(Nrem / 14) there; css-units.test.ts U3). Pinned by globals-cascade.test.ts.
+   */
+  --h1-font-size: clamp(calc(32rem / 14), calc(22rem / 14 + 3.125vw), var(--font-size-6xl));
 }
 
 *:focus-visible {
@@ -718,18 +728,6 @@ input, textarea, select {
   font-weight: var(--font-weight-bold);
 }
 
-/*
- * Hero H1 fluid size (A11Y-05 / I-1). Hero-scoped: the global h1 rule in
- * @layer base is untouched. Calibrated from a measured 6.086em-wide
- * "Transforming" at 42px: 3rem is the horizontal space outside the H1
- * (2 x px-6), 6.57 = 6.086 x 1.08 (8% headroom). The cap is the global h1
- * size, so any viewport wider than ~318px renders exactly as before; the floor
- * (1.75rem) stays far above the 12px text minimum.
- */
-@utility hero-title {
-  font-size: clamp(1.75rem, calc((100vw - 3rem) / 6.57), var(--font-size-6xl));
-}
-
 @utility typography-p {
   line-height: var(--line-height-relaxed);
 }
@@ -874,7 +872,7 @@ input, textarea, select {
   /* Headings use Playfair Display (serif) - loaded via Next.js */
   h1 {
     font-family: var(--font-playfair), Georgia, 'Times New Roman', serif;
-    font-size: var(--font-size-6xl);
+    font-size: var(--h1-font-size);
     font-weight: var(--font-weight-semibold);
     letter-spacing: var(--letter-spacing-tight);
     line-height: var(--line-height-tight);

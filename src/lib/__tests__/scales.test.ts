@@ -978,8 +978,8 @@ describe('S6 seeded negatives', () => {
 })
 
 /*
- * SCALE-01 / D-04 heading scale. Every h1 is the base rule (42/600/1.25 Playfair,
- * text-wrap: balance); section h2 = base h2 26.25/500; card/panel title = look-h3
+ * SCALE-01 / D-04 heading scale. Every h1 is the base rule (fluid 32px at 320 to 42px from 640 via
+ * --h1-font-size, 600, 1.25, Playfair, text-wrap: balance); section h2 = base h2 26.25/500; card/panel title = look-h3
  * 17.5/500 at either level; subsection h3 = base h3; prose h2/h3/h4 inside
  * .blog-content 26.25/21/17.5; eyebrow h4 and look-h4; ChartHeader 15.75/600 Spline;
  * footer chrome keeps its own small caps heading. Headings never carry a size or
@@ -1046,7 +1046,7 @@ function h23Hits(file: string, src: string): string[] {
 
 const DELETED_SELECTORS =
   /(?:^|[\s,])\.(?:heading-page|text-body(?:-lg|-sm)?|typography-h[1-4])(?![\w-])/
-const DELETED_UTILITY = /@utility\s+typography-h[1-4]\b/
+const DELETED_UTILITY = /@utility\s+(?:typography-h[1-4]|hero-title)\b/
 
 /** H-CSS problems in a globals.css source. */
 function headingCssProblems(css: string): string[] {
@@ -1057,12 +1057,15 @@ function headingCssProblems(css: string): string[] {
   const sizing = h1Rules.filter((r) => /(?:^|[;\s])font-size\s*:/.test(r.body))
   if (sizing.length !== 1) problems.push(`expected one h1 font-size rule, found ${sizing.length}`)
   else if (!sizing[0]!.parents.includes('@layer base')) problems.push('h1 rule not in @layer base')
+  else if (!/(?:^|[;\s])font-size\s*:\s*var\(--h1-font-size\)/.test(sizing[0]!.body))
+    problems.push('base h1 font-size is not var(--h1-font-size)')
   if (!sizing.some((r) => /text-wrap\s*:\s*balance/.test(r.body)))
     problems.push('base h1 lacks text-wrap: balance')
   for (const r of rules) {
     if (DELETED_SELECTORS.test(r.selector)) problems.push(`deleted selector ${r.selector}`)
   }
-  if (DELETED_UTILITY.test(clean)) problems.push('deleted @utility typography-h*')
+  const deletedUtility = clean.match(DELETED_UTILITY)
+  if (deletedUtility) problems.push(`deleted ${deletedUtility[0]}`)
   return problems
 }
 
@@ -1099,7 +1102,6 @@ describe('H1 one definition', () => {
 
   it('clean H1s pass', () => {
     for (const src of [
-      '<h1 className="hero-title">x</h1>',
       '<h1 className="print:text-4xl mb-2">x</h1>',
       '<h1 className="after:text-xs [&_span]:font-bold placeholder:text-sm">x</h1>',
       "<h1 style={{ animationDelay: '80ms' }}>x</h1>",
@@ -1115,14 +1117,22 @@ describe('H-CSS legacy classes gone', () => {
   })
 
   it('seeded negatives are reported', () => {
-    const base = '@layer base { h1 { font-size: 1px; text-wrap: balance; } }'
+    const base = '@layer base { h1 { font-size: var(--h1-font-size); text-wrap: balance; } }'
     expect(headingCssProblems(base)).toEqual([])
     expect(headingCssProblems(`${base} .heading-page{font-size:1px}`).length).toBeGreaterThan(0)
     expect(headingCssProblems(`${base} .typography-h2{font-size:1px}`).length).toBeGreaterThan(0)
     expect(
       headingCssProblems(`${base} @utility typography-h3 { color: red; }`).length
     ).toBeGreaterThan(0)
-    expect(headingCssProblems('@layer base { h1 { font-size: 1px; } }').length).toBeGreaterThan(0)
+    expect(
+      headingCssProblems('@layer base { h1 { font-size: var(--h1-font-size); } }').length
+    ).toBeGreaterThan(0)
+    expect(headingCssProblems(`${base} @utility hero-title { color: red; }`)).toEqual([
+      'deleted @utility hero-title',
+    ])
+    expect(
+      headingCssProblems('@layer base { h1 { font-size: 3rem; text-wrap: balance; } }')
+    ).toEqual(['base h1 font-size is not var(--h1-font-size)'])
     expect(headingCssProblems(`${base} .x h1, h1 { font-size: 3px }`).length).toBeGreaterThan(0)
   })
 })
