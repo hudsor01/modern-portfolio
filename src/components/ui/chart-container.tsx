@@ -182,7 +182,11 @@ const ChartContainer = React.forwardRef<HTMLDivElement, ChartContainerProps>(
               </div>
             </div>
           </div>
-          {caption && <p className="text-base text-muted-foreground mt-4">{caption}</p>}
+          {caption && (
+            <p data-slot="chart-caption" className="text-base text-muted-foreground mt-4">
+              {caption}
+            </p>
+          )}
         </Card>
       )
     }
@@ -202,7 +206,11 @@ const ChartContainer = React.forwardRef<HTMLDivElement, ChartContainerProps>(
             {children}
           </div>
         </div>
-        {caption && <p className="text-base text-muted-foreground mt-4">{caption}</p>}
+        {caption && (
+          <p data-slot="chart-caption" className="text-base text-muted-foreground mt-4">
+            {caption}
+          </p>
+        )}
       </Card>
     )
   }

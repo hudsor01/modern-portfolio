@@ -69,6 +69,7 @@ describe('ChartContainer heading', () => {
     const p = root.lastElementChild as HTMLElement
     expect(p.tagName).toBe('P')
     expect(p.textContent).toBe('Foo')
+    expect(p.getAttribute('data-slot')).toBe('chart-caption')
     for (const c of ['text-base', 'text-muted-foreground', 'mt-4']) {
       expect(p.className).toContain(c)
     }
@@ -122,6 +123,7 @@ describe('ChartContainer heading', () => {
     const last = root.lastElementChild as HTMLElement
     expect(last.className).toContain('mt-4')
     expect(last.className).toContain('h-6')
+    expect(container.querySelector('[data-slot="chart-caption"]')).toBeNull()
   })
 
   it('error state renders the caption as the root last child', () => {
@@ -133,5 +135,6 @@ describe('ChartContainer heading', () => {
     const p = (container.firstElementChild as HTMLElement).lastElementChild as HTMLElement
     expect(p.tagName).toBe('P')
     expect(p.textContent).toBe('Foo')
+    expect(p.getAttribute('data-slot')).toBe('chart-caption')
   })
 })
