@@ -33,11 +33,39 @@ export function polarWordStack(angle: number): PolarWordStack {
 
 const em = (value: number) => `${Math.round(value * 1000) / 1000}em`
 
+/** The first line's baseline offset from the anchor, in em (negative is up). */
+function firstBaselineEm(lines: number, stack: PolarWordStack): number {
+  const span = (lines - 1) * POLAR_WORD_LINE_EM
+  return stack === 'up' ? -span : stack === 'down' ? CAP_EM : CAP_EM / 2 - span / 2
+}
+
 /** Each line's `dy`: the first relative to the anchor's y, the rest one line below it. */
 export function polarWordDy(lines: number, stack: PolarWordStack): string[] {
-  const span = (lines - 1) * POLAR_WORD_LINE_EM
-  const first = stack === 'up' ? -span : stack === 'down' ? CAP_EM : CAP_EM / 2 - span / 2
+  const first = firstBaselineEm(lines, stack)
   return Array.from({ length: lines }, (_, i) => em(i === 0 ? first : POLAR_WORD_LINE_EM))
+}
+
+/** Font box of one line, in px: how far glyphs reach above and below the baseline. */
+export interface PolarFontBox {
+  ascent: number
+  descent: number
+}
+
+/**
+ * How far (px) a PolarWordTick label of `lines` lines reaches above and below its anchor,
+ * from the same baselines polarWordDy places: the first line's ascent to the last line's
+ * descent. Negative `above` means the label starts below the anchor.
+ */
+export function polarWordBlock(
+  lines: number,
+  stack: PolarWordStack,
+  font: PolarFontBox,
+  fontPx: number = POLAR_TICK_FONT_PX
+): { above: number; below: number } {
+  if (lines < 1) return { above: 0, below: 0 }
+  const first = firstBaselineEm(lines, stack) * fontPx
+  const last = first + (lines - 1) * POLAR_WORD_LINE_EM * fontPx
+  return { above: font.ascent - first, below: last + font.descent }
 }
 
 /** The words of a label with their character offsets (stable React keys). */

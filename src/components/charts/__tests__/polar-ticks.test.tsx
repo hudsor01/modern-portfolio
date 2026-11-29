@@ -9,6 +9,7 @@ import {
   PolarWordTick,
   keepRadiusLabel,
   polarRingStep,
+  polarWordBlock,
   polarWordDy,
   polarWordStack,
 } from '../polar-ticks'
@@ -82,6 +83,39 @@ describe('polarWordDy', () => {
     expect(polarWordDy(2, 'down')).not.toEqual(polarWordDy(2, 'up'))
     expect(Number.parseFloat(polarWordDy(2, 'up')[0] ?? '0')).toBeLessThan(0)
     expect(Number.parseFloat(polarWordDy(2, 'down')[0] ?? '0')).toBeGreaterThan(0)
+  })
+})
+
+describe('polarWordBlock', () => {
+  const font = { ascent: 12, descent: 3 }
+
+  it('reaches from the first line’s ascent to the last line’s descent, per stack', () => {
+    // Up: the last baseline is the anchor, the first sits one 14.4px line above it.
+    expect(polarWordBlock(2, 'up', font)).toEqual({ above: 14.4 + 12, below: 3 })
+    // Down: the first baseline is a 0.71em cap below the anchor.
+    const down = polarWordBlock(2, 'down', font)
+    expect(down.above).toBeCloseTo(12 - 8.52, 6)
+    expect(down.below).toBeCloseTo(8.52 + 14.4 + 3, 6)
+    // Centre: the block straddles the anchor.
+    const centre = polarWordBlock(2, 'centre', font)
+    expect(centre.above).toBeCloseTo(12 + 7.2 - 4.26, 6)
+    expect(centre.below).toBeCloseTo(-7.2 + 4.26 + 14.4 + 3, 6)
+  })
+
+  it('agrees with the dy polarWordDy renders', () => {
+    for (const stack of ['up', 'down', 'centre'] as const) {
+      for (const lines of [1, 2, 3]) {
+        const first = Number.parseFloat(polarWordDy(lines, stack)[0] ?? '0') * 12
+        expect(polarWordBlock(lines, stack, font).above).toBeCloseTo(12 - first, 2)
+      }
+    }
+  })
+
+  it('grows by one line per extra word and is empty for no words', () => {
+    const two = polarWordBlock(2, 'up', font)
+    const three = polarWordBlock(3, 'up', font)
+    expect(three.above - two.above).toBeCloseTo(14.4, 6)
+    expect(polarWordBlock(0, 'up', font)).toEqual({ above: 0, below: 0 })
   })
 })
 

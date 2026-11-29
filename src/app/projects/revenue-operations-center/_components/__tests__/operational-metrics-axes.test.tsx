@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
 import type { ReactElement, ReactNode } from 'react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render } from '@testing-library/react'
+import { polarLabelRoom } from '@/components/charts/polar-label-room'
 import { PolarRadiusTick, PolarWordTick } from '@/components/charts/polar-ticks'
+import type { TextMetrics } from '@/components/charts/text-metrics'
 
 type Props = Record<string, unknown>
 
@@ -10,6 +12,33 @@ const captured = vi.hoisted(() => ({
   chart: [] as Props[],
   angle: [] as Props[],
   radius: [] as Props[],
+  legend: [] as Props[],
+  plot: undefined as { x: number; y: number; width: number; height: number } | undefined,
+}))
+
+/** 12px Spline Sans, measured with canvas measureText in Chromium (widths in px). */
+const SPLINE = vi.hoisted<Record<string, number>>(() => ({
+  Sales: 29.43,
+  Efficiency: 54.49,
+  Lead: 26.27,
+  Quality: 39.23,
+  Process: 43.54,
+  Automation: 64.42,
+  Data: 25.67,
+  Accuracy: 50.9,
+  Forecast: 47.83,
+  Reliability: 53.69,
+  Partner: 40.93,
+  Enablement: 65.8,
+  Customer: 54.2,
+  Success: 45.4,
+  Revenue: 47.06,
+  Recognition: 65.69,
+}))
+const spline: TextMetrics = { width: (w) => SPLINE[w] ?? Number.NaN, ascent: 12, descent: 3 }
+
+vi.mock('@/components/charts/text-metrics', () => ({
+  useTextMetrics: () => ({ width: (w: string) => SPLINE[w] ?? Number.NaN, ascent: 12, descent: 3 }),
 }))
 
 vi.mock('@/components/charts/lazy-charts', () => ({
@@ -31,10 +60,25 @@ vi.mock('recharts', () => ({
     return null
   },
   Radar: () => null,
-  Legend: () => null,
+  Legend: (props: Props) => {
+    captured.legend.push(props)
+    return null
+  },
   Tooltip: () => null,
-  usePlotArea: () => undefined,
+  usePlotArea: () => captured.plot,
+  // The margins the chart was last given, as Recharts' store would hold them.
+  useMargin: () => captured.chart.at(-1)?.margin,
 }))
+
+/** The chart box is 220px wide: the radar card at a 320px viewport. */
+const CHART_WIDTH = 220
+const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+beforeAll(() => {
+  rect.mockReturnValue({ width: CHART_WIDTH, height: 350 } as DOMRect)
+})
+afterAll(() => {
+  rect.mockRestore()
+})
 
 import OperationalMetricsChart from '../OperationalMetricsChart'
 
@@ -69,6 +113,8 @@ describe('OperationalMetricsChart axes', () => {
     captured.chart.length = 0
     captured.angle.length = 0
     captured.radius.length = 0
+    captured.legend.length = 0
+    captured.plot = undefined
   })
 
   it('keeps all eight categories, character for character, with their values', () => {
@@ -80,15 +126,44 @@ describe('OperationalMetricsChart axes', () => {
     }
   })
 
-  it('puts the two labels with the shortest longest word on the 3 and 9 o’clock spokes', () => {
+  it('puts Lead Quality on the 3 o’clock spoke and Data Accuracy on the 9 o’clock one', () => {
     const { data } = renderChart()
-    const longestWord = (label: string) => Math.max(...label.split(' ').map((w) => w.length))
-    const sides = [data[2], data[6]].map((r) => r?.category ?? '')
-    const rest = data.filter((_, i) => i !== 2 && i !== 6).map((r) => r.category)
-    expect(sides.sort()).toEqual(['Data Accuracy', 'Lead Quality'])
-    for (const side of sides) {
-      for (const other of rest) expect(longestWord(side)).toBeLessThanOrEqual(longestWord(other))
-    }
+    // Row i is spoke i, clockwise from 12 o'clock: 2 is 3 o'clock, 6 is 9 o'clock.
+    expect(data[2]?.category).toBe('Lead Quality')
+    expect(data[6]?.category).toBe('Data Accuracy')
+  })
+
+  it('derives the margins from its own rows, spoke by spoke', () => {
+    const { chart, data } = renderChart()
+    const room = polarLabelRoom(
+      data.map((r) => r.category),
+      spline,
+      CHART_WIDTH,
+      { tickSize: 8, gap: 4 }
+    )
+    expect(chart.margin).toEqual({ top: room.top, right: room.right, bottom: 0, left: room.left })
+    // 'Accuracy' (50.9px) on the left, 'Quality' (39.23px) on the right, 8px tick, 4px gap.
+    expect(chart.margin).toMatchObject({ left: 63, right: 52 })
+    // The legend's top padding is the room for the 6 o'clock label.
+    const legendStyle = (captured.legend.at(-1)?.wrapperStyle ?? {}) as Props
+    expect(legendStyle.paddingTop).toBe(room.bottom)
+  })
+
+  it('a margin left over from another order would not fit (seeded: swapped sides)', () => {
+    const { data } = renderChart()
+    const swapped = data.map((r) => r.category)
+    ;[swapped[2], swapped[6]] = [swapped[6] as string, swapped[2] as string]
+    const room = polarLabelRoom(swapped, spline, CHART_WIDTH, { tickSize: 8, gap: 4 })
+    // With Data Accuracy on the right the room moves with it; the chart's own right
+    // margin (52px) is too small for 'Accuracy' there.
+    expect(room.right).toBeGreaterThan(52)
+  })
+
+  it('stays hidden until Recharts has laid the radar out under those margins', () => {
+    const { container } = render(<OperationalMetricsChart />)
+    const box = container.firstElementChild as HTMLElement
+    // No plot area reported yet: the margins are not confirmed.
+    expect(box.style.visibility).toBe('hidden')
   })
 
   it('renders every spoke label with PolarWordTick and gives the radar the leftover room', () => {

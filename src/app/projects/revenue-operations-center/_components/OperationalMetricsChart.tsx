@@ -1,5 +1,13 @@
 'use client'
-import { memo, useCallback, useLayoutEffect, useState } from 'react'
+import {
+  memo,
+  type RefObject,
+  useCallback,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 
 import { LazyRadarChart as RadarChart } from '@/components/charts/lazy-charts'
 import {
@@ -10,14 +18,23 @@ import {
   ResponsiveContainer,
   Legend,
   Tooltip,
+  useMargin,
   usePlotArea,
 } from 'recharts'
-import { PolarRadiusTick, PolarWordTick, polarRingStep } from '@/components/charts/polar-ticks'
+import { polarLabelRoom } from '@/components/charts/polar-label-room'
+import {
+  POLAR_TICK_FONT_PX,
+  PolarRadiusTick,
+  PolarWordTick,
+  polarRingStep,
+} from '@/components/charts/polar-ticks'
+import { useTextMetrics } from '@/components/charts/text-metrics'
 import { chartCssVars, legendProps, tooltipProps } from '@/lib/charts'
 
 // Operational efficiency metrics across different areas. Row order is spoke order,
-// clockwise from 12 o'clock: the two labels whose longest word is shortest ('Quality',
+// clockwise from 12 o'clock: the two labels whose longest word is narrowest ('Quality',
 // 'Accuracy') take the 3 and 9 o'clock spokes, where a label's width costs radar width.
+// The margins are derived from this order (polarLabelRoom), so any order still fits.
 const data = [
   {
     category: 'Sales Efficiency',
@@ -77,30 +94,14 @@ const seriesColors = {
 }
 
 /**
- * Room around the radar for its spoke labels. Recharts anchors each label `tickSize` past
- * the outer ring, and PolarWordTick stacks it one word per line. Measured at 12px Spline
- * Sans (canvas measureText and the rendered boxes): the 9 o'clock label's longest word is
- * 'Accuracy' (50.9px), the 3 o'clock one's 'Quality' (39.2px), and a two-line label
- * reaches 27px above its anchor (stacked up) or 25.4px below it (stacked down).
- * outerRadius 100% gives the radar everything inside these margins.
+ * Spoke labels: Recharts anchors each `tickSize` past the outer ring and PolarWordTick
+ * stacks it one word per line. The room they need around the radar is derived at render
+ * from the labels, their spoke order and the chart font (polarLabelRoom), with the radar
+ * taking everything inside it (outerRadius 100%).
  */
 const TICK_SIZE_PX = 8
 const EDGE_GAP_PX = 4
-const LEFT_WORD_PX = 51
-const RIGHT_WORD_PX = 40
-const LABEL_REACH_PX = 28
-const LABEL_ROOM_PX = TICK_SIZE_PX + LABEL_REACH_PX + EDGE_GAP_PX
-const RADAR_MARGIN = {
-  top: LABEL_ROOM_PX,
-  right: TICK_SIZE_PX + RIGHT_WORD_PX + EDGE_GAP_PX,
-  bottom: 0,
-  left: TICK_SIZE_PX + LEFT_WORD_PX + EDGE_GAP_PX,
-}
-/**
- * The legend spans the chart's full width (fewest rows), and its top padding is the room
- * for the 6 o'clock label, which sits between the radar and the legend items.
- */
-const RADAR_LEGEND_STYLE = { left: 0, width: '100%', paddingTop: LABEL_ROOM_PX }
+const LABELS = data.map((row) => row.category)
 
 /** Radius axis between the 12 and 1:30 spokes, so its labels never meet a spoke label. */
 const RADIUS_AXIS_ANGLE = 67.5
@@ -109,26 +110,66 @@ const RADIUS_TICK_COUNT = 5
 /** Ring spacing under which only 60/80/100% are labelled (a 12px label is 15px tall). */
 const RADIUS_LABEL_MIN_STEP_PX = 18
 
-interface Centre {
+interface Margin {
+  top: number
+  right: number
+  bottom: number
+  left: number
+}
+
+/** What the chart has laid out: its plot-area centre and radius, under which margins. */
+interface Layout {
   cx: number
   cy: number
   /** The radar's outer radius: outerRadius 100% of the plot area. */
   radius: number
+  margin: Margin
 }
+
+const sameMargin = (a: Margin | undefined, b: Margin) =>
+  a !== undefined &&
+  a.top === b.top &&
+  a.right === b.right &&
+  a.bottom === b.bottom &&
+  a.left === b.left
 
 /**
  * Recharts centres a polar chart on the whole chart box, ignoring the margins and the
- * legend; this reports the centre of the plot area inside them so the radar sits there.
+ * legend; this reports the centre of the plot area inside them (and the margins it was
+ * laid out under) so the radar sits there.
  */
-function PlotAreaCentre({ onChange }: { onChange: (centre: Centre) => void }) {
+function PlotAreaCentre({ onChange }: { onChange: (layout: Layout) => void }) {
   const plot = usePlotArea()
+  const margin = useMargin()
+  const top = margin?.top ?? 0
+  const right = margin?.right ?? 0
+  const bottom = margin?.bottom ?? 0
+  const left = margin?.left ?? 0
   const cx = plot ? plot.x + plot.width / 2 : undefined
   const cy = plot ? plot.y + plot.height / 2 : undefined
   const radius = plot ? Math.min(plot.width, plot.height) / 2 : undefined
   useLayoutEffect(() => {
-    if (cx !== undefined && cy !== undefined && radius !== undefined) onChange({ cx, cy, radius })
-  }, [cx, cy, radius, onChange])
+    if (cx === undefined || cy === undefined || radius === undefined) return
+    onChange({ cx, cy, radius, margin: { top, right, bottom, left } })
+  }, [cx, cy, radius, top, right, bottom, left, onChange])
   return null
+}
+
+/** The element's width, read before the first paint and kept current on resize. */
+function useElementWidth(ref: RefObject<HTMLElement | null>): number {
+  const [width, setWidth] = useState(0)
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    setWidth(el.getBoundingClientRect().width)
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry) setWidth(entry.contentRect.width)
+    })
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [ref])
+  return width
 }
 
 /** Radar tooltip value: every series is a percentage score. */
@@ -142,77 +183,115 @@ export function formatRadiusTick(value: unknown): string {
 }
 
 const OperationalMetricsChart = memo(function OperationalMetricsChart() {
-  const [centre, setCentre] = useState<Centre>()
-  const onCentre = useCallback(
-    (next: Centre) =>
-      setCentre((prev) =>
-        prev?.cx === next.cx && prev?.cy === next.cy && prev?.radius === next.radius ? prev : next
+  const box = useRef<HTMLDivElement>(null)
+  const metrics = useTextMetrics(box, POLAR_TICK_FONT_PX)
+  const width = useElementWidth(box)
+  const room = useMemo(
+    () =>
+      metrics && width > 0
+        ? polarLabelRoom(LABELS, metrics, width, { tickSize: TICK_SIZE_PX, gap: EDGE_GAP_PX })
+        : null,
+    [metrics, width]
+  )
+  const margin = useMemo<Margin>(
+    () => ({ top: room?.top ?? 0, right: room?.right ?? 0, bottom: 0, left: room?.left ?? 0 }),
+    [room?.top, room?.right, room?.left]
+  )
+  // The legend spans the chart's full width (fewest rows); its top padding is the room for
+  // the 6 o'clock label, which sits between the radar and the legend items.
+  const legendStyle = useMemo(
+    () => ({ left: 0, width: '100%', paddingTop: room?.bottom ?? 0 }),
+    [room?.bottom]
+  )
+  const [layout, setLayout] = useState<Layout>()
+  const onLayout = useCallback(
+    (next: Layout) =>
+      setLayout((prev) =>
+        prev?.cx === next.cx &&
+        prev?.cy === next.cy &&
+        prev?.radius === next.radius &&
+        sameMargin(prev?.margin, next.margin)
+          ? prev
+          : next
       ),
     []
   )
-  const ringStep = polarRingStep(0, centre?.radius ?? 0, RADIUS_TICK_COUNT)
+  // Hidden until the radar is first centred under the derived margins; after that it
+  // stays shown, so a resize never blinks it out.
+  const [shown, setShown] = useState(false)
+  const laidOut = room !== null && sameMargin(layout?.margin, margin)
+  useLayoutEffect(() => {
+    if (laidOut) setShown(true)
+  }, [laidOut])
+  const ringStep = polarRingStep(0, layout?.radius ?? 0, RADIUS_TICK_COUNT)
   return (
-    <div className="h-full w-full">
-      <ResponsiveContainer width="100%" height="100%">
-        <RadarChart
-          data={data}
-          margin={RADAR_MARGIN}
-          cx={centre?.cx}
-          cy={centre?.cy}
-          outerRadius="100%"
-        >
-          <PlotAreaCentre onChange={onCentre} />
-          <PolarGrid stroke={chartCssVars.grid} />
-          <PolarAngleAxis
-            dataKey="category"
-            tickSize={TICK_SIZE_PX}
-            tick={(props) => <PolarWordTick {...props} />}
-          />
-          <PolarRadiusAxis
-            angle={RADIUS_AXIS_ANGLE}
-            domain={[60, 100]}
-            tickCount={RADIUS_TICK_COUNT}
-            axisLine={{ stroke: chartCssVars.axisLine }}
-            tick={(props) => (
-              <PolarRadiusTick
-                {...props}
-                format={formatRadiusTick}
-                count={RADIUS_TICK_COUNT}
-                stepPx={ringStep}
-                minStepPx={RADIUS_LABEL_MIN_STEP_PX}
-              />
-            )}
-          />
-          <Radar
-            name="Current Performance"
-            dataKey="current"
-            stroke={seriesColors.current}
-            fill={seriesColors.current}
-            fillOpacity={0.3}
-            strokeWidth={3}
-          />
-          <Radar
-            name="Target"
-            dataKey="target"
-            stroke={seriesColors.target}
-            fill={seriesColors.target}
-            fillOpacity={0.1}
-            strokeWidth={2}
-            strokeDasharray="5 5"
-          />
-          <Radar
-            name="Industry Avg"
-            dataKey="industry"
-            stroke={seriesColors.industry}
-            fill={seriesColors.industry}
-            fillOpacity={0.1}
-            strokeWidth={2}
-            strokeDasharray="3 3"
-          />
-          <Tooltip {...tooltipProps} formatter={formatRadarValue} />
-          <Legend wrapperStyle={RADAR_LEGEND_STYLE} {...legendProps} />
-        </RadarChart>
-      </ResponsiveContainer>
+    <div
+      ref={box}
+      className="h-full w-full"
+      style={shown || laidOut ? undefined : { visibility: 'hidden' }}
+    >
+      {room && (
+        <ResponsiveContainer width="100%" height="100%">
+          <RadarChart
+            data={data}
+            margin={margin}
+            cx={layout?.cx}
+            cy={layout?.cy}
+            outerRadius="100%"
+          >
+            <PlotAreaCentre onChange={onLayout} />
+            <PolarGrid stroke={chartCssVars.grid} />
+            <PolarAngleAxis
+              dataKey="category"
+              tickSize={TICK_SIZE_PX}
+              tick={(props) => <PolarWordTick {...props} />}
+            />
+            <PolarRadiusAxis
+              angle={RADIUS_AXIS_ANGLE}
+              domain={[60, 100]}
+              tickCount={RADIUS_TICK_COUNT}
+              axisLine={{ stroke: chartCssVars.axisLine }}
+              tick={(props) => (
+                <PolarRadiusTick
+                  {...props}
+                  format={formatRadiusTick}
+                  count={RADIUS_TICK_COUNT}
+                  stepPx={ringStep}
+                  minStepPx={RADIUS_LABEL_MIN_STEP_PX}
+                />
+              )}
+            />
+            <Radar
+              name="Current Performance"
+              dataKey="current"
+              stroke={seriesColors.current}
+              fill={seriesColors.current}
+              fillOpacity={0.3}
+              strokeWidth={3}
+            />
+            <Radar
+              name="Target"
+              dataKey="target"
+              stroke={seriesColors.target}
+              fill={seriesColors.target}
+              fillOpacity={0.1}
+              strokeWidth={2}
+              strokeDasharray="5 5"
+            />
+            <Radar
+              name="Industry Avg"
+              dataKey="industry"
+              stroke={seriesColors.industry}
+              fill={seriesColors.industry}
+              fillOpacity={0.1}
+              strokeWidth={2}
+              strokeDasharray="3 3"
+            />
+            <Tooltip {...tooltipProps} formatter={formatRadarValue} />
+            <Legend wrapperStyle={legendStyle} {...legendProps} />
+          </RadarChart>
+        </ResponsiveContainer>
+      )}
     </div>
   )
 })
