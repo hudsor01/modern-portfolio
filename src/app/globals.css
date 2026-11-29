@@ -519,13 +519,16 @@ main[tabindex="-1"]:focus-visible {
    utility, so these rules, not the transition utilities a control carries, decide what
    a link, button or field animates (delay and transition-behavior included: they are
    reset here, as the old shorthand did). Layering them would hand each control's timing to
-   whatever utilities it happens to have. The property list is
-   --control-transition-property (:root above); pinned by
-   src/lib/__tests__/no-transition-all.test.ts. */
-a {
-  transition: color var(--motion-duration-fast) var(--motion-ease-out);
-}
-
+   whatever utilities it happens to have. Anchors and buttons share one rule, so a link
+   animates the same property list (--control-transition-property),
+   --motion-duration-normal and --motion-ease-out as a button: hover fills, the
+   back-button nudge and the focus outline ease on links exactly as on buttons. A separate
+   `a { transition: color ... }` here once reset every anchor to colour alone (audit
+   2026-11-29). `.hover-lift` card links keep the group's card easing (higher
+   specificity). The property list is --control-transition-property (:root above);
+   pinned by src/lib/__tests__/no-transition-all.test.ts G5 and
+   e2e/transitions.spec.ts. */
+a,
 button {
   transition-property: var(--control-transition-property);
   transition-duration: var(--motion-duration-normal);

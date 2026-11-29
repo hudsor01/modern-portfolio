@@ -41,6 +41,8 @@ const CONTROL_PROPERTIES = [
 
 const GROUP_SELECTOR =
   'a, button, input[type="button"], input[type="submit"], input[type="reset"], label[for], .hover-lift'
+/** Anchors and buttons share one unlayered rule, so a link eases exactly as a button does. */
+const ANCHOR_BUTTON_SELECTOR = 'a, button'
 const REDUCED = '@media (prefers-reduced-motion: reduce)'
 
 /** The bare or prefixed utility, or `all` anywhere in an arbitrary `transition-[…]` list. */
@@ -187,7 +189,7 @@ function controlRuleProblems(source: string): string[] {
     rules.some((r) => r.parents.length === 0 && r.selector.replace(/\s+/g, ' ').trim() === selector)
   const pinned: [string, string, string][] = [
     [GROUP_SELECTOR, 'var(--motion-duration-normal)', 'var(--motion-ease-in-out)'],
-    ['button', 'var(--motion-duration-normal)', 'var(--motion-ease-out)'],
+    [ANCHOR_BUTTON_SELECTOR, 'var(--motion-duration-normal)', 'var(--motion-ease-out)'],
     ['input, textarea, select', 'var(--motion-duration-normal)', 'var(--motion-ease-out)'],
   ]
   for (const [selector, duration, timing] of pinned) {
@@ -210,8 +212,16 @@ function controlRuleProblems(source: string): string[] {
       problems.push(`${selector}: transition-behavior is ${d.get('transition-behavior')}`)
     if (d.has('transition')) problems.push(`${selector}: declares the transition shorthand`)
   }
-  if (own(['a']).get('transition') !== 'color var(--motion-duration-fast) var(--motion-ease-out)')
-    problems.push('a: transition is not color var(--motion-duration-fast) var(--motion-ease-out)')
+  for (const r of rules) {
+    if (r.parents.length !== 0) continue
+    const selector = r.selector.replace(/\s+/g, ' ').trim()
+    if (selector === GROUP_SELECTOR || selector === ANCHOR_BUTTON_SELECTOR) continue
+    if (!selector.split(',').some((part) => part.trim() === 'a')) continue
+    for (const property of own([r.selector]).keys()) {
+      if (property === 'transition' || property.startsWith('transition-'))
+        problems.push(`a: separate rule ${selector} sets ${property}`)
+    }
+  }
   const list = own([':root']).get('--control-transition-property')
   if (list === undefined) problems.push(':root: no --control-transition-property')
   else {
@@ -245,7 +255,7 @@ ${GROUP_SELECTOR} {
   transition-behavior: normal;
 }
 @media (prefers-reduced-motion: reduce) { ${GROUP_SELECTOR} { transition: none; animation: none; } }
-a { transition: color var(--motion-duration-fast) var(--motion-ease-out); }
+a,
 button {
   transition-property: var(--control-transition-property);
   transition-duration: var(--motion-duration-normal);
@@ -362,7 +372,7 @@ describe('G5 control rules and list', () => {
       '$1var(--motion-ease-in-out)'
     )
     expect(controlRuleProblems(bad)).toEqual([
-      'button: transition-timing-function is var(--motion-ease-in-out)',
+      'a, button: transition-timing-function is var(--motion-ease-in-out)',
     ])
   })
 
@@ -371,7 +381,7 @@ describe('G5 control rules and list', () => {
       /(button \{[^}]*transition-duration: )var\(--motion-duration-normal\)/,
       '$1150ms'
     )
-    expect(controlRuleProblems(slow)).toEqual(['button: transition-duration is 150ms'])
+    expect(controlRuleProblems(slow)).toEqual(['a, button: transition-duration is 150ms'])
     const shorthand = GOOD_CSS.replace(
       /(input, textarea, select \{)/,
       `$1 transition: ${ALL} 300ms;`
@@ -383,7 +393,7 @@ describe('G5 control rules and list', () => {
 
   it('rejects a control rule that no longer resets delay or transition-behavior', () => {
     const noDelay = GOOD_CSS.replace(/(button \{[^}]*?)\s+transition-delay: 0s;\n/, '$1')
-    expect(controlRuleProblems(noDelay)).toEqual(['button: transition-delay is undefined'])
+    expect(controlRuleProblems(noDelay)).toEqual(['a, button: transition-delay is undefined'])
     const discrete = GOOD_CSS.replace(
       /(input, textarea, select \{[^}]*transition-behavior: )normal/,
       '$1allow-discrete'
@@ -407,9 +417,21 @@ describe('G5 control rules and list', () => {
     ])
   })
 
-  it('rejects an a rule that animates more than color', () => {
-    const bad = GOOD_CSS.replace(/a \{ transition: color/, 'a { transition: opacity')
-    expect(controlRuleProblems(bad)).toHaveLength(1)
+  it('rejects a separate unlayered a rule that resets the anchor list', () => {
+    const shorthand = `${GOOD_CSS}\na { transition: color 1s }`
+    expect(controlRuleProblems(shorthand)).toEqual(['a: separate rule a sets transition'])
+    const longhand = `${GOOD_CSS}\na { transition-property: color }`
+    expect(controlRuleProblems(longhand)).toEqual(['a: separate rule a sets transition-property'])
+  })
+
+  it('rejects a shared rule that lost its a, button selector', () => {
+    const bad = GOOD_CSS.replace('a,\nbutton {', 'button {')
+    expect(controlRuleProblems(bad)).toEqual(['a, button: no unlayered rule'])
+  })
+
+  it('accepts a layered anchor rule that sets no transition', () => {
+    const layered = `${GOOD_CSS}\n@layer utilities { .blog-content a { color: red } }`
+    expect(controlRuleProblems(layered)).toEqual([])
   })
 
   it('rejects a reduced-motion group that stopped declaring none', () => {
