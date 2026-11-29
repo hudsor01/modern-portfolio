@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { getOnly } from './_helpers/settle'
 
 /**
  * PERF-01 proof kept in the repo: Sentry Replay (rrweb) must stay out of first-load JS.
@@ -142,6 +143,7 @@ test.describe('replay stays out of first-load JS', () => {
     }
     test.skip(!hasDsn, 'build has no NEXT_PUBLIC_SENTRY_DSN, so the browser SDK (and replay) is disabled')
 
+    await getOnly(page)
     const chunks = new Set<string>()
     page.on('response', (response) => {
       const { pathname } = new URL(response.url())
