@@ -1,7 +1,6 @@
 'use client'
 import { memo, useMemo, useRef } from 'react'
 
-import { LazyRadarChart as RadarChart } from '@/components/charts/lazy-charts'
 import {
   DefaultLegendContent,
   type LegendPayload,
@@ -9,6 +8,7 @@ import {
   PolarGrid,
   PolarRadiusAxis,
   Radar,
+  RadarChart,
   Tooltip,
 } from 'recharts'
 import {

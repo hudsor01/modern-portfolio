@@ -50,14 +50,11 @@ vi.mock('@/components/charts/text-metrics', () => ({
   useChartFrame: () => captured.frame,
 }))
 
-vi.mock('@/components/charts/lazy-charts', () => ({
-  LazyRadarChart: ({ children, ...props }: { children: ReactNode }) => {
+vi.mock('recharts', () => ({
+  RadarChart: ({ children, ...props }: { children: ReactNode }) => {
     captured.chart.push(props)
     return <div data-testid="radar-chart">{children}</div>
   },
-}))
-
-vi.mock('recharts', () => ({
   PolarGrid: () => null,
   PolarAngleAxis: (props: Props) => {
     captured.angle.push(props)

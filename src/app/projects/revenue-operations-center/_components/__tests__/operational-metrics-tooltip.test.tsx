@@ -15,11 +15,8 @@ vi.mock('@/components/charts/text-metrics', () => ({
   }),
 }))
 
-vi.mock('@/components/charts/lazy-charts', () => ({
-  LazyRadarChart: ({ children }: { children: ReactNode }) => <div>{children}</div>,
-}))
-
 vi.mock('recharts', () => ({
+  RadarChart: ({ children }: { children: ReactNode }) => <div>{children}</div>,
   PolarGrid: () => null,
   PolarAngleAxis: () => null,
   PolarRadiusAxis: () => null,
