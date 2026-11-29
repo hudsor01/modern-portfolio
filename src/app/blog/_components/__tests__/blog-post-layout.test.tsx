@@ -8,7 +8,7 @@ vi.mock('next/image', () => ({
   default: () => <img alt="" />,
 }))
 vi.mock('@/components/blog/blog-featured-image', () => ({ BlogFeaturedImage: () => null }))
-vi.mock('../blog-post-article', () => ({ BlogPostArticle: () => null }))
+vi.mock('../blog-post-body', () => ({ BlogPostBody: () => null }))
 
 import { CATEGORY_CHIP_CLASSES } from '@/lib/blog-list'
 import { BlogPostLayout } from '../blog-post-layout'

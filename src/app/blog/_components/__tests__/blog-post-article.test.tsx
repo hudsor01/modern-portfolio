@@ -3,6 +3,9 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, cleanup, act } from '@testing-library/react'
 import { TIMING_CONSTANTS } from '@/lib/ui-thresholds'
 
+// BlogPostBody imports the server sanitizer, which is `server-only`.
+vi.mock('server-only', () => ({}))
+
 const { errorMock } = vi.hoisted(() => ({ errorMock: vi.fn() }))
 vi.mock('@/lib/logger', () => ({
   createContextLogger: () => ({
@@ -13,7 +16,7 @@ vi.mock('@/lib/logger', () => ({
   }),
 }))
 
-import { BlogPostArticle } from '../blog-post-article'
+import { BlogPostBody } from '../blog-post-body'
 
 const writeText = vi.fn<(text: string) => Promise<void>>()
 
@@ -44,7 +47,7 @@ afterEach(() => {
 describe('BlogPostArticle code blocks', () => {
   it('renders a fenced block with its language class and decoded source', () => {
     const { container } = render(
-      <BlogPostArticle content={fence('if (a < b && c > d) {}')} contentType="MARKDOWN" />
+      <BlogPostBody content={fence('if (a < b && c > d) {}')} contentType="MARKDOWN" />
     )
     const code = container.querySelector('pre > code')
     expect(code?.className).toBe('language-ts')
@@ -52,7 +55,7 @@ describe('BlogPostArticle code blocks', () => {
   })
 
   it('copies the block source and announces the copied state', async () => {
-    render(<BlogPostArticle content={fence('const x = 1')} contentType="MARKDOWN" />)
+    render(<BlogPostBody content={fence('const x = 1')} contentType="MARKDOWN" />)
     await click(screen.getByRole('button', { name: 'Copy code' }))
     expect(writeText).toHaveBeenCalledWith('const x = 1')
     expect(screen.getByRole('button', { name: 'Copied' })).toBeTruthy()
@@ -63,7 +66,7 @@ describe('BlogPostArticle code blocks', () => {
   // React remounted every code block (focus on the button was lost).
   it('keeps the same DOM nodes across a copy click instead of remounting', async () => {
     const { container } = render(
-      <BlogPostArticle content={fence('const x = 1')} contentType="MARKDOWN" />
+      <BlogPostBody content={fence('const x = 1')} contentType="MARKDOWN" />
     )
     const pre = container.querySelector('pre')
     const button = screen.getAllByRole('button')[0] as HTMLElement
@@ -80,7 +83,7 @@ describe('BlogPostArticle code blocks', () => {
   // with identical source flipped to "copied" together.
   it('marks only the clicked block as copied when two blocks share source', async () => {
     const md = `${fence('npm install')}\n\ntext\n\n${fence('npm install')}`
-    render(<BlogPostArticle content={md} contentType="MARKDOWN" />)
+    render(<BlogPostBody content={md} contentType="MARKDOWN" />)
     await click(screen.getAllByRole('button')[0] as HTMLElement)
 
     // Re-query so this pins per-block state independently of node identity.
@@ -92,14 +95,14 @@ describe('BlogPostArticle code blocks', () => {
   // Regression: the button was hover-only (opacity-0 until group-hover), so a
   // keyboard user tabbing to it focused an invisible control.
   it('shows the copy button on keyboard focus, not only on hover', () => {
-    render(<BlogPostArticle content={fence('const x = 1')} contentType="MARKDOWN" />)
+    render(<BlogPostBody content={fence('const x = 1')} contentType="MARKDOWN" />)
     const { classList } = screen.getByRole('button', { name: 'Copy code' })
     expect(classList).toContain('opacity-0')
     expect(classList).toContain('focus-visible:opacity-100')
   })
 
   it('swaps the visible icon with the copied state', async () => {
-    render(<BlogPostArticle content={fence('const x = 1')} contentType="MARKDOWN" />)
+    render(<BlogPostBody content={fence('const x = 1')} contentType="MARKDOWN" />)
     const button = screen.getByRole('button', { name: 'Copy code' })
     expect(button.querySelector('svg.lucide-copy')).not.toBeNull()
 
@@ -111,7 +114,7 @@ describe('BlogPostArticle code blocks', () => {
 
   it('reverts to the copy state after the display window', async () => {
     vi.useFakeTimers()
-    render(<BlogPostArticle content={fence('const x = 1')} contentType="MARKDOWN" />)
+    render(<BlogPostBody content={fence('const x = 1')} contentType="MARKDOWN" />)
     await click(screen.getByRole('button', { name: 'Copy code' }))
     expect(screen.getByRole('button', { name: 'Copied' })).toBeTruthy()
 
@@ -125,7 +128,7 @@ describe('BlogPostArticle code blocks', () => {
   it('stays copied for the full window and restarts it on a second click', async () => {
     vi.useFakeTimers()
     const displayMs = TIMING_CONSTANTS.CLIPBOARD_COPY_DISPLAY
-    render(<BlogPostArticle content={fence('const x = 1')} contentType="MARKDOWN" />)
+    render(<BlogPostBody content={fence('const x = 1')} contentType="MARKDOWN" />)
     const button = screen.getByRole('button', { name: 'Copy code' })
 
     await click(button)
@@ -151,7 +154,7 @@ describe('BlogPostArticle code blocks', () => {
   it('clears the pending reset timer on unmount', async () => {
     vi.useFakeTimers()
     const { unmount } = render(
-      <BlogPostArticle content={fence('const x = 1')} contentType="MARKDOWN" />
+      <BlogPostBody content={fence('const x = 1')} contentType="MARKDOWN" />
     )
     await click(screen.getByRole('button', { name: 'Copy code' }))
     expect(vi.getTimerCount()).toBe(1)
@@ -163,7 +166,7 @@ describe('BlogPostArticle code blocks', () => {
 
   it('logs and stays in the copy state when the clipboard write fails', async () => {
     writeText.mockRejectedValueOnce(new Error('denied'))
-    render(<BlogPostArticle content={fence('const x = 1')} contentType="MARKDOWN" />)
+    render(<BlogPostBody content={fence('const x = 1')} contentType="MARKDOWN" />)
 
     await click(screen.getByRole('button', { name: 'Copy code' }))
 
@@ -172,9 +175,7 @@ describe('BlogPostArticle code blocks', () => {
   })
 
   it('renders no copy button when allowCopy is false', () => {
-    render(
-      <BlogPostArticle content={fence('const x = 1')} contentType="MARKDOWN" allowCopy={false} />
-    )
+    render(<BlogPostBody content={fence('const x = 1')} contentType="MARKDOWN" allowCopy={false} />)
     expect(screen.queryByRole('button')).toBeNull()
   })
 })
@@ -182,7 +183,7 @@ describe('BlogPostArticle code blocks', () => {
 describe('BlogPostArticle leading title (B-3)', () => {
   it('drops a body heading that repeats the post title and keeps the rest', () => {
     const { container } = render(
-      <BlogPostArticle
+      <BlogPostBody
         content={'# My Post\n\nIntro text.\n\n## Real section'}
         contentType="MARKDOWN"
         title="My Post"
@@ -195,7 +196,7 @@ describe('BlogPostArticle leading title (B-3)', () => {
 
   it('renders every heading when no title is supplied', () => {
     const { container } = render(
-      <BlogPostArticle content={'# My Post\n\nText'} contentType="MARKDOWN" />
+      <BlogPostBody content={'# My Post\n\nText'} contentType="MARKDOWN" />
     )
     expect(container.querySelector('h2')?.textContent).toBe('My Post')
   })
@@ -203,10 +204,10 @@ describe('BlogPostArticle leading title (B-3)', () => {
 
 describe('BlogPostArticle tables and code scrolling (25.1)', () => {
   const mdTable = '| a | b |\n|---|---|\n| 1 | 2 |'
-  const html = (c: string) => <BlogPostArticle content={c} contentType="HTML" />
+  const html = (c: string) => <BlogPostBody content={c} contentType="HTML" />
 
   it('A1: markdown table renders in a focusable labelled region', () => {
-    const { container } = render(<BlogPostArticle content={mdTable} contentType="MARKDOWN" />)
+    const { container } = render(<BlogPostBody content={mdTable} contentType="MARKDOWN" />)
     const wrap = container.querySelector('div.table-scroll')
     expect(wrap?.getAttribute('tabindex')).toBe('0')
     expect(wrap?.getAttribute('role')).toBe('region')
@@ -239,7 +240,7 @@ describe('BlogPostArticle tables and code scrolling (25.1)', () => {
   })
 
   it('A4: fenced code block pre is a tab stop', () => {
-    const { container } = render(<BlogPostArticle content={fence('x')} contentType="MARKDOWN" />)
+    const { container } = render(<BlogPostBody content={fence('x')} contentType="MARKDOWN" />)
     expect(container.querySelector('pre')?.getAttribute('tabindex')).toBe('0')
   })
 
@@ -248,7 +249,7 @@ describe('BlogPostArticle tables and code scrolling (25.1)', () => {
     expect(a.container.querySelector('pre')?.getAttribute('tabindex')).toBe('0')
     cleanup()
     const md = `<pre class="x">raw</pre>\n\n${fence('const a = 1')}`
-    const b = render(<BlogPostArticle content={md} contentType="MARKDOWN" />)
+    const b = render(<BlogPostBody content={md} contentType="MARKDOWN" />)
     const pres = b.container.querySelectorAll('pre')
     expect(pres).toHaveLength(2)
     for (const p of pres) expect(p.getAttribute('tabindex')).toBe('0')
@@ -303,7 +304,7 @@ describe('BlogPostArticle tables and code scrolling (25.1)', () => {
     const md =
       '<table><tr><td><table><tr><td>in</td></tr></table></td></tr></table>\n\n' +
       `after\n\n${fence('x')}`
-    const { container } = render(<BlogPostArticle content={md} contentType="MARKDOWN" />)
+    const { container } = render(<BlogPostBody content={md} contentType="MARKDOWN" />)
     expect(container.querySelectorAll('div.table-scroll')).toHaveLength(0)
     const inner = container.querySelector('table td table td')
     expect(inner?.textContent).toBe('in')

@@ -11,9 +11,10 @@
  * narrow tables therefore add several "Table N" landmarks; that is deliberate.
  *
  * Dependency-free on purpose: e2e specs import this module without loading
- * `marked`, and the server has no DOM. BlogPostArticle's sanitizer keeps only
- * the attributes emitted here (tabindex="0" on PRE and on a div.table-scroll
- * with a TABLE child, role="region" on that div).
+ * `marked`, and it runs on the stored string, before any parse. The blog
+ * sanitizer's keep-hook (./blog-sanitize) keeps only the attributes emitted here
+ * (tabindex="0" on PRE and on a div.table-scroll with a TABLE child,
+ * role="region" on that div).
  *
  * How it stays correct. The rewrite does not model the HTML tree builder. It runs
  * a spec-accurate tokenizer for the HTML data state (tags, attributes, comments,
@@ -54,10 +55,11 @@
  * src/lib/__tests__/table-scroll.parser.test.ts checks this against the real
  * parser (jsdom/parse5) on generated tag soup and every review repro.
  *
- * Trust model. Stored bodies are trusted admin content, and a hard load serves
- * them unsanitized (see BlogPostArticle). Removing stored `table-scroll` classes
- * (wrapTables, before the bail point only) and the sanitizer's keep-hook are
- * defence in depth for the soft-navigation path, not a security boundary.
+ * Trust model. These rewrites are not a security boundary: their output goes
+ * through the blog sanitizer on the server render (./blog-body), so a hard load
+ * and a soft navigation both serve sanitized HTML. Removing stored `table-scroll`
+ * classes (wrapTables, before the bail point only) together with the keep-hook's
+ * TABLE-child check is what stops stored markup from minting a region or tab stop.
  *
  * Both functions run once per render on the stored body. They are not meant to
  * be fed their own output: wrapTables strips every stored `table-scroll` class

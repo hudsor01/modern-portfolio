@@ -3,10 +3,13 @@ import { describe, expect, it, vi } from 'vitest'
 import { render } from '@testing-library/react'
 
 /**
- * The DOMPurify keep-hook on its own (soft-navigation path). wrapTables is replaced by
- * the identity here, so stored `div.table-scroll` markup reaches the sanitizer exactly
- * as written: the hook must not rely on wrapTables having stripped it.
+ * The DOMPurify keep-hook on its own, through the real render chain: the server
+ * sanitizer (BlogPostBody, jsdom purifier) and then the client pass (this jsdom
+ * environment's window). wrapTables is replaced by the identity here, so stored
+ * `div.table-scroll` markup reaches the sanitizer exactly as written: the hook must
+ * not rely on wrapTables having stripped it.
  */
+vi.mock('server-only', () => ({}))
 vi.mock('@/lib/table-scroll', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/table-scroll')>()
   return { ...actual, wrapTables: (html: string) => html }
@@ -15,13 +18,13 @@ vi.mock('@/lib/logger', () => ({
   createContextLogger: () => ({ debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() }),
 }))
 
-import { BlogPostArticle } from '../blog-post-article'
+import { BlogPostBody } from '../blog-post-body'
 
 const ATTRS = 'class="table-scroll" tabindex="0" role="region" aria-label="Table 1"'
 const TABLE = '<table><tr><td>x</td></tr></table>'
 
 function sanitized(body: string): Element {
-  const { container } = render(<BlogPostArticle content={body} contentType="HTML" />)
+  const { container } = render(<BlogPostBody content={body} contentType="HTML" />)
   const div = container.querySelector('.blog-content > div > div.table-scroll')
   if (!div) throw new Error('div.table-scroll missing from the sanitized output')
   return div
@@ -47,7 +50,7 @@ describe('keepTableScrollAttrs', () => {
 
   it('drops them from the svg style repro when the scanner is bypassed', () => {
     const { container } = render(
-      <BlogPostArticle
+      <BlogPostBody
         content={`<svg><style><div ${ATTRS}><p>fake</p></div></style></svg><div ${ATTRS}>${TABLE}</div>`}
         contentType="HTML"
       />

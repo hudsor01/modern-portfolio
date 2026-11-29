@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { BlogFeaturedImage } from '@/components/blog/blog-featured-image'
 import { ArrowLeft, CalendarDays, Clock } from 'lucide-react'
 import type { BlogPostData } from '@/types/api'
-import { BlogPostArticle } from './blog-post-article'
+import { BlogPostBody } from './blog-post-body'
 import { InlineMarkdown } from './inline-markdown'
 import { formatDate } from '@/lib/data-formatters'
 import { formatReads } from '@/lib/format-reads'
@@ -152,7 +152,7 @@ export function BlogPostLayout({ post }: PostLayoutProps) {
 
           {/* Content */}
           <div className="mt-10">
-            <BlogPostArticle
+            <BlogPostBody
               content={post.content}
               contentType={post.contentType as ContentType}
               title={title}

@@ -90,11 +90,13 @@ Defensive controls currently in place:
   `vbscript:` injection, including the WHATWG-parser-divergence bypass
   class (CVE-2026-31809 — embedded ASCII tab/CR/LF in the scheme) and
   protocol-relative URLs (`//evil.com`, open-redirect class)
-- **Output sanitization** — `dompurify` for any user-provided HTML
-  (client-only — see `src/lib/sanitization.ts`; the prior
-  `isomorphic-dompurify` was dropped in commit `bdf52f4` because it pulled
-  `jsdom` into the server bundle and broke `/blog/[slug]` under Next.js 16
-  Turbopack)
+- **Output sanitization** — blog post bodies go through DOMPurify on the
+  server render, over a jsdom window (`src/lib/blog-sanitize.server.ts`), so
+  the served HTML is sanitized; client renders run the same allow-lists and
+  hooks again (`src/lib/blog-sanitize.ts`). `data:` URLs are dropped. jsdom is
+  required at runtime, never bundled (Next.js's default
+  `serverExternalPackages`); bundling it via `isomorphic-dompurify` is what
+  broke `/blog/[slug]` under Turbopack before commit `bdf52f4`
 - **Structured logging** — `console.*` banned in application code; all error
   paths route through `src/lib/logger.ts` → Sentry in production
 
