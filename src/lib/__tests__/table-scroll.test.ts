@@ -218,13 +218,49 @@ describe('wrapTables', () => {
     expect(wrapTables("<div class='table-scroll  y' id=d>a</div>")).toBe(
       "<div class='y' id=d>a</div>"
     )
-    expect(wrapTables('<DIV CLASS=table-scroll>a</DIV>')).toBe('<DIV>a</DIV>')
-    expect(wrapTables('<div id="d" class="table-scroll">a</div>')).toBe('<div id="d">a</div>')
+    expect(wrapTables('<DIV CLASS=table-scroll>a</DIV>')).toBe('<DIV >a</DIV>')
+    expect(wrapTables('<div id="d" class="table-scroll">a</div>')).toBe('<div id="d" >a</div>')
     expect(wrapTables('<div class="table&#45;scroll z">a</div>')).toBe('<div class="z">a</div>')
     expect(wrapTables('<div class="a&#32;table-scroll">a</div>')).toBe('<div class="a">a</div>')
     expect(wrapTables('<div class="table-scrolling">a</div>')).toBe(
       '<div class="table-scrolling">a</div>'
     )
+  })
+
+  it('keeps the tag intact when the stripped class is glued to the next attribute', () => {
+    const cases: [string, string][] = [
+      ['<div class="table-scroll"id="x">in</div><p id="after">after</p>', '<div id="x">'],
+      ['<span class=\'table-scroll\'title=t>s</span><p id="after">after</p>', '<span title=t>'],
+      [
+        '<div id="a"class="table-scroll"title="t">in</div><p id="after">after</p>',
+        '<div id="a"title="t">',
+      ],
+      [
+        '<div class="x table-scroll"id="y">in</div><p id="after">after</p>',
+        '<div class="x"id="y">',
+      ],
+      [
+        '<div class=\'table-scroll y\'data-k=v>in</div><p id="after">after</p>',
+        "<div class='y'data-k=v>",
+      ],
+    ]
+    for (const [input, tag] of cases) {
+      const out = wrapTables(input)
+      expect(out.startsWith(tag)).toBe(true)
+      const doc = page(out)
+      expectIntact(doc)
+      const el = part(doc).firstElementChild
+      const original = page(input).getElementById('part')?.firstElementChild
+      expect(el?.tagName).toBe(original?.tagName)
+      expect(el?.textContent).toBe(original?.textContent)
+      const attrs = (e: Element | null | undefined) =>
+        Array.from(e?.attributes ?? [])
+          .filter((a) => a.name !== 'class')
+          .map((a) => `${a.name}=${a.value}`)
+      expect(attrs(el)).toEqual(attrs(original))
+      expect(el?.classList.contains('table-scroll')).toBe(false)
+      expect(doc.getElementById('after')?.parentElement?.id).toBe('part')
+    }
   })
 
   it('only generated wrappers carry the class, so labels stay unique', () => {

@@ -298,17 +298,15 @@ function classTokens(raw: string): { raw: string; decoded: string }[] {
  * every other token; the attribute itself goes when no token is left. Null when
  * the attribute carries no such token.
  */
-function stripTableScrollClass(html: string, attr: Attr): Edit | null {
+function stripTableScrollClass(attr: Attr): Edit | null {
   if (attr.name !== 'class' || attr.value === null) return null
   const tokens = classTokens(attr.value)
   const kept = tokens.filter((t) => t.decoded !== TABLE_SCROLL_CLASS)
   if (kept.length === tokens.length) return null
-  if (kept.length === 0) {
-    // Remove the attribute and the whitespace in front of it.
-    let from = attr.start
-    while (from > 0 && isSpace(html[from - 1])) from--
-    return { from, to: attr.end, text: '' }
-  }
+  // Remove only the attribute's own span. The separator in front of it stays: the
+  // tokenizer accepts a quoted value glued to the next attribute (`class="x"id="y"`), so
+  // that separator may be the only thing between the tag name and what follows.
+  if (kept.length === 0) return { from: attr.start, to: attr.end, text: '' }
   const value = kept.map((t) => t.raw).join(' ')
   const text = attr.quote === "'" ? `class='${value}'` : `class="${value.replace(/"/g, '&quot;')}"`
   return { from: attr.start, to: attr.end, text }
@@ -353,7 +351,7 @@ export function wrapTables(html: string): string {
       edits.push({ from: tag.start, to: tag.start, text: tableScrollOpen(n) })
     }
     for (const attr of tag.attrs) {
-      const edit = stripTableScrollClass(html, attr)
+      const edit = stripTableScrollClass(attr)
       if (edit) edits.push(edit)
     }
   })
