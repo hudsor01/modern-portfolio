@@ -320,6 +320,10 @@ function wrapLimit({ tags, bailAt }: Scan): number {
  * input byte-identical: its bail point (see the header), or the input length when
  * nothing bails. The rewrite of `html` equals the rewrite of `html.slice(0, limit)`
  * followed by `html.slice(limit)`.
+ *
+ * Exported as the contract the differential parser test checks
+ * (src/lib/__tests__/table-scroll.parser.test.ts); the render path calls
+ * wrapTables and focusablePre, which apply the same limit internally.
  */
 export function rewriteLimit(html: string, kind: 'wrap' | 'pre'): number {
   const scan = scanTags(html)
