@@ -56,7 +56,7 @@ function overflowProblems(css: string): string[] {
     (props.get(property) ?? '').replace(/\s*!important$/, '').replace(/\s+/g, ' ')
 
   /** Every rule for `selector` sits in @layer utilities, and the folded value of each property matches. */
-  const require = (selector: string, expected: Record<string, RegExp>) => {
+  const requireRule = (selector: string, expected: Record<string, RegExp>) => {
     const { rules: matched, props } = fold(rules, selector)
     if (matched.length === 0) {
       problems.push(`missing ${selector} rule`)
@@ -72,9 +72,9 @@ function overflowProblems(css: string): string[] {
     }
   }
 
-  require('.blog-content', { 'overflow-wrap': /^break-word$/ })
-  require('.blog-content pre', { 'overflow-x': /^auto$/, 'max-width': /^100%$/ })
-  require(`.blog-content .${TABLE_SCROLL_CLASS}`, {
+  requireRule('.blog-content', { 'overflow-wrap': /^break-word$/ })
+  requireRule('.blog-content pre', { 'overflow-x': /^auto$/, 'max-width': /^100%$/ })
+  requireRule(`.blog-content .${TABLE_SCROLL_CLASS}`, {
     'overflow-x': /^auto$/,
     'max-width': /^100%$/,
     margin: /^1\.5rem 0$/,
