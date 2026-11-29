@@ -141,15 +141,16 @@ function isAlpha(c: string | undefined): boolean {
   return k >= 97 && k <= 122
 }
 
+/** `-->` or `--!>`; searched from the comment start, so each comment costs only its length. */
+const COMMENT_CLOSE = /--!?>/g
+
 /** End of a comment whose `<!--` ends just before `p` (abrupt `<!-->`/`<!--->` included). */
 function commentEnd(html: string, p: number): number {
   if (html[p] === '>') return p + 1
   if (html[p] === '-' && html[p + 1] === '>') return p + 2
-  const a = html.indexOf('-->', p)
-  const b = html.indexOf('--!>', p)
-  if (a === -1 && b === -1) return html.length
-  if (b === -1 || (a !== -1 && a < b)) return a + 3
-  return b + 4
+  COMMENT_CLOSE.lastIndex = p
+  const m = COMMENT_CLOSE.exec(html)
+  return m ? m.index + m[0].length : html.length
 }
 
 /** End of a bogus comment or doctype (`<!…>`, `<?…>`, `</ …>`): the next `>`. */

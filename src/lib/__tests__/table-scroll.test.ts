@@ -420,6 +420,18 @@ describe('wrapTables', () => {
     })
   })
 
+  it('scans comments in linear time', () => {
+    const input = `${'<!-- c -->x'.repeat(40_000)}<table></table>`
+    const started = performance.now()
+    const out = focusablePre(wrapTables(input))
+    expect(performance.now() - started).toBeLessThan(200)
+    expect(out.endsWith(`${tableScrollOpen(1)}<table></table>${TABLE_SCROLL_CLOSE}`)).toBe(true)
+    expect(wrapTables('<!-- a --!> <!-- b --!--> <!-- c ---><table></table>')).toContain(
+      tableScrollOpen(1)
+    )
+    expect(wrapTables('<!-- --!-x <table></table> -->')).toBe('<!-- --!-x <table></table> -->')
+  })
+
   it('keeps foster-parented table content in the wrapper, before the table', () => {
     const doc = page(
       wrapTables(`<table><div id="f">f</div><tr><td>x</td></tr></table><p id="after">a</p>`)
