@@ -314,7 +314,15 @@ test.describe('chart titles share one header style (UI-09)', () => {
   }
 })
 
-// SCALE-01 / D-04: every page H1 comes from the one base rule.
+// Mirrors --h1-font-size in src/app/globals.css (pinned by globals-cascade.test.ts):
+// 32px at 320 rising 3.125vw to 42px at 640, 42px from 640 up; unitless 1.25 line-height.
+function expectedH1(width: number): { size: number; lineHeight: number } {
+  const size = width >= 640 ? 42 : Math.max(32, 22 + width * 0.03125)
+  return { size, lineHeight: size * 1.25 }
+}
+
+// SCALE-01 / D-04: every page H1 comes from the one base rule; fluid below 640
+// (32px at 320), 42px from 640 up (25.1).
 test.describe('one H1 definition (SCALE-01)', () => {
   const BLOG_CATEGORY = '__first_blog_category__'
   const MISSING = '/this-page-does-not-exist'
@@ -323,7 +331,9 @@ test.describe('one H1 definition (SCALE-01)', () => {
   for (const path of h1Pages) {
     for (const [width, height] of [
       [1440, 900],
+      [640, 900],
       [390, 844],
+      [320, 700],
     ] as const) {
       test(`${path} h1 @${width}px`, async ({ page }, testInfo) => {
         test.skip(testInfo.project.name !== 'chromium', SKIP)
@@ -354,10 +364,19 @@ test.describe('one H1 definition (SCALE-01)', () => {
             wrapStyle: cs.getPropertyValue('text-wrap-style'),
           }
         })
-        expect(style.size, `${path} font-size`).toBe('42px')
+        const expected = expectedH1(width)
+        if (width >= 640) {
+          expect(style.size, `${path} font-size`).toBe('42px')
+          expect(style.lineHeight, `${path} line-height`).toBe('52.5px')
+        } else {
+          expect(parseFloat(style.size), `${path} font-size`).toBeCloseTo(expected.size, 2)
+          expect(parseFloat(style.lineHeight), `${path} line-height`).toBeCloseTo(
+            expected.lineHeight,
+            1
+          )
+        }
         expect(style.weight, `${path} font-weight`).toBe('600')
         expect(style.family, `${path} font-family`).toMatch(/Playfair/i)
-        expect(style.lineHeight, `${path} line-height`).toBe('52.5px')
         expect([style.wrap, style.wrapStyle].join(' '), `${path} text-wrap`).toContain('balance')
       })
     }
