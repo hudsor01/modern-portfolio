@@ -20,11 +20,13 @@ const logger = createContextLogger('BlogContent')
  * served HTML of a hard load is sanitized and the RSC payload of a soft
  * navigation carries the same sanitized parts.
  *
- * Client renders (hydration and soft navigation) pass each part through the same
- * sanitizer again, over the browser's own window and parser (defence in depth;
- * src/lib/blog-sanitize.ts). DOMPurify's output is a fixed point of its config,
- * so that pass returns the server string unchanged: hydration sees the markup it
- * was served, and a soft navigation renders what a hard load serves.
+ * Client renders pass each part through the same sanitizer again, over the
+ * browser's own window (src/lib/blog-sanitize.ts). That pass protects soft
+ * navigations only: on a hard load React does not apply dangerouslySetInnerHTML
+ * while hydrating, so the served DOM stays as parsed and the client result is
+ * used for nothing but React's development-mode mismatch check. The second pass
+ * may re-serialize a tree the parser rebuilt (nested anchors), but a browser
+ * builds the same DOM from either string (e2e/blog-sanitize-parity.spec.ts).
  */
 interface BlogContentProps {
   parts: readonly BlogBodyPart[]
@@ -103,7 +105,7 @@ export function BlogPostArticle({ parts, className, allowCopy = true }: BlogCont
         ) : (
           <div
             key={index}
-            // biome-ignore lint/security/noDangerouslySetInnerHtml: sanitized on the server render, and again with the same config on client renders (see top of file)
+            // biome-ignore lint/security/noDangerouslySetInnerHtml: sanitized on the server render; client renders run the same sanitizer again (see top of file)
             dangerouslySetInnerHTML={{
               __html: onClient
                 ? sanitizeBlogHtml(clientBlogPurifier(), part.html, part.mode)

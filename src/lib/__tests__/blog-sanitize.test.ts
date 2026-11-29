@@ -5,17 +5,34 @@ import { describe, expect, it, vi } from 'vitest'
 vi.mock('server-only', () => ({}))
 
 import { renderBlogBody } from '../blog-body'
-import { type BlogPurifier, type BlogSanitizeMode, sanitizeBlogHtml } from '../blog-sanitize'
+import {
+  type BlogPurifier,
+  type BlogSanitizeMode,
+  isSafeBlogId,
+  RUNTIME_GLOBAL_IDS,
+  sanitizeBlogHtml,
+} from '../blog-sanitize'
 import { clientBlogPurifier } from '../blog-sanitize.client'
 import { serverBlogPurifier } from '../blog-sanitize.server'
 import { markdownToHtml } from '../markdown'
 import { focusablePre } from '../table-scroll'
-import { PAYLOADS, activeContent as activeIn } from './blog-active-content'
+import {
+  activeContent as activeIn,
+  LEGIT_FULL,
+  LEGIT_FULL_EXTRA_INLINE,
+  LEGIT_INLINE,
+  MARKDOWN_FIXTURE,
+  PARITY_INPUTS,
+  PAYLOAD_BODIES,
+  PAYLOADS,
+} from './blog-sanitize-fixtures'
 
 /**
- * The shared blog sanitizer, run through both of its entries: the server purifier
- * (a window of the `jsdom` package, created by blog-sanitize.server.ts) and the
- * client purifier (this test environment's global `window`, as in the browser).
+ * The shared blog sanitizer through both of its entries: the server purifier (a
+ * window of the `jsdom` package, created by blog-sanitize.server.ts) and the
+ * client purifier (this environment's global `window`). Both are jsdom here, so
+ * these tests check policy and wiring, not cross-engine parity: jsdom against a
+ * real browser is e2e/blog-sanitize-parity.spec.ts (Chromium).
  */
 
 const MODES: readonly BlogSanitizeMode[] = ['full', 'inline']
@@ -24,12 +41,13 @@ const PURIFIERS: readonly [string, () => BlogPurifier][] = [
   ['client', clientBlogPurifier],
 ]
 
-/** Lists active content in sanitized output, parsed as the page parses it. */
+/** Lists active or off-policy content in sanitized output, parsed as the page parses it. */
 const activeContent = (html: string) =>
   activeIn(html, (doc) => new DOMParser().parseFromString(doc, 'text/html'))
 
 const sanitize = (purifier: () => BlogPurifier, html: string, mode: BlogSanitizeMode) =>
   sanitizeBlogHtml(purifier(), html, mode)
+const full = (html: string) => sanitize(serverBlogPurifier, html, 'full')
 
 describe('blog sanitizer entries', () => {
   it('server and client purifiers are separate instances over separate windows', () => {
@@ -61,29 +79,6 @@ describe('no payload survives either sanitizer, in either mode', () => {
   })
 })
 
-// Canonical serialization (what the parser writes back), so survival is byte-for-byte.
-const TABLE =
-  '<div class="table-scroll" tabindex="0" role="region" aria-label="Table 1"><table><thead><tr><th>Stage</th><th>Rate</th></tr></thead><tbody><tr><td>SQL</td><td>42%</td></tr></tbody></table></div>'
-const LEGIT_INLINE = [
-  '<h2>Heading two</h2><h3>Three</h3><h4>Four</h4><h5>Five</h5><h6>Six</h6>',
-  '<p>Text with <strong>bold</strong>, <em>emphasis</em>, <code>inline</code> and a<br>break.</p>',
-  '<ul><li>One</li><li>Two<ul><li>Nested</li></ul></li></ul><ol><li>First</li></ol>',
-  '<blockquote><p>Quoted.</p></blockquote>',
-  '<p><a href="https://example.com/x?a=1&amp;b=2" target="_blank" rel="noopener noreferrer">external</a> ',
-  '<a href="/blog/other-post">relative</a> <a href="#section">anchor</a> <a href="mailto:a@example.com">mail</a></p>',
-  '<p><img src="https://images.unsplash.com/photo-1.jpg" alt="A chart" loading="lazy"> <img src="/images/a.png" alt=""></p>',
-  TABLE,
-  '<pre tabindex="0"><code class="language-ts" data-language="ts">const a = 1 &lt; 2</code></pre>',
-  '<div class="callout"><span class="label">Note</span></div>',
-].join('')
-const LEGIT_FULL = [
-  LEGIT_INLINE,
-  '<h2 id="pricing">Pricing</h2>',
-  '<p><small>Fine print</small></p>',
-  '<p><img src="/images/b.png" alt="B" width="640" height="360" style="max-width: 100%; height: auto;"></p>',
-  '<div style="border: 1px solid;">boxed</div>',
-].join('')
-
 describe('legitimate content survives byte-identically', () => {
   for (const [which, purifier] of PURIFIERS) {
     it(`${which} / full keeps every allowed tag and attribute`, () => {
@@ -93,11 +88,7 @@ describe('legitimate content survives byte-identically', () => {
       expect(sanitize(purifier, LEGIT_INLINE, 'inline')).toBe(LEGIT_INLINE)
     })
     it(`${which} / inline drops only what only the full config allows`, () => {
-      const out = sanitize(purifier, LEGIT_FULL, 'inline')
-      expect(out.startsWith(LEGIT_INLINE)).toBe(true)
-      expect(out.slice(LEGIT_INLINE.length)).toBe(
-        '<h2>Pricing</h2><p>Fine print</p><p><img src="/images/b.png" alt="B"></p><div>boxed</div>'
-      )
+      expect(sanitize(purifier, LEGIT_FULL, 'inline')).toBe(LEGIT_INLINE + LEGIT_FULL_EXTRA_INLINE)
     })
     it(`${which}: tabindex and role are kept only where the keep-hook allows`, () => {
       const out = sanitize(
@@ -106,6 +97,94 @@ describe('legitimate content survives byte-identically', () => {
         'full'
       )
       expect(out).toBe('<p>a</p><pre>b</pre><div class="table-scroll"><p>c</p></div>')
+    })
+  }
+})
+
+describe('id policy (restrictIds)', () => {
+  it('keeps slug-shaped ids, including ones that are properties of a document', () => {
+    for (const id of ['pricing', 'q3-2026-results', 'a1', 'timeline', 'domain', 'all', 'fonts']) {
+      expect(isSafeBlogId(id), id).toBe(true)
+      expect(full(`<h2 id="${id}">x</h2>`)).toBe(`<h2 id="${id}">x</h2>`)
+    }
+  })
+
+  it('drops __next_f and every other non-slug or runtime-global id, keeping the element', () => {
+    expect(full('<h2 id="__next_f">x</h2>')).toBe('<h2>x</h2>')
+    const bad = [
+      '__next_f',
+      '__SENTRY__',
+      '$RC',
+      'TURBOPACK',
+      'Intro',
+      'a_b',
+      'a--b',
+      '-a',
+      'a-',
+      '',
+    ]
+    for (const id of [...bad, ...RUNTIME_GLOBAL_IDS]) {
+      expect(isSafeBlogId(id), id).toBe(false)
+      expect(full(`<p id="${id}">x</p>`), id).toBe('<p>x</p>')
+    }
+  })
+
+  it('inline mode keeps no id at all', () => {
+    expect(sanitize(serverBlogPurifier, '<h2 id="pricing">x</h2>', 'inline')).toBe('<h2>x</h2>')
+  })
+})
+
+describe('class and style policy (restrictClasses, no style)', () => {
+  it('keeps table-scroll on a div and language-* on code/pre, drops every other token', () => {
+    expect(full('<div class="table-scroll fixed inset-0">x</div>')).toBe(
+      '<div class="table-scroll">x</div>'
+    )
+    expect(
+      full('<pre class="language-sql sr-only"><code class="z-50 language-sql">q</code></pre>')
+    ).toBe('<pre class="language-sql"><code class="language-sql">q</code></pre>')
+    expect(full('<p class="table-scroll">a</p><div class="language-js">b</div>')).toBe(
+      '<p>a</p><div>b</div>'
+    )
+    expect(full('<div class="fixed inset-0 z-50"><a href="/x">x</a></div>')).toBe(
+      '<div><a href="/x">x</a></div>'
+    )
+  })
+
+  it('drops style in both modes', () => {
+    for (const mode of MODES) {
+      expect(sanitize(serverBlogPurifier, '<p style="color: red">x</p>', mode)).toBe('<p>x</p>')
+    }
+  })
+})
+
+describe('target/rel policy (hardenTargetRel)', () => {
+  const cases: [string, string][] = [
+    [
+      '<a target="w" href="https://e.example/">x</a>',
+      '<a target="w" href="https://e.example/" rel="noopener noreferrer">x</a>',
+    ],
+    [
+      '<a target="_blank" rel="opener" href="https://e.example/">x</a>',
+      '<a target="_blank" rel="noopener noreferrer" href="https://e.example/">x</a>',
+    ],
+    [
+      '<a target="_blank" rel="nofollow OPENER noopener" href="/x">x</a>',
+      '<a target="_blank" rel="nofollow noopener noreferrer" href="/x">x</a>',
+    ],
+    // Already hardened (marked's external links): byte-identical.
+    [
+      '<a href="https://e.example/" target="_blank" rel="noopener noreferrer">x</a>',
+      '<a href="https://e.example/" target="_blank" rel="noopener noreferrer">x</a>',
+    ],
+    // No target: rel is the author's.
+    ['<a href="/x" rel="nofollow">x</a>', '<a href="/x" rel="nofollow">x</a>'],
+  ]
+  for (const mode of MODES) {
+    it(`${mode}: every link with a target gets noopener noreferrer and never opener`, () => {
+      for (const [input, expected] of cases) {
+        expect(sanitize(serverBlogPurifier, input, mode), input).toBe(expected)
+        expect(sanitize(clientBlogPurifier, input, mode), input).toBe(expected)
+      }
     })
   }
 })
@@ -119,40 +198,13 @@ function reparse(html: string): string {
   return lead + new DOMParser().parseFromString(html, 'text/html').body.innerHTML
 }
 
-const MARKDOWN = [
-  '# Title Repeated',
-  '',
-  'Intro with **bold**, _em_, `code` and a [link](https://example.com/a) plus [local](/blog/x).',
-  '',
-  '![Alt text](/images/chart.png)',
-  '',
-  '- one',
-  '- two',
-  '',
-  '1. first',
-  '',
-  '> quote',
-  '',
-  '| Stage | Rate |',
-  '|---|---|',
-  '| SQL | 42% |',
-  '',
-  '<pre class="raw">raw block</pre>',
-  '',
-  '```ts',
-  'if (a < b && c > d) {}',
-  '```',
-  '',
-  'After the fence.',
-].join('\n')
-
 describe('renderBlogBody (server render path)', () => {
   it('markdown: every HTML part equals the unsanitized post-pass output, reparsed', () => {
     const parts = renderBlogBody(
-      { content: MARKDOWN, contentType: 'MARKDOWN', title: 'Something else' },
+      { content: MARKDOWN_FIXTURE, contentType: 'MARKDOWN', title: 'Something else' },
       serverBlogPurifier()
     )
-    const expected = markdownToHtml(MARKDOWN).split(
+    const expected = markdownToHtml(MARKDOWN_FIXTURE).split(
       /(<pre><code(?: class="language-[\w-]+")?>[\s\S]*?<\/code><\/pre>)/g
     )
     expect(parts).toHaveLength(expected.length)
@@ -163,7 +215,8 @@ describe('renderBlogBody (server render path)', () => {
         return
       }
       expect(part.mode).toBe('inline')
-      expect(part.html).toBe(reparse(focusablePre(source)))
+      // The fixture's only stored class, `raw` on a pre, is the one change.
+      expect(part.html).toBe(reparse(focusablePre(source)).replace(' class="raw"', ''))
     })
     const html = parts.map((p) => (p.kind === 'html' ? p.html : '')).join('')
     expect(html).toContain(
@@ -174,13 +227,13 @@ describe('renderBlogBody (server render path)', () => {
     expect(html).toContain(
       '<div class="table-scroll" tabindex="0" role="region" aria-label="Table 1"><table>'
     )
-    expect(html).toContain('<pre tabindex="0" class="raw">raw block</pre>')
+    expect(html).toContain('<pre tabindex="0">raw block</pre>')
     expect(html).toContain('<h2>Title Repeated</h2>')
   })
 
   it('markdown: the leading title heading is still dropped before sanitizing', () => {
     const parts = renderBlogBody(
-      { content: MARKDOWN, contentType: 'MARKDOWN', title: 'Title Repeated' },
+      { content: MARKDOWN_FIXTURE, contentType: 'MARKDOWN', title: 'Title Repeated' },
       serverBlogPurifier()
     )
     const first = parts[0]
@@ -199,43 +252,45 @@ describe('renderBlogBody (server render path)', () => {
         kind: 'html',
         mode: 'full',
         html:
-          '<h2>Body title</h2><p id="a" style="color: red;">x <small>s</small></p>' +
+          '<h2>Body title</h2><p id="a">x <small>s</small></p>' +
           '<div class="table-scroll" tabindex="0" role="region" aria-label="Table 1"><table><tbody><tr><td>1</td></tr></tbody></table></div>' +
           '<pre tabindex="0">p</pre><img src="/a.png" alt="a" width="1" height="2"><a>bad</a>',
       },
     ])
   })
 
-  it('markdown: raw HTML payloads in the body are removed from every part', () => {
-    const md = `Intro\n\n${Object.values(PAYLOADS).join('\n\n')}\n\n\`\`\`js\nalert(1)\n\`\`\`\n\nEnd`
-    const parts = renderBlogBody({ content: md, contentType: 'MARKDOWN' }, serverBlogPurifier())
-    expect(parts.some((p) => p.kind === 'code')).toBe(true)
-    for (const part of parts) {
-      if (part.kind === 'html') expect(activeContent(part.html), part.html).toEqual([])
-    }
-  })
-})
-
-describe('server and client give the same string, and their output is a fixed point', () => {
-  const inputs = [
-    ...Object.values(PAYLOADS),
-    LEGIT_FULL,
-    LEGIT_INLINE,
-    ...renderBlogBody({ content: MARKDOWN, contentType: 'MARKDOWN' }, serverBlogPurifier()).flatMap(
-      (p) => (p.kind === 'html' ? [p.html] : [])
-    ),
-    `${MARKDOWN.replace(/\n/g, '<br>')}<p>a < b && c > d "quoted" 'single'</p>`,
-    '<table><div>foster</div><tr><td>x</td></tr></table><p>after</p>',
-    '<p>unclosed <strong>bold <em>both</p><p>next',
-  ]
-  for (const mode of MODES) {
-    it(`${mode}: client(x) === server(x), and both passes leave their output unchanged`, () => {
-      for (const input of inputs) {
-        const server = sanitize(serverBlogPurifier, input, mode)
-        expect(sanitize(clientBlogPurifier, input, mode), input).toBe(server)
-        expect(sanitize(serverBlogPurifier, server, mode), input).toBe(server)
-        expect(sanitize(clientBlogPurifier, server, mode), input).toBe(server)
+  for (const contentType of ['MARKDOWN', 'HTML'] as const) {
+    it(`${contentType}: payloads in the stored body are removed from every part`, () => {
+      const parts = renderBlogBody(
+        { content: PAYLOAD_BODIES[contentType], contentType },
+        serverBlogPurifier()
+      )
+      expect(parts.some((p) => p.kind === 'html')).toBe(true)
+      for (const part of parts) {
+        if (part.kind === 'html') expect(activeContent(part.html), part.html).toEqual([])
       }
     })
   }
+})
+
+describe('a second pass over sanitized output stays safe (it is not always a fixed point)', () => {
+  const inputs = [...Object.values(PAYLOADS), LEGIT_FULL, LEGIT_INLINE, ...PARITY_INPUTS]
+  for (const mode of MODES) {
+    it(`${mode}: the first and second pass, on either entry, leave nothing active`, () => {
+      for (const input of inputs) {
+        const once = sanitize(serverBlogPurifier, input, mode)
+        expect(activeContent(once), input).toEqual([])
+        for (const [, purifier] of PURIFIERS) {
+          const twice = sanitize(purifier, once, mode)
+          expect(activeContent(twice), input).toEqual([])
+        }
+      }
+    })
+  }
+
+  it('an unwrapped forbidden element can leave nested anchors that a re-parse splits', () => {
+    const once = full('<a href="/x">1<object><a href="/y">2</a></object></a>')
+    expect(once).toBe('<a href="/x">1<a href="/y">2</a></a>')
+    expect(full(once)).toBe('<a href="/x">1</a><a href="/y">2</a>')
+  })
 })

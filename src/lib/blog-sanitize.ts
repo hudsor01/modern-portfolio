@@ -12,16 +12,25 @@ import { TABLE_SCROLL_CLASS } from './table-scroll'
  * Window-agnostic on purpose. The server builds its purifier over a jsdom window
  * (./blog-sanitize.server.ts, `server-only`); the browser builds one over its own
  * `window` (./blog-sanitize.client.ts). Both go through createBlogPurifier, so
- * they run the same DOMPurify version, the same configs and the same hooks, and
- * give the same string for the same input
- * (src/lib/__tests__/blog-sanitize.test.ts runs both on every fixture).
+ * they run the same DOMPurify version, the same configs and the same hooks. No
+ * check depends on the window: DOMPurify's SANITIZE_DOM (`id in document`, whose
+ * answer differs between jsdom, Chromium, Firefox and WebKit) is off, and ids go
+ * through restrictIds instead. So the server and a browser give the same string
+ * for the same input (e2e/blog-sanitize-parity.spec.ts checks jsdom against
+ * Chromium on every fixture).
+ *
+ * The output is not always a fixed point. When DOMPurify unwraps a forbidden
+ * element it keeps its content, which can leave a tree the HTML parser would not
+ * build (`<a>1<object><a>2</a></object></a>` becomes `<a>1<a>2</a></a>`), so a
+ * second pass over the string can change it. What holds: the output is safe after
+ * any number of re-parses, and a browser builds the same DOM from the server string
+ * (a hard load) as from the client pass over it (a soft navigation); the parity
+ * spec checks both.
  *
  * Trust model. Stored bodies are admin content written through token-gated
- * endpoints, but the published page no longer relies on that: the server
- * render sanitizes every body before it is served, so a hard load and a soft
- * navigation both show sanitized HTML. The client pass over the server's output
- * is defence in depth with the browser's own parser; DOMPurify's output is a
- * fixed point of these configs, so it changes nothing there.
+ * endpoints, but the published page does not rely on that: the server render
+ * sanitizes every body before it is served, so a hard load and a soft navigation
+ * both show sanitized HTML.
  *
  * `dompurify` is side-effect-free at module load: the factory only touches a
  * window when it is called.
@@ -75,15 +84,21 @@ const BASE_ALLOWED_ATTR = [
 // Shared DOMPurify base configuration
 const DOMPURIFY_BASE = {
   ALLOW_DATA_ATTR: false,
+  // Off: it drops an id or name that is a property of the purifier's `document`,
+  // so its answer depends on the window (jsdom keeps `id="timeline"`, Chromium
+  // drops it). Ids are policed by restrictIds instead; `name` is not allowed.
+  SANITIZE_DOM: false,
   RETURN_DOM: false,
   RETURN_DOM_FRAGMENT: false,
 } as const
 
-// Full config (HTML and RICH_TEXT bodies) with additional tags and attributes
+// Full config (HTML and RICH_TEXT bodies) with additional tags and attributes.
+// No `style`: no stored post uses it, and DOMPurify does not sanitize CSS
+// (`position: fixed` overlays, `url(data:…)` backgrounds).
 const DOMPURIFY_CONFIG = {
   ...DOMPURIFY_BASE,
   ALLOWED_TAGS: [...BASE_ALLOWED_TAGS, 'small'],
-  ALLOWED_ATTR: [...BASE_ALLOWED_ATTR, 'id', 'width', 'height', 'style'],
+  ALLOWED_ATTR: [...BASE_ALLOWED_ATTR, 'id', 'width', 'height'],
   FORBID_TAGS: ['script', 'object', 'embed', 'form', 'input', 'button'],
   FORBID_ATTR: ['on*', 'srcdoc', 'lowsrc', 'dynsrc'],
 }
@@ -136,6 +151,77 @@ const dropDataUrls: UponSanitizeAttributeHook = (_node, data) => {
   if (/^data:/i.test(data.attrValue.replace(ATTR_WHITESPACE, ''))) data.keepAttr = false
 }
 
+/**
+ * Ids are kept only when slug-shaped: lower-case letters and digits, joined by
+ * single hyphens. An element with an id is reachable as a global (`window[id]`)
+ * wherever no real global of that name exists, so a stored `id="__next_f"` turned
+ * `self.__next_f` into the element and stopped the page hydrating. The slug shape
+ * rules out every `__x`, `$x` and camelCase runtime global; RUNTIME_GLOBAL_IDS
+ * lists the slug-shaped names this site's client code reads that a browser does
+ * not define itself (blog-sanitized-html.spec.ts fails on any new one).
+ */
+const SAFE_ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
+export const RUNTIME_GLOBAL_IDS: ReadonlySet<string> = new Set([
+  'navigation', // feature-detected by Next's router; absent from some browsers
+  'next', // window.next, Next.js
+  'si', // Vercel Speed Insights queue
+  'siq',
+  'va', // Vercel Analytics queue
+  'vam',
+  'vaq',
+])
+
+/** Whether `id` may be kept on stored content. */
+export function isSafeBlogId(id: string): boolean {
+  return SAFE_ID.test(id) && !RUNTIME_GLOBAL_IDS.has(id)
+}
+
+const restrictIds: UponSanitizeAttributeHook = (_node, data) => {
+  if (data.attrName === 'id' && !isSafeBlogId(data.attrValue)) data.keepAttr = false
+}
+
+/**
+ * Class tokens are kept only where this site's own markup puts them: the
+ * generated `table-scroll` wrapper (a DIV, see ./table-scroll) and marked's
+ * `language-*` on code (CODE or PRE). Every other token goes, so stored content
+ * cannot pull in the site's utilities (`fixed inset-0 z-50`, `sr-only`) to cover
+ * or hide parts of the page. No stored post carries a class of its own.
+ */
+const LANGUAGE_CLASS = /^language-\S+$/
+function isAllowedClass(nodeName: string, token: string): boolean {
+  if (token === TABLE_SCROLL_CLASS) return nodeName === 'DIV'
+  return LANGUAGE_CLASS.test(token) && (nodeName === 'CODE' || nodeName === 'PRE')
+}
+
+const restrictClasses: UponSanitizeAttributeHook = (node, data) => {
+  if (data.attrName !== 'class') return
+  const tokens = data.attrValue.split(/[\t\n\f\r ]+/).filter(Boolean)
+  const kept = tokens.filter((token) => isAllowedClass(node.nodeName, token))
+  if (kept.length === 0) data.keepAttr = false
+  else if (kept.length !== tokens.length) data.attrValue = kept.join(' ')
+}
+
+/**
+ * Every link with a `target` gets `rel` tokens `noopener` and `noreferrer`, and
+ * never `opener`: without them the opened page gets `window.opener` and can
+ * navigate this tab (a named target does not imply noopener, and `rel="opener"`
+ * turns the `_blank` default off). Other rel tokens are kept, and a rel that
+ * already has both and no opener is left byte-identical (marked's external links).
+ */
+const REQUIRED_REL = ['noopener', 'noreferrer'] as const
+function hardenTargetRel(node: Node): void {
+  if (node.nodeName !== 'A') return
+  const link = node as Element
+  if (!link.hasAttribute('target')) return
+  const current = link.getAttribute('rel') ?? ''
+  const tokens = current.split(/[\t\n\f\r ]+/).filter((t) => t && t.toLowerCase() !== 'opener')
+  for (const required of REQUIRED_REL) {
+    if (!tokens.some((t) => t.toLowerCase() === required)) tokens.push(required)
+  }
+  const next = tokens.join(' ')
+  if (next !== current) link.setAttribute('rel', next)
+}
+
 /** A DOMPurify instance with the blog hooks registered. */
 export type BlogPurifier = Purifier
 
@@ -150,6 +236,9 @@ export function createBlogPurifier(window: WindowLike): BlogPurifier {
   if (!purifier.isSupported) throw new Error('DOMPurify is not supported by this window')
   purifier.addHook('uponSanitizeAttribute', keepTableScrollAttrs)
   purifier.addHook('uponSanitizeAttribute', dropDataUrls)
+  purifier.addHook('uponSanitizeAttribute', restrictIds)
+  purifier.addHook('uponSanitizeAttribute', restrictClasses)
+  purifier.addHook('afterSanitizeAttributes', hardenTargetRel)
   return purifier
 }
 

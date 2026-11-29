@@ -93,10 +93,15 @@ Defensive controls currently in place:
 - **Output sanitization** — blog post bodies go through DOMPurify on the
   server render, over a jsdom window (`src/lib/blog-sanitize.server.ts`), so
   the served HTML is sanitized; client renders run the same allow-lists and
-  hooks again (`src/lib/blog-sanitize.ts`). `data:` URLs are dropped. jsdom is
-  required at runtime, never bundled (Next.js's default
-  `serverExternalPackages`); bundling it via `isomorphic-dompurify` is what
-  broke `/blog/[slug]` under Turbopack before commit `bdf52f4`
+  hooks again (`src/lib/blog-sanitize.ts`). Beyond the tag/attribute
+  allow-lists: `data:` URLs in `href`/`src` are dropped; `style` is not
+  allowed; class tokens are limited to the site's own `table-scroll` (div)
+  and `language-*` (code/pre); ids must be slug-shaped and not name a global
+  the client runtime reads (an `id="__next_f"` stopped hydration); every
+  link with a `target` gets `rel="noopener noreferrer"`. jsdom is required at
+  runtime, never bundled (Next.js's default `serverExternalPackages`);
+  bundling it via `isomorphic-dompurify` is what broke `/blog/[slug]` under
+  Turbopack before commit `bdf52f4`
 - **Structured logging** — `console.*` banned in application code; all error
   paths route through `src/lib/logger.ts` → Sentry in production
 

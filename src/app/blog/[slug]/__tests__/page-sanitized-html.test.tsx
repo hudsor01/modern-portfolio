@@ -2,7 +2,7 @@
 import { JSDOM } from 'jsdom'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { activeContent, PAYLOADS } from '@/lib/__tests__/blog-active-content'
+import { activeContent, PAYLOAD_BODIES } from '@/lib/__tests__/blog-sanitize-fixtures'
 
 /**
  * The real server render of /blog/[slug] (page, BlogPostLayout, BlogPostBody with
@@ -59,23 +59,7 @@ function row(content: string, contentType: 'MARKDOWN' | 'HTML') {
   }
 }
 
-const payloads = Object.values(PAYLOADS)
-const BODIES = {
-  MARKDOWN: [
-    `## ${MARKERS.heading}`,
-    'Intro with a [kept link](https://example.com/kept).',
-    '| a | b |\n|---|---|\n| 1 | 2 |',
-    ...payloads,
-    '```js\nalert(1)\n```',
-    ...payloads,
-  ].join('\n\n'),
-  HTML: [
-    `<h2>${MARKERS.heading}</h2>`,
-    `<p>Intro with a ${MARKERS.link}.</p>`,
-    '<table><tr><td>1</td></tr></table>',
-    ...payloads,
-  ].join(''),
-}
+const BODIES = PAYLOAD_BODIES
 
 interface Served {
   /** `.blog-content` innerHTML. */
