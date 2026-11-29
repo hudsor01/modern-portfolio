@@ -96,9 +96,14 @@ label[for],
 
   /* Reading column: 42rem (588px at the 14px root) holds ~80 characters per line of the
      15.75px body (--font-size-xl). Body larger than UI text, and a
-     three-step heading scale (h2 > h3 > h4) in the serif, none of it caps. */
+     three-step heading scale (h2 > h3 > h4) in the serif, none of it caps.
+     overflow-wrap: break-word lets a long unbroken token (a bare URL, a long inline
+     <code> identifier) break inside its line instead of widening the page at 320.
+     break-word, not anywhere: it does not lower min-content widths, so table columns
+     keep their size and scroll in the wrapper, and <pre> (white-space: pre) never wraps. */
   .blog-content {
     max-width: 42rem;
+    overflow-wrap: break-word;
   }
 
   .blog-content p,
