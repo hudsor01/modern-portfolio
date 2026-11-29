@@ -2,6 +2,7 @@
 import { memo } from 'react'
 import { formatCompactCurrency } from '@/lib/data-formatters'
 import { CHART_BOX } from '@/components/charts/chart-skeleton'
+import { cn } from '@/lib/utils'
 
 import { LazyLineChart as LineChart } from '@/components/charts/lazy-charts'
 import { Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Legend } from 'recharts'
@@ -86,84 +87,86 @@ const seriesColors = {
 
 const RevenueOverviewChart = memo(function RevenueOverviewChart() {
   return (
-    <div className={CHART_BOX.md}>
-      <ResponsiveContainer width="100%" height="100%">
-        <LineChart data={data} margin={{ top: 20, right: 30, left: 20, bottom: 20 }}>
-          <CartesianGrid strokeDasharray="3 3" stroke={chartCssVars.grid} vertical={false} />
-          <XAxis
-            dataKey="month"
-            stroke={chartCssVars.axis}
-            fontSize={12}
-            tickLine={false}
-            axisLine={{ stroke: chartCssVars.axisLine }}
-          />
-          <YAxis
-            stroke={chartCssVars.axis}
-            fontSize={12}
-            tickLine={false}
-            axisLine={{ stroke: chartCssVars.axisLine }}
-            tickFormatter={(value) => formatCompactCurrency(Number(value))}
-          />
-          <Tooltip
-            {...tooltipProps}
-            formatter={(value, name, item) => {
-              const safeName = String(name ?? '')
-              const key = String(item?.dataKey ?? '')
-              const safeValue = Number(value ?? 0)
-              const labels: Record<string, string> = {
-                direct: 'Direct Sales',
-                partners: 'Partner Channel',
-                marketing: 'Marketing Driven',
-                total: 'Total Revenue',
-                target: 'Target',
-              }
-              return [formatCompactCurrency(safeValue), labels[key] || safeName]
-            }}
-          />
-          <Legend {...legendProps} />
-          <Line
-            type="monotone"
-            dataKey="direct"
-            stroke={seriesColors.direct}
-            strokeWidth={3}
-            dot={{ fill: seriesColors.direct, strokeWidth: 2, r: 4 }}
-            name="Direct Sales"
-          />
-          <Line
-            type="monotone"
-            dataKey="partners"
-            stroke={seriesColors.partners}
-            strokeWidth={3}
-            dot={{ fill: seriesColors.partners, strokeWidth: 2, r: 4 }}
-            name="Partner Channel"
-          />
-          <Line
-            type="monotone"
-            dataKey="marketing"
-            stroke={seriesColors.marketing}
-            strokeWidth={3}
-            dot={{ fill: seriesColors.marketing, strokeWidth: 2, r: 4 }}
-            name="Marketing Driven"
-          />
-          <Line
-            type="monotone"
-            dataKey="total"
-            stroke={seriesColors.total}
-            strokeWidth={4}
-            dot={{ fill: seriesColors.total, strokeWidth: 2, r: 6 }}
-            name="Total Revenue"
-          />
-          <Line
-            type="monotone"
-            dataKey="target"
-            stroke={seriesColors.target}
-            strokeWidth={3}
-            dot={{ fill: seriesColors.target, strokeWidth: 2, r: 4 }}
-            strokeDasharray="5 5"
-            name="Target"
-          />
-        </LineChart>
-      </ResponsiveContainer>
+    <div className={cn(CHART_BOX.md, 'flex flex-col')}>
+      <div className="min-h-0 flex-1">
+        <ResponsiveContainer width="100%" height="100%">
+          <LineChart data={data} margin={{ top: 20, right: 30, left: 20, bottom: 20 }}>
+            <CartesianGrid strokeDasharray="3 3" stroke={chartCssVars.grid} vertical={false} />
+            <XAxis
+              dataKey="month"
+              stroke={chartCssVars.axis}
+              fontSize={12}
+              tickLine={false}
+              axisLine={{ stroke: chartCssVars.axisLine }}
+            />
+            <YAxis
+              stroke={chartCssVars.axis}
+              fontSize={12}
+              tickLine={false}
+              axisLine={{ stroke: chartCssVars.axisLine }}
+              tickFormatter={(value) => formatCompactCurrency(Number(value))}
+            />
+            <Tooltip
+              {...tooltipProps}
+              formatter={(value, name, item) => {
+                const safeName = String(name ?? '')
+                const key = String(item?.dataKey ?? '')
+                const safeValue = Number(value ?? 0)
+                const labels: Record<string, string> = {
+                  direct: 'Direct Sales',
+                  partners: 'Partner Channel',
+                  marketing: 'Marketing Driven',
+                  total: 'Total Revenue',
+                  target: 'Target',
+                }
+                return [formatCompactCurrency(safeValue), labels[key] || safeName]
+              }}
+            />
+            <Legend {...legendProps} />
+            <Line
+              type="monotone"
+              dataKey="direct"
+              stroke={seriesColors.direct}
+              strokeWidth={3}
+              dot={{ fill: seriesColors.direct, strokeWidth: 2, r: 4 }}
+              name="Direct Sales"
+            />
+            <Line
+              type="monotone"
+              dataKey="partners"
+              stroke={seriesColors.partners}
+              strokeWidth={3}
+              dot={{ fill: seriesColors.partners, strokeWidth: 2, r: 4 }}
+              name="Partner Channel"
+            />
+            <Line
+              type="monotone"
+              dataKey="marketing"
+              stroke={seriesColors.marketing}
+              strokeWidth={3}
+              dot={{ fill: seriesColors.marketing, strokeWidth: 2, r: 4 }}
+              name="Marketing Driven"
+            />
+            <Line
+              type="monotone"
+              dataKey="total"
+              stroke={seriesColors.total}
+              strokeWidth={4}
+              dot={{ fill: seriesColors.total, strokeWidth: 2, r: 6 }}
+              name="Total Revenue"
+            />
+            <Line
+              type="monotone"
+              dataKey="target"
+              stroke={seriesColors.target}
+              strokeWidth={3}
+              dot={{ fill: seriesColors.target, strokeWidth: 2, r: 4 }}
+              strokeDasharray="5 5"
+              name="Target"
+            />
+          </LineChart>
+        </ResponsiveContainer>
+      </div>
       <p className="mt-4 text-center italic">
         Multi-channel revenue performance tracking showing 34.2% YoY growth with consistent target
         outperformance

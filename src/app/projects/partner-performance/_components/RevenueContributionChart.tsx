@@ -36,41 +36,43 @@ const COLORS = data.map((item) => item.color)
 
 const RevenueContributionChart = memo(function RevenueContributionChart() {
   return (
-    <div className="h-full w-full">
-      <ResponsiveContainer width="100%" height="100%">
-        <PieChart>
-          <Pie
-            data={data}
-            cx="50%"
-            cy="50%"
-            labelLine={false}
-            label={neutralPieLabel((p) => `${p.name}: ${p.value}%`)}
-            outerRadius={100}
-            fill={chartCssVars.chart3}
-            stroke={chartCssVars.card}
-            dataKey="value"
-          >
-            {data.map((_, index) => (
-              <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-            ))}
-          </Pie>
-          <Tooltip
-            {...tooltipProps}
-            formatter={(value, name, props: unknown) => {
-              if (value === undefined) return ['', String(name ?? '')]
-              const payload = (props as { payload?: (typeof data)[0] })?.payload
-              if (!payload) return [String(value), String(name ?? '')]
-              // One string: DefaultTooltipContent renders an array value as adjacent
-              // React children with no separator.
-              return [
-                `${value}% (${formatCompactCurrency(payload.revenue)}), ${payload.count} partners`,
-                String(name ?? ''),
-              ]
-            }}
-          />
-          <Legend {...legendProps} verticalAlign="bottom" height={36} />
-        </PieChart>
-      </ResponsiveContainer>
+    <div className="flex h-full w-full flex-col">
+      <div className="min-h-0 flex-1">
+        <ResponsiveContainer width="100%" height="100%">
+          <PieChart>
+            <Pie
+              data={data}
+              cx="50%"
+              cy="50%"
+              labelLine={false}
+              label={neutralPieLabel((p) => `${p.name}: ${p.value}%`)}
+              outerRadius={100}
+              fill={chartCssVars.chart3}
+              stroke={chartCssVars.card}
+              dataKey="value"
+            >
+              {data.map((_, index) => (
+                <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+              ))}
+            </Pie>
+            <Tooltip
+              {...tooltipProps}
+              formatter={(value, name, props: unknown) => {
+                if (value === undefined) return ['', String(name ?? '')]
+                const payload = (props as { payload?: (typeof data)[0] })?.payload
+                if (!payload) return [String(value), String(name ?? '')]
+                // One string: DefaultTooltipContent renders an array value as adjacent
+                // React children with no separator.
+                return [
+                  `${value}% (${formatCompactCurrency(payload.revenue)}), ${payload.count} partners`,
+                  String(name ?? ''),
+                ]
+              }}
+            />
+            <Legend {...legendProps} verticalAlign="bottom" height={36} />
+          </PieChart>
+        </ResponsiveContainer>
+      </div>
       <p className="mt-4 text-center italic">
         Channel revenue distribution following the Pareto principle (80/20): the top partners
         generate 80% of revenue

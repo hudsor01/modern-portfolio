@@ -2,6 +2,7 @@
 import { memo } from 'react'
 import { formatCompactCurrency } from '@/lib/data-formatters'
 import { CHART_BOX } from '@/components/charts/chart-skeleton'
+import { cn } from '@/lib/utils'
 
 import { LazyComposedChart as ComposedChart } from '@/components/charts/lazy-charts'
 import {
@@ -129,111 +130,114 @@ const seriesColors = {
 
 const ForecastAccuracyChart = memo(function ForecastAccuracyChart() {
   return (
-    <div className={CHART_BOX.md}>
-      <ResponsiveContainer width="100%" height="100%">
-        <ComposedChart data={data} margin={{ top: 20, right: 30, left: 20, bottom: 20 }}>
-          <CartesianGrid strokeDasharray="3 3" stroke={chartCssVars.grid} vertical={false} />
-          <XAxis
-            dataKey="month"
-            stroke={chartCssVars.axis}
-            fontSize={12}
-            tickLine={false}
-            axisLine={{ stroke: chartCssVars.axisLine }}
-            angle={-45}
-            textAnchor="end"
-            height={80}
-          />
-          <YAxis
-            yAxisId="revenue"
-            stroke={chartCssVars.axis}
-            fontSize={12}
-            tickLine={false}
-            axisLine={{ stroke: chartCssVars.axisLine }}
-            tickFormatter={(value) => formatCompactCurrency(Number(value))}
-          />
-          <YAxis
-            yAxisId="accuracy"
-            orientation="right"
-            stroke={chartCssVars.axis}
-            fontSize={12}
-            tickLine={false}
-            axisLine={{ stroke: chartCssVars.axisLine }}
-            tickFormatter={(value) => `${value}%`}
-            domain={[70, 100]}
-          />
-          <Tooltip
-            {...tooltipProps}
-            formatter={(value, name, item) => {
-              const safeName = String(name ?? '')
-              const key = String(item?.dataKey ?? '')
-              if (key === 'forecast') return [formatCompactCurrency(Number(value)), 'Forecast']
-              if (key === 'actual') return [formatCompactCurrency(Number(value)), 'Actual Revenue']
-              if (key === 'accuracy') return [`${Number(value)}%`, 'Accuracy']
-              if (item?.dataKey === confidenceRange) {
-                // A range Area's value is the [low, high] pair.
-                const [low, high] = Array.isArray(value) ? value : []
-                return typeof low === 'number' && typeof high === 'number'
-                  ? [
-                      `${formatCompactCurrency(low)} – ${formatCompactCurrency(high)}`,
-                      'Confidence Interval',
-                    ]
-                  : ['N/A', 'Confidence Interval']
-              }
-              return [String(value), safeName]
-            }}
-          />
-          <Legend {...legendProps} />
+    <div className={cn(CHART_BOX.md, 'flex flex-col')}>
+      <div className="min-h-0 flex-1">
+        <ResponsiveContainer width="100%" height="100%">
+          <ComposedChart data={data} margin={{ top: 20, right: 30, left: 20, bottom: 20 }}>
+            <CartesianGrid strokeDasharray="3 3" stroke={chartCssVars.grid} vertical={false} />
+            <XAxis
+              dataKey="month"
+              stroke={chartCssVars.axis}
+              fontSize={12}
+              tickLine={false}
+              axisLine={{ stroke: chartCssVars.axisLine }}
+              angle={-45}
+              textAnchor="end"
+              height={80}
+            />
+            <YAxis
+              yAxisId="revenue"
+              stroke={chartCssVars.axis}
+              fontSize={12}
+              tickLine={false}
+              axisLine={{ stroke: chartCssVars.axisLine }}
+              tickFormatter={(value) => formatCompactCurrency(Number(value))}
+            />
+            <YAxis
+              yAxisId="accuracy"
+              orientation="right"
+              stroke={chartCssVars.axis}
+              fontSize={12}
+              tickLine={false}
+              axisLine={{ stroke: chartCssVars.axisLine }}
+              tickFormatter={(value) => `${value}%`}
+              domain={[70, 100]}
+            />
+            <Tooltip
+              {...tooltipProps}
+              formatter={(value, name, item) => {
+                const safeName = String(name ?? '')
+                const key = String(item?.dataKey ?? '')
+                if (key === 'forecast') return [formatCompactCurrency(Number(value)), 'Forecast']
+                if (key === 'actual')
+                  return [formatCompactCurrency(Number(value)), 'Actual Revenue']
+                if (key === 'accuracy') return [`${Number(value)}%`, 'Accuracy']
+                if (item?.dataKey === confidenceRange) {
+                  // A range Area's value is the [low, high] pair.
+                  const [low, high] = Array.isArray(value) ? value : []
+                  return typeof low === 'number' && typeof high === 'number'
+                    ? [
+                        `${formatCompactCurrency(low)} – ${formatCompactCurrency(high)}`,
+                        'Confidence Interval',
+                      ]
+                    : ['N/A', 'Confidence Interval']
+                }
+                return [String(value), safeName]
+              }}
+            />
+            <Legend {...legendProps} />
 
-          {/* Confidence interval: one range Area from low to high, so nothing paints
+            {/* Confidence interval: one range Area from low to high, so nothing paints
               over the gridlines below the band */}
-          <Area
-            yAxisId="revenue"
-            type="monotone"
-            dataKey={confidenceRange}
-            stroke="none"
-            fill={chartCssVars.chart1}
-            fillOpacity={0.12}
-            name="Confidence Interval"
-            legendType="rect"
-          />
+            <Area
+              yAxisId="revenue"
+              type="monotone"
+              dataKey={confidenceRange}
+              stroke="none"
+              fill={chartCssVars.chart1}
+              fillOpacity={0.12}
+              name="Confidence Interval"
+              legendType="rect"
+            />
 
-          {/* Forecast line */}
-          <Line
-            yAxisId="revenue"
-            type="monotone"
-            dataKey="forecast"
-            stroke={seriesColors.forecast}
-            strokeWidth={3}
-            dot={{ fill: seriesColors.forecast, strokeWidth: 2, r: 4 }}
-            name="Forecast"
-          />
+            {/* Forecast line */}
+            <Line
+              yAxisId="revenue"
+              type="monotone"
+              dataKey="forecast"
+              stroke={seriesColors.forecast}
+              strokeWidth={3}
+              dot={{ fill: seriesColors.forecast, strokeWidth: 2, r: 4 }}
+              name="Forecast"
+            />
 
-          {/* Actual revenue line */}
-          <Line
-            yAxisId="revenue"
-            type="monotone"
-            dataKey="actual"
-            stroke={seriesColors.actual}
-            strokeWidth={3}
-            dot={{ fill: seriesColors.actual, strokeWidth: 2, r: 4 }}
-            connectNulls={false}
-            name="Actual Revenue"
-          />
+            {/* Actual revenue line */}
+            <Line
+              yAxisId="revenue"
+              type="monotone"
+              dataKey="actual"
+              stroke={seriesColors.actual}
+              strokeWidth={3}
+              dot={{ fill: seriesColors.actual, strokeWidth: 2, r: 4 }}
+              connectNulls={false}
+              name="Actual Revenue"
+            />
 
-          {/* Accuracy line */}
-          <Line
-            yAxisId="accuracy"
-            type="monotone"
-            dataKey="accuracy"
-            stroke={seriesColors.accuracy}
-            strokeWidth={3}
-            dot={{ fill: seriesColors.accuracy, strokeWidth: 2, r: 4 }}
-            connectNulls={false}
-            strokeDasharray="5 5"
-            name="Accuracy"
-          />
-        </ComposedChart>
-      </ResponsiveContainer>
+            {/* Accuracy line */}
+            <Line
+              yAxisId="accuracy"
+              type="monotone"
+              dataKey="accuracy"
+              stroke={seriesColors.accuracy}
+              strokeWidth={3}
+              dot={{ fill: seriesColors.accuracy, strokeWidth: 2, r: 4 }}
+              connectNulls={false}
+              strokeDasharray="5 5"
+              name="Accuracy"
+            />
+          </ComposedChart>
+        </ResponsiveContainer>
+      </div>
       <p className="mt-4 text-center italic">
         Revenue forecasting accuracy analysis showing 96.8% average accuracy with predictive
         confidence intervals

@@ -59,61 +59,63 @@ const seriesColors = {
 
 const CustomerJourneyChart = memo(function CustomerJourneyChart() {
   return (
-    <div className="h-full w-full">
-      <ResponsiveContainer width="100%" height="100%">
-        <AreaChart data={data} margin={{ top: 20, right: 30, left: 20, bottom: 20 }}>
-          <CartesianGrid strokeDasharray="3 3" stroke={chartCssVars.grid} vertical={false} />
-          <XAxis
-            dataKey="stage"
-            stroke={chartCssVars.axis}
-            fontSize={12}
-            tickLine={false}
-            axisLine={{ stroke: chartCssVars.axisLine }}
-            angle={-45}
-            textAnchor="end"
-            height={80}
-          />
-          <YAxis
-            stroke={chartCssVars.axis}
-            fontSize={12}
-            tickLine={false}
-            axisLine={{ stroke: chartCssVars.axisLine }}
-            tickFormatter={(value) => `${(value / 1000).toFixed(0)}K`}
-          />
-          <Tooltip
-            {...tooltipProps}
-            formatter={(value, name) => {
-              const safeValue = Number(value ?? 0)
-              const safeName = String(name ?? '')
-              if (safeName === 'touchpoints') return [safeValue.toLocaleString(), 'Touchpoints']
-              if (safeName === 'cumulativeConversions')
-                return [safeValue.toLocaleString(), 'Conversions']
-              if (safeName === 'conversionRate') return [`${safeValue}%`, 'Conversion Rate']
-              if (safeName === 'channels') return [safeValue, 'Active Channels']
-              return [safeValue, safeName]
-            }}
-            labelFormatter={(label) => `Stage: ${label}`}
-          />
-          <Area
-            type="monotone"
-            dataKey="touchpoints"
-            stackId="1"
-            stroke={seriesColors.touchpoints}
-            fill={seriesColors.touchpoints}
-            fillOpacity={0.6}
-            name="touchpoints"
-          />
-          <Area
-            type="monotone"
-            dataKey="cumulativeConversions"
-            stackId="2"
-            stroke={seriesColors.conversions}
-            fill={seriesColors.conversions}
-            fillOpacity={0.8}
-            name="cumulativeConversions"
-          />
-        </AreaChart>
-      </ResponsiveContainer>
+    <div className="flex h-full w-full flex-col">
+      <div className="min-h-0 flex-1">
+        <ResponsiveContainer width="100%" height="100%">
+          <AreaChart data={data} margin={{ top: 20, right: 30, left: 20, bottom: 20 }}>
+            <CartesianGrid strokeDasharray="3 3" stroke={chartCssVars.grid} vertical={false} />
+            <XAxis
+              dataKey="stage"
+              stroke={chartCssVars.axis}
+              fontSize={12}
+              tickLine={false}
+              axisLine={{ stroke: chartCssVars.axisLine }}
+              angle={-45}
+              textAnchor="end"
+              height={80}
+            />
+            <YAxis
+              stroke={chartCssVars.axis}
+              fontSize={12}
+              tickLine={false}
+              axisLine={{ stroke: chartCssVars.axisLine }}
+              tickFormatter={(value) => `${(value / 1000).toFixed(0)}K`}
+            />
+            <Tooltip
+              {...tooltipProps}
+              formatter={(value, name) => {
+                const safeValue = Number(value ?? 0)
+                const safeName = String(name ?? '')
+                if (safeName === 'touchpoints') return [safeValue.toLocaleString(), 'Touchpoints']
+                if (safeName === 'cumulativeConversions')
+                  return [safeValue.toLocaleString(), 'Conversions']
+                if (safeName === 'conversionRate') return [`${safeValue}%`, 'Conversion Rate']
+                if (safeName === 'channels') return [safeValue, 'Active Channels']
+                return [safeValue, safeName]
+              }}
+              labelFormatter={(label) => `Stage: ${label}`}
+            />
+            <Area
+              type="monotone"
+              dataKey="touchpoints"
+              stackId="1"
+              stroke={seriesColors.touchpoints}
+              fill={seriesColors.touchpoints}
+              fillOpacity={0.6}
+              name="touchpoints"
+            />
+            <Area
+              type="monotone"
+              dataKey="cumulativeConversions"
+              stackId="2"
+              stroke={seriesColors.conversions}
+              fill={seriesColors.conversions}
+              fillOpacity={0.8}
+              name="cumulativeConversions"
+            />
+          </AreaChart>
+        </ResponsiveContainer>
+      </div>
       <p className="mt-4 text-center italic">
         Customer journey funnel analysis showing touchpoint density and conversion optimization
         across 6 key stages

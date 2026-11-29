@@ -2,6 +2,7 @@
 import { memo } from 'react'
 import { formatCompactCurrency } from '@/lib/data-formatters'
 import { CHART_BOX } from '@/components/charts/chart-skeleton'
+import { cn } from '@/lib/utils'
 
 import { LazyBarChart as BarChart } from '@/components/charts/lazy-charts'
 import { Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts'
@@ -66,67 +67,70 @@ const seriesColors = {
 
 const PipelineHealthChart = memo(function PipelineHealthChart() {
   return (
-    <div className={CHART_BOX.md}>
-      <ResponsiveContainer width="100%" height="100%">
-        <BarChart data={data} margin={{ top: 20, right: 30, left: 20, bottom: 20 }}>
-          <CartesianGrid strokeDasharray="3 3" stroke={chartCssVars.grid} vertical={false} />
-          <XAxis
-            dataKey="stage"
-            stroke={chartCssVars.axis}
-            fontSize={12}
-            tickLine={false}
-            axisLine={{ stroke: chartCssVars.axisLine }}
-            angle={-45}
-            textAnchor="end"
-            height={80}
-          />
-          <YAxis
-            yAxisId="count"
-            stroke={chartCssVars.axis}
-            fontSize={12}
-            tickLine={false}
-            axisLine={{ stroke: chartCssVars.axisLine }}
-            tickFormatter={(value) => `${(value / 1000).toFixed(1)}K`}
-          />
-          <YAxis
-            yAxisId="health"
-            orientation="right"
-            stroke={chartCssVars.axis}
-            fontSize={12}
-            tickLine={false}
-            axisLine={{ stroke: chartCssVars.axisLine }}
-            tickFormatter={(value) => `${value}%`}
-          />
-          <Tooltip
-            {...tooltipProps}
-            formatter={(value, name) => {
-              const safeName = String(name ?? '')
-              const safeValue = Number(value ?? 0)
-              if (safeName === 'count') return [safeValue.toLocaleString(), 'Deal Count']
-              if (safeName === 'value') return [formatCompactCurrency(safeValue), 'Pipeline Value']
-              if (safeName === 'health') return [`${safeValue}%`, 'Health Score']
-              if (safeName === 'conversion') return [`${safeValue}%`, 'Conversion Rate']
-              if (safeName === 'velocity') return [`${safeValue} days`, 'Avg Days in Stage']
-              return [safeValue, safeName]
-            }}
-            labelFormatter={(label) => `Stage: ${label}`}
-          />
-          <Bar
-            yAxisId="count"
-            dataKey="count"
-            fill={seriesColors.count}
-            radius={[4, 4, 0, 0]}
-            name="count"
-          />
-          <Bar
-            yAxisId="health"
-            dataKey="health"
-            fill={seriesColors.health}
-            radius={[4, 4, 0, 0]}
-            name="health"
-          />
-        </BarChart>
-      </ResponsiveContainer>
+    <div className={cn(CHART_BOX.md, 'flex flex-col')}>
+      <div className="min-h-0 flex-1">
+        <ResponsiveContainer width="100%" height="100%">
+          <BarChart data={data} margin={{ top: 20, right: 30, left: 20, bottom: 20 }}>
+            <CartesianGrid strokeDasharray="3 3" stroke={chartCssVars.grid} vertical={false} />
+            <XAxis
+              dataKey="stage"
+              stroke={chartCssVars.axis}
+              fontSize={12}
+              tickLine={false}
+              axisLine={{ stroke: chartCssVars.axisLine }}
+              angle={-45}
+              textAnchor="end"
+              height={80}
+            />
+            <YAxis
+              yAxisId="count"
+              stroke={chartCssVars.axis}
+              fontSize={12}
+              tickLine={false}
+              axisLine={{ stroke: chartCssVars.axisLine }}
+              tickFormatter={(value) => `${(value / 1000).toFixed(1)}K`}
+            />
+            <YAxis
+              yAxisId="health"
+              orientation="right"
+              stroke={chartCssVars.axis}
+              fontSize={12}
+              tickLine={false}
+              axisLine={{ stroke: chartCssVars.axisLine }}
+              tickFormatter={(value) => `${value}%`}
+            />
+            <Tooltip
+              {...tooltipProps}
+              formatter={(value, name) => {
+                const safeName = String(name ?? '')
+                const safeValue = Number(value ?? 0)
+                if (safeName === 'count') return [safeValue.toLocaleString(), 'Deal Count']
+                if (safeName === 'value')
+                  return [formatCompactCurrency(safeValue), 'Pipeline Value']
+                if (safeName === 'health') return [`${safeValue}%`, 'Health Score']
+                if (safeName === 'conversion') return [`${safeValue}%`, 'Conversion Rate']
+                if (safeName === 'velocity') return [`${safeValue} days`, 'Avg Days in Stage']
+                return [safeValue, safeName]
+              }}
+              labelFormatter={(label) => `Stage: ${label}`}
+            />
+            <Bar
+              yAxisId="count"
+              dataKey="count"
+              fill={seriesColors.count}
+              radius={[4, 4, 0, 0]}
+              name="count"
+            />
+            <Bar
+              yAxisId="health"
+              dataKey="health"
+              fill={seriesColors.health}
+              radius={[4, 4, 0, 0]}
+              name="health"
+            />
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
       <p className="mt-4 text-center italic">
         Pipeline stage analysis showing 92.4% overall health score with optimized velocity and
         conversion tracking

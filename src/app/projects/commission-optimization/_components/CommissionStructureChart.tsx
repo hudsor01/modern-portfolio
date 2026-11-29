@@ -49,66 +49,68 @@ const seriesColors = {
 
 const CommissionStructureChart = memo(function CommissionStructureChart() {
   return (
-    <div className="h-full w-full">
-      <ResponsiveContainer width="100%" height="100%">
-        <BarChart data={data} margin={{ top: 20, right: 30, left: 20, bottom: 20 }}>
-          <CartesianGrid strokeDasharray="3 3" stroke={chartCssVars.grid} vertical={false} />
-          <XAxis
-            dataKey="tier"
-            stroke={chartCssVars.axis}
-            fontSize={12}
-            tickLine={false}
-            axisLine={{ stroke: chartCssVars.axisLine }}
-          />
-          <YAxis
-            yAxisId="earnings"
-            stroke={chartCssVars.axis}
-            fontSize={12}
-            tickLine={false}
-            axisLine={{ stroke: chartCssVars.axisLine }}
-            tickFormatter={(value) => formatCompactCurrency(Number(value))}
-          />
-          <YAxis
-            yAxisId="rate"
-            orientation="right"
-            stroke={chartCssVars.axis}
-            fontSize={12}
-            tickLine={false}
-            axisLine={{ stroke: chartCssVars.axisLine }}
-            tickFormatter={(value) => `${value}%`}
-          />
-          <Tooltip
-            {...tooltipProps}
-            formatter={(value, name) => {
-              const safeValue = Number(value ?? 0)
-              const safeName = String(name ?? '')
-              if (safeName === 'totalEarnings')
-                return [formatCompactCurrency(safeValue), 'Total Earnings']
-              if (safeName === 'avgEarnings')
-                return [formatCompactCurrency(safeValue), 'Avg Earnings']
-              if (safeName === 'commissionRate') return [`${safeValue}%`, 'Commission Rate']
-              if (safeName === 'performanceBonus') return [`${safeValue}%`, 'Performance Bonus']
-              if (safeName === 'partners') return [safeValue, 'Partner Count']
-              return [safeValue, safeName]
-            }}
-            labelFormatter={(label) => `${label} Partners`}
-          />
-          <Bar
-            yAxisId="earnings"
-            dataKey="totalEarnings"
-            fill={seriesColors.earnings}
-            radius={[4, 4, 0, 0]}
-            name="totalEarnings"
-          />
-          <Bar
-            yAxisId="rate"
-            dataKey="commissionRate"
-            fill={seriesColors.commissionRate}
-            radius={[4, 4, 0, 0]}
-            name="commissionRate"
-          />
-        </BarChart>
-      </ResponsiveContainer>
+    <div className="flex h-full w-full flex-col">
+      <div className="min-h-0 flex-1">
+        <ResponsiveContainer width="100%" height="100%">
+          <BarChart data={data} margin={{ top: 20, right: 30, left: 20, bottom: 20 }}>
+            <CartesianGrid strokeDasharray="3 3" stroke={chartCssVars.grid} vertical={false} />
+            <XAxis
+              dataKey="tier"
+              stroke={chartCssVars.axis}
+              fontSize={12}
+              tickLine={false}
+              axisLine={{ stroke: chartCssVars.axisLine }}
+            />
+            <YAxis
+              yAxisId="earnings"
+              stroke={chartCssVars.axis}
+              fontSize={12}
+              tickLine={false}
+              axisLine={{ stroke: chartCssVars.axisLine }}
+              tickFormatter={(value) => formatCompactCurrency(Number(value))}
+            />
+            <YAxis
+              yAxisId="rate"
+              orientation="right"
+              stroke={chartCssVars.axis}
+              fontSize={12}
+              tickLine={false}
+              axisLine={{ stroke: chartCssVars.axisLine }}
+              tickFormatter={(value) => `${value}%`}
+            />
+            <Tooltip
+              {...tooltipProps}
+              formatter={(value, name) => {
+                const safeValue = Number(value ?? 0)
+                const safeName = String(name ?? '')
+                if (safeName === 'totalEarnings')
+                  return [formatCompactCurrency(safeValue), 'Total Earnings']
+                if (safeName === 'avgEarnings')
+                  return [formatCompactCurrency(safeValue), 'Avg Earnings']
+                if (safeName === 'commissionRate') return [`${safeValue}%`, 'Commission Rate']
+                if (safeName === 'performanceBonus') return [`${safeValue}%`, 'Performance Bonus']
+                if (safeName === 'partners') return [safeValue, 'Partner Count']
+                return [safeValue, safeName]
+              }}
+              labelFormatter={(label) => `${label} Partners`}
+            />
+            <Bar
+              yAxisId="earnings"
+              dataKey="totalEarnings"
+              fill={seriesColors.earnings}
+              radius={[4, 4, 0, 0]}
+              name="totalEarnings"
+            />
+            <Bar
+              yAxisId="rate"
+              dataKey="commissionRate"
+              fill={seriesColors.commissionRate}
+              radius={[4, 4, 0, 0]}
+              name="commissionRate"
+            />
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
       <p className="mt-4 text-center italic">
         Commission tier structure showing earnings distribution and rate optimization across partner
         performance levels

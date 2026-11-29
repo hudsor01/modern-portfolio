@@ -73,100 +73,102 @@ const seriesColors = {
 
 const CommissionTierChart = memo(function CommissionTierChart() {
   return (
-    <div className="h-full w-full">
-      <ResponsiveContainer width="100%" height="100%">
-        <ComposedChart data={data} margin={{ top: 20, right: 30, left: 20, bottom: 20 }}>
-          <CartesianGrid strokeDasharray="3 3" stroke={chartCssVars.grid} vertical={false} />
-          <XAxis
-            dataKey="tier"
-            stroke={chartCssVars.axis}
-            fontSize={12}
-            tickLine={false}
-            axisLine={{ stroke: chartCssVars.axisLine }}
-          />
-          <YAxis
-            yAxisId="earnings"
-            stroke={chartCssVars.axis}
-            fontSize={12}
-            tickLine={false}
-            axisLine={{ stroke: chartCssVars.axisLine }}
-            tickFormatter={(value) => formatCompactCurrency(Number(value))}
-          />
-          <YAxis
-            yAxisId="percentage"
-            orientation="right"
-            stroke={chartCssVars.axis}
-            fontSize={12}
-            tickLine={false}
-            axisLine={{ stroke: chartCssVars.axisLine }}
-            tickFormatter={(value) => `${value}%`}
-            domain={[0, 100]}
-          />
-          <Tooltip
-            {...tooltipProps}
-            formatter={(value, name, item) => {
-              const safeValue = Number(value ?? 0)
-              const safeName = String(name ?? '')
-              const key = String(item?.dataKey ?? '')
-              if (key === 'totalEarnings')
-                return [formatCompactCurrency(safeValue), 'Total Earnings']
-              if (key === 'avgEarnings') return [formatCompactCurrency(safeValue), 'Avg Earnings']
-              if (key === 'commissionRate') return [`${safeValue}%`, 'Commission Rate']
-              if (key === 'roi') return [`${safeValue}x`, 'ROI']
-              if (key === 'retentionRate') return [`${safeValue}%`, 'Retention Rate']
-              if (key === 'satisfactionScore') return [`${safeValue}%`, 'Satisfaction Score']
-              if (key === 'performanceBonus') return [`${safeValue}%`, 'Performance Bonus']
-              if (key === 'partners') return [safeValue, 'Partner Count']
-              return [safeValue, safeName]
-            }}
-            labelFormatter={(label) => `${label} Tier Performance`}
-          />
-          <Legend
-            {...legendProps}
-            wrapperStyle={{
-              paddingTop: '20px',
-              fontSize: '12px',
-            }}
-          />
-          <Bar
-            yAxisId="earnings"
-            dataKey="totalEarnings"
-            fill={seriesColors.earnings}
-            radius={[4, 4, 0, 0]}
-            name="Total Earnings"
-          />
-          <Line
-            yAxisId="percentage"
-            type="monotone"
-            dataKey="retentionRate"
-            stroke={seriesColors.retention}
-            strokeWidth={3}
-            dot={{ fill: seriesColors.retention, strokeWidth: 2, r: 6 }}
-            activeDot={{ r: 8, stroke: seriesColors.retention, strokeWidth: 2 }}
-            name="Retention Rate"
-          />
-          <Line
-            yAxisId="percentage"
-            type="monotone"
-            dataKey="satisfactionScore"
-            stroke={seriesColors.satisfaction}
-            strokeWidth={2}
-            strokeDasharray="5 5"
-            dot={{ fill: seriesColors.satisfaction, strokeWidth: 2, r: 4 }}
-            name="Satisfaction Score"
-          />
-          <Line
-            yAxisId="percentage"
-            type="monotone"
-            dataKey="commissionRate"
-            stroke={seriesColors.commissionRate}
-            strokeWidth={2}
-            strokeDasharray="8 3"
-            dot={{ fill: seriesColors.commissionRate, strokeWidth: 2, r: 4 }}
-            name="Commission Rate"
-          />
-        </ComposedChart>
-      </ResponsiveContainer>
+    <div className="flex h-full w-full flex-col">
+      <div className="min-h-0 flex-1">
+        <ResponsiveContainer width="100%" height="100%">
+          <ComposedChart data={data} margin={{ top: 20, right: 30, left: 20, bottom: 20 }}>
+            <CartesianGrid strokeDasharray="3 3" stroke={chartCssVars.grid} vertical={false} />
+            <XAxis
+              dataKey="tier"
+              stroke={chartCssVars.axis}
+              fontSize={12}
+              tickLine={false}
+              axisLine={{ stroke: chartCssVars.axisLine }}
+            />
+            <YAxis
+              yAxisId="earnings"
+              stroke={chartCssVars.axis}
+              fontSize={12}
+              tickLine={false}
+              axisLine={{ stroke: chartCssVars.axisLine }}
+              tickFormatter={(value) => formatCompactCurrency(Number(value))}
+            />
+            <YAxis
+              yAxisId="percentage"
+              orientation="right"
+              stroke={chartCssVars.axis}
+              fontSize={12}
+              tickLine={false}
+              axisLine={{ stroke: chartCssVars.axisLine }}
+              tickFormatter={(value) => `${value}%`}
+              domain={[0, 100]}
+            />
+            <Tooltip
+              {...tooltipProps}
+              formatter={(value, name, item) => {
+                const safeValue = Number(value ?? 0)
+                const safeName = String(name ?? '')
+                const key = String(item?.dataKey ?? '')
+                if (key === 'totalEarnings')
+                  return [formatCompactCurrency(safeValue), 'Total Earnings']
+                if (key === 'avgEarnings') return [formatCompactCurrency(safeValue), 'Avg Earnings']
+                if (key === 'commissionRate') return [`${safeValue}%`, 'Commission Rate']
+                if (key === 'roi') return [`${safeValue}x`, 'ROI']
+                if (key === 'retentionRate') return [`${safeValue}%`, 'Retention Rate']
+                if (key === 'satisfactionScore') return [`${safeValue}%`, 'Satisfaction Score']
+                if (key === 'performanceBonus') return [`${safeValue}%`, 'Performance Bonus']
+                if (key === 'partners') return [safeValue, 'Partner Count']
+                return [safeValue, safeName]
+              }}
+              labelFormatter={(label) => `${label} Tier Performance`}
+            />
+            <Legend
+              {...legendProps}
+              wrapperStyle={{
+                paddingTop: '20px',
+                fontSize: '12px',
+              }}
+            />
+            <Bar
+              yAxisId="earnings"
+              dataKey="totalEarnings"
+              fill={seriesColors.earnings}
+              radius={[4, 4, 0, 0]}
+              name="Total Earnings"
+            />
+            <Line
+              yAxisId="percentage"
+              type="monotone"
+              dataKey="retentionRate"
+              stroke={seriesColors.retention}
+              strokeWidth={3}
+              dot={{ fill: seriesColors.retention, strokeWidth: 2, r: 6 }}
+              activeDot={{ r: 8, stroke: seriesColors.retention, strokeWidth: 2 }}
+              name="Retention Rate"
+            />
+            <Line
+              yAxisId="percentage"
+              type="monotone"
+              dataKey="satisfactionScore"
+              stroke={seriesColors.satisfaction}
+              strokeWidth={2}
+              strokeDasharray="5 5"
+              dot={{ fill: seriesColors.satisfaction, strokeWidth: 2, r: 4 }}
+              name="Satisfaction Score"
+            />
+            <Line
+              yAxisId="percentage"
+              type="monotone"
+              dataKey="commissionRate"
+              stroke={seriesColors.commissionRate}
+              strokeWidth={2}
+              strokeDasharray="8 3"
+              dot={{ fill: seriesColors.commissionRate, strokeWidth: 2, r: 4 }}
+              name="Commission Rate"
+            />
+          </ComposedChart>
+        </ResponsiveContainer>
+      </div>
       <p className="mt-4 text-center italic">
         Commission tier analysis showing earnings distribution, partner retention rates,
         satisfaction scores, and commission rate optimization across performance tiers

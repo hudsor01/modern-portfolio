@@ -54,83 +54,85 @@ const seriesColors = {
 
 const PerformanceIncentiveChart = memo(function PerformanceIncentiveChart() {
   return (
-    <div className="h-full w-full">
-      <ResponsiveContainer width="100%" height="100%">
-        <BarChart data={data} margin={{ top: 20, right: 30, left: 20, bottom: 20 }}>
-          <CartesianGrid strokeDasharray="3 3" stroke={chartCssVars.grid} vertical={false} />
-          <XAxis
-            dataKey="program"
-            stroke={chartCssVars.axis}
-            fontSize={12}
-            tickLine={false}
-            axisLine={{ stroke: chartCssVars.axisLine }}
-            angle={-45}
-            textAnchor="end"
-            height={80}
-          />
-          <YAxis
-            yAxisId="budget"
-            stroke={chartCssVars.axis}
-            fontSize={12}
-            tickLine={false}
-            axisLine={{ stroke: chartCssVars.axisLine }}
-            tickFormatter={(value) => formatCompactCurrency(Number(value))}
-          />
-          <YAxis
-            yAxisId="effectiveness"
-            orientation="right"
-            stroke={chartCssVars.axis}
-            fontSize={12}
-            tickLine={false}
-            axisLine={{ stroke: chartCssVars.axisLine }}
-            tickFormatter={(value) => `${value}%`}
-          />
-          <Tooltip
-            {...tooltipProps}
-            formatter={(value, name, item) => {
-              const safeName = String(name ?? '')
-              const key = String(item?.dataKey ?? '')
-              const safeValue = Number(value ?? 0)
-              if (key === 'budget') return [formatCompactCurrency(safeValue), 'Budget']
-              if (key === 'payout') return [formatCompactCurrency(safeValue), 'Payout']
-              if (key === 'effectiveness') return [`${safeValue}%`, 'Effectiveness']
-              if (key === 'avgBonus') return [formatCompactCurrency(safeValue), 'Avg Bonus']
-              if (key === 'performanceLift') return [`${safeValue}%`, 'Performance Lift']
-              if (key === 'participants') return [safeValue, 'Participants']
-              return [safeValue, safeName]
-            }}
-            labelFormatter={(label) => `${label} Program`}
-          />
-          <Legend
-            {...legendProps}
-            wrapperStyle={{
-              paddingTop: '20px',
-              fontSize: '12px',
-            }}
-          />
-          <Bar
-            yAxisId="budget"
-            dataKey="budget"
-            fill={seriesColors.budget}
-            radius={[4, 4, 0, 0]}
-            name="Budget"
-          />
-          <Bar
-            yAxisId="budget"
-            dataKey="payout"
-            fill={seriesColors.payout}
-            radius={[4, 4, 0, 0]}
-            name="Payout"
-          />
-          <Bar
-            yAxisId="effectiveness"
-            dataKey="effectiveness"
-            fill={seriesColors.effectiveness}
-            radius={[4, 4, 0, 0]}
-            name="Effectiveness"
-          />
-        </BarChart>
-      </ResponsiveContainer>
+    <div className="flex h-full w-full flex-col">
+      <div className="min-h-0 flex-1">
+        <ResponsiveContainer width="100%" height="100%">
+          <BarChart data={data} margin={{ top: 20, right: 30, left: 20, bottom: 20 }}>
+            <CartesianGrid strokeDasharray="3 3" stroke={chartCssVars.grid} vertical={false} />
+            <XAxis
+              dataKey="program"
+              stroke={chartCssVars.axis}
+              fontSize={12}
+              tickLine={false}
+              axisLine={{ stroke: chartCssVars.axisLine }}
+              angle={-45}
+              textAnchor="end"
+              height={80}
+            />
+            <YAxis
+              yAxisId="budget"
+              stroke={chartCssVars.axis}
+              fontSize={12}
+              tickLine={false}
+              axisLine={{ stroke: chartCssVars.axisLine }}
+              tickFormatter={(value) => formatCompactCurrency(Number(value))}
+            />
+            <YAxis
+              yAxisId="effectiveness"
+              orientation="right"
+              stroke={chartCssVars.axis}
+              fontSize={12}
+              tickLine={false}
+              axisLine={{ stroke: chartCssVars.axisLine }}
+              tickFormatter={(value) => `${value}%`}
+            />
+            <Tooltip
+              {...tooltipProps}
+              formatter={(value, name, item) => {
+                const safeName = String(name ?? '')
+                const key = String(item?.dataKey ?? '')
+                const safeValue = Number(value ?? 0)
+                if (key === 'budget') return [formatCompactCurrency(safeValue), 'Budget']
+                if (key === 'payout') return [formatCompactCurrency(safeValue), 'Payout']
+                if (key === 'effectiveness') return [`${safeValue}%`, 'Effectiveness']
+                if (key === 'avgBonus') return [formatCompactCurrency(safeValue), 'Avg Bonus']
+                if (key === 'performanceLift') return [`${safeValue}%`, 'Performance Lift']
+                if (key === 'participants') return [safeValue, 'Participants']
+                return [safeValue, safeName]
+              }}
+              labelFormatter={(label) => `${label} Program`}
+            />
+            <Legend
+              {...legendProps}
+              wrapperStyle={{
+                paddingTop: '20px',
+                fontSize: '12px',
+              }}
+            />
+            <Bar
+              yAxisId="budget"
+              dataKey="budget"
+              fill={seriesColors.budget}
+              radius={[4, 4, 0, 0]}
+              name="Budget"
+            />
+            <Bar
+              yAxisId="budget"
+              dataKey="payout"
+              fill={seriesColors.payout}
+              radius={[4, 4, 0, 0]}
+              name="Payout"
+            />
+            <Bar
+              yAxisId="effectiveness"
+              dataKey="effectiveness"
+              fill={seriesColors.effectiveness}
+              radius={[4, 4, 0, 0]}
+              name="Effectiveness"
+            />
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
       <p className="mt-4 text-center italic">
         Performance incentive program analysis showing budget allocation, payout efficiency, and
         effectiveness metrics across targeted partner programs

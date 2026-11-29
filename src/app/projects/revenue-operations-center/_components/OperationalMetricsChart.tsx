@@ -1,6 +1,7 @@
 'use client'
 import { memo } from 'react'
 import { CHART_BOX } from '@/components/charts/chart-skeleton'
+import { cn } from '@/lib/utils'
 
 import { LazyRadarChart as RadarChart } from '@/components/charts/lazy-charts'
 import {
@@ -80,52 +81,54 @@ export function formatRadarValue(value: unknown): string {
 
 const OperationalMetricsChart = memo(function OperationalMetricsChart() {
   return (
-    <div className={CHART_BOX.md}>
-      <ResponsiveContainer width="100%" height="100%">
-        <RadarChart data={data} margin={{ top: 20, right: 30, left: 20, bottom: 20 }}>
-          <PolarGrid stroke={chartCssVars.grid} />
-          <PolarAngleAxis
-            dataKey="category"
-            tick={{ fontSize: 12, fill: chartCssVars.axis }}
-            className="text-xs"
-          />
-          <PolarRadiusAxis
-            angle={90}
-            domain={[60, 100]}
-            axisLine={{ stroke: chartCssVars.axisLine }}
-            tick={{ fontSize: 12, fill: chartCssVars.axis }}
-            tickFormatter={(value) => `${value}%`}
-          />
-          <Radar
-            name="Current Performance"
-            dataKey="current"
-            stroke={seriesColors.current}
-            fill={seriesColors.current}
-            fillOpacity={0.3}
-            strokeWidth={3}
-          />
-          <Radar
-            name="Target"
-            dataKey="target"
-            stroke={seriesColors.target}
-            fill={seriesColors.target}
-            fillOpacity={0.1}
-            strokeWidth={2}
-            strokeDasharray="5 5"
-          />
-          <Radar
-            name="Industry Avg"
-            dataKey="industry"
-            stroke={seriesColors.industry}
-            fill={seriesColors.industry}
-            fillOpacity={0.1}
-            strokeWidth={2}
-            strokeDasharray="3 3"
-          />
-          <Tooltip {...tooltipProps} formatter={formatRadarValue} />
-          <Legend {...legendProps} />
-        </RadarChart>
-      </ResponsiveContainer>
+    <div className={cn(CHART_BOX.md, 'flex flex-col')}>
+      <div className="min-h-0 flex-1">
+        <ResponsiveContainer width="100%" height="100%">
+          <RadarChart data={data} margin={{ top: 20, right: 30, left: 20, bottom: 20 }}>
+            <PolarGrid stroke={chartCssVars.grid} />
+            <PolarAngleAxis
+              dataKey="category"
+              tick={{ fontSize: 12, fill: chartCssVars.axis }}
+              className="text-xs"
+            />
+            <PolarRadiusAxis
+              angle={90}
+              domain={[60, 100]}
+              axisLine={{ stroke: chartCssVars.axisLine }}
+              tick={{ fontSize: 12, fill: chartCssVars.axis }}
+              tickFormatter={(value) => `${value}%`}
+            />
+            <Radar
+              name="Current Performance"
+              dataKey="current"
+              stroke={seriesColors.current}
+              fill={seriesColors.current}
+              fillOpacity={0.3}
+              strokeWidth={3}
+            />
+            <Radar
+              name="Target"
+              dataKey="target"
+              stroke={seriesColors.target}
+              fill={seriesColors.target}
+              fillOpacity={0.1}
+              strokeWidth={2}
+              strokeDasharray="5 5"
+            />
+            <Radar
+              name="Industry Avg"
+              dataKey="industry"
+              stroke={seriesColors.industry}
+              fill={seriesColors.industry}
+              fillOpacity={0.1}
+              strokeWidth={2}
+              strokeDasharray="3 3"
+            />
+            <Tooltip {...tooltipProps} formatter={formatRadarValue} />
+            <Legend {...legendProps} />
+          </RadarChart>
+        </ResponsiveContainer>
+      </div>
       <p className="mt-4 text-center italic">
         Operational efficiency radar showing 89.7% average performance
       </p>

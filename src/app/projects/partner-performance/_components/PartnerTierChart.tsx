@@ -30,64 +30,66 @@ const seriesColors = {
 
 const PartnerTierChart = memo(function PartnerTierChart() {
   return (
-    <div className="h-full w-full">
-      <ResponsiveContainer width="100%" height="100%">
-        <BarChart data={data} margin={{ top: 20, right: 30, left: 20, bottom: 20 }}>
-          <CartesianGrid strokeDasharray="3 3" stroke={chartCssVars.grid} vertical={false} />
-          <XAxis
-            dataKey="tier"
-            stroke={chartCssVars.axis}
-            fontSize={12}
-            tickLine={false}
-            axisLine={{ stroke: chartCssVars.axisLine }}
-            angle={-45}
-            textAnchor="end"
-            height={80}
-          />
-          <YAxis
-            yAxisId="revenue"
-            stroke={chartCssVars.axis}
-            fontSize={12}
-            tickLine={false}
-            axisLine={{ stroke: chartCssVars.axisLine }}
-            tickFormatter={(value) => formatCompactCurrency(Number(value))}
-          />
-          <YAxis
-            yAxisId="perPartner"
-            orientation="right"
-            stroke={chartCssVars.axis}
-            fontSize={12}
-            tickLine={false}
-            axisLine={{ stroke: chartCssVars.axisLine }}
-            tickFormatter={(value) => formatCompactCurrency(Number(value))}
-          />
-          <Tooltip
-            {...tooltipProps}
-            formatter={(value, name) => {
-              const safeName = String(name ?? '')
-              const safeValue = Number(value ?? 0)
-              if (safeName === 'revenue') return [formatCompactCurrency(safeValue), 'Revenue']
-              if (safeName === 'perPartner')
-                return [formatCompactCurrency(safeValue), 'Revenue / active partner']
-              return [safeValue, safeName]
-            }}
-          />
-          <Bar
-            yAxisId="revenue"
-            dataKey="revenue"
-            fill={seriesColors.revenue}
-            radius={[4, 4, 0, 0]}
-            name="revenue"
-          />
-          <Bar
-            yAxisId="perPartner"
-            dataKey="perPartner"
-            fill={seriesColors.perPartner}
-            radius={[4, 4, 0, 0]}
-            name="perPartner"
-          />
-        </BarChart>
-      </ResponsiveContainer>
+    <div className="flex h-full w-full flex-col">
+      <div className="min-h-0 flex-1">
+        <ResponsiveContainer width="100%" height="100%">
+          <BarChart data={data} margin={{ top: 20, right: 30, left: 20, bottom: 20 }}>
+            <CartesianGrid strokeDasharray="3 3" stroke={chartCssVars.grid} vertical={false} />
+            <XAxis
+              dataKey="tier"
+              stroke={chartCssVars.axis}
+              fontSize={12}
+              tickLine={false}
+              axisLine={{ stroke: chartCssVars.axisLine }}
+              angle={-45}
+              textAnchor="end"
+              height={80}
+            />
+            <YAxis
+              yAxisId="revenue"
+              stroke={chartCssVars.axis}
+              fontSize={12}
+              tickLine={false}
+              axisLine={{ stroke: chartCssVars.axisLine }}
+              tickFormatter={(value) => formatCompactCurrency(Number(value))}
+            />
+            <YAxis
+              yAxisId="perPartner"
+              orientation="right"
+              stroke={chartCssVars.axis}
+              fontSize={12}
+              tickLine={false}
+              axisLine={{ stroke: chartCssVars.axisLine }}
+              tickFormatter={(value) => formatCompactCurrency(Number(value))}
+            />
+            <Tooltip
+              {...tooltipProps}
+              formatter={(value, name) => {
+                const safeName = String(name ?? '')
+                const safeValue = Number(value ?? 0)
+                if (safeName === 'revenue') return [formatCompactCurrency(safeValue), 'Revenue']
+                if (safeName === 'perPartner')
+                  return [formatCompactCurrency(safeValue), 'Revenue / active partner']
+                return [safeValue, safeName]
+              }}
+            />
+            <Bar
+              yAxisId="revenue"
+              dataKey="revenue"
+              fill={seriesColors.revenue}
+              radius={[4, 4, 0, 0]}
+              name="revenue"
+            />
+            <Bar
+              yAxisId="perPartner"
+              dataKey="perPartner"
+              fill={seriesColors.perPartner}
+              radius={[4, 4, 0, 0]}
+              name="perPartner"
+            />
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
       <p className="mt-4 text-center italic">
         Certified partners drove $
         {(
