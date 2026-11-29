@@ -1,5 +1,5 @@
 import { test, expect, type Locator } from '@playwright/test'
-import { CHART_PAGES } from './_helpers/chart-pages'
+import { CHART_PAGES, CHART_SKELETON } from './_helpers/chart-pages'
 import { getOnly, settlePage } from './_helpers/settle'
 
 /**
@@ -171,30 +171,51 @@ test.describe('every chart title sits in a Card (25.1)', () => {
   })
 })
 
-test.describe('chart captions fit their chart box (25.1)', () => {
+/**
+ * Captions are ChartContainer's `caption` (`[data-slot="chart-caption"]`), the card's
+ * last child below the fixed chart box: never clipped, inside the card's content box,
+ * and below the plot. The plot keeps the whole box: every `.recharts-wrapper` in a
+ * ChartContainer box (`[data-slot="chart-box"]`) is at least 240px tall (CHART_BOX sm
+ * has a 250px floor), so a caption squeezed into the box would fail here.
+ */
+test.describe('chart captions sit below full-height plots (25.1)', () => {
   for (const width of [390, 1024]) {
-    test(`no caption is clipped or overflows its card at ${width}px`, async ({ page }, testInfo) => {
+    test(`captions fit their card and plots keep the box at ${width}px`, async ({ page }, testInfo) => {
       test.skip(testInfo.project.name !== 'chromium', 'Geometry measured once, on chromium')
       test.setTimeout(300_000)
       await page.setViewportSize({ width, height: 900 })
-      const urls = CHART_PAGES.flatMap((p) => p.urls).map((u) => u.url)
       const problems: string[] = []
-      let checked = 0
-      for (const url of urls) {
+      let captions = 0
+      let plots = 0
+      for (const { url, charts } of CHART_PAGES.flatMap((p) => p.urls)) {
         await page.goto(url)
         await page.waitForLoadState('networkidle')
         await settlePage(page)
+        await expect
+          .poll(() => page.locator(CHART_SKELETON).count(), {
+            message: `${url}: chart skeletons still showing`,
+            timeout: 20_000,
+          })
+          .toBe(0)
+        await expect
+          .poll(() => page.locator('.recharts-wrapper').count(), {
+            message: `${url}: expected ${charts} rendered charts`,
+            timeout: 20_000,
+          })
+          .toBe(charts)
         const result = await page.evaluate(() => {
-          const out = { checked: 0, problems: [] as string[] }
-          for (const p of document.querySelectorAll<HTMLElement>('p.italic')) {
-            const card = p.closest<HTMLElement>('[data-slot="card"]')
-            if (!card) continue
-            out.checked += 1
+          const out = { captions: 0, plots: 0, problems: [] as string[] }
+          for (const p of document.querySelectorAll<HTMLElement>('[data-slot="chart-caption"]')) {
             const text = (p.textContent ?? '').trim().slice(0, 40)
+            const card = p.closest<HTMLElement>('[data-slot="card"]')
+            if (!card) {
+              out.problems.push(`caption outside a card: "${text}"`)
+              continue
+            }
+            out.captions += 1
             const r = p.getBoundingClientRect()
             for (let el = p.parentElement; el; el = el.parentElement) {
-              const cs = getComputedStyle(el)
-              if (cs.overflowY !== 'visible') {
+              if (getComputedStyle(el).overflowY !== 'visible') {
                 const bottom = el.getBoundingClientRect().bottom
                 if (r.bottom > bottom + 0.5) {
                   out.problems.push(`clipped by ${el.className.slice(0, 40)}: "${text}"`)
@@ -210,14 +231,32 @@ test.describe('chart captions fit their chart box (25.1)', () => {
             if (r.bottom > limit + 0.5) {
               out.problems.push(`${(r.bottom - limit).toFixed(1)}px past card content box: "${text}"`)
             }
+            const box = card.querySelector<HTMLElement>('[data-slot="chart-box"]')
+            if (box && r.top < box.getBoundingClientRect().bottom - 0.5) {
+              out.problems.push(`caption overlaps the chart box: "${text}"`)
+            }
+          }
+          for (const box of document.querySelectorAll<HTMLElement>('[data-slot="chart-box"]')) {
+            const title =
+              box
+                .closest('[data-slot="card"]')
+                ?.querySelector('[data-slot="chart-title"]')
+                ?.textContent?.trim() ?? '(untitled)'
+            for (const plot of box.querySelectorAll<HTMLElement>('.recharts-wrapper')) {
+              out.plots += 1
+              const h = plot.getBoundingClientRect().height
+              if (h < 240) out.problems.push(`plot ${h.toFixed(0)}px tall (< 240): "${title}"`)
+            }
           }
           return out
         })
-        checked += result.checked
+        captions += result.captions
+        plots += result.plots
         for (const m of result.problems) problems.push(`${url}: ${m}`)
       }
       expect(problems).toEqual([])
-      expect(checked, 'captions checked').toBeGreaterThanOrEqual(19)
+      expect(captions, 'captions checked').toBeGreaterThanOrEqual(19)
+      expect(plots, 'ChartContainer plots checked').toBeGreaterThanOrEqual(19)
     })
   }
 })
