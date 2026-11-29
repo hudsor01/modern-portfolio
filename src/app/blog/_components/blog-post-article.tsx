@@ -32,25 +32,23 @@ const logger = createContextLogger('BlogContent')
 
 // Scrollers must stay keyboard-scrollable, but no other element may gain a tab
 // stop or landmark from stored content. tabindex/role are therefore NOT in the
-// allow-lists; this hook force-keeps exactly: tabindex="0" on PRE and on
-// div.table-scroll, and role="region" on div.table-scroll. aria-label passes
-// through DOMPurify's default ARIA allowance. wrapTables strips any stored
-// table-scroll class, so the only div.table-scroll elements are its own; as a
-// second line, a div.table-scroll only qualifies when it wraps exactly one
-// element and that element is a TABLE, the shape wrapTables emits. DOMPurify
-// parses the whole input before it walks it, so the div's children are attached
-// when its attributes are visited; they are not sanitized yet, but TABLE is an
-// allowed tag and later removals only touch its descendants.
-// This allowance governs only the client-render (soft navigation) path: a hard
-// load serves the unsanitized server render described above, where stored
-// tabindex/role attributes are not removed.
+// allow-lists; this hook force-keeps exactly: tabindex="0" on PRE and on a
+// div.table-scroll with a direct TABLE child, and role="region" on that div.
+// aria-label passes through DOMPurify's default ARIA allowance. wrapTables strips
+// stored table-scroll classes (in every document it rewrites), and the TABLE-child
+// check keeps a stored div that slips through from becoming a region around
+// anything but a table. "A direct TABLE child", not "exactly one child": the
+// parser foster-parents stray table content into the wrapper before the table,
+// and the server render keeps the region in that case too, so a hard load and a
+// soft navigation agree. DOMPurify parses the whole input before it walks it, so
+// the div's children are attached when its attributes are visited.
+// This allowance is defence in depth for the client-render (soft navigation)
+// path only: a hard load serves the unsanitized server render described above,
+// and stored content is trusted admin content.
 function isTableScrollWrapper(node: Element): boolean {
-  return (
-    node.nodeName === 'DIV' &&
-    node.getAttribute('class') === TABLE_SCROLL_CLASS &&
-    node.children.length === 1 &&
-    node.firstElementChild?.nodeName === 'TABLE'
-  )
+  if (node.nodeName !== 'DIV' || node.getAttribute('class') !== TABLE_SCROLL_CLASS) return false
+  for (const child of node.children) if (child.nodeName === 'TABLE') return true
+  return false
 }
 
 const keepTableScrollAttrs: UponSanitizeAttributeHook = (node, data) => {

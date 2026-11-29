@@ -28,21 +28,17 @@ function sanitized(body: string): Element {
 }
 
 describe('keepTableScrollAttrs', () => {
-  it('keeps tabindex and role on a div.table-scroll that wraps exactly one table', () => {
-    const div = sanitized(`<div ${ATTRS}>${TABLE}</div>`)
-    expect(div.getAttribute('tabindex')).toBe('0')
-    expect(div.getAttribute('role')).toBe('region')
-    expect(div.getAttribute('aria-label')).toBe('Table 1')
+  it('keeps tabindex and role on a div.table-scroll with a direct table child', () => {
+    for (const inner of [TABLE, `<p>foster-parented</p>${TABLE}`, `${TABLE}${TABLE}`]) {
+      const div = sanitized(`<div ${ATTRS}>${inner}</div>`)
+      expect(div.getAttribute('tabindex'), inner).toBe('0')
+      expect(div.getAttribute('role'), inner).toBe('region')
+      expect(div.getAttribute('aria-label'), inner).toBe('Table 1')
+    }
   })
 
-  it('drops them from a div.table-scroll that does not wrap exactly one table', () => {
-    for (const inner of [
-      '<p>fake</p>',
-      '',
-      `<p>fake</p>${TABLE}`,
-      `${TABLE}${TABLE}`,
-      '<div><table></table></div>',
-    ]) {
+  it('drops them from a div.table-scroll with no direct table child', () => {
+    for (const inner of ['<p>fake</p>', '', 'text only', '<div><table></table></div>']) {
       const div = sanitized(`<div ${ATTRS}>${inner}</div>`)
       expect(div.hasAttribute('tabindex'), inner).toBe(false)
       expect(div.hasAttribute('role'), inner).toBe(false)

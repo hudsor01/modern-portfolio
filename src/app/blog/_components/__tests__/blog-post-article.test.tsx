@@ -285,31 +285,41 @@ describe('BlogPostArticle tables and code scrolling (25.1)', () => {
     expect(container.querySelectorAll('[tabindex]')).toHaveLength(1)
   })
 
-  it('A9: a stored region inside svg style is neither a region nor a duplicate label', () => {
+  it('A9: a stored region around non-table content in an svg document is not a region', () => {
+    // svg makes wrapTables leave the body byte-identical; the keep-hook still refuses
+    // a div.table-scroll that has no TABLE child.
     const { container } = render(
       html(
         '<svg><style><div class="table-scroll" tabindex="0" role="region" aria-label="Table 1">' +
           '<p>fake</p></div></style></svg><table><tr><td>x</td></tr></table>'
       )
     )
-    const regions = container.querySelectorAll('[role="region"]')
-    expect(regions).toHaveLength(1)
-    expect(regions[0]?.firstElementChild?.tagName).toBe('TABLE')
-    expect(container.querySelectorAll('.table-scroll')).toHaveLength(1)
-    expect(container.querySelectorAll('[aria-label="Table 1"][tabindex]')).toHaveLength(1)
+    expect(container.querySelectorAll('[role="region"]')).toHaveLength(0)
+    expect(container.querySelectorAll('[tabindex]')).toHaveLength(0)
+    expect(container.querySelector('table')).toBeTruthy()
   })
 
-  it('A8: a nested table in markdown raw HTML keeps the article intact', () => {
+  it('A8: a nested table in markdown raw HTML is left as written and the article stays intact', () => {
     const md =
       '<table><tr><td><table><tr><td>in</td></tr></table></td></tr></table>\n\n' +
       `after\n\n${fence('x')}`
     const { container } = render(<BlogPostArticle content={md} contentType="MARKDOWN" />)
-    const regions = container.querySelectorAll('div.table-scroll')
-    expect(regions).toHaveLength(1)
-    expect(regions[0]?.textContent).toBe('in')
+    expect(container.querySelectorAll('div.table-scroll')).toHaveLength(0)
+    const inner = container.querySelector('table td table td')
+    expect(inner?.textContent).toBe('in')
     const after = Array.from(container.querySelectorAll('p')).find((p) => p.textContent === 'after')
     expect(after).toBeTruthy()
-    expect(regions[0]?.contains(after ?? null)).toBe(false)
+    expect(container.querySelector('table')?.contains(after ?? null)).toBe(false)
     expect(screen.getByRole('button', { name: 'Copy code' })).toBeTruthy()
+  })
+
+  it('A10: foster-parented table content keeps the region on the client render too', () => {
+    const { container } = render(
+      html('<table><div>stray</div><tr><td>x</td></tr></table><p>after</p>')
+    )
+    const regions = container.querySelectorAll('[role="region"]')
+    expect(regions).toHaveLength(1)
+    expect(regions[0]?.getAttribute('tabindex')).toBe('0')
+    expect(Array.from(regions[0]?.children ?? [], (c) => c.tagName)).toEqual(['DIV', 'TABLE'])
   })
 })
