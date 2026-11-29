@@ -110,7 +110,8 @@ export const LEGEND_PAYLOAD: LegendPayload[] = (
     type: 'rect' as const,
     color: seriesColors[key],
   }))
-  .sort((a, b) => a.value.localeCompare(b.value))
+  // Code-point order, as Recharts' es-toolkit sortBy compares values.
+  .sort((a, b) => (a.value < b.value ? -1 : a.value > b.value ? 1 : 0))
 
 /**
  * Spoke labels: Recharts anchors each `tickSize` past the outer ring and PolarWordTick

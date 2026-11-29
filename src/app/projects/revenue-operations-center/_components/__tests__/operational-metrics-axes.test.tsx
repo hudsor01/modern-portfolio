@@ -199,16 +199,30 @@ describe('OperationalMetricsChart axes', () => {
     expect(captured.legend.length).toBeGreaterThan(0)
   })
 
-  it('draws the legend Recharts would build for its Radars, with the shared legend props', () => {
+  it('draws the legend Recharts would build for its Radars, with the shared legend props', async () => {
     renderChart()
     const legend = captured.legend.at(-1) ?? {}
     expect(legend.labelStyle).toBe(legendProps.labelStyle)
     expect(legend.payload).toBe(LEGEND_PAYLOAD)
-    // One entry per Radar: its name and a 'rect' icon in its stroke, sorted by name
-    // (Recharts' default itemSorter).
+    // Recharts' Radar defaults, read from the installed module (not a hard-coded 'rect').
+    const { defaultRadarProps } = await vi.importActual<{
+      defaultRadarProps: { legendType: string }
+    }>('recharts/es6/polar/Radar')
+    expect(typeof defaultRadarProps.legendType).toBe('string')
+    // One entry per Radar, as Recharts builds it: its name, its legendType (Recharts'
+    // default when unset) and its stroke, in code-point order of value (Recharts' default
+    // itemSorter 'value' through es-toolkit sortBy).
     const fromRadars = captured.radars
-      .map((r) => ({ value: r.name, dataKey: r.dataKey, type: 'rect', color: r.stroke }))
-      .sort((a, b) => String(a.value).localeCompare(String(b.value)))
+      .map((r) => ({
+        value: r.name,
+        dataKey: r.dataKey,
+        type: r.legendType ?? defaultRadarProps.legendType,
+        color: r.stroke,
+      }))
+      .sort((a, b) => {
+        const [x, y] = [String(a.value), String(b.value)]
+        return x < y ? -1 : x > y ? 1 : 0
+      })
     expect(LEGEND_PAYLOAD).toEqual(fromRadars)
     expect(LEGEND_PAYLOAD.map((p) => p.value)).toEqual([
       'Current Performance',
