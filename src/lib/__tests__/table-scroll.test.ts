@@ -263,6 +263,19 @@ describe('wrapTables', () => {
     }
   })
 
+  it('decodes class references in place', () => {
+    expect(wrapTables('<div class="a&Tab;table-scroll&NewLine;b">x</div>')).toBe(
+      '<div class="a b">x</div>'
+    )
+    expect(wrapTables('<div class="&amp;table-scroll &#x74;able-scroll">x</div>')).toBe(
+      '<div class="&amp;table-scroll">x</div>'
+    )
+    const amps = '&'.repeat(10_000)
+    expect(wrapTables(`<div class="${amps} table-scroll">x</div>`)).toBe(
+      `<div class="${amps}">x</div>`
+    )
+  })
+
   it('only generated wrappers carry the class, so labels stay unique', () => {
     const input =
       '<div class="x table-scroll" tabindex="0" role="region" aria-label="Table 2"><table><tr><td>1</td></tr></table></div>' +

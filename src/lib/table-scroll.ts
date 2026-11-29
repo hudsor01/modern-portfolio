@@ -498,8 +498,9 @@ function applyEdits(html: string, edits: Edit[]): string {
   return out + html.slice(last)
 }
 
-const NUMERIC_REF = /^&#(?:[xX]([0-9a-fA-F]+)|([0-9]+));?/
-const NAMED_SPACE_REF = /^&(?:Tab|NewLine);/
+// Sticky: matched at `lastIndex` in place, so no `&` copies the rest of the value.
+const NUMERIC_REF = /&#(?:[xX]([0-9a-fA-F]+)|([0-9]+));?/y
+const NAMED_SPACE_REF = /&(?:Tab|NewLine);/y
 
 /**
  * Split a raw attribute value into class tokens the way the parser would see
@@ -521,9 +522,10 @@ function classTokens(raw: string): { raw: string; decoded: string }[] {
     let ch = raw[p] as string
     let width = 1
     if (ch === '&') {
-      const rest = raw.slice(p)
-      const num = NUMERIC_REF.exec(rest)
-      const named = num ? null : NAMED_SPACE_REF.exec(rest)
+      NUMERIC_REF.lastIndex = p
+      const num = NUMERIC_REF.exec(raw)
+      NAMED_SPACE_REF.lastIndex = p
+      const named = num ? null : NAMED_SPACE_REF.exec(raw)
       if (num) {
         const code = Number.parseInt(num[1] ?? num[2] ?? '', num[1] ? 16 : 10)
         ch = code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : '�'
