@@ -64,9 +64,14 @@ async function sitemapPaths(request: APIRequestContext): Promise<string[]> {
   return paths
 }
 
+/**
+ * Every URL the sweep covers, sorted. The sitemap is force-dynamic and ordered by
+ * publishedAt only, so two workers can read posts that share a timestamp in different
+ * orders; sorting makes every worker compute the same groups.
+ */
 async function allPaths(request: APIRequestContext): Promise<string[]> {
   const all = [...(await sitemapPaths(request)), ...EXTRA, ...TAB_PATHS]
-  return [...new Set(all)]
+  return [...new Set(all)].sort()
 }
 
 function group(paths: string[], index: number): string[] {
