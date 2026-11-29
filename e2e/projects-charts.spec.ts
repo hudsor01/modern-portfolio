@@ -175,13 +175,15 @@ test.describe('every chart title sits in a Card (25.1)', () => {
  * Captions are ChartContainer's `caption` (`[data-slot="chart-caption"]`), the card's
  * last child below the fixed chart box: never clipped, inside the card's content box,
  * and below the plot. The plot keeps the whole box: every `.recharts-wrapper` in a
- * ChartContainer box (`[data-slot="chart-box"]`) is at least 240px tall (CHART_BOX sm
- * has a 250px floor), so a caption squeezed into the box would fail here.
+ * ChartContainer box (`[data-slot="chart-box"]`) is as tall as the box (within 1px),
+ * less any Recharts legend drawn beside the plot inside the same box (the ROC radar's),
+ * and at least 240px (CHART_BOX sm has a 250px floor). Runs on every desktop engine:
+ * WebKit once gave a 350px box's chart 165px (fixed by the box's one-cell grid).
  */
 test.describe('chart captions sit below full-height plots (25.1)', () => {
   for (const width of [320, 390, 1024]) {
     test(`captions fit their card and plots keep the box at ${width}px`, async ({ page }, testInfo) => {
-      test.skip(testInfo.project.name !== 'chromium', 'Geometry measured once, on chromium')
+      test.skip(testInfo.project.name === 'mobile-chrome', 'Same engine as chromium')
       test.setTimeout(300_000)
       await page.setViewportSize({ width, height: 900 })
       const problems: string[] = []
@@ -242,10 +244,21 @@ test.describe('chart captions sit below full-height plots (25.1)', () => {
                 .closest('[data-slot="card"]')
                 ?.querySelector('[data-slot="chart-title"]')
                 ?.textContent?.trim() ?? '(untitled)'
+            // Legends drawn beside the SVG (not inside a .recharts-wrapper) share the box.
+            const beside = [...box.querySelectorAll<HTMLElement>('.recharts-legend-wrapper')]
+              .filter((l) => !l.closest('.recharts-wrapper'))
+              .reduce((sum, l) => sum + l.getBoundingClientRect().height, 0)
+            const boxH = box.getBoundingClientRect().height
             for (const plot of box.querySelectorAll<HTMLElement>('.recharts-wrapper')) {
               out.plots += 1
               const h = plot.getBoundingClientRect().height
               if (h < 240) out.problems.push(`plot ${h.toFixed(0)}px tall (< 240): "${title}"`)
+              const expected = boxH - beside
+              if (Math.abs(h - expected) > 1) {
+                out.problems.push(
+                  `plot ${h.toFixed(1)}px tall in a ${boxH.toFixed(1)}px box (expected ${expected.toFixed(1)}): "${title}"`
+                )
+              }
             }
           }
           return out
