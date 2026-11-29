@@ -213,7 +213,7 @@ export default function HomePageContent({ featuredProjects }: { featuredProjects
                     {/* Profile header */}
                     <div className="flex items-center gap-6">
                       <div className="relative">
-                        <div className="w-24 h-24 rounded-2xl overflow-hidden border-2 border-border shadow-lg">
+                        <div className="w-24 h-24 rounded-card overflow-hidden border-2 border-border shadow-lg">
                           <Image
                             src="/images/richard.jpg"
                             alt="Richard Hudson"

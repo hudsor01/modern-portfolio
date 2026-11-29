@@ -456,12 +456,16 @@ label[for],
   --height-control-md: calc(40rem / 14);
   --height-control-lg: calc(48rem / 14);
 
+  /* One literal per role: control 7px, card 14px. lg and 2xl alias the roles
+     rather than being deleted, because Tailwind's default theme would re-supply
+     0.5rem / 1rem under the same names. Interactive elements use rounded-control,
+     rounded-card or rounded-full (scales.test.ts R6). */
   --radius-none: 0;
   --radius-sm: 0.25rem;
   --radius-md: 0.375rem;
-  --radius-lg: 0.5rem;
+  --radius-lg: var(--radius-control);
   --radius-xl: 0.75rem;
-  --radius-2xl: 1rem;
+  --radius-2xl: var(--radius-card);
   --radius-3xl: 1.5rem;
   --radius-full: 9999px;
   --radius-control: calc(7rem / 14);

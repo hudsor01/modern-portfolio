@@ -91,7 +91,7 @@ export function Navbar() {
                       href={asRoute(item.href)}
                       aria-current={current}
                       className={cn(
-                        'relative text-sm px-2 lg:text-base lg:px-4 transition-colors duration-300 ease-out py-2 rounded-lg',
+                        'relative text-sm px-2 lg:text-base lg:px-4 transition-colors duration-300 ease-out py-2 rounded-control',
                         isActive
                           ? 'text-primary bg-primary/5'
                           : cn('text-muted-foreground', CONTROL_HOVER.muted)
@@ -178,7 +178,7 @@ export function Navbar() {
                   onClick={() => setIsMobileMenuOpen(false)}
                   aria-current={current}
                   className={cn(
-                    'w-full text-left px-4 py-3 rounded-lg transition-colors duration-300 ease-out text-base min-h-[44px] flex items-center',
+                    'w-full text-left px-4 py-3 rounded-control transition-colors duration-300 ease-out text-base min-h-[44px] flex items-center',
                     current
                       ? 'text-primary bg-primary/5'
                       : cn('text-muted-foreground', CONTROL_HOVER.muted)
