@@ -2,6 +2,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { stripComments } from '../../../lib/__tests__/source-scan'
 
 /**
  * Guard for UI-09: every project chart card heads with `ChartHeader`. A
@@ -110,10 +111,54 @@ describe('project chart header style', () => {
 
 const CARD_IMPORT = /from\s+['"]@\/components\/ui\/card['"]/
 
-function wrapsChartHeaderInCard(src: string): boolean {
-  const cards = (src.match(/<Card\b/g) ?? []).length
-  const headers = (src.match(/<ChartHeader\b/g) ?? []).length
-  return CARD_IMPORT.test(src) && cards >= headers
+/** Index just past the `>` that ends the JSX tag starting at `from` (braces and quotes respected). */
+function tagEnd(src: string, from: number): number {
+  let depth = 0
+  let quote: string | null = null
+  for (let i = from; i < src.length; i++) {
+    const ch = src[i] as string
+    if (quote) {
+      if (ch === '\\') i++
+      else if (ch === quote) quote = null
+      continue
+    }
+    if (ch === '"' || ch === "'" || ch === '`') quote = ch
+    else if (ch === '{') depth++
+    else if (ch === '}') depth--
+    else if (ch === '>' && depth === 0) return i + 1
+  }
+  return src.length
+}
+
+/**
+ * Every `<ChartHeader` sits between a `<Card` opening tag and its matching `</Card>`
+ * (a stack scan; a self-closing `<Card />` opens nothing), and the file imports Card.
+ * Counting tags let an unrelated Card elsewhere in the file offset a bare ChartHeader.
+ */
+function wrapsChartHeaderInCard(source: string): boolean {
+  if (!CARD_IMPORT.test(source)) return false
+  const src = stripComments(source)
+  const TAG = /<(\/?)(Card|ChartHeader)(?=[\s/>])/g
+  let open = 0
+  let headers = 0
+  for (let m = TAG.exec(src); m; m = TAG.exec(src)) {
+    const [, slash, name] = m
+    if (name === 'ChartHeader') {
+      if (slash) continue
+      headers += 1
+      if (open === 0) return false
+      continue
+    }
+    if (slash) {
+      if (open === 0) return false
+      open -= 1
+      continue
+    }
+    const end = tagEnd(src, m.index)
+    if (src[end - 2] !== '/') open += 1
+    TAG.lastIndex = end
+  }
+  return headers > 0 && open === 0
 }
 
 describe('wrapsChartHeaderInCard detector', () => {
@@ -124,6 +169,21 @@ describe('wrapsChartHeaderInCard detector', () => {
   })
   it('accepts a Card panel with the import', () => {
     const src = `import { Card } from '@/components/ui/card'\n<Card padding="lg"><ChartHeader title="x" /></Card>`
+    expect(wrapsChartHeaderInCard(src)).toBe(true)
+  })
+  const IMPORT = "import { Card } from '@/components/ui/card'\n"
+  it('flags a ChartHeader beside, not inside, an unrelated Card', () => {
+    const sibling = `${IMPORT}<div><Card padding="lg"><p>kpi</p></Card><div className="p-8"><ChartHeader title="x" /></div></div>`
+    expect(wrapsChartHeaderInCard(sibling)).toBe(false)
+    const before = `${IMPORT}<div><ChartHeader title="x" /><Card><p>kpi</p></Card></div>`
+    expect(wrapsChartHeaderInCard(before)).toBe(false)
+  })
+  it('flags a ChartHeader after a self-closing Card, and a missing import', () => {
+    expect(wrapsChartHeaderInCard(`${IMPORT}<Card /><ChartHeader title="x" />`)).toBe(false)
+    expect(wrapsChartHeaderInCard('<Card><ChartHeader title="x" /></Card>')).toBe(false)
+  })
+  it('accepts nested Cards and attributes holding > or braces', () => {
+    const src = `${IMPORT}<Card className={cn('a', x > 1 && 'b')} onClick={() => {}}><Card><p /></Card><ChartHeader title="x" /></Card><Card><ChartHeader title="y" /></Card>`
     expect(wrapsChartHeaderInCard(src)).toBe(true)
   })
 })
