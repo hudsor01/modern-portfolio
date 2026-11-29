@@ -2,7 +2,7 @@
 import type { ReactElement, ReactNode } from 'react'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render } from '@testing-library/react'
-import { polarLabelRoom } from '@/components/charts/polar-label-room'
+import { FULL_CIRCLE_FROM_TOP, polarLabelRoom } from '@/components/charts/polar-label-room'
 import { PolarRadiusTick, PolarWordTick, polarRingStep } from '@/components/charts/polar-ticks'
 import type { TextMetrics } from '@/components/charts/text-metrics'
 
@@ -140,7 +140,7 @@ describe('OperationalMetricsChart axes', () => {
       data.map((r) => r.category),
       spline,
       CHART_WIDTH,
-      { tickSize: 8, gap: 4 }
+      { tickSize: 8, gap: 4, layout: FULL_CIRCLE_FROM_TOP }
     )
     expect(chart.margin).toEqual({ top: room.top, right: room.right, bottom: 0, left: room.left })
     // 'Accuracy' (50.9px) on the left, 'Quality' (39.23px) on the right, 8px tick, 4px gap.
@@ -154,7 +154,11 @@ describe('OperationalMetricsChart axes', () => {
     const { data } = renderChart()
     const swapped = data.map((r) => r.category)
     ;[swapped[2], swapped[6]] = [swapped[6] as string, swapped[2] as string]
-    const room = polarLabelRoom(swapped, spline, CHART_WIDTH, { tickSize: 8, gap: 4 })
+    const room = polarLabelRoom(swapped, spline, CHART_WIDTH, {
+      tickSize: 8,
+      gap: 4,
+      layout: FULL_CIRCLE_FROM_TOP,
+    })
     // With Data Accuracy on the right the room moves with it; the chart's own right
     // margin (52px) is too small for 'Accuracy' there.
     expect(room.right).toBeGreaterThan(52)
@@ -205,6 +209,9 @@ describe('OperationalMetricsChart axes', () => {
   it('renders every spoke label with PolarWordTick and gives the radar the leftover room', () => {
     const { chart, angle } = renderChart()
     expect(chart.outerRadius).toBe('100%')
+    // The angles come from the same layout the label room was derived from.
+    expect(chart.startAngle).toBe(FULL_CIRCLE_FROM_TOP.startAngle)
+    expect(chart.endAngle).toBe(FULL_CIRCLE_FROM_TOP.endAngle)
     const tick = angle.tick as (p: Props) => ReactElement
     expect(typeof tick).toBe('function')
     expect(tick({ x: 0, y: 0, payload: { value: 'Lead Quality', coordinate: 0 } }).type).toBe(

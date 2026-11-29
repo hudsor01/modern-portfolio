@@ -23,7 +23,11 @@ import {
   usePlotArea,
   type LegendProps,
 } from 'recharts'
-import { polarLabelRoom } from '@/components/charts/polar-label-room'
+import {
+  FULL_CIRCLE_FROM_TOP,
+  type PolarLayout,
+  polarLabelRoom,
+} from '@/components/charts/polar-label-room'
 import {
   POLAR_TICK_FONT_PX,
   PolarRadiusTick,
@@ -101,6 +105,8 @@ const seriesColors = {
  * from the labels, their spoke order and the chart font (polarLabelRoom), with the radar
  * taking everything inside it (outerRadius 100%).
  */
+/** The radar's polar layout: RadarChart's angles and radii and the label room both read it. */
+const RADAR_LAYOUT: PolarLayout = FULL_CIRCLE_FROM_TOP
 const TICK_SIZE_PX = 8
 const EDGE_GAP_PX = 4
 const LABELS = data.map((row) => row.category)
@@ -203,7 +209,11 @@ const OperationalMetricsChart = memo(function OperationalMetricsChart() {
   const room = useMemo(
     () =>
       metrics && width > 0
-        ? polarLabelRoom(LABELS, metrics, width, { tickSize: TICK_SIZE_PX, gap: EDGE_GAP_PX })
+        ? polarLabelRoom(LABELS, metrics, width, {
+            tickSize: TICK_SIZE_PX,
+            gap: EDGE_GAP_PX,
+            layout: RADAR_LAYOUT,
+          })
         : null,
     [metrics, width]
   )
@@ -235,7 +245,8 @@ const OperationalMetricsChart = memo(function OperationalMetricsChart() {
   useLayoutEffect(() => {
     if (laidOut) setShown(true)
   }, [laidOut])
-  const ringStep = polarRingStep(0, layout?.radius ?? 0, RADIUS_TICK_COUNT)
+  const outer = (layout?.radius ?? 0) * RADAR_LAYOUT.outerRadius
+  const ringStep = polarRingStep(outer * RADAR_LAYOUT.innerRadius, outer, RADIUS_TICK_COUNT)
   return (
     <div
       ref={box}
@@ -249,7 +260,10 @@ const OperationalMetricsChart = memo(function OperationalMetricsChart() {
             margin={margin}
             cx={layout?.cx}
             cy={layout?.cy}
-            outerRadius="100%"
+            startAngle={RADAR_LAYOUT.startAngle}
+            endAngle={RADAR_LAYOUT.endAngle}
+            innerRadius={`${RADAR_LAYOUT.innerRadius * RADAR_LAYOUT.outerRadius * 100}%`}
+            outerRadius={`${RADAR_LAYOUT.outerRadius * 100}%`}
           >
             <PlotAreaCentre onChange={onLayout} />
             <PolarGrid stroke={chartCssVars.grid} />

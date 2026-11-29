@@ -1,6 +1,12 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
-import { polarLabelRoom, spokeAngle } from '../polar-label-room'
+import {
+  FULL_CIRCLE_FROM_TOP,
+  type PolarLayout,
+  polarLabelRoom,
+  polarPlot,
+  spokeAngle,
+} from '../polar-label-room'
 import { polarWordBlock, polarWordStack } from '../polar-ticks'
 import type { TextMetrics } from '../text-metrics'
 
@@ -44,25 +50,21 @@ const RADAR = [
   'Data Accuracy',
   'Revenue Recognition',
 ]
-const OPTS = { tickSize: 8, gap: 4 }
+const OPTS = { tickSize: 8, gap: 4, layout: FULL_CIRCLE_FROM_TOP }
 
 /**
- * Lays the radar out the way Recharts does (outerRadius 100%, centre at the plot-area
- * centre) and returns every label's box, for a chart W×H with a legend `legend` px tall
- * whose top padding is room.bottom.
+ * Lays the radar out the way the chart does (polarPlot: centre at the plot-area centre)
+ * in a W×H chart and returns every label's box.
  */
-function layout(labels: string[], W: number, H: number, legend: number) {
-  const room = polarLabelRoom(labels, spline, W, OPTS)
-  const plotW = W - room.left - room.right
-  const plotH = H - room.top - legend - room.bottom
-  const r = Math.max(0, Math.min(plotW, plotH) / 2)
-  const cx = room.left + plotW / 2
-  const cy = room.top + plotH / 2
+function layout(labels: string[], W: number, H: number, polar: PolarLayout = FULL_CIRCLE_FROM_TOP) {
+  const room = polarLabelRoom(labels, spline, W, { ...OPTS, layout: polar })
+  const plot = polarPlot(W, H, room, polar)
+  if (!plot) return { room, plot, boxes: [] }
   const boxes = labels.map((label, i) => {
-    const angle = spokeAngle(i, labels.length)
+    const angle = spokeAngle(i, labels.length, polar)
     const rad = (angle * Math.PI) / 180
-    const ax = cx + (r + OPTS.tickSize) * Math.cos(rad)
-    const ay = cy - (r + OPTS.tickSize) * Math.sin(rad)
+    const ax = plot.cx + (plot.outerRadius + OPTS.tickSize) * Math.cos(rad)
+    const ay = plot.cy - (plot.outerRadius + OPTS.tickSize) * Math.sin(rad)
     const words = label.split(' ')
     const w = Math.max(...words.map(spline.width))
     const c = Math.cos(rad)
@@ -70,13 +72,53 @@ function layout(labels: string[], W: number, H: number, legend: number) {
     const block = polarWordBlock(words.length, polarWordStack(angle), spline)
     return { label, x0, x1, y0: ay - block.above, y1: ay + block.below }
   })
-  // The legend items start below the legend's top padding.
-  return { room, r, boxes, legendItemsTop: room.top + plotH + room.bottom }
+  return { room, plot, boxes }
 }
 
 describe('spokeAngle', () => {
   it("matches Recharts' category angles: 90° at 12 o'clock, clockwise in 45° steps", () => {
-    expect(RADAR.map((_, i) => spokeAngle(i, 8))).toEqual([90, 45, 0, -45, -90, -135, -180, -225])
+    expect(RADAR.map((_, i) => spokeAngle(i, 8, FULL_CIRCLE_FROM_TOP))).toEqual([
+      90, 45, 0, -45, -90, -135, -180, -225,
+    ])
+  })
+
+  it('follows the layout’s startAngle and direction', () => {
+    const fromThree = { ...FULL_CIRCLE_FROM_TOP, startAngle: 0, endAngle: 360 }
+    expect([0, 1, 2].map((i) => spokeAngle(i, 8, fromThree))).toEqual([0, 45, 90])
+  })
+
+  it('refuses a partial circle, whose spokes Recharts spreads differently', () => {
+    expect(() => spokeAngle(0, 8, { ...FULL_CIRCLE_FROM_TOP, endAngle: -90 })).toThrow(
+      /full circles/
+    )
+  })
+})
+
+describe('polarPlot', () => {
+  const room = { top: 39, right: 52, bottom: 38, left: 63 }
+
+  it('centres the radar on the plot area, not the chart box', () => {
+    expect(polarPlot(220, 287, room, FULL_CIRCLE_FROM_TOP)).toEqual({
+      cx: 63 + 105 / 2,
+      cy: 39 + 210 / 2,
+      innerRadius: 0,
+      outerRadius: 105 / 2,
+    })
+  })
+
+  it('scales the radii by the layout’s fractions', () => {
+    const plot = polarPlot(220, 287, room, {
+      ...FULL_CIRCLE_FROM_TOP,
+      innerRadius: 0.2,
+      outerRadius: 0.8,
+    })
+    expect(plot?.outerRadius).toBeCloseTo(0.8 * 52.5, 9)
+    expect(plot?.innerRadius).toBeCloseTo(0.2 * 0.8 * 52.5, 9)
+  })
+
+  it('draws nothing when the margins leave no plot area', () => {
+    expect(polarPlot(115, 287, room, FULL_CIRCLE_FROM_TOP)).toBeNull()
+    expect(polarPlot(220, 77, room, FULL_CIRCLE_FROM_TOP)).toBeNull()
   })
 })
 
@@ -122,7 +164,7 @@ describe('polarLabelRoom', () => {
     expect(room.top).toBe(Math.ceil(4 + 8 + 2 * 14.4 + 12))
   })
 
-  it('fits every label inside the chart and above the legend at every width', () => {
+  it('fits every label inside the chart at every width, for both orders and layouts', () => {
     const problems: string[] = []
     const orders = [
       RADAR,
@@ -138,24 +180,45 @@ describe('polarLabelRoom', () => {
         'Revenue Recognition',
       ],
     ]
-    for (const labels of orders) {
-      for (let W = 200; W <= 720; W += 4) {
-        for (const [H, legend] of [
-          [350, 82],
-          [350, 21],
-          [376, 61],
-          [250, 42],
-        ] as const) {
-          const { boxes, legendItemsTop } = layout(labels, W, H, legend)
-          for (const b of boxes) {
-            if (b.x0 < 0 || b.x1 > W) problems.push(`${W}x${H} "${b.label}" x ${b.x0}..${b.x1}`)
-            if (b.y0 < 0) problems.push(`${W}x${H} "${b.label}" top ${b.y0}`)
-            if (b.y1 > legendItemsTop) problems.push(`${W}x${H} "${b.label}" meets the legend`)
+    const layouts: PolarLayout[] = [
+      FULL_CIRCLE_FROM_TOP,
+      { ...FULL_CIRCLE_FROM_TOP, outerRadius: 0.8 },
+      { ...FULL_CIRCLE_FROM_TOP, startAngle: 22.5, endAngle: -337.5 },
+    ]
+    let drawn = 0
+    for (const polar of layouts) {
+      for (const labels of orders) {
+        for (let W = 200; W <= 720; W += 4) {
+          // Plot-box heights: the chart box less a one- or two-row legend, and a short box.
+          for (const H of [287, 308, 329, 355, 208]) {
+            const { boxes } = layout(labels, W, H, polar)
+            if (boxes.length) drawn += 1
+            for (const b of boxes) {
+              if (b.x0 < 0 || b.x1 > W) problems.push(`${W}x${H} "${b.label}" x ${b.x0}..${b.x1}`)
+              if (b.y0 < 0 || b.y1 > H) problems.push(`${W}x${H} "${b.label}" y ${b.y0}..${b.y1}`)
+            }
           }
         }
       }
     }
     expect(problems).toEqual([])
+    expect(drawn).toBeGreaterThan(2000)
+  })
+
+  it('a smaller outer radius needs no more side room, and a rotated layout moves it', () => {
+    const full = polarLabelRoom(RADAR, spline, 220, OPTS)
+    const small = polarLabelRoom(RADAR, spline, 220, {
+      ...OPTS,
+      layout: { ...FULL_CIRCLE_FROM_TOP, outerRadius: 0.8 },
+    })
+    expect(small.left).toBeLessThanOrEqual(full.left)
+    expect(small.right).toBeLessThanOrEqual(full.right)
+    // From 3 o'clock, counter-clockwise: Sales Efficiency (54.49px) is the right label.
+    const rotated = polarLabelRoom(RADAR, spline, 220, {
+      ...OPTS,
+      layout: { ...FULL_CIRCLE_FROM_TOP, startAngle: 0, endAngle: 360 },
+    })
+    expect(rotated.right).toBe(Math.ceil(4 + 8 + 54.49))
   })
 
   it('the fit check catches the shipped fixed margins with the sides swapped (seeded)', () => {
