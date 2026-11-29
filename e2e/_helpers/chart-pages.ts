@@ -37,7 +37,8 @@ function componentFiles(slug: string): string[] {
     .map((d) => join(dir, d.name))
 }
 
-function tabsFor(slug: string): string[] {
+/** The `const tabs = [...] as const` tuple of a slug's *PageContent.tsx, in order; [] without tabs. */
+export function tabsFor(slug: string): string[] {
   for (const file of componentFiles(slug)) {
     if (!file.endsWith('PageContent.tsx')) continue
     const match = TABS_TUPLE.exec(readFileSync(file, 'utf8'))
@@ -48,7 +49,7 @@ function tabsFor(slug: string): string[] {
 }
 
 /** `top-performers` -> `<slug>/_components/TopPerformersTab.tsx`; throws if it is missing. */
-function tabFile(slug: string, tab: string): string {
+export function tabFile(slug: string, tab: string): string {
   const pascal = tab.replace(/(^|-)([a-z])/g, (_, _dash, c: string) => c.toUpperCase())
   const file = join(PROJECTS_DIR, slug, '_components', `${pascal}Tab.tsx`)
   if (!existsSync(file)) throw new Error(`tab "${tab}" of ${slug} has no ${pascal}Tab.tsx`)
