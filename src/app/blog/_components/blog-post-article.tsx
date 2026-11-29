@@ -16,9 +16,14 @@ import type { ContentType } from '@/types/blog'
 // server bundle; under Next.js 16 / Turbopack production runtime, jsdom's
 // `data/patch.json` lookup fails ("Cannot find module '../data/patch.json'
 // from ''") and 500s every /blog/[slug] render. The `sanitizeHtml` helper
-// below already gates the actual sanitize call on `typeof window`, so the
-// server returns raw HTML (acceptable — blog content is from our own DB,
-// not untrusted user input). Sanitization happens after hydration.
+// below gates the sanitize call on `typeof window`, so the server render is
+// the unsanitized DB HTML after only wrapTables/focusablePre (acceptable —
+// blog content comes from our own token-gated DB, not untrusted user input).
+// Hydration does not sanitize it afterwards: React never compares or patches
+// dangerouslySetInnerHTML content when it hydrates, so on a hard load the
+// served HTML is the DOM the visitor keeps. DOMPurify (with the hook below)
+// runs only when this component renders on the client, i.e. after a
+// client-side (soft) navigation.
 import DOMPurify, { type UponSanitizeAttributeHook } from 'dompurify'
 import { createContextLogger } from '@/lib/logger'
 import { TIMING_CONSTANTS } from '@/lib/ui-thresholds'
@@ -29,7 +34,11 @@ const logger = createContextLogger('BlogContent')
 // stop or landmark from stored content. tabindex/role are therefore NOT in the
 // allow-lists; this hook force-keeps exactly: tabindex="0" on PRE and on
 // div.table-scroll, and role="region" on div.table-scroll. aria-label passes
-// through DOMPurify's default ARIA allowance.
+// through DOMPurify's default ARIA allowance. wrapTables strips any stored
+// table-scroll class, so the only div.table-scroll elements are its own.
+// This allowance governs only the client-render (soft navigation) path: a hard
+// load serves the unsanitized server render described above, where stored
+// tabindex/role attributes are not removed.
 const keepTableScrollAttrs: UponSanitizeAttributeHook = (node, data) => {
   const isTableScroll = node.nodeName === 'DIV' && node.getAttribute('class') === TABLE_SCROLL_CLASS
   if (data.attrName === 'tabindex' && data.attrValue === '0') {
@@ -189,7 +198,7 @@ export function BlogPostArticle({
   className,
   allowCopy = true,
 }: BlogContentProps) {
-  // Helper to sanitize HTML content (no-op during SSR, sanitized on client)
+  // No-op on the server; sanitizes only client renders (soft navigation). See top of file.
   function sanitizeHtml(
     html: string,
     config: typeof DOMPURIFY_CONFIG | typeof DOMPURIFY_INLINE_CONFIG
@@ -227,7 +236,7 @@ export function BlogPostArticle({
       return (
         <div
           key={index}
-          // biome-ignore lint/security/noDangerouslySetInnerHtml: blog HTML from trusted token-gated DB, sanitized client-side via DOMPurify
+          // biome-ignore lint/security/noDangerouslySetInnerHtml: blog HTML from trusted token-gated DB; DOMPurify runs on client renders only (see top of file)
           dangerouslySetInnerHTML={{
             __html: sanitizeHtml(focusablePre(part), DOMPURIFY_INLINE_CONFIG),
           }}
@@ -258,7 +267,7 @@ export function BlogPostArticle({
       {contentType === 'MARKDOWN' ? (
         renderMarkdownWithCodeBlocks(processedContent)
       ) : (
-        // biome-ignore lint/security/noDangerouslySetInnerHtml: blog HTML from trusted token-gated DB, sanitized client-side via DOMPurify
+        // biome-ignore lint/security/noDangerouslySetInnerHtml: blog HTML from trusted token-gated DB; DOMPurify runs on client renders only (see top of file)
         <div dangerouslySetInnerHTML={{ __html: sanitizedContent }} />
       )}
     </div>
