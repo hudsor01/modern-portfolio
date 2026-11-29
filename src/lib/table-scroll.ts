@@ -18,34 +18,46 @@
  * How it stays correct. The rewrite does not model the HTML tree builder. It runs
  * a spec-accurate tokenizer for the HTML data state (tags, attributes, comments,
  * bogus comments, and the raw-text/RCDATA elements script, style, textarea,
- * title, xmp, iframe, noembed and noframes), and it only rewrites documents
- * whose tree construction is fully determined by that token stream:
+ * title, xmp, iframe, noembed and noframes), and it only rewrites the part of
+ * the document whose tree construction is fully determined by that token stream:
  *
- * - Bail-out: the input is returned byte-identical when it contains a start tag
- *   for svg, math, template, noscript, plaintext, select or frameset (foreign
- *   content, template contents, scripting-dependent parsing and tokenizer
- *   switches this scanner does not follow), a script whose content holds `<!--`
- *   (script escape states), a tag cut off by the end of the input (on the page
- *   the markup after the body completes it, so it is a real tag there), or, for
- *   wrapTables, any table structure it does not
- *   model: a `<table>` start tag while a table is open (nested, or a sibling
- *   reopen the tree builder resolves), a stray `</table>`, or a table with no
- *   matching `</table>`.
- * - Otherwise every table is outermost and flat, and is opened and closed in
- *   "in body" mode. A `<div>` start tag there behaves exactly like the
- *   `<table>` start tag after it (both close an open `<p>` in button scope;
- *   pages are no-quirks, `<!DOCTYPE html>`), nothing inside the table can pop
- *   the div (every scope check stops at the table), and the `</div>` right after
- *   `</table>` closes it. Content the parser foster-parents out of the table
- *   lands in the wrapper, before the table, instead of in the table's parent.
+ * - Bail point: the first thing it does not model. That is a start tag for svg,
+ *   math, template, noscript, plaintext, select or frameset (foreign content,
+ *   template contents, scripting-dependent parsing and tokenizer switches this
+ *   scanner does not follow), the start tag of a script whose content holds
+ *   `<!--` (script escape states), or a tag cut off by the end of the input (on
+ *   the page the markup after the body completes it, so it is a real tag there).
+ *   For wrapTables it is also the start of the first table whose structure it
+ *   does not model: an outer table with a `<table>` start tag inside it (nested,
+ *   or a sibling reopen the tree builder resolves) or with no `</table>` before
+ *   the bail point, and a stray `</table>`. Everything from the bail point on is
+ *   left byte-identical (rewriteLimit returns it).
+ * - Before it, every table is outermost and flat, closed before the bail point,
+ *   and opened and closed in "in body" mode. A `<div>` start tag there behaves
+ *   exactly like the `<table>` start tag after it (both close an open `<p>` in
+ *   button scope; pages are no-quirks, `<!DOCTYPE html>`), nothing inside the
+ *   table can pop the div (every scope check stops at the table), and the
+ *   `</div>` right after `</table>` closes it. Content the parser foster-parents
+ *   out of the table lands in the wrapper, before the table, instead of in the
+ *   table's parent. Class and tabindex edits change no tree at all.
+ * - Why rewriting only the prefix is safe: the parser is streaming. The bail
+ *   point is a token boundary in the data state, the tokens before it are
+ *   exactly the ones scanned, and every wrapper has closed by then, so it is off
+ *   the stack of open elements and the tree builder's state there (stack, active
+ *   formatting elements, insertion mode) matches the original's except for
+ *   wrappers it can no longer reach. Later tokens only append to open elements,
+ *   foster-parent before open tables or move open elements (adoption agency);
+ *   a moved subtree carries a closed wrapper with its table. So the unchanged
+ *   remainder builds the same tree as before. The cost: a table or `<pre>` after
+ *   the bail point gets no region or tab stop.
  *
  * src/lib/__tests__/table-scroll.parser.test.ts checks this against the real
  * parser (jsdom/parse5) on generated tag soup and every review repro.
  *
  * Trust model. Stored bodies are trusted admin content, and a hard load serves
  * them unsanitized (see BlogPostArticle). Removing stored `table-scroll` classes
- * (wrapTables, non-bail documents only) and the sanitizer's keep-hook are defence
- * in depth for the soft-navigation path, not a security boundary.
+ * (wrapTables, before the bail point only) and the sanitizer's keep-hook are
+ * defence in depth for the soft-navigation path, not a security boundary.
  *
  * Both functions run once per render on the stored body. They are not meant to
  * be fed their own output: wrapTables strips every stored `table-scroll` class
@@ -223,10 +235,10 @@ function readTag(html: string, lt: number, nameStart: number, kind: Tag['kind'])
 }
 
 interface Scan {
-  /** Every start and end tag outside comments and raw-text content, in document order. */
+  /** Every start and end tag before the bail point, outside comments and raw text, in order. */
   tags: Tag[]
-  /** The document holds something this scanner does not model (see the header). */
-  bail: boolean
+  /** Offset of the first thing this scanner does not model (see the header), or the length. */
+  bailAt: number
 }
 
 /** One pass of the data-state tokenizer. Raw-text elements contribute their own tags only. */
@@ -250,7 +262,7 @@ function scanTags(html: string): Scan {
       const c = html[lt + 2]
       if (isAlpha(c)) {
         const tag = readTag(html, lt, lt + 2, 'end')
-        if (!tag) return { tags, bail: true }
+        if (!tag) return { tags, bailAt: lt }
         tags.push(tag)
         i = tag.end
       } else if (c === '>') {
@@ -264,22 +276,53 @@ function scanTags(html: string): Scan {
     }
     if (isAlpha(next)) {
       const tag = readTag(html, lt, lt + 1, 'start')
-      if (!tag) return { tags, bail: true }
-      tags.push(tag)
-      if (BAIL_TAGS.has(tag.name)) return { tags, bail: true }
+      if (!tag) return { tags, bailAt: lt }
+      if (BAIL_TAGS.has(tag.name)) return { tags, bailAt: lt }
       if (RAW_TEXT.has(tag.name)) {
         i = rawTextEnd(html, tag.end, tag.name)
         if (tag.name === 'script' && html.slice(tag.end, i).includes('<!--')) {
-          return { tags, bail: true }
+          return { tags, bailAt: lt }
         }
       } else {
         i = tag.end
       }
+      tags.push(tag)
       continue
     }
     i = lt + 1
   }
-  return { tags, bail: false }
+  return { tags, bailAt: n }
+}
+
+/**
+ * wrapTables' bail point: the scan's, moved back to the start of the first table
+ * whose structure it does not model (nested or reopened, not closed before the
+ * scan's bail point) or to a stray `</table>`.
+ */
+function wrapLimit({ tags, bailAt }: Scan): number {
+  let outer: Tag | null = null
+  for (const tag of tags) {
+    if (tag.name !== 'table') continue
+    if (tag.kind === 'start') {
+      if (outer) return outer.start
+      outer = tag
+    } else {
+      if (!outer) return tag.start
+      outer = null
+    }
+  }
+  return outer ? outer.start : bailAt
+}
+
+/**
+ * The offset from which wrapTables (`'wrap'`) or focusablePre (`'pre'`) leaves the
+ * input byte-identical: its bail point (see the header), or the input length when
+ * nothing bails. The rewrite of `html` equals the rewrite of `html.slice(0, limit)`
+ * followed by `html.slice(limit)`.
+ */
+export function rewriteLimit(html: string, kind: 'wrap' | 'pre'): number {
+  const scan = scanTags(html)
+  return kind === 'wrap' ? wrapLimit(scan) : scan.bailAt
 }
 
 function applyEdits(html: string, edits: Edit[]): string {
@@ -370,32 +413,20 @@ function stripTableScrollClass(tag: Tag): Edit[] {
 }
 
 /**
- * Wrap each `<table>` in a labelled scroll region, numbered 1, 2, … in document
- * order, and remove the `table-scroll` class from every stored element, so the
- * only `.table-scroll` elements are the generated ones and every label is unique.
- * Returns the input unchanged for a bail-out document (see the header), nested
- * tables, a stray `</table>` or a table without its `</table>` included.
+ * Before the bail point (see the header): wrap each `<table>` in a labelled scroll
+ * region, numbered 1, 2, … in document order, and remove the `table-scroll` class
+ * from every stored element. Labels are unique among the generated wrappers, and
+ * no stored element before the bail point keeps the class. The remainder from the
+ * bail point on is left byte-identical, so it keeps whatever it stored, a
+ * table-scroll class included.
  */
 export function wrapTables(html: string): string {
-  const { tags, bail } = scanTags(html)
-  if (bail) return html
-
-  let open = false
-  for (const tag of tags) {
-    if (tag.name !== 'table') continue
-    if (tag.kind === 'start') {
-      if (open) return html
-      open = true
-    } else {
-      if (!open) return html
-      open = false
-    }
-  }
-  if (open) return html
-
+  const scan = scanTags(html)
+  const limit = wrapLimit(scan)
   const edits: Edit[] = []
   let n = 0
-  for (const tag of tags) {
+  for (const tag of scan.tags) {
+    if (tag.start >= limit) break
     if (tag.name === 'table' && tag.kind === 'end') {
       edits.push({ from: tag.end, to: tag.end, text: TABLE_SCROLL_CLOSE })
       continue
@@ -411,17 +442,15 @@ export function wrapTables(html: string): string {
 }
 
 /**
- * Add tabindex="0" to every `<pre>` start tag that has no tabindex attribute
- * (any value, any case). An existing tabindex is the author's and is kept.
- * Returns the input unchanged for a document holding a bail-out start tag or a
- * script with `<!--` (see the header); table structure does not matter here,
- * because adding an attribute changes no tree.
+ * Before the scan's bail point (see the header), add tabindex="0" to every `<pre>`
+ * start tag that has no tabindex attribute (any value, any case). An existing
+ * tabindex is the author's and is kept. Table structure does not matter here,
+ * because adding an attribute changes no tree; a `<pre>` after the bail point
+ * keeps no tab stop.
  */
 export function focusablePre(html: string): string {
-  const { tags, bail } = scanTags(html)
-  if (bail) return html
   const edits: Edit[] = []
-  for (const tag of tags) {
+  for (const tag of scanTags(html).tags) {
     if (tag.kind !== 'start' || tag.name !== 'pre') continue
     if (tag.attrs.some((a) => a.name === 'tabindex')) continue
     edits.push({ from: tag.nameEnd, to: tag.nameEnd, text: ' tabindex="0"' })

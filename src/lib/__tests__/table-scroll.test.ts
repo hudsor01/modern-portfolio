@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { describe, it, expect } from 'vitest'
 import {
   focusablePre,
+  rewriteLimit,
   tableScrollLabel,
   tableScrollOpen,
   wrapTables,
@@ -137,13 +138,30 @@ describe('wrapTables', () => {
     expect(wrapTables('<table></table>')).toContain(tableScrollOpen(1))
   })
 
-  it('returns a document with a nested table unchanged, so nothing can close in the wrong place', () => {
-    const input =
+  it('leaves everything from a nested table on unchanged, so nothing can close in the wrong place', () => {
+    const nested =
       '<table><tr><td><table><tr><td>in</td></tr></table></td></tr></table><p id="after">after</p>' +
       '<div class="table-scroll">stored</div>'
-    expect(wrapTables(input)).toBe(input)
+    expect(wrapTables(nested)).toBe(nested)
+    expect(rewriteLimit(nested, 'wrap')).toBe(0)
     const reopen = '<table><tr><td>a</td></tr><table><tr><td>b</td></tr></table>'
     expect(wrapTables(reopen)).toBe(reopen)
+  })
+
+  it('wraps a flat table before a nested one and leaves the nested one as written', () => {
+    const flat = `<table>${'<tr><td>1</td></tr>'}</table><p class="table-scroll">p</p>`
+    const nested =
+      '<table><tr><td><table><tr><td>in</td></tr></table></td></tr></table><p class="table-scroll">q</p>'
+    const out = wrapTables(flat + nested)
+    expect(out).toBe(
+      `${tableScrollOpen(1)}<table><tr><td>1</td></tr></table>${TABLE_SCROLL_CLOSE}<p >p</p>${nested}`
+    )
+    expect(rewriteLimit(flat + nested, 'wrap')).toBe(flat.length)
+    const doc = page(out)
+    expectIntact(doc)
+    // The generated wrapper, and the stored class the unchanged remainder keeps.
+    expect(wrappers(doc).map((el) => el.tagName)).toEqual(['DIV', 'P'])
+    expect(doc.querySelector('div.table-scroll > table td')?.textContent).toBe('1')
   })
 
   it('leaves a table inside a comment alone and emits no stray closing div', () => {
@@ -191,26 +209,33 @@ describe('wrapTables', () => {
     expect(wrappers(doc)[0]?.contains(doc.getElementById('after'))).toBe(false)
   })
 
-  it('returns a document with an unclosed table or a stray </table> unchanged', () => {
-    for (const input of [
-      '<table><tr><td>x</td></tr><p>tail',
-      '<table><tr><td>x</td></tr></table><table><tr><td>y</td></tr>',
-      '</table><table><tr><td>x</td></tr></table><p id="after">a</p>',
-      '<table></table></table><div class="table-scroll">x</div>',
-    ]) {
-      expect(wrapTables(input)).toBe(input)
+  it('leaves everything from an unclosed table or a stray </table> on unchanged', () => {
+    const ROW1 = '<tr><td>x</td></tr>'
+    for (const [input, limit] of [
+      ['<table><tr><td>x</td></tr><p>tail', 0],
+      [`<table>${ROW1}</table><table><tr><td>y</td></tr>`, `<table>${ROW1}</table>`.length],
+      ['</table><table><tr><td>x</td></tr></table><p id="after">a</p>', 0],
+    ] as const) {
+      expect(rewriteLimit(input, 'wrap'), input).toBe(limit)
+      expect(wrapTables(input).endsWith(input.slice(limit)), input).toBe(true)
+      if (limit === 0) expect(wrapTables(input)).toBe(input)
     }
+    const stray = '<table></table></table><div class="table-scroll">x</div>'
+    expect(wrapTables(stray)).toBe(
+      `${tableScrollOpen(1)}<table></table>${TABLE_SCROLL_CLOSE}</table><div class="table-scroll">x</div>`
+    )
   })
 
-  it('returns a document that ends inside a tag unchanged (the page markup after it would complete the tag)', () => {
-    for (const input of [
-      '<table><tr><td>x</td></tr></table><table id',
-      '<table><tr><td>x</td></tr></table><p title="open',
-      '<pre>a</pre></table',
-    ]) {
-      expect(wrapTables(input)).toBe(input)
-      expect(focusablePre(input)).toBe(input)
-    }
+  it('stops at a tag cut off by the end of the input (the page markup after it would complete the tag)', () => {
+    const table = '<table><tr><td>x</td></tr></table>'
+    expect(wrapTables(`${table}<table id`)).toBe(
+      `${tableScrollOpen(1)}${table}${TABLE_SCROLL_CLOSE}<table id`
+    )
+    expect(wrapTables(`${table}<p title="open`)).toBe(
+      `${tableScrollOpen(1)}${table}${TABLE_SCROLL_CLOSE}<p title="open`
+    )
+    expect(focusablePre('<pre>a</pre><pre class="x')).toBe('<pre tabindex="0">a</pre><pre class="x')
+    expect(focusablePre('<pre>a</pre></table')).toBe('<pre tabindex="0">a</pre></table')
   })
 
   it('treats a table-like tag name as another element', () => {
@@ -309,11 +334,11 @@ describe('wrapTables', () => {
     expect(stored?.firstElementChild).toBe(w[0])
   })
 
-  describe('bail-out documents stay byte-identical', () => {
+  describe('bail points: everything from the first one on stays byte-identical', () => {
     const ROW = '<tr><td>x</td></tr>'
     const STORED = '<div class="table-scroll" tabindex="0" role="region" aria-label="Table 1">'
 
-    it('leaves every document with svg, math, template, noscript, plaintext, select or frameset alone', () => {
+    it('rewrites the prefix before svg, math, template, noscript, plaintext, select or frameset', () => {
       for (const name of [
         'svg',
         'math',
@@ -324,11 +349,46 @@ describe('wrapTables', () => {
         'frameset',
       ]) {
         for (const tag of [`<${name}>`, `<${name.toUpperCase()} x="1">`, `<${name}/>`]) {
-          const input = `<table>${ROW}</table>${tag}${STORED}<p>fake</p></div><pre>p</pre>`
-          expect(wrapTables(input), tag).toBe(input)
-          expect(focusablePre(input), tag).toBe(input)
+          const prefix = `<table>${ROW}</table><pre>a</pre><p class="table-scroll">s</p>`
+          const rest = `${tag}${STORED}<p>fake</p></div><pre>p</pre><table>${ROW}</table>`
+          const input = prefix + rest
+          expect(rewriteLimit(input, 'wrap'), tag).toBe(prefix.length)
+          expect(rewriteLimit(input, 'pre'), tag).toBe(prefix.length)
+          expect(wrapTables(input), tag).toBe(
+            `${tableScrollOpen(1)}<table>${ROW}</table>${TABLE_SCROLL_CLOSE}<pre>a</pre><p >s</p>${rest}`
+          )
+          expect(focusablePre(input), tag).toBe(
+            `<table>${ROW}</table><pre tabindex="0">a</pre><p class="table-scroll">s</p>${rest}`
+          )
         }
       }
+    })
+
+    it('the round-4 repro: a table, then an inline svg icon, then a pre', () => {
+      const table = '<table><tr><td>wide</td></tr></table>'
+      const before = '<pre>before</pre><p>'
+      const rest =
+        '<svg width="16" height="16" aria-hidden="true"><path d="M0 0h16v16H0z"/></svg> Note</p><pre>long</pre>'
+      const input = table + before + rest
+      const out = focusablePre(wrapTables(input))
+      expect(out).toBe(
+        `${tableScrollOpen(1)}${table}${TABLE_SCROLL_CLOSE}<pre tabindex="0">before</pre><p>${rest}`
+      )
+      const doc = page(out)
+      expectIntact(doc)
+      expect(wrappers(doc)).toHaveLength(1)
+      // Known limitation: a pre after the bail point keeps no tab stop.
+      const pres = doc.querySelectorAll('pre')
+      expect(pres[0]?.getAttribute('tabindex')).toBe('0')
+      expect(pres[1]?.hasAttribute('tabindex')).toBe(false)
+    })
+
+    it('leaves a table that is still open at the bail point unwrapped', () => {
+      const input = `<table><tr><td><pre>a</pre><svg></svg></td></tr></table><table>${ROW}</table>`
+      expect(rewriteLimit(input, 'wrap')).toBe(0)
+      expect(wrapTables(input)).toBe(input)
+      // The pre before the svg is still before focusablePre's bail point.
+      expect(focusablePre(input)).toBe(input.replace('<pre>', '<pre tabindex="0">'))
     })
 
     it('leaves the round-2 svg repros alone', () => {
@@ -341,11 +401,12 @@ describe('wrapTables', () => {
       }
     })
 
-    it('leaves a script that enters an escape state alone, and reads a plain one as raw text', () => {
+    it('stops at a script that enters an escape state, and reads a plain one as raw text', () => {
       const escaped = '<script><!--<script></script><table></table>--></script><pre>p</pre>'
       expect(wrapTables(escaped)).toBe(escaped)
       expect(focusablePre(escaped)).toBe(escaped)
       expect(page(escaped).querySelectorAll('table')).toHaveLength(0)
+      expect(focusablePre(`<pre>a</pre>${escaped}`)).toBe(`<pre tabindex="0">a</pre>${escaped}`)
       const plain = `<script>var t = "<table>"</script><table>${ROW}</table>`
       expect(wrapTables(plain)).toBe(
         `<script>var t = "<table>"</script>${tableScrollOpen(1)}<table>${ROW}</table>${TABLE_SCROLL_CLOSE}`
@@ -354,6 +415,7 @@ describe('wrapTables', () => {
 
     it('a bail tag inside a comment, an attribute or raw text does not count', () => {
       const input = `<!-- <svg> --><p title="<math>">a</p><textarea><select></textarea><table>${ROW}</table>`
+      expect(rewriteLimit(input, 'wrap')).toBe(input.length)
       expect(wrapTables(input)).toContain(tableScrollOpen(1))
     })
   })
