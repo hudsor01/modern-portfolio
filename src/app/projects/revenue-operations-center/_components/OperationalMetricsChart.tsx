@@ -1,5 +1,5 @@
 'use client'
-import { memo } from 'react'
+import { memo, useCallback, useLayoutEffect, useState } from 'react'
 
 import { LazyRadarChart as RadarChart } from '@/components/charts/lazy-charts'
 import {
@@ -10,10 +10,14 @@ import {
   ResponsiveContainer,
   Legend,
   Tooltip,
+  usePlotArea,
 } from 'recharts'
+import { PolarRadiusTick, PolarWordTick } from '@/components/charts/polar-ticks'
 import { chartCssVars, legendProps, tooltipProps } from '@/lib/charts'
 
-// Operational efficiency metrics across different areas
+// Operational efficiency metrics across different areas. Row order is spoke order,
+// clockwise from 12 o'clock: the two labels whose longest word is shortest ('Quality',
+// 'Accuracy') take the 3 and 9 o'clock spokes, where a label's width costs radar width.
 const data = [
   {
     category: 'Sales Efficiency',
@@ -22,22 +26,16 @@ const data = [
     industry: 78.3,
   },
   {
+    category: 'Customer Success',
+    current: 91.6,
+    target: 88.0,
+    industry: 79.8,
+  },
+  {
     category: 'Lead Quality',
     current: 94.3,
     target: 90.0,
     industry: 82.1,
-  },
-  {
-    category: 'Process Automation',
-    current: 78.4,
-    target: 80.0,
-    industry: 68.9,
-  },
-  {
-    category: 'Data Accuracy',
-    current: 96.8,
-    target: 95.0,
-    industry: 85.7,
   },
   {
     category: 'Forecast Reliability',
@@ -46,16 +44,22 @@ const data = [
     industry: 74.6,
   },
   {
+    category: 'Process Automation',
+    current: 78.4,
+    target: 80.0,
+    industry: 68.9,
+  },
+  {
     category: 'Partner Enablement',
     current: 87.9,
     target: 85.0,
     industry: 71.2,
   },
   {
-    category: 'Customer Success',
-    current: 91.6,
-    target: 88.0,
-    industry: 79.8,
+    category: 'Data Accuracy',
+    current: 96.8,
+    target: 95.0,
+    industry: 85.7,
   },
   {
     category: 'Revenue Recognition',
@@ -72,28 +76,101 @@ const seriesColors = {
   industry: chartCssVars.chart4,
 }
 
+/**
+ * Room around the radar for its spoke labels. Recharts anchors each label `tickSize` past
+ * the outer ring, and PolarWordTick stacks it one word per line. Measured at 12px Spline
+ * Sans (canvas measureText and the rendered boxes): the 9 o'clock label's longest word is
+ * 'Accuracy' (50.9px), the 3 o'clock one's 'Quality' (39.2px), and a two-line label
+ * reaches 27px above its anchor (stacked up) or 25.4px below it (stacked down).
+ * outerRadius 100% gives the radar everything inside these margins.
+ */
+const TICK_SIZE_PX = 8
+const EDGE_GAP_PX = 4
+const LEFT_WORD_PX = 51
+const RIGHT_WORD_PX = 40
+const LABEL_REACH_PX = 28
+const LABEL_ROOM_PX = TICK_SIZE_PX + LABEL_REACH_PX + EDGE_GAP_PX
+const RADAR_MARGIN = {
+  top: LABEL_ROOM_PX,
+  right: TICK_SIZE_PX + RIGHT_WORD_PX + EDGE_GAP_PX,
+  bottom: 0,
+  left: TICK_SIZE_PX + LEFT_WORD_PX + EDGE_GAP_PX,
+}
+/**
+ * The legend spans the chart's full width (fewest rows), and its top padding is the room
+ * for the 6 o'clock label, which sits between the radar and the legend items.
+ */
+const RADAR_LEGEND_STYLE = { left: 0, width: '100%', paddingTop: LABEL_ROOM_PX }
+
+/** Radius axis between the 12 and 1:30 spokes, so its labels never meet a spoke label. */
+const RADIUS_AXIS_ANGLE = 67.5
+/** Ring spacing under which only 60/80/100% are labelled (a 12px label is 15px tall). */
+const RADIUS_LABEL_MIN_STEP_PX = 18
+
+interface Centre {
+  cx: number
+  cy: number
+}
+
+/**
+ * Recharts centres a polar chart on the whole chart box, ignoring the margins and the
+ * legend; this reports the centre of the plot area inside them so the radar sits there.
+ */
+function PlotAreaCentre({ onChange }: { onChange: (centre: Centre) => void }) {
+  const plot = usePlotArea()
+  const cx = plot ? plot.x + plot.width / 2 : undefined
+  const cy = plot ? plot.y + plot.height / 2 : undefined
+  useLayoutEffect(() => {
+    if (cx !== undefined && cy !== undefined) onChange({ cx, cy })
+  }, [cx, cy, onChange])
+  return null
+}
+
 /** Radar tooltip value: every series is a percentage score. */
 export function formatRadarValue(value: unknown): string {
   return `${Number(value ?? 0).toFixed(1)}%`
 }
 
+/** Radius-axis label: a whole-number percentage. */
+export function formatRadiusTick(value: unknown): string {
+  return `${String(value)}%`
+}
+
 const OperationalMetricsChart = memo(function OperationalMetricsChart() {
+  const [centre, setCentre] = useState<Centre>()
+  const onCentre = useCallback(
+    (next: Centre) =>
+      setCentre((prev) => (prev?.cx === next.cx && prev?.cy === next.cy ? prev : next)),
+    []
+  )
   return (
     <div className="h-full w-full">
       <ResponsiveContainer width="100%" height="100%">
-        <RadarChart data={data} margin={{ top: 20, right: 30, left: 20, bottom: 20 }}>
+        <RadarChart
+          data={data}
+          margin={RADAR_MARGIN}
+          cx={centre?.cx}
+          cy={centre?.cy}
+          outerRadius="100%"
+        >
+          <PlotAreaCentre onChange={onCentre} />
           <PolarGrid stroke={chartCssVars.grid} />
           <PolarAngleAxis
             dataKey="category"
-            tick={{ fontSize: 12, fill: chartCssVars.axis }}
-            className="text-xs"
+            tickSize={TICK_SIZE_PX}
+            tick={(props) => <PolarWordTick {...props} />}
           />
           <PolarRadiusAxis
-            angle={90}
+            angle={RADIUS_AXIS_ANGLE}
             domain={[60, 100]}
             axisLine={{ stroke: chartCssVars.axisLine }}
-            tick={{ fontSize: 12, fill: chartCssVars.axis }}
-            tickFormatter={(value) => `${value}%`}
+            tick={(props) => (
+              <PolarRadiusTick
+                {...props}
+                format={formatRadiusTick}
+                minStepPx={RADIUS_LABEL_MIN_STEP_PX}
+              />
+            )}
           />
           <Radar
             name="Current Performance"
@@ -122,7 +199,7 @@ const OperationalMetricsChart = memo(function OperationalMetricsChart() {
             strokeDasharray="3 3"
           />
           <Tooltip {...tooltipProps} formatter={formatRadarValue} />
-          <Legend {...legendProps} />
+          <Legend wrapperStyle={RADAR_LEGEND_STYLE} {...legendProps} />
         </RadarChart>
       </ResponsiveContainer>
     </div>

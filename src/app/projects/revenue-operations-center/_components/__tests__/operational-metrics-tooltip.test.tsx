@@ -18,6 +18,7 @@ vi.mock('recharts', () => ({
   PolarRadiusAxis: () => null,
   Radar: () => null,
   Legend: () => null,
+  usePlotArea: () => undefined,
   Tooltip: (props: Props) => {
     captured.tooltips.push(props)
     return null
