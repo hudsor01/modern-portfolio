@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { getDisplayYearMonth } from '@/lib/data-formatters'
+import { cn } from '@/lib/utils'
 
 // Sitewide internal-link surface. Every page (including the handful Google has
 // actually indexed) renders this footer, so these links create crawl paths +
@@ -60,7 +61,7 @@ export function Footer() {
       <div className="w-full mx-auto px-4 sm:px-6 lg:px-8 max-w-7xl py-12">
         <div className="grid grid-cols-2 gap-8 md:grid-cols-4">
           {/* Brand / intro column */}
-          <div className="col-span-2 md:col-span-1">
+          <div className="col-span-2 md:col-span-1 md:row-span-2">
             <Link href="/" className="font-display text-lg text-foreground">
               Richard Hudson
             </Link>
@@ -75,16 +76,21 @@ export function Footer() {
               aria-label={section.heading}
               // Two columns on mobile: an odd last section spans the full row so no grid cell is
               // left empty and its long titles do not wrap. Four columns from md up.
-              className={
-                i === FOOTER_SECTIONS.length - 1 && FOOTER_SECTIONS.length % 2 === 1
-                  ? 'col-span-2 md:col-span-1'
-                  : undefined
-              }
+              // Each section is a two-row subgrid (heading row, list row), so sections side by
+              // side share one heading-row height: when 'Revenue Operations' wraps at 320 the
+              // neighbouring list still starts on the same line (25.1 audit). gap-y-3 is the
+              // heading-to-list space the list's mt-3 used to give.
+              className={cn(
+                'row-span-2 grid grid-rows-subgrid items-start gap-y-3',
+                i === FOOTER_SECTIONS.length - 1 &&
+                  FOOTER_SECTIONS.length % 2 === 1 &&
+                  'col-span-2 md:col-span-1'
+              )}
             >
               <h2 className="font-sans text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 {section.heading}
               </h2>
-              <ul className="mt-3 space-y-2">
+              <ul className="space-y-2">
                 {section.links.map((link) => (
                   <li key={link.href}>
                     <Link

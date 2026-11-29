@@ -72,5 +72,21 @@ describe('Footer headings', () => {
     expect(navs[2]?.classList.contains('md:col-span-1')).toBe(true)
     const brand = container.querySelector('.col-span-2.md\\:col-span-1')
     expect(brand).not.toBeNull()
+    // the brand cell spans both section rows from md, where it sits beside the sections
+    expect(brand?.classList.contains('md:row-span-2')).toBe(true)
+  })
+
+  it('aligns side-by-side section lists: each section is a two-row subgrid (25.1 audit)', () => {
+    const { container } = render(<Footer />)
+    const navs = Array.from(container.querySelectorAll('nav[aria-label]'))
+    for (const nav of navs) {
+      for (const c of ['row-span-2', 'grid', 'grid-rows-subgrid', 'items-start', 'gap-y-3']) {
+        expect(nav.classList.contains(c), `${nav.getAttribute('aria-label')} ${c}`).toBe(true)
+      }
+      // heading-to-list space comes from the subgrid gap only; a margin on the list would add to it
+      const ul = nav.querySelector('ul')
+      expect(ul?.className).not.toMatch(/(?:^|\s)m[ty]?-/)
+      expect(Array.from(nav.children).map((c) => c.tagName)).toEqual(['H2', 'UL'])
+    }
   })
 })
