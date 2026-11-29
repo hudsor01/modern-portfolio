@@ -1,6 +1,6 @@
 'use client'
 
-import { useQueryState } from 'nuqs'
+import { parseAsStringLiteral, useQueryState } from 'nuqs'
 
 /**
  * Shared tab state for project pages. Owns the nuqs `?tab=` query param plus the
@@ -30,12 +30,15 @@ function toTab(label: string): string {
 
 export function useTabQueryState<const Tabs extends readonly string[]>(tabs: Tabs) {
   type Tab = Tabs[number]
-  const [activeTab, setActiveTab] = useQueryState('tab', {
-    defaultValue: tabs[0] as Tab,
-  })
+  // A ?tab= that is not one of `tabs` (e.g. ?tab=foo) parses to the default, so the
+  // page shows its first tab with that pill pressed instead of an empty tab region.
+  const [activeTab, setActiveTab] = useQueryState(
+    'tab',
+    parseAsStringLiteral<Tab>(tabs).withDefault(tabs[0] as Tab)
+  )
 
   return {
-    activeTab: activeTab as Tab,
+    activeTab,
     setActiveTab,
     timeframes: tabs.map(toLabel),
     activeTimeframe: toLabel(activeTab),
