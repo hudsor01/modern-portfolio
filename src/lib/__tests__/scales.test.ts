@@ -473,7 +473,7 @@ const R6_ALLOW: Allow[] = [
   {
     file: 'src/components/navigation/navigation-breadcrumbs.tsx',
     reason: 'inline breadcrumb text link: rounded-sm only shapes its focus outline',
-    match: 'hover:text-foreground transition-colors duration-150 ease-out rounded-sm',
+    match: 'hover:text-foreground rounded-sm',
   },
   {
     file: 'src/components/tools/tool-card.tsx',

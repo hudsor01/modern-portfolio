@@ -55,7 +55,7 @@ export function BlogPostLayout({ post }: PostLayoutProps) {
       <Link
         href="/blog"
         className={cn(
-          'inline-flex items-center gap-2 text-muted-foreground transition-colors',
+          'inline-flex items-center gap-2 text-muted-foreground',
           CONTROL_HOVER.navText
         )}
       >
@@ -76,11 +76,7 @@ export function BlogPostLayout({ post }: PostLayoutProps) {
                   {post.category && (
                     <Link
                       href={`/blog/category/${post.category.slug}`}
-                      className={cn(
-                        CATEGORY_CHIP_CLASSES,
-                        CONTROL_HOVER.pill,
-                        'transition-colors duration-300 ease-out'
-                      )}
+                      className={cn(CATEGORY_CHIP_CLASSES, CONTROL_HOVER.pill)}
                     >
                       {post.category.name}
                     </Link>
@@ -182,7 +178,7 @@ export function BlogPostLayout({ post }: PostLayoutProps) {
           <div className="mt-12 pt-8 border-t border-border">
             <Link
               href="/blog"
-              className={`inline-flex items-center gap-2 text-primary transition-colors ${CONTROL_HOVER.primaryText}`}
+              className={`inline-flex items-center gap-2 text-primary ${CONTROL_HOVER.primaryText}`}
             >
               <ArrowLeft className="size-4" />
               Back to all posts

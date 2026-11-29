@@ -8,6 +8,9 @@
 /* ============================================
    Interactive-element transitions (explicit property list) + hover-lift
    ============================================ */
+/* `a` and `button` take their timing from the later unlayered `a, button` rule (same
+   specificity, later wins), so the ease-in-out here reaches label[for], the button-type
+   inputs and .hover-lift. */
 a,
 button,
 input[type="button"],
@@ -25,23 +28,6 @@ label[for],
 .hover-lift:hover {
   transform: translateY(var(--hover-lift-offset));
   box-shadow: var(--shadow-md);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  a,
-  button,
-  input[type="button"],
-  input[type="submit"],
-  input[type="reset"],
-  label[for],
-  .hover-lift {
-    transition: none;
-    animation: none;
-  }
-
-  .hover-lift:hover {
-    transform: none;
-  }
 }
 
 @layer utilities {
@@ -536,7 +522,14 @@ main[tabindex="-1"]:focus-visible {
    2026-11-29). `.hover-lift` card links keep the group's card easing (higher
    specificity). The property list is --control-transition-property (:root above);
    pinned by src/lib/__tests__/no-transition-all.test.ts G5 and
-   e2e/transitions.spec.ts. */
+   e2e/transitions.spec.ts.
+   Decision (25.1 review, WR-05): every anchor, plain text links included, keeps this
+   button parity rather than a colour-only link rule. Phase 25.1 success criterion 2
+   requires anchor and button transitions to behave the same, and the owner asked for the
+   link focus outline to ease like a button's. Moving the anchor rule into a layer instead
+   would have given every anchor the group list above or whatever utilities it carries.
+   Transition, duration and easing utilities on an anchor are therefore dead and are not
+   written (guarded in no-transition-all.test.ts G7). */
 a,
 button {
   transition-property: var(--control-transition-property);
@@ -552,6 +545,28 @@ input, textarea, select {
   transition-timing-function: var(--motion-ease-out);
   transition-delay: 0s;
   transition-behavior: normal;
+}
+
+/* Reduced motion for the controls. It must come after the unlayered `a, button` and
+   `input, textarea, select` rules above: `a` and `button` here have the same specificity
+   as there, so an earlier copy lost to them and reduced motion only held through the
+   `*` 0.01ms !important rule further down. Pinned (order included) by
+   src/lib/__tests__/no-transition-all.test.ts G5. */
+@media (prefers-reduced-motion: reduce) {
+  a,
+  button,
+  input[type="button"],
+  input[type="submit"],
+  input[type="reset"],
+  label[for],
+  .hover-lift {
+    transition: none;
+    animation: none;
+  }
+
+  .hover-lift:hover {
+    transform: none;
+  }
 }
 
 .portfolio-container {

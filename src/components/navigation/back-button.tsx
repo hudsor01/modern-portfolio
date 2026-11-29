@@ -21,7 +21,7 @@ export const BackButton = React.forwardRef<HTMLAnchorElement, BackButtonProps>(
       ref={ref}
       className={cn(
         controlVariants({ size: 'sm' }),
-        'inline-flex w-fit shrink-0 items-center justify-center gap-2 whitespace-nowrap px-3 has-[>svg]:px-2.5 text-sm font-medium text-muted-foreground transition duration-150 ease-out',
+        'inline-flex w-fit shrink-0 items-center justify-center gap-2 whitespace-nowrap px-3 has-[>svg]:px-2.5 text-sm font-medium text-muted-foreground',
         CONTROL_HOVER.navText,
         CONTROL_HOVER.nudge,
         'focus-visible:translate-x-[-2px]',

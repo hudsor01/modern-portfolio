@@ -89,7 +89,7 @@ export function Footer() {
                   <li key={link.href}>
                     <Link
                       href={link.href}
-                      className="text-sm text-muted-foreground hover:text-primary transition-colors"
+                      className="text-sm text-muted-foreground hover:text-primary"
                     >
                       {link.label}
                     </Link>
@@ -103,7 +103,7 @@ export function Footer() {
         <div className="mt-10 pt-6 border-t border-border flex flex-col md:flex-row justify-between items-center gap-3 text-sm text-muted-foreground">
           <div className="flex flex-wrap items-baseline justify-center gap-x-4 gap-y-1">
             <p>© {currentYear} Richard Hudson. All rights reserved.</p>
-            <Link href="/privacy" className="hover:text-primary transition-colors">
+            <Link href="/privacy" className="hover:text-primary">
               Privacy Policy
             </Link>
           </div>
@@ -116,7 +116,7 @@ export function Footer() {
             // referral traffic from here. `noopener` still closes the
             // window.opener security hole.
             rel="noopener"
-            className="hover:text-primary transition-colors"
+            className="hover:text-primary"
           >
             Built by Hudson Digital Solutions
           </a>

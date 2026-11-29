@@ -3,7 +3,17 @@ import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { declarations, parse, stripCssComments } from '../../app/__tests__/css-rules'
-import { lex, rel, walk } from './source-scan'
+import {
+  classRegions,
+  classTokenList,
+  jsxAttributes,
+  lex,
+  openingTags,
+  rel,
+  screenTokens,
+  stripComments,
+  walk,
+} from './source-scan'
 
 /**
  * MECH-01: nothing animates "all". Controls ease an explicit property list
@@ -11,8 +21,9 @@ import { lex, rel, walk } from './source-scan'
  * names what it animates. Guards: G1 the raw token anywhere in src/e2e (comments, tests and
  * specs included: Tailwind scans production src only, see tailwind-sources.test.ts, so G1 is
  * what keeps the token out of the rest), G2 inline styles, G3 CSS declarations, G4 two
- * transition utilities in one class string, G5 the unlayered control rules and the pinned
- * list, G6 no --transition-* custom properties.
+ * transition utilities in one class string, G5 the unlayered control rules, their order
+ * against the reduced-motion copy and the pinned list, G6 no --transition-* custom
+ * properties, G7 no transition timing utility on an anchor (the unlayered rule beats it).
  *
  * Fixtures are built by concatenation from ALL so this file never contains the token.
  */
@@ -171,6 +182,43 @@ function conflictingStrings(src: string): string[] {
   )
 }
 
+/** Selectors of a list, top-level commas only (`:is(a, b)` stays one selector). */
+function selectorList(selector: string): string[] {
+  return topLevelItems(selector.replace(/\s+/g, ' '))
+}
+
+/**
+ * The last compound of a selector (its subject), split at top-level combinators;
+ * brackets, parentheses and quotes are respected.
+ */
+function subjectCompound(selector: string): string {
+  let depth = 0
+  let quote = ''
+  let start = 0
+  const s = selector.trim()
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i] as string
+    if (quote !== '') {
+      if (c === quote) quote = ''
+      continue
+    }
+    if (c === '"' || c === "'") quote = c
+    else if (c === '(' || c === '[') depth++
+    else if (c === ')' || c === ']') depth--
+    else if (depth === 0 && /[\s>+~]/.test(c)) start = i + 1
+  }
+  return s.slice(start)
+}
+
+/** The selector's subject is an `a` element itself (`a`, `nav a`, `a:hover`, `.x > a[href]`), not a pseudo-element. */
+function targetsAnchor(selector: string): boolean {
+  const compound = subjectCompound(selector)
+  return /^a(?![\w-])/i.test(compound) && !compound.includes('::')
+}
+
+/** At-rule preludes that put a rule in a cascade layer (Tailwind's @utility included). */
+const layered = (parents: string[]) => parents.some((p) => /^@(?:layer|utility)\b/.test(p))
+
 /** G5: problems with the unlayered control rules and the pinned property list. */
 function controlRuleProblems(source: string): string[] {
   const css = stripCssComments(source)
@@ -212,12 +260,20 @@ function controlRuleProblems(source: string): string[] {
       problems.push(`${selector}: transition-behavior is ${d.get('transition-behavior')}`)
     if (d.has('transition')) problems.push(`${selector}: declares the transition shorthand`)
   }
+  // Any other unlayered rule (top level or inside @media/@supports) whose subject is an
+  // anchor and that sets a transition longhand or the shorthand would re-split anchors
+  // from buttons. The group and its reduced-motion copy are the only exceptions.
   for (const r of rules) {
-    if (r.parents.length !== 0) continue
+    if (layered(r.parents)) continue
     const selector = r.selector.replace(/\s+/g, ' ').trim()
-    if (selector === GROUP_SELECTOR || selector === ANCHOR_BUTTON_SELECTOR) continue
-    if (!selector.split(',').some((part) => part.trim() === 'a')) continue
-    for (const property of own([r.selector]).keys()) {
+    if (
+      r.parents.length === 0 &&
+      (selector === GROUP_SELECTOR || selector === ANCHOR_BUTTON_SELECTOR)
+    )
+      continue
+    if (r.parents.length === 1 && r.parents[0] === REDUCED && selector === GROUP_SELECTOR) continue
+    if (!selectorList(selector).some(targetsAnchor)) continue
+    for (const property of own([...r.parents, r.selector]).keys()) {
       if (property === 'transition' || property.startsWith('transition-'))
         problems.push(`a: separate rule ${selector} sets ${property}`)
     }
@@ -235,6 +291,28 @@ function controlRuleProblems(source: string): string[] {
   }
   if (own([REDUCED, GROUP_SELECTOR]).get('transition') !== 'none')
     problems.push('reduced-motion copy of the group no longer declares transition: none')
+  // The reduced-motion copy shares specificity with the `a`/`button` entries of the later
+  // control rules, so it only wins when it comes after them in source order.
+  const index = (match: (r: (typeof rules)[number]) => boolean) => {
+    let found = -1
+    rules.forEach((r, i) => {
+      if (match(r)) found = i
+    })
+    return found
+  }
+  const reduced = index(
+    (r) =>
+      r.parents.length === 1 &&
+      r.parents[0] === REDUCED &&
+      r.selector.replace(/\s+/g, ' ').trim() === GROUP_SELECTOR
+  )
+  for (const selector of [ANCHOR_BUTTON_SELECTOR, 'input, textarea, select']) {
+    const control = index(
+      (r) => r.parents.length === 0 && r.selector.replace(/\s+/g, ' ').trim() === selector
+    )
+    if (reduced !== -1 && control !== -1 && reduced < control)
+      problems.push(`reduced-motion copy of the group comes before ${selector}`)
+  }
   return problems
 }
 
@@ -243,6 +321,33 @@ function deadTokens(css: string): string[] {
   return declarations(stripCssComments(css))
     .filter((d) => d.property.startsWith('--transition-'))
     .map((d) => d.property)
+}
+
+/** JSX elements that render an anchor: raw `<a>`, next/link and the two anchor components. */
+const ANCHOR_TAGS = ['a', 'Link', 'BackButton', 'BreadcrumbLink'] as const
+/** Utilities the unlayered `a, button` rule overrides: transition list, duration, easing, delay. */
+const TIMING_UTILITY = /^(?:transition(?:-.+)?|duration-.+|ease-.+|delay-.+)$/
+
+/**
+ * G7: transition timing utilities in the className of a JSX anchor. The unlayered
+ * `a, button` rule beats every layered utility, so they never apply. Tokens whose variant
+ * styles another box (`[&_svg]:transition-transform`) are not the anchor's and are kept.
+ */
+function anchorTimingUtilities(src: string): string[] {
+  const code = stripComments(src)
+  return ANCHOR_TAGS.flatMap((name) =>
+    openingTags(code, name).flatMap((tag) => {
+      const value = jsxAttributes(tag).get('className')
+      if (!value) return []
+      // A cn() inside className is read both as the className region and as the call.
+      const tokens = new Set(
+        classRegions(`className=${value}`).flatMap((r) => classTokenList(r.literals))
+      )
+      return screenTokens([...tokens])
+        .filter((t) => TIMING_UTILITY.test(t))
+        .map((t) => `<${name}> ${t}`)
+    })
+  )
 }
 
 const GOOD_CSS = `
@@ -254,7 +359,6 @@ ${GROUP_SELECTOR} {
   transition-delay: 0s;
   transition-behavior: normal;
 }
-@media (prefers-reduced-motion: reduce) { ${GROUP_SELECTOR} { transition: none; animation: none; } }
 a,
 button {
   transition-property: var(--control-transition-property);
@@ -270,6 +374,7 @@ input, textarea, select {
   transition-delay: 0s;
   transition-behavior: normal;
 }
+@media (prefers-reduced-motion: reduce) { ${GROUP_SELECTOR} { transition: none; animation: none; } }
 `
 
 describe('G1 raw token', () => {
@@ -424,6 +529,58 @@ describe('G5 control rules and list', () => {
     expect(controlRuleProblems(longhand)).toEqual(['a: separate rule a sets transition-property'])
   })
 
+  it('rejects any unlayered rule whose subject is an anchor and that sets a transition', () => {
+    const cases: [string, string][] = [
+      ['nav a { transition-duration: 150ms }', 'a: separate rule nav a sets transition-duration'],
+      ['a:hover { transition: color 1s }', 'a: separate rule a:hover sets transition'],
+      [
+        '.x > a[href] { transition-property: color }',
+        'a: separate rule .x > a[href] sets transition-property',
+      ],
+      [
+        '.footer a, p { transition-timing-function: linear }',
+        'a: separate rule .footer a, p sets transition-timing-function',
+      ],
+      [
+        '@media (hover: hover) { .x a { transition-delay: 1s } }',
+        'a: separate rule .x a sets transition-delay',
+      ],
+    ]
+    for (const [rule, problem] of cases) {
+      expect(controlRuleProblems(`${GOOD_CSS}\n${rule}`)).toEqual([problem])
+    }
+  })
+
+  it('passes anchor rules that set no transition, pseudo-elements and non-anchor subjects', () => {
+    for (const rule of [
+      '.blog-content a { color: red }',
+      'a::after { transition: opacity 1s }',
+      'a span { transition: opacity 1s }',
+      'nav a > svg { transition-property: transform }',
+      '.abbr { transition-property: color }',
+      '@layer utilities { nav a { transition-duration: 150ms } }',
+    ]) {
+      expect(controlRuleProblems(`${GOOD_CSS}\n${rule}`)).toEqual([])
+    }
+  })
+
+  it('rejects a reduced-motion copy that comes before the control rules', () => {
+    const copy = `${REDUCED} { ${GROUP_SELECTOR} { transition: none; animation: none; } }`
+    const early = GOOD_CSS.replace(`\n${copy}`, '').replace('a,\nbutton {', `${copy}\na,\nbutton {`)
+    expect(early).not.toBe(GOOD_CSS)
+    expect(controlRuleProblems(early)).toEqual([
+      'reduced-motion copy of the group comes before a, button',
+      'reduced-motion copy of the group comes before input, textarea, select',
+    ])
+    const between = GOOD_CSS.replace(`\n${copy}`, '').replace(
+      'input, textarea, select {',
+      `${copy}\ninput, textarea, select {`
+    )
+    expect(controlRuleProblems(between)).toEqual([
+      'reduced-motion copy of the group comes before input, textarea, select',
+    ])
+  })
+
   it('rejects a shared rule that lost its a, button selector', () => {
     const bad = GOOD_CSS.replace('a,\nbutton {', 'button {')
     expect(controlRuleProblems(bad)).toEqual(['a, button: no unlayered rule'])
@@ -460,6 +617,49 @@ describe('G6 no --transition-* custom properties', () => {
     const offenders = files(['src'], /\.css$/).flatMap((file) =>
       deadTokens(readFileSync(file, 'utf8')).map((p) => `${relative(process.cwd(), file)}: ${p}`)
     )
+    expect(offenders).toEqual([])
+  })
+})
+
+describe('G7 no transition timing utility on an anchor', () => {
+  it('flags transition, duration, easing and delay utilities on anchor elements', () => {
+    const src = [
+      '<a href="/x" className="text-sm transition-colors duration-150 ease-out">x</a>',
+      '<Link href="/y" className={cn("hover:underline", on && "transition delay-75")}>y</Link>',
+      '<BackButton href="/z" className="hover:transition-transform" />',
+      '<BreadcrumbLink className="transition-none">b</BreadcrumbLink>',
+    ].join('\n')
+    expect(anchorTimingUtilities(src).sort()).toEqual(
+      [
+        '<a> transition-colors',
+        '<a> duration-150',
+        '<a> ease-out',
+        '<Link> transition',
+        '<Link> delay-75',
+        '<BackButton> transition-transform',
+        '<BreadcrumbLink> transition-none',
+      ].sort()
+    )
+  })
+
+  it('passes other elements, child-box variants and comments', () => {
+    const src = [
+      '<button className="transition-colors duration-150">b</button>',
+      '<Button className="transition-transform">B</Button>',
+      '<a href="/x" className="[&_svg]:transition-transform text-sm">x</a>',
+      '<LinkPreview className="transition-opacity" />',
+      '// <a className="transition-colors">',
+      '<a href="/x" className="hover:text-foreground">ok</a>',
+    ].join('\n')
+    expect(anchorTimingUtilities(src)).toEqual([])
+  })
+
+  it('finds none in src', () => {
+    const offenders = walk('src')
+      .filter((file) => file.endsWith('.tsx'))
+      .flatMap((file) =>
+        anchorTimingUtilities(readFileSync(file, 'utf8')).map((o) => `${rel(file)}: ${o}`)
+      )
     expect(offenders).toEqual([])
   })
 })

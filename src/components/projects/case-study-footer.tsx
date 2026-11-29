@@ -71,7 +71,7 @@ export function CaseStudyFooter() {
           href="/contact"
           className={cn(
             controlVariants({ size: 'lg', fit: 'min' }),
-            'inline-flex items-center justify-center gap-2 bg-primary px-5 py-2 text-base font-semibold text-primary-foreground shadow-sm transition-colors',
+            'inline-flex items-center justify-center gap-2 bg-primary px-5 py-2 text-base font-semibold text-primary-foreground shadow-sm',
             CONTROL_HOVER.primary
           )}
         >
