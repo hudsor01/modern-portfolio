@@ -54,6 +54,8 @@ const GROUP_SELECTOR =
   'a, button, input[type="button"], input[type="submit"], input[type="reset"], label[for], .hover-lift'
 /** Anchors and buttons share one unlayered rule, so a link eases exactly as a button does. */
 const ANCHOR_BUTTON_SELECTOR = 'a, button'
+/** The unlayered field rule; its reduced-motion copy is a rule of its own. */
+const FIELD_SELECTOR = 'input, textarea, select'
 const REDUCED = '@media (prefers-reduced-motion: reduce)'
 
 /** The bare or prefixed utility, or `all` anywhere in an arbitrary `transition-[…]` list. */
@@ -238,7 +240,7 @@ function controlRuleProblems(source: string): string[] {
   const pinned: [string, string, string][] = [
     [GROUP_SELECTOR, 'var(--motion-duration-normal)', 'var(--motion-ease-in-out)'],
     [ANCHOR_BUTTON_SELECTOR, 'var(--motion-duration-normal)', 'var(--motion-ease-out)'],
-    ['input, textarea, select', 'var(--motion-duration-normal)', 'var(--motion-ease-out)'],
+    [FIELD_SELECTOR, 'var(--motion-duration-normal)', 'var(--motion-ease-out)'],
   ]
   for (const [selector, duration, timing] of pinned) {
     if (!topLevel(selector)) {
@@ -291,8 +293,11 @@ function controlRuleProblems(source: string): string[] {
   }
   if (own([REDUCED, GROUP_SELECTOR]).get('transition') !== 'none')
     problems.push('reduced-motion copy of the group no longer declares transition: none')
-  // The reduced-motion copy shares specificity with the `a`/`button` entries of the later
-  // control rules, so it only wins when it comes after them in source order.
+  if (own([REDUCED, FIELD_SELECTOR]).get('transition') !== 'none')
+    problems.push('reduced-motion copy of the fields no longer declares transition: none')
+  // Each reduced-motion copy shares specificity with the unlayered rule it overrides
+  // (the group's `a`/`button` entries with `a, button`; the fields with the field rule),
+  // so it only wins when it comes after that rule in source order.
   const index = (match: (r: (typeof rules)[number]) => boolean) => {
     let found = -1
     rules.forEach((r, i) => {
@@ -300,18 +305,22 @@ function controlRuleProblems(source: string): string[] {
     })
     return found
   }
-  const reduced = index(
-    (r) =>
-      r.parents.length === 1 &&
-      r.parents[0] === REDUCED &&
-      r.selector.replace(/\s+/g, ' ').trim() === GROUP_SELECTOR
-  )
-  for (const selector of [ANCHOR_BUTTON_SELECTOR, 'input, textarea, select']) {
-    const control = index(
-      (r) => r.parents.length === 0 && r.selector.replace(/\s+/g, ' ').trim() === selector
+  const at = (parents: string[], selector: string) =>
+    index(
+      (r) =>
+        r.parents.length === parents.length &&
+        r.parents.every((p, i) => p === parents[i]) &&
+        r.selector.replace(/\s+/g, ' ').trim() === selector
     )
-    if (reduced !== -1 && control !== -1 && reduced < control)
-      problems.push(`reduced-motion copy of the group comes before ${selector}`)
+  const pairs: [string, string, string][] = [
+    ['group', GROUP_SELECTOR, ANCHOR_BUTTON_SELECTOR],
+    ['fields', FIELD_SELECTOR, FIELD_SELECTOR],
+  ]
+  for (const [label, copySelector, controlSelector] of pairs) {
+    const copy = at([REDUCED], copySelector)
+    const control = at([], controlSelector)
+    if (copy !== -1 && control !== -1 && copy < control)
+      problems.push(`reduced-motion copy of the ${label} comes before ${controlSelector}`)
   }
   return problems
 }
@@ -374,7 +383,7 @@ input, textarea, select {
   transition-delay: 0s;
   transition-behavior: normal;
 }
-@media (prefers-reduced-motion: reduce) { ${GROUP_SELECTOR} { transition: none; animation: none; } }
+@media (prefers-reduced-motion: reduce) { ${GROUP_SELECTOR} { transition: none; animation: none; } input, textarea, select { transition: none; } }
 `
 
 describe('G1 raw token', () => {
@@ -564,20 +573,28 @@ describe('G5 control rules and list', () => {
     }
   })
 
-  it('rejects a reduced-motion copy that comes before the control rules', () => {
-    const copy = `${REDUCED} { ${GROUP_SELECTOR} { transition: none; animation: none; } }`
+  it('rejects a reduced-motion copy that comes before the rule it overrides', () => {
+    const copy = `${REDUCED} { ${GROUP_SELECTOR} { transition: none; animation: none; } input, textarea, select { transition: none; } }`
+    expect(GOOD_CSS).toContain(copy)
     const early = GOOD_CSS.replace(`\n${copy}`, '').replace('a,\nbutton {', `${copy}\na,\nbutton {`)
-    expect(early).not.toBe(GOOD_CSS)
     expect(controlRuleProblems(early)).toEqual([
       'reduced-motion copy of the group comes before a, button',
-      'reduced-motion copy of the group comes before input, textarea, select',
+      'reduced-motion copy of the fields comes before input, textarea, select',
     ])
     const between = GOOD_CSS.replace(`\n${copy}`, '').replace(
       'input, textarea, select {',
       `${copy}\ninput, textarea, select {`
     )
     expect(controlRuleProblems(between)).toEqual([
-      'reduced-motion copy of the group comes before input, textarea, select',
+      'reduced-motion copy of the fields comes before input, textarea, select',
+    ])
+  })
+
+  it('rejects a reduced-motion block that no longer covers the fields', () => {
+    const bad = GOOD_CSS.replace(' input, textarea, select { transition: none; }', '')
+    expect(bad).not.toBe(GOOD_CSS)
+    expect(controlRuleProblems(bad)).toEqual([
+      'reduced-motion copy of the fields no longer declares transition: none',
     ])
   })
 

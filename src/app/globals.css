@@ -547,10 +547,10 @@ input, textarea, select {
   transition-behavior: normal;
 }
 
-/* Reduced motion for the controls. It must come after the unlayered `a, button` and
-   `input, textarea, select` rules above: `a` and `button` here have the same specificity
-   as there, so an earlier copy lost to them and reduced motion only held through the
-   `*` 0.01ms !important rule further down. Pinned (order included) by
+/* Reduced motion for the controls and fields. Each rule must come after the unlayered
+   rule it overrides above (`a, button`; `input, textarea, select`): the selectors share
+   its specificity, so an earlier copy lost to it and reduced motion only held through the
+   `*` 0.01ms !important rule further down. Pinned (coverage and order) by
    src/lib/__tests__/no-transition-all.test.ts G5. */
 @media (prefers-reduced-motion: reduce) {
   a,
@@ -562,6 +562,12 @@ input, textarea, select {
   .hover-lift {
     transition: none;
     animation: none;
+  }
+
+  input,
+  textarea,
+  select {
+    transition: none;
   }
 
   .hover-lift:hover {
