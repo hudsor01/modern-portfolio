@@ -1,10 +1,16 @@
 import { test, expect, type Locator } from '@playwright/test'
 import { CHART_PAGES } from './_helpers/chart-pages'
+import { getOnly } from './_helpers/settle'
 
 /**
  * Case-study chart geometry (Phase 15 review A-3..A-12): nothing clipped, nothing
- * under the 12px floor, no truncated labels, one header per card.
+ * under the 12px floor, no truncated labels, one header per card. Every request that
+ * is not a GET or HEAD is aborted (file-level beforeEach, before any navigation).
  */
+
+test.beforeEach(async ({ page }) => {
+  await getOnly(page)
+})
 
 async function within(inner: Locator, outer: Locator, slack = 1) {
   const a = await inner.boundingBox()

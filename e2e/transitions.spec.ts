@@ -10,7 +10,8 @@ import { servedCss } from './_helpers/served-css'
  * Transitions are observed through `transitionrun` events on the element itself (not
  * getAnimations(), so one that finishes before the poll is still seen). Hover cases skip
  * mobile-chrome: (hover: hover) is false there, so hover utilities never apply. Nothing
- * is submitted; /contact is GET-only.
+ * is submitted: the file-level beforeEach aborts every request that is not a GET or HEAD
+ * before any test navigates.
  */
 
 const ALL = 'all'
@@ -69,6 +70,13 @@ async function tabTo(page: Page, isTarget: () => Promise<boolean>, limit = 60): 
   expect(await isTarget(), `focus reached the target within ${limit} Tab presses`).toBe(true)
 }
 
+/** The per-test request guard; the scorecard test reads its server-action count. */
+let requests: Awaited<ReturnType<typeof getOnly>>
+
+test.beforeEach(async ({ page }) => {
+  requests = await getOnly(page)
+})
+
 // Whole-card links lift through the shared .hover-lift rule (transform), not a per-site
 // translate utility (Phase 24, D-05).
 test.describe('transitions: hover cards', () => {
@@ -109,7 +117,6 @@ test.describe('transitions: hover cards', () => {
 
 test.describe('transitions: scorecard bar', () => {
   test('answering again eases the pillar bar width', async ({ page }) => {
-    const requests = await getOnly(page)
     await page.goto('/tools/revops-maturity-scorecard')
     await page.waitForLoadState('networkidle')
     const option = (value: number) =>
@@ -166,7 +173,6 @@ test.describe('transitions: control rules', () => {
     page,
   }, testInfo) => {
     test.skip(testInfo.project.name === 'mobile-chrome', 'no keyboard Tab model on the touch device')
-    await getOnly(page)
     await page.setViewportSize(DESKTOP)
     await page.goto('/contact')
     await page.waitForLoadState('networkidle')
@@ -213,7 +219,6 @@ test.describe('transitions: anchors match buttons (25.1)', () => {
   for (const route of ['/', '/blog', '/projects/revenue-kpi']) {
     test(`every anchor computes the button transition on ${route}`, async ({ page }) => {
       await page.setViewportSize(DESKTOP)
-      await getOnly(page)
       await page.goto(route)
       await page.waitForLoadState('networkidle')
       expect(await page.locator('button').first().evaluate(triple)).toBe(BUTTON_TRIPLE)
