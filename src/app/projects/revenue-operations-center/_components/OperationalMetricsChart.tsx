@@ -20,6 +20,7 @@ import {
   Tooltip,
   useMargin,
   usePlotArea,
+  type LegendProps,
 } from 'recharts'
 import { polarLabelRoom } from '@/components/charts/polar-label-room'
 import {
@@ -172,6 +173,18 @@ function useElementWidth(ref: RefObject<HTMLElement | null>): number {
   return width
 }
 
+/**
+ * The legend's wrapper style: whatever the shared legend props set, then full width (the
+ * fewest rows) and a top padding of `labelRoom`, the room for the 6 o'clock label between
+ * the radar and the legend items. The label room is applied last so nothing replaces it.
+ */
+export function radarLegendStyle(
+  shared: Pick<LegendProps, 'wrapperStyle' | 'labelStyle'>,
+  labelRoom: number
+): CSSProperties {
+  return { ...shared.wrapperStyle, left: 0, width: '100%', paddingTop: labelRoom }
+}
+
 /** Radar tooltip value: every series is a percentage score. */
 export function formatRadarValue(value: unknown): string {
   return `${Number(value ?? 0).toFixed(1)}%`
@@ -197,10 +210,8 @@ const OperationalMetricsChart = memo(function OperationalMetricsChart() {
     () => ({ top: room?.top ?? 0, right: room?.right ?? 0, bottom: 0, left: room?.left ?? 0 }),
     [room?.top, room?.right, room?.left]
   )
-  // The legend spans the chart's full width (fewest rows); its top padding is the room for
-  // the 6 o'clock label, which sits between the radar and the legend items.
   const legendStyle = useMemo(
-    () => ({ left: 0, width: '100%', paddingTop: room?.bottom ?? 0 }),
+    () => radarLegendStyle(legendProps, room?.bottom ?? 0),
     [room?.bottom]
   )
   const [layout, setLayout] = useState<Layout>()
@@ -288,7 +299,7 @@ const OperationalMetricsChart = memo(function OperationalMetricsChart() {
               strokeDasharray="3 3"
             />
             <Tooltip {...tooltipProps} formatter={formatRadarValue} />
-            <Legend wrapperStyle={legendStyle} {...legendProps} />
+            <Legend {...legendProps} wrapperStyle={legendStyle} />
           </RadarChart>
         </ResponsiveContainer>
       )}

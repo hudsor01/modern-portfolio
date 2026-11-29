@@ -80,7 +80,8 @@ afterAll(() => {
   rect.mockRestore()
 })
 
-import OperationalMetricsChart from '../OperationalMetricsChart'
+import OperationalMetricsChart, { radarLegendStyle } from '../OperationalMetricsChart'
+import { legendProps } from '@/lib/charts'
 
 /** Every row as it shipped before the spoke reorder: values must not move with it. */
 const ROWS: Record<string, [number, number, number]> = {
@@ -157,6 +158,28 @@ describe('OperationalMetricsChart axes', () => {
     // With Data Accuracy on the right the room moves with it; the chart's own right
     // margin (52px) is too small for 'Accuracy' there.
     expect(room.right).toBeGreaterThan(52)
+  })
+
+  it('gives the legend the shared legend props and a label room nothing can replace', () => {
+    renderChart()
+    const legend = captured.legend.at(-1) ?? {}
+    expect(legend.labelStyle).toBe(legendProps.labelStyle)
+    const style = (legend.wrapperStyle ?? {}) as Props
+    expect(style).toMatchObject({ left: 0, width: '100%' })
+    expect(style.paddingTop).toBeGreaterThan(0)
+  })
+
+  it('merges a shared wrapperStyle under the label room, never over it', () => {
+    const shared = { wrapperStyle: { paddingTop: 0, marginTop: 2, width: 10 } }
+    expect(radarLegendStyle(shared, 38)).toEqual({
+      paddingTop: 38,
+      marginTop: 2,
+      left: 0,
+      width: '100%',
+    })
+    // Seeded: the old order, wrapperStyle before the spread, let the spread replace it.
+    const before = Object.assign({ wrapperStyle: radarLegendStyle({}, 38) }, shared)
+    expect(before.wrapperStyle.paddingTop).toBe(0)
   })
 
   it('stays hidden until Recharts has laid the radar out under those margins', () => {
