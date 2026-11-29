@@ -103,15 +103,27 @@ export interface ChartFrame {
   metrics: TextMetrics
 }
 
+/** How long to wait for the chart font before laying out in whatever font is present. */
+export const FONT_WAIT_MS = 1000
+
+/** The element's untransformed content size (a CSS transform on an ancestor is ignored). */
+function contentSize(el: HTMLElement): { width: number; height: number } {
+  const cs = getComputedStyle(el)
+  return { width: Number.parseFloat(cs.width) || 0, height: Number.parseFloat(cs.height) || 0 }
+}
+
 /**
  * The size of `ref`'s element and the metrics of `fontPx` text in its font, read in one
- * layout effect before the first paint and again on resize (same metrics).
+ * layout effect before the first paint and again on resize (same metrics). Sizes are
+ * layout sizes (computed width/height, then the ResizeObserver content rect), never
+ * getBoundingClientRect, so an ancestor mid-transform cannot shrink the chart.
  *
- * The metrics are read once the chart's own font is loaded: if `document.fonts` reports
- * it loaded (the usual case: next/font preloads it), at once; otherwise after
- * `document.fonts.load(font)` settles. Nothing is returned until then, so the chart never
- * lays out in a fallback font and re-centres when the web font swaps in. Other font
- * loads on the page do not re-measure.
+ * The metrics are read once the chart's own font is loaded: at once if `document.fonts`
+ * reports it loaded (the usual case: next/font preloads it), otherwise when
+ * `document.fonts.load(font)` settles or after FONT_WAIT_MS, whichever comes first. If
+ * the font arrives after that, the metrics are read again then. A font string the
+ * FontFaceSet cannot parse (it throws) is measured at once. Other font loads on the page
+ * never re-measure.
  */
 export function useChartFrame(
   ref: RefObject<HTMLElement | null>,
@@ -123,9 +135,10 @@ export function useChartFrame(
     if (!el) return
     let live = true
     let metrics: TextMetrics | null = null
+    let size = contentSize(el)
     const take = () => {
       if (!live || !metrics) return
-      const { width, height } = el.getBoundingClientRect()
+      const { width, height } = size
       const m = metrics
       setFrame((prev) =>
         prev && prev.width === width && prev.height === height && prev.metrics === m
@@ -135,17 +148,52 @@ export function useChartFrame(
     }
     const { font, letterSpacing } = chartFont(getComputedStyle(el), fontPx)
     const measure = () => {
+      if (!live) return
       metrics =
         measureTextMetrics(font, letterSpacing) ?? estimatedTextMetrics(fontPx, letterSpacing)
       take()
     }
     const fonts = document.fonts as FontFaceSet | undefined
-    if (!fonts || fonts.check(font)) measure()
-    else fonts.load(font).then(measure, measure)
-    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(take)
+    let loaded = true
+    try {
+      loaded = !fonts || fonts.check(font)
+    } catch {
+      loaded = true
+    }
+    let timer: ReturnType<typeof setTimeout> | undefined
+    if (loaded) measure()
+    else {
+      timer = setTimeout(measure, FONT_WAIT_MS)
+      let arrival: Promise<unknown>
+      try {
+        arrival = (fonts as FontFaceSet).load(font)
+      } catch {
+        arrival = Promise.resolve()
+      }
+      // Settles once: measures now, or again if the wait already gave up.
+      arrival.then(
+        () => {
+          clearTimeout(timer)
+          measure()
+        },
+        () => {
+          clearTimeout(timer)
+          if (!metrics) measure()
+        }
+      )
+    }
+    const observer =
+      typeof ResizeObserver === 'undefined'
+        ? null
+        : new ResizeObserver(([entry]) => {
+            if (!entry) return
+            size = { width: entry.contentRect.width, height: entry.contentRect.height }
+            take()
+          })
     observer?.observe(el)
     return () => {
       live = false
+      clearTimeout(timer)
       observer?.disconnect()
     }
   }, [ref, fontPx])
