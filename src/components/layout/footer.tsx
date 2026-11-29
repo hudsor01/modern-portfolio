@@ -81,7 +81,7 @@ export function Footer() {
                   : undefined
               }
             >
-              <h2 className="font-sans text-xs font-semibold uppercase tracking-wider text-muted-foreground whitespace-nowrap">
+              <h2 className="font-sans text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 {section.heading}
               </h2>
               <ul className="mt-3 space-y-2">

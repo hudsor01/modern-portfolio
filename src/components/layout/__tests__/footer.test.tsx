@@ -33,10 +33,11 @@ describe('Footer headings', () => {
         'uppercase',
         'tracking-wider',
         'text-muted-foreground',
-        'whitespace-nowrap',
       ]) {
         expect(h?.classList.contains(c)).toBe(true)
       }
+      // wraps at 320 (column 132px, 'Revenue Operations' about 138px) instead of running past its grid cell; one line from 360 up (25.1 audit)
+      expect(h?.classList.contains('whitespace-nowrap')).toBe(false)
       expect(h?.classList.contains('text-foreground')).toBe(false)
       // font-sans = theme token --font-sans (Spline first); without it the base heading rule applies Playfair.
       expect(h?.classList.contains('font-sans')).toBe(true)
