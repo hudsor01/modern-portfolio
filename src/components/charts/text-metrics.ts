@@ -71,35 +71,58 @@ export function estimatedTextMetrics(fontPx: number, letterSpacing = 0): TextMet
   }
 }
 
+/** One consistent read of a chart box: its size and its text metrics, taken together. */
+export interface ChartFrame {
+  width: number
+  height: number
+  metrics: TextMetrics
+}
+
 /**
- * Text metrics of `fontPx` text in the font `ref`'s element computes (the chart's own
- * family, weight and letter-spacing). Measured before the first paint, and again once
- * web fonts finish loading, so a late font swap re-derives everything sized from them.
+ * The size of `ref`'s element and the metrics of `fontPx` text in its font, read in one
+ * layout effect before the first paint and again on resize (same metrics).
+ *
+ * The metrics are read once the chart's own font is loaded: if `document.fonts` reports
+ * it loaded (the usual case: next/font preloads it), at once; otherwise after
+ * `document.fonts.load(font)` settles. Nothing is returned until then, so the chart never
+ * lays out in a fallback font and re-centres when the web font swaps in. Other font
+ * loads on the page do not re-measure.
  */
-export function useTextMetrics(
+export function useChartFrame(
   ref: RefObject<HTMLElement | null>,
   fontPx: number
-): TextMetrics | null {
-  const [metrics, setMetrics] = useState<TextMetrics | null>(null)
+): ChartFrame | null {
+  const [frame, setFrame] = useState<ChartFrame | null>(null)
   useLayoutEffect(() => {
     const el = ref.current
     if (!el) return
     let live = true
-    const measure = () => {
-      if (!live) return
-      const { font, letterSpacing } = chartFont(getComputedStyle(el), fontPx)
-      setMetrics(
-        measureTextMetrics(font, letterSpacing) ?? estimatedTextMetrics(fontPx, letterSpacing)
+    let metrics: TextMetrics | null = null
+    const take = () => {
+      if (!live || !metrics) return
+      const { width, height } = el.getBoundingClientRect()
+      const m = metrics
+      setFrame((prev) =>
+        prev && prev.width === width && prev.height === height && prev.metrics === m
+          ? prev
+          : { width, height, metrics: m }
       )
     }
-    measure()
+    const { font, letterSpacing } = chartFont(getComputedStyle(el), fontPx)
+    const measure = () => {
+      metrics =
+        measureTextMetrics(font, letterSpacing) ?? estimatedTextMetrics(fontPx, letterSpacing)
+      take()
+    }
     const fonts = document.fonts as FontFaceSet | undefined
-    fonts?.ready.then(measure)
-    fonts?.addEventListener('loadingdone', measure)
+    if (!fonts || fonts.check(font)) measure()
+    else fonts.load(font).then(measure, measure)
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(take)
+    observer?.observe(el)
     return () => {
       live = false
-      fonts?.removeEventListener('loadingdone', measure)
+      observer?.disconnect()
     }
   }, [ref, fontPx])
-  return metrics
+  return frame
 }

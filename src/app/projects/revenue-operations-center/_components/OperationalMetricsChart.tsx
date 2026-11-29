@@ -1,32 +1,21 @@
 'use client'
-import {
-  type CSSProperties,
-  memo,
-  type RefObject,
-  useCallback,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react'
+import { memo, useMemo, useRef } from 'react'
 
 import { LazyRadarChart as RadarChart } from '@/components/charts/lazy-charts'
 import {
-  PolarGrid,
+  DefaultLegendContent,
+  type LegendPayload,
   PolarAngleAxis,
+  PolarGrid,
   PolarRadiusAxis,
   Radar,
-  ResponsiveContainer,
-  Legend,
   Tooltip,
-  useMargin,
-  usePlotArea,
-  type LegendProps,
 } from 'recharts'
 import {
   FULL_CIRCLE_FROM_TOP,
   type PolarLayout,
   polarLabelRoom,
+  polarPlot,
 } from '@/components/charts/polar-label-room'
 import {
   POLAR_TICK_FONT_PX,
@@ -34,7 +23,7 @@ import {
   PolarWordTick,
   polarRingStep,
 } from '@/components/charts/polar-ticks'
-import { useTextMetrics } from '@/components/charts/text-metrics'
+import { useChartFrame } from '@/components/charts/text-metrics'
 import { chartCssVars, legendProps, tooltipProps } from '@/lib/charts'
 
 // Operational efficiency metrics across different areas. Row order is spoke order,
@@ -99,11 +88,35 @@ const seriesColors = {
   industry: chartCssVars.chart4,
 }
 
+/** Series names: each Radar's `name` and its legend entry. */
+const seriesNames = {
+  current: 'Current Performance',
+  target: 'Target',
+  industry: 'Industry Avg',
+} as const
+
+/**
+ * The legend Recharts would build for the three Radars (their name, a 'rect' icon in
+ * their stroke), in its default 'value' order. It is drawn below the chart, outside the
+ * plot area, so the radar's centre and radius depend only on the chart box and its
+ * margins, all known on the first render.
+ */
+export const LEGEND_PAYLOAD: LegendPayload[] = (
+  Object.keys(seriesNames) as Array<keyof typeof seriesNames>
+)
+  .map((key) => ({
+    value: seriesNames[key],
+    dataKey: key,
+    type: 'rect' as const,
+    color: seriesColors[key],
+  }))
+  .sort((a, b) => a.value.localeCompare(b.value))
+
 /**
  * Spoke labels: Recharts anchors each `tickSize` past the outer ring and PolarWordTick
- * stacks it one word per line. The room they need around the radar is derived at render
- * from the labels, their spoke order and the chart font (polarLabelRoom), with the radar
- * taking everything inside it (outerRadius 100%).
+ * stacks it one word per line. The room they need around the radar is derived from the
+ * labels, their spoke order and the chart font (polarLabelRoom); the radar takes the
+ * plot area inside it (polarPlot).
  */
 /** The radar's polar layout: RadarChart's angles and radii and the label room both read it. */
 const RADAR_LAYOUT: PolarLayout = FULL_CIRCLE_FROM_TOP
@@ -118,80 +131,6 @@ const RADIUS_TICK_COUNT = 5
 /** Ring spacing under which only 60/80/100% are labelled (a 12px label is 15px tall). */
 const RADIUS_LABEL_MIN_STEP_PX = 18
 
-interface Margin {
-  top: number
-  right: number
-  bottom: number
-  left: number
-}
-
-/** What the chart has laid out: its plot-area centre and radius, under which margins. */
-interface Layout {
-  cx: number
-  cy: number
-  /** The radar's outer radius: outerRadius 100% of the plot area. */
-  radius: number
-  margin: Margin
-}
-
-const sameMargin = (a: Margin | undefined, b: Margin) =>
-  a !== undefined &&
-  a.top === b.top &&
-  a.right === b.right &&
-  a.bottom === b.bottom &&
-  a.left === b.left
-
-/**
- * Recharts centres a polar chart on the whole chart box, ignoring the margins and the
- * legend; this reports the centre of the plot area inside them (and the margins it was
- * laid out under) so the radar sits there.
- */
-function PlotAreaCentre({ onChange }: { onChange: (layout: Layout) => void }) {
-  const plot = usePlotArea()
-  const margin = useMargin()
-  const top = margin?.top ?? 0
-  const right = margin?.right ?? 0
-  const bottom = margin?.bottom ?? 0
-  const left = margin?.left ?? 0
-  const cx = plot ? plot.x + plot.width / 2 : undefined
-  const cy = plot ? plot.y + plot.height / 2 : undefined
-  const radius = plot ? Math.min(plot.width, plot.height) / 2 : undefined
-  useLayoutEffect(() => {
-    if (cx === undefined || cy === undefined || radius === undefined) return
-    onChange({ cx, cy, radius, margin: { top, right, bottom, left } })
-  }, [cx, cy, radius, top, right, bottom, left, onChange])
-  return null
-}
-
-/** The element's width, read before the first paint and kept current on resize. */
-function useElementWidth(ref: RefObject<HTMLElement | null>): number {
-  const [width, setWidth] = useState(0)
-  useLayoutEffect(() => {
-    const el = ref.current
-    if (!el) return
-    setWidth(el.getBoundingClientRect().width)
-    if (typeof ResizeObserver === 'undefined') return
-    const observer = new ResizeObserver(([entry]) => {
-      if (entry) setWidth(entry.contentRect.width)
-    })
-    observer.observe(el)
-    return () => observer.disconnect()
-  }, [ref])
-  return width
-}
-
-/**
- * The legend's wrapper style: whatever the shared legend props set, then full width (the
- * fewest rows) and a top padding of `labelRoom`, the room for the 6 o'clock label between
- * the radar and the legend items. The label room is applied last so nothing replaces it.
- */
-export function radarLegendStyle(
-  shared: Pick<LegendProps, 'wrapperStyle' | 'labelStyle'>,
-  labelRoom: number
-): CSSProperties {
-  return { ...shared.wrapperStyle, left: 0, width: '100%', paddingTop: labelRoom }
-}
-
 /** Radar tooltip value: every series is a percentage score. */
 export function formatRadarValue(value: unknown): string {
   return `${Number(value ?? 0).toFixed(1)}%`
@@ -203,69 +142,36 @@ export function formatRadiusTick(value: unknown): string {
 }
 
 const OperationalMetricsChart = memo(function OperationalMetricsChart() {
-  const box = useRef<HTMLDivElement>(null)
-  const metrics = useTextMetrics(box, POLAR_TICK_FONT_PX)
-  const width = useElementWidth(box)
+  const plotBox = useRef<HTMLDivElement>(null)
+  const frame = useChartFrame(plotBox, POLAR_TICK_FONT_PX)
   const room = useMemo(
     () =>
-      metrics && width > 0
-        ? polarLabelRoom(LABELS, metrics, width, {
+      frame
+        ? polarLabelRoom(LABELS, frame.metrics, frame.width, {
             tickSize: TICK_SIZE_PX,
             gap: EDGE_GAP_PX,
             layout: RADAR_LAYOUT,
           })
         : null,
-    [metrics, width]
+    [frame]
   )
-  const margin = useMemo<Margin>(
-    () => ({ top: room?.top ?? 0, right: room?.right ?? 0, bottom: 0, left: room?.left ?? 0 }),
-    [room?.top, room?.right, room?.left]
-  )
-  const legendStyle = useMemo(
-    () => radarLegendStyle(legendProps, room?.bottom ?? 0),
-    [room?.bottom]
-  )
-  const [layout, setLayout] = useState<Layout>()
-  const onLayout = useCallback(
-    (next: Layout) =>
-      setLayout((prev) =>
-        prev?.cx === next.cx &&
-        prev?.cy === next.cy &&
-        prev?.radius === next.radius &&
-        sameMargin(prev?.margin, next.margin)
-          ? prev
-          : next
-      ),
-    []
-  )
-  // Hidden until the radar is first centred under the derived margins; after that it
-  // stays shown, so a resize never blinks it out.
-  const [shown, setShown] = useState(false)
-  const laidOut = room !== null && sameMargin(layout?.margin, margin)
-  useLayoutEffect(() => {
-    if (laidOut) setShown(true)
-  }, [laidOut])
-  const outer = (layout?.radius ?? 0) * RADAR_LAYOUT.outerRadius
-  const ringStep = polarRingStep(outer * RADAR_LAYOUT.innerRadius, outer, RADIUS_TICK_COUNT)
+  const plot = frame && room ? polarPlot(frame.width, frame.height, room, RADAR_LAYOUT) : null
   return (
-    <div
-      ref={box}
-      className="h-full w-full"
-      style={shown || laidOut ? undefined : { visibility: 'hidden' }}
-    >
-      {room && (
-        <ResponsiveContainer width="100%" height="100%">
+    <div className="flex h-full w-full flex-col">
+      <div ref={plotBox} className="min-h-0 flex-1">
+        {frame && room && plot && (
           <RadarChart
+            width={frame.width}
+            height={frame.height}
             data={data}
-            margin={margin}
-            cx={layout?.cx}
-            cy={layout?.cy}
+            margin={room}
+            cx={plot.cx}
+            cy={plot.cy}
             startAngle={RADAR_LAYOUT.startAngle}
             endAngle={RADAR_LAYOUT.endAngle}
-            innerRadius={`${RADAR_LAYOUT.innerRadius * RADAR_LAYOUT.outerRadius * 100}%`}
-            outerRadius={`${RADAR_LAYOUT.outerRadius * 100}%`}
+            innerRadius={plot.innerRadius}
+            outerRadius={plot.outerRadius}
           >
-            <PlotAreaCentre onChange={onLayout} />
             <PolarGrid stroke={chartCssVars.grid} />
             <PolarAngleAxis
               dataKey="category"
@@ -282,13 +188,13 @@ const OperationalMetricsChart = memo(function OperationalMetricsChart() {
                   {...props}
                   format={formatRadiusTick}
                   count={RADIUS_TICK_COUNT}
-                  stepPx={ringStep}
+                  stepPx={polarRingStep(plot.innerRadius, plot.outerRadius, RADIUS_TICK_COUNT)}
                   minStepPx={RADIUS_LABEL_MIN_STEP_PX}
                 />
               )}
             />
             <Radar
-              name="Current Performance"
+              name={seriesNames.current}
               dataKey="current"
               stroke={seriesColors.current}
               fill={seriesColors.current}
@@ -296,7 +202,7 @@ const OperationalMetricsChart = memo(function OperationalMetricsChart() {
               strokeWidth={3}
             />
             <Radar
-              name="Target"
+              name={seriesNames.target}
               dataKey="target"
               stroke={seriesColors.target}
               fill={seriesColors.target}
@@ -305,7 +211,7 @@ const OperationalMetricsChart = memo(function OperationalMetricsChart() {
               strokeDasharray="5 5"
             />
             <Radar
-              name="Industry Avg"
+              name={seriesNames.industry}
               dataKey="industry"
               stroke={seriesColors.industry}
               fill={seriesColors.industry}
@@ -314,10 +220,12 @@ const OperationalMetricsChart = memo(function OperationalMetricsChart() {
               strokeDasharray="3 3"
             />
             <Tooltip {...tooltipProps} formatter={formatRadarValue} />
-            <Legend {...legendProps} wrapperStyle={legendStyle} />
           </RadarChart>
-        </ResponsiveContainer>
-      )}
+        )}
+      </div>
+      <div className="recharts-legend-wrapper">
+        <DefaultLegendContent {...legendProps} payload={LEGEND_PAYLOAD} />
+      </div>
     </div>
   )
 })

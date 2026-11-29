@@ -8,7 +8,11 @@ type Props = Record<string, unknown>
 const captured = vi.hoisted(() => ({ tooltips: [] as Props[] }))
 
 vi.mock('@/components/charts/text-metrics', () => ({
-  useTextMetrics: () => ({ width: (w: string) => w.length * 6, ascent: 12, descent: 3 }),
+  useChartFrame: () => ({
+    width: 220,
+    height: 287,
+    metrics: { width: (w: string) => w.length * 6, ascent: 12, descent: 3 },
+  }),
 }))
 
 vi.mock('@/components/charts/lazy-charts', () => ({
@@ -16,24 +20,16 @@ vi.mock('@/components/charts/lazy-charts', () => ({
 }))
 
 vi.mock('recharts', () => ({
-  ResponsiveContainer: ({ children }: { children: ReactNode }) => <div>{children}</div>,
   PolarGrid: () => null,
   PolarAngleAxis: () => null,
   PolarRadiusAxis: () => null,
   Radar: () => null,
-  Legend: () => null,
-  usePlotArea: () => undefined,
-  useMargin: () => undefined,
+  DefaultLegendContent: () => null,
   Tooltip: (props: Props) => {
     captured.tooltips.push(props)
     return null
   },
 }))
-
-vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
-  width: 220,
-  height: 350,
-} as DOMRect)
 
 import OperationalMetricsChart, { formatRadarValue } from '../OperationalMetricsChart'
 import { tooltipProps } from '@/lib/charts'

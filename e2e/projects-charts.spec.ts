@@ -267,7 +267,9 @@ test.describe('chart captions sit below full-height plots (25.1)', () => {
  * included (never re-joined from its tspans), sits inside the chart's `.recharts-wrapper` and the card's content box, and
  * overlaps no other spoke label, no radius-axis label and no legend item. Radius-axis
  * labels include 60/80/100%, stay inside the chart, overlap no other radius label or
- * legend item, and the radius axis line crosses no label.
+ * legend item, and the radius axis line crosses no label. The first painted frame of
+ * the radar already has its settled centre and diameter. Runs on chromium, firefox and
+ * webkit, after document.fonts.ready.
  */
 const RADAR_CATEGORIES = [
   'Sales Efficiency',
@@ -285,10 +287,36 @@ test.describe('/projects/revenue-operations-center radar labels (25.1)', () => {
     test(`every spoke label is whole, inside the card and clear of other text at ${width}px`, async ({
       page,
     }, testInfo) => {
-      test.skip(testInfo.project.name !== 'chromium', 'Geometry measured once, on chromium')
+      // Text metrics are the cross-engine risk, so every engine runs it; mobile-chrome is
+      // chromium again, and each test sets its own viewport.
+      test.skip(testInfo.project.name === 'mobile-chrome', 'Same engine as chromium')
       await page.setViewportSize({ width, height: 900 })
+      // Records the radar's first painted frame (its polar grid's centre and diameter in
+      // the plot), to compare with the settled one: the layout is computed in one pass.
+      await page.addInitScript(() => {
+        const sample = () => {
+          const grid = document.querySelector(
+            '[data-slot="card"] .recharts-wrapper .recharts-polar-grid'
+          )
+          const card = grid?.closest('[data-slot="card"]')
+          const title = card?.querySelector('[data-slot="chart-title"]')?.textContent ?? ''
+          if (grid && title.includes('Operational Efficiency Metrics')) {
+            const w = (grid.closest('.recharts-wrapper') as Element).getBoundingClientRect()
+            const g = grid.getBoundingClientRect()
+            ;(window as unknown as { __radarFirst: number[] }).__radarFirst = [
+              g.x + g.width / 2 - w.x,
+              g.y + g.height / 2 - w.y,
+              g.width,
+            ]
+            return
+          }
+          requestAnimationFrame(sample)
+        }
+        requestAnimationFrame(sample)
+      })
       await page.goto('/projects/revenue-operations-center')
       await page.waitForLoadState('networkidle')
+      await page.evaluate(() => document.fonts.ready)
       const card = page
         .getByRole('heading', { name: 'Operational Efficiency Metrics', exact: true })
         .locator('xpath=ancestor::*[@data-slot="card"][1]')
@@ -350,7 +378,12 @@ test.describe('/projects/revenue-operations-center radar labels (25.1)', () => {
           type Point = { x: number; y: number }
           const axisLine: [Point, Point] | null =
             line && ctm ? [end(line.x1, line.y1), end(line.x2, line.y2)] : null
+          const grid = el.querySelector('.recharts-polar-grid')?.getBoundingClientRect()
+          const w = wrapper?.getBoundingClientRect()
+          const gridGeometry =
+            grid && w ? [grid.x + grid.width / 2 - w.x, grid.y + grid.height / 2 - w.y, grid.width] : null
           return {
+            gridGeometry,
             wrapper: wrapper ? box(wrapper) : null,
             content,
             labels,
@@ -377,7 +410,16 @@ test.describe('/projects/revenue-operations-center radar labels (25.1)', () => {
         )
         .toBeGreaterThanOrEqual(SETTLED_READS)
 
-      const { wrapper, content, labels, radius, legend, axisLine } = geometry
+      const { wrapper, content, labels, radius, legend, axisLine, gridGeometry } = geometry
+      // The first painted radar already had its settled centre and size (0.5px).
+      const first = await page.evaluate(
+        () => (window as unknown as { __radarFirst?: number[] }).__radarFirst ?? null
+      )
+      expect(first, 'first painted radar frame').not.toBeNull()
+      expect(gridGeometry, 'settled radar grid').not.toBeNull()
+      for (const [k, v] of (first ?? []).entries()) {
+        expect(Math.abs(v - (gridGeometry?.[k] ?? Number.NaN)), `first frame [cx, cy, d][${k}]`).toBeLessThanOrEqual(0.5)
+      }
       expect(wrapper, 'radar .recharts-wrapper').not.toBeNull()
       expect(axisLine, 'radius axis line').not.toBeNull()
       if (!wrapper || !axisLine) return
@@ -447,85 +489,6 @@ test.describe('/projects/revenue-operations-center radar labels (25.1)', () => {
         }
       }
       expect(problems).toEqual([])
-    })
-  }
-})
-
-/**
- * Revenue Operations Center radar first paint (25.1). The chart is centred on its plot
- * area in a second pass (Recharts centres a polar chart on the whole box), under margins
- * derived from its labels. Every frame from page load is sampled in requestAnimationFrame:
- * no frame may paint the radar (its polar grid) off its final centre or diameter.
- */
-interface RadarFrame {
-  t: number
-  visible: boolean
-  cx: number
-  cy: number
-  d: number
-}
-
-test.describe('/projects/revenue-operations-center radar first paint (25.1)', () => {
-  for (const width of [320, 1024]) {
-    test(`no frame paints the radar off its final centre at ${width}px`, async ({ page }, testInfo) => {
-      test.skip(testInfo.project.name !== 'chromium', 'Frame timing sampled once, on chromium')
-      // Tall enough that the radar card is on screen, so its frames really paint.
-      await page.setViewportSize({ width, height: 2400 })
-      await page.addInitScript(() => {
-        const frames: RadarFrame[] = []
-        ;(window as unknown as { __radarFrames: RadarFrame[] }).__radarFrames = frames
-        const t0 = performance.now()
-        const sample = () => {
-          const card = [...document.querySelectorAll('[data-slot="card"]')].find((c) =>
-            c.querySelector('[data-slot="chart-title"]')?.textContent?.includes(
-              'Operational Efficiency Metrics'
-            )
-          )
-          const wrapper = card?.querySelector('.recharts-wrapper')
-          const grid = card?.querySelector('.recharts-polar-grid')
-          if (card && wrapper && grid) {
-            let visible = true
-            for (let el: Element | null = wrapper; el && el !== card; el = el.parentElement) {
-              const cs = getComputedStyle(el)
-              if (cs.visibility === 'hidden' || cs.opacity === '0' || cs.display === 'none')
-                visible = false
-            }
-            const w = wrapper.getBoundingClientRect()
-            const g = grid.getBoundingClientRect()
-            frames.push({
-              t: performance.now() - t0,
-              visible,
-              cx: g.x + g.width / 2 - w.x,
-              cy: g.y + g.height / 2 - w.y,
-              d: g.width,
-            })
-          }
-          // 240 frames with the chart (about 4s at 60Hz) spans its layout passes and the
-          // Radar draw-in animation.
-          if (frames.length < 240) requestAnimationFrame(sample)
-        }
-        requestAnimationFrame(sample)
-      })
-      await page.goto('/projects/revenue-operations-center')
-      const read = () =>
-        page.evaluate(() => (window as unknown as { __radarFrames: RadarFrame[] }).__radarFrames)
-      await expect
-        .poll(async () => (await read()).length, { message: 'radar frames sampled', timeout: 30_000 })
-        .toBeGreaterThanOrEqual(240)
-      const frames = await read()
-      const final = frames.at(-1) as RadarFrame
-      const visible = frames.filter((f) => f.visible)
-      expect(visible.length, 'frames with the radar shown').toBeGreaterThan(0)
-      expect(final.visible, 'radar shown at the end').toBe(true)
-      const off = visible
-        .filter(
-          (f) =>
-            Math.abs(f.cx - final.cx) > 0.5 ||
-            Math.abs(f.cy - final.cy) > 0.5 ||
-            Math.abs(f.d - final.d) > 0.5
-        )
-        .map((f) => `${f.t.toFixed(0)}ms: centre ${f.cx.toFixed(1)},${f.cy.toFixed(1)} d ${f.d.toFixed(1)}`)
-      expect(off, `final centre ${final.cx.toFixed(1)},${final.cy.toFixed(1)} d ${final.d.toFixed(1)}`).toEqual([])
     })
   }
 })

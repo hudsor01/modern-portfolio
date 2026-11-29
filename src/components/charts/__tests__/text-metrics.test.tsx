@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render } from '@testing-library/react'
+import { act, render } from '@testing-library/react'
 import { useRef } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
@@ -7,7 +7,7 @@ import {
   ESTIMATE_ADVANCE_EM,
   estimatedTextMetrics,
   measureTextMetrics,
-  useTextMetrics,
+  useChartFrame,
 } from '../text-metrics'
 
 /** A 2D context stand-in: every character 6px wide, font box ascent 12 / descent 3. */
@@ -92,28 +92,80 @@ describe('estimatedTextMetrics', () => {
   })
 })
 
-/** Renders `useTextMetrics` and records the width of `probe` it reports on each render. */
-const seen: Array<number | undefined> = []
-function MetricsProbe({ probe }: { probe: string }) {
+/** Renders `useChartFrame` and records every frame it reports. */
+const frames: Array<ReturnType<typeof useChartFrame>> = []
+function FrameProbe() {
   const ref = useRef<HTMLDivElement>(null)
-  seen.push(useTextMetrics(ref, 12)?.width(probe))
+  frames.push(useChartFrame(ref, 12))
   return <div ref={ref} style={{ fontFamily: 'Spline Sans', fontWeight: 400 }} />
 }
 
-describe('useTextMetrics', () => {
-  it('measures the font its element computes, at the requested size, before paint', () => {
-    const fonts = stubCanvas()
-    seen.length = 0
-    render(<MetricsProbe probe="ab" />)
-    expect(seen[0]).toBeUndefined()
-    expect(seen.at(-1)).toBe(12)
-    expect(fonts.at(-1)).toMatch(/ 12px .*Spline Sans/)
+/** A FontFaceSet stand-in whose chart font is loaded or not, with a controllable load. */
+function stubFonts(loaded: boolean) {
+  let finish: () => void = () => undefined
+  const fonts = {
+    check: vi.fn(() => loaded),
+    load: vi.fn(
+      () =>
+        new Promise<FontFace[]>((resolve) => {
+          finish = () => resolve([])
+        })
+    ),
+  }
+  Object.defineProperty(document, 'fonts', { value: fonts, configurable: true })
+  return { fonts, finish: () => finish() }
+}
+
+const rect = (width: number, height: number) =>
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
+    width,
+    height,
+  } as DOMRect)
+
+describe('useChartFrame', () => {
+  afterEach(() => {
+    Reflect.deleteProperty(document, 'fonts')
+  })
+
+  it('reads the box size and the metrics of its font together, before paint', () => {
+    const fontsSet = stubCanvas()
+    rect(220, 287)
+    frames.length = 0
+    render(<FrameProbe />)
+    expect(frames[0]).toBeNull()
+    const frame = frames.at(-1)
+    expect(frame).toMatchObject({ width: 220, height: 287 })
+    expect(frame?.metrics.width('ab')).toBe(12)
+    expect(fontsSet.at(-1)).toMatch(/ 12px .*Spline Sans/)
+  })
+
+  it('reads nothing until the chart font has loaded, then reads it once', async () => {
+    stubCanvas()
+    rect(220, 287)
+    const { fonts, finish } = stubFonts(false)
+    frames.length = 0
+    render(<FrameProbe />)
+    expect(frames.at(-1)).toBeNull()
+    expect(fonts.load).toHaveBeenCalledWith(expect.stringMatching(/ 12px .*Spline Sans/))
+    await act(async () => finish())
+    expect(frames.at(-1)).toMatchObject({ width: 220, height: 287 })
+  })
+
+  it('reads at once when the chart font is already loaded', () => {
+    stubCanvas()
+    rect(220, 287)
+    const { fonts } = stubFonts(true)
+    frames.length = 0
+    render(<FrameProbe />)
+    expect(fonts.load).not.toHaveBeenCalled()
+    expect(frames.at(-1)).not.toBeNull()
   })
 
   it('falls back to the estimate when nothing can be measured', () => {
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
-    seen.length = 0
-    render(<MetricsProbe probe="abcd" />)
-    expect(seen.at(-1)).toBe(estimatedTextMetrics(12).width('abcd'))
+    rect(220, 287)
+    frames.length = 0
+    render(<FrameProbe />)
+    expect(frames.at(-1)?.metrics.width('abcd')).toBe(estimatedTextMetrics(12).width('abcd'))
   })
 })

@@ -1,23 +1,20 @@
 // @vitest-environment jsdom
 import type { ReactElement, ReactNode } from 'react'
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { render } from '@testing-library/react'
-import { FULL_CIRCLE_FROM_TOP, polarLabelRoom } from '@/components/charts/polar-label-room'
+import {
+  FULL_CIRCLE_FROM_TOP,
+  polarLabelRoom,
+  polarPlot,
+} from '@/components/charts/polar-label-room'
 import { PolarRadiusTick, PolarWordTick, polarRingStep } from '@/components/charts/polar-ticks'
-import type { TextMetrics } from '@/components/charts/text-metrics'
+import type { ChartFrame, TextMetrics } from '@/components/charts/text-metrics'
+import { legendProps } from '@/lib/charts'
 
 type Props = Record<string, unknown>
 
-const captured = vi.hoisted(() => ({
-  chart: [] as Props[],
-  angle: [] as Props[],
-  radius: [] as Props[],
-  legend: [] as Props[],
-  plot: undefined as { x: number; y: number; width: number; height: number } | undefined,
-}))
-
 /** 12px Spline Sans, measured with canvas measureText in Chromium (widths in px). */
-const SPLINE = vi.hoisted<Record<string, number>>(() => ({
+const SPLINE: Record<string, number> = {
   Sales: 29.43,
   Efficiency: 54.49,
   Lead: 26.27,
@@ -34,22 +31,33 @@ const SPLINE = vi.hoisted<Record<string, number>>(() => ({
   Success: 45.4,
   Revenue: 47.06,
   Recognition: 65.69,
-}))
+}
 const spline: TextMetrics = { width: (w) => SPLINE[w] ?? Number.NaN, ascent: 12, descent: 3 }
 
+/** The radar's plot box at a 320px viewport: 220px wide, the chart box less its legend. */
+const FRAME: ChartFrame = { width: 220, height: 287, metrics: spline }
+
+const captured = vi.hoisted(() => ({
+  frame: null as unknown,
+  chart: [] as Props[],
+  angle: [] as Props[],
+  radius: [] as Props[],
+  radars: [] as Props[],
+  legend: [] as Props[],
+}))
+
 vi.mock('@/components/charts/text-metrics', () => ({
-  useTextMetrics: () => ({ width: (w: string) => SPLINE[w] ?? Number.NaN, ascent: 12, descent: 3 }),
+  useChartFrame: () => captured.frame,
 }))
 
 vi.mock('@/components/charts/lazy-charts', () => ({
   LazyRadarChart: ({ children, ...props }: { children: ReactNode }) => {
     captured.chart.push(props)
-    return <div>{children}</div>
+    return <div data-testid="radar-chart">{children}</div>
   },
 }))
 
 vi.mock('recharts', () => ({
-  ResponsiveContainer: ({ children }: { children: ReactNode }) => <div>{children}</div>,
   PolarGrid: () => null,
   PolarAngleAxis: (props: Props) => {
     captured.angle.push(props)
@@ -59,29 +67,20 @@ vi.mock('recharts', () => ({
     captured.radius.push(props)
     return null
   },
-  Radar: () => null,
-  Legend: (props: Props) => {
+  Radar: (props: Props) => {
+    captured.radars.push(props)
+    return null
+  },
+  DefaultLegendContent: (props: Props) => {
     captured.legend.push(props)
     return null
   },
   Tooltip: () => null,
-  usePlotArea: () => captured.plot,
-  // The margins the chart was last given, as Recharts' store would hold them.
-  useMargin: () => captured.chart.at(-1)?.margin,
 }))
 
-/** The chart box is 220px wide: the radar card at a 320px viewport. */
-const CHART_WIDTH = 220
-const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect')
-beforeAll(() => {
-  rect.mockReturnValue({ width: CHART_WIDTH, height: 350 } as DOMRect)
-})
-afterAll(() => {
-  rect.mockRestore()
-})
+import OperationalMetricsChart, { LEGEND_PAYLOAD } from '../OperationalMetricsChart'
 
-import OperationalMetricsChart, { radarLegendStyle } from '../OperationalMetricsChart'
-import { legendProps } from '@/lib/charts'
+const ROOM_OPTS = { tickSize: 8, gap: 4, layout: FULL_CIRCLE_FROM_TOP }
 
 /** Every row as it shipped before the spoke reorder: values must not move with it. */
 const ROWS: Record<string, [number, number, number]> = {
@@ -100,6 +99,8 @@ type Row = { category: string; current: number; target: number; industry: number
 /** Spoke angles of an 8-spoke radar (Recharts starts at 90° and steps 45°). */
 const onSpoke = (angle: number) => ((angle % 45) + 45) % 45 === 0
 
+const LEGEND_LABELS = (chart: Props) => (chart.data as Row[]).map((r) => r.category)
+
 function renderChart() {
   render(<OperationalMetricsChart />)
   const chart = captured.chart.at(-1)
@@ -111,11 +112,12 @@ function renderChart() {
 
 describe('OperationalMetricsChart axes', () => {
   beforeEach(() => {
+    captured.frame = FRAME
     captured.chart.length = 0
     captured.angle.length = 0
     captured.radius.length = 0
+    captured.radars.length = 0
     captured.legend.length = 0
-    captured.plot = undefined
   })
 
   it('keeps all eight categories, character for character, with their values', () => {
@@ -139,79 +141,84 @@ describe('OperationalMetricsChart axes', () => {
     const room = polarLabelRoom(
       data.map((r) => r.category),
       spline,
-      CHART_WIDTH,
-      { tickSize: 8, gap: 4, layout: FULL_CIRCLE_FROM_TOP }
+      FRAME.width,
+      ROOM_OPTS
     )
-    expect(chart.margin).toEqual({ top: room.top, right: room.right, bottom: 0, left: room.left })
+    expect(chart.margin).toEqual(room)
     // 'Accuracy' (50.9px) on the left, 'Quality' (39.23px) on the right, 8px tick, 4px gap.
     expect(chart.margin).toMatchObject({ left: 63, right: 52 })
-    // The legend's top padding is the room for the 6 o'clock label.
-    const legendStyle = (captured.legend.at(-1)?.wrapperStyle ?? {}) as Props
-    expect(legendStyle.paddingTop).toBe(room.bottom)
   })
 
   it('a margin left over from another order would not fit (seeded: swapped sides)', () => {
     const { data } = renderChart()
     const swapped = data.map((r) => r.category)
     ;[swapped[2], swapped[6]] = [swapped[6] as string, swapped[2] as string]
-    const room = polarLabelRoom(swapped, spline, CHART_WIDTH, {
-      tickSize: 8,
-      gap: 4,
-      layout: FULL_CIRCLE_FROM_TOP,
-    })
+    const room = polarLabelRoom(swapped, spline, FRAME.width, ROOM_OPTS)
     // With Data Accuracy on the right the room moves with it; the chart's own right
     // margin (52px) is too small for 'Accuracy' there.
     expect(room.right).toBeGreaterThan(52)
   })
 
-  it('gives the legend the shared legend props and a label room nothing can replace', () => {
+  it('lays the radar out in its first render: size, centre and radii from the frame', () => {
+    const { chart } = renderChart()
+    // One chart render: nothing waits for Recharts to report a plot area back.
+    expect(captured.chart).toHaveLength(1)
+    const room = polarLabelRoom(LEGEND_LABELS(chart), spline, FRAME.width, ROOM_OPTS)
+    const plot = polarPlot(FRAME.width, FRAME.height, room, FULL_CIRCLE_FROM_TOP)
+    expect(plot).not.toBeNull()
+    expect(chart).toMatchObject({
+      width: FRAME.width,
+      height: FRAME.height,
+      cx: plot?.cx,
+      cy: plot?.cy,
+      innerRadius: plot?.innerRadius,
+      outerRadius: plot?.outerRadius,
+      startAngle: FULL_CIRCLE_FROM_TOP.startAngle,
+      endAngle: FULL_CIRCLE_FROM_TOP.endAngle,
+    })
+    // The plot area's centre, not the chart box's (Recharts' default).
+    expect(chart.cx).not.toBe(FRAME.width / 2)
+    // The ring step comes from the same radii.
+    const tick = captured.radius.at(-1)?.tick as (p: Props) => ReactElement<Props>
+    const element = tick({ x: 0, y: 0, index: 1, payload: { value: 70, coordinate: 13 } })
+    expect(element.props.stepPx).toBe(
+      polarRingStep(plot?.innerRadius ?? 0, plot?.outerRadius ?? 0, 5)
+    )
+  })
+
+  it('draws no chart until the frame is read, nor when the margins leave no plot area', () => {
+    captured.frame = null
+    const first = render(<OperationalMetricsChart />)
+    expect(first.queryByTestId('radar-chart')).toBeNull()
+    first.unmount()
+    // 115px leaves the 63 + 52px of side room no plot width at all.
+    captured.frame = { ...FRAME, width: 115 }
+    const narrow = render(<OperationalMetricsChart />)
+    expect(narrow.queryByTestId('radar-chart')).toBeNull()
+    // The legend is laid out from the start, so the plot box never changes under it.
+    expect(captured.legend.length).toBeGreaterThan(0)
+  })
+
+  it('draws the legend Recharts would build for its Radars, with the shared legend props', () => {
     renderChart()
     const legend = captured.legend.at(-1) ?? {}
     expect(legend.labelStyle).toBe(legendProps.labelStyle)
-    const style = (legend.wrapperStyle ?? {}) as Props
-    expect(style).toMatchObject({ left: 0, width: '100%' })
-    expect(style.paddingTop).toBeGreaterThan(0)
+    expect(legend.payload).toBe(LEGEND_PAYLOAD)
+    // One entry per Radar: its name and a 'rect' icon in its stroke, sorted by name
+    // (Recharts' default itemSorter).
+    const fromRadars = captured.radars
+      .map((r) => ({ value: r.name, dataKey: r.dataKey, type: 'rect', color: r.stroke }))
+      .sort((a, b) => String(a.value).localeCompare(String(b.value)))
+    expect(LEGEND_PAYLOAD).toEqual(fromRadars)
+    expect(LEGEND_PAYLOAD.map((p) => p.value)).toEqual([
+      'Current Performance',
+      'Industry Avg',
+      'Target',
+    ])
   })
 
-  it('merges a shared wrapperStyle under the label room, never over it', () => {
-    const shared = { wrapperStyle: { paddingTop: 0, marginTop: 2, width: 10 } }
-    expect(radarLegendStyle(shared, 38)).toEqual({
-      paddingTop: 38,
-      marginTop: 2,
-      left: 0,
-      width: '100%',
-    })
-    // Seeded: the old order, wrapperStyle before the spread, let the spread replace it.
-    const before = Object.assign({ wrapperStyle: radarLegendStyle({}, 38) }, shared)
-    expect(before.wrapperStyle.paddingTop).toBe(0)
-  })
-
-  it('centres the radar on the plot area Recharts reports, and then shows it', () => {
-    captured.plot = { x: 63, y: 39, width: 105, height: 200 }
-    const { container } = render(<OperationalMetricsChart />)
-    const chart = captured.chart.at(-1) ?? {}
-    expect(chart.cx).toBe(63 + 105 / 2)
-    expect(chart.cy).toBe(39 + 200 / 2)
-    expect((container.firstElementChild as HTMLElement).style.visibility).toBe('')
-    // The ring step comes from the same plot area: radius 52.5px over 4 gaps.
-    const tick = captured.radius.at(-1)?.tick as (p: Props) => ReactElement<Props>
-    const element = tick({ x: 0, y: 0, index: 1, payload: { value: 70, coordinate: 13 } })
-    expect(element.props.stepPx).toBe(polarRingStep(0, 52.5, 5))
-  })
-
-  it('stays hidden until Recharts has laid the radar out under those margins', () => {
-    const { container } = render(<OperationalMetricsChart />)
-    const box = container.firstElementChild as HTMLElement
-    // No plot area reported yet: the margins are not confirmed.
-    expect(box.style.visibility).toBe('hidden')
-  })
-
-  it('renders every spoke label with PolarWordTick and gives the radar the leftover room', () => {
-    const { chart, angle } = renderChart()
-    expect(chart.outerRadius).toBe('100%')
-    // The angles come from the same layout the label room was derived from.
-    expect(chart.startAngle).toBe(FULL_CIRCLE_FROM_TOP.startAngle)
-    expect(chart.endAngle).toBe(FULL_CIRCLE_FROM_TOP.endAngle)
+  it('renders every spoke label with PolarWordTick', () => {
+    const { angle } = renderChart()
     const tick = angle.tick as (p: Props) => ReactElement
     expect(typeof tick).toBe('function')
     expect(tick({ x: 0, y: 0, payload: { value: 'Lead Quality', coordinate: 0 } }).type).toBe(
