@@ -35,12 +35,26 @@ const logger = createContextLogger('BlogContent')
 // allow-lists; this hook force-keeps exactly: tabindex="0" on PRE and on
 // div.table-scroll, and role="region" on div.table-scroll. aria-label passes
 // through DOMPurify's default ARIA allowance. wrapTables strips any stored
-// table-scroll class, so the only div.table-scroll elements are its own.
+// table-scroll class, so the only div.table-scroll elements are its own; as a
+// second line, a div.table-scroll only qualifies when it wraps exactly one
+// element and that element is a TABLE, the shape wrapTables emits. DOMPurify
+// parses the whole input before it walks it, so the div's children are attached
+// when its attributes are visited; they are not sanitized yet, but TABLE is an
+// allowed tag and later removals only touch its descendants.
 // This allowance governs only the client-render (soft navigation) path: a hard
 // load serves the unsanitized server render described above, where stored
 // tabindex/role attributes are not removed.
+function isTableScrollWrapper(node: Element): boolean {
+  return (
+    node.nodeName === 'DIV' &&
+    node.getAttribute('class') === TABLE_SCROLL_CLASS &&
+    node.children.length === 1 &&
+    node.firstElementChild?.nodeName === 'TABLE'
+  )
+}
+
 const keepTableScrollAttrs: UponSanitizeAttributeHook = (node, data) => {
-  const isTableScroll = node.nodeName === 'DIV' && node.getAttribute('class') === TABLE_SCROLL_CLASS
+  const isTableScroll = isTableScrollWrapper(node)
   if (data.attrName === 'tabindex' && data.attrValue === '0') {
     if (node.nodeName === 'PRE' || isTableScroll) data.forceKeepAttr = true
   } else if (data.attrName === 'role' && data.attrValue === 'region' && isTableScroll) {

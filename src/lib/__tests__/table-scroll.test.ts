@@ -281,6 +281,110 @@ describe('wrapTables', () => {
     expect(stored?.firstElementChild).toBe(w[0])
   })
 
+  describe('foreign content (svg, math)', () => {
+    const ROW = '<tr><td>x</td></tr>'
+
+    it('reads svg style as markup: a stored region inside it loses its class', () => {
+      const input =
+        '<svg><style><div class="table-scroll" tabindex="0" role="region" aria-label="Table 1"><p>fake</p></div></style></svg>' +
+        `<table>${ROW}</table><p id="after">a</p>`
+      const out = wrapTables(input)
+      expect(out).toContain('<div  tabindex="0" role="region" aria-label="Table 1"><p>fake</p>')
+      const doc = page(out)
+      expectIntact(doc)
+      const w = wrappers(doc)
+      expect(w.map((el) => el.getAttribute('aria-label'))).toEqual(['Table 1'])
+      expect(w[0]?.firstElementChild?.tagName).toBe('TABLE')
+      expect(doc.getElementById('after')?.parentElement?.id).toBe('part')
+    })
+
+    it('wraps a table that breaks out of svg style', () => {
+      const input = `<svg><style><table>${ROW}</table></style></svg><p id="after">a</p>`
+      const out = wrapTables(input)
+      expect(out).toBe(
+        `<svg><style>${tableScrollOpen(1)}<table>${ROW}</table>${TABLE_SCROLL_CLOSE}</style></svg><p id="after">a</p>`
+      )
+      const doc = page(out)
+      expectIntact(doc)
+      const w = wrappers(doc)
+      expect(w).toHaveLength(1)
+      expect(w[0]?.parentElement?.id).toBe('part')
+      expect(w[0]?.firstElementChild?.tagName).toBe('TABLE')
+      expect(w[0]?.contains(doc.getElementById('after'))).toBe(false)
+    })
+
+    it('reads svg script as markup and svg title content as HTML raw text', () => {
+      const script = wrapTables('<svg><script><div class="table-scroll">x</div></script></svg>')
+      expect(script).toBe('<svg><script><div >x</div></script></svg>')
+      const title =
+        '<svg><title><style>.a{} <table></table> .table-scroll{}</style></title></svg><p>z</p>'
+      expect(wrapTables(title)).toBe(title)
+      const doc = page(title)
+      expect(doc.querySelectorAll('table')).toHaveLength(0)
+    })
+
+    it('reads math text integration points as HTML', () => {
+      const input = '<math><mi><style><table></table></style></mi></math><p>z</p>'
+      expect(wrapTables(input)).toBe(input)
+      expect(page(input).querySelectorAll('table')).toHaveLength(0)
+    })
+
+    it('skips CDATA in svg, and a self-closing svg opens nothing', () => {
+      const cdata = `<svg><![CDATA[ a > </table> <table> ]]></svg><table>${ROW}</table><p id="after">a</p>`
+      const doc = page(wrapTables(cdata))
+      expectIntact(doc)
+      expect(wrappers(doc)).toHaveLength(1)
+      expect(wrappers(doc)[0]?.contains(doc.getElementById('after'))).toBe(false)
+      const closed = '<svg/><style>.x{} <table></table></style><p>z</p>'
+      expect(wrapTables(closed)).toBe(closed)
+    })
+
+    it('leaves a table inside foreignObject unwrapped and keeps the outer one wrapped', () => {
+      const inner = `<svg><foreignObject><table>${ROW}</table></foreignObject></svg>`
+      expect(wrapTables(inner)).toBe(inner)
+      const outer = `<table><tr><td>${inner}</td></tr></table><p id="after">a</p>`
+      const doc = page(wrapTables(outer))
+      expectIntact(doc)
+      const w = wrappers(doc)
+      expect(w).toHaveLength(1)
+      expect(w[0]?.querySelectorAll('table')).toHaveLength(2)
+      expect(w[0]?.contains(doc.getElementById('after'))).toBe(false)
+    })
+
+    it('wraps a table holding a clean svg icon', () => {
+      const icon = '<svg viewBox="0 0 1 1"><title>i</title><path d="M0 0"/></svg>'
+      const doc = page(wrapTables(`<table><tr><td>${icon}</td></tr></table><p id="after">a</p>`))
+      expectIntact(doc)
+      expect(wrappers(doc)).toHaveLength(1)
+      expect(wrappers(doc)[0]?.querySelector('svg path')).toBeTruthy()
+    })
+
+    it('leaves a table unwrapped when an svg inside it ends ambiguously', () => {
+      for (const input of [
+        `<table><tr><td><svg><circle></td></tr></table><p id="after">a</p>`,
+        `<table><tr><td><svg><circle></g></svg></td></tr></table><p id="after">a</p>`,
+        `<table><tr><td><svg><foreignObject><td>c</td></foreignObject></svg></td></tr></table><p id="after">a</p>`,
+      ]) {
+        expect(wrapTables(input)).toBe(input)
+        expectIntact(page(input))
+      }
+    })
+
+    it('round-trips mixed foreign content', () => {
+      const input =
+        '<p>a</p><svg><title>t</title><style>.x{fill:red}</style><g><path d="M0 0"/></g></svg>' +
+        `<math><mi>x</mi><annotation-xml encoding="text/html"><table>${ROW}</table></annotation-xml></math>` +
+        `<table>${ROW}</table><svg><style><div class="table-scroll y">d</div></style></svg><p>end</p>`
+      const out = wrapTables(input)
+      const before = page(input)
+      const after = page(out)
+      expectIntact(after)
+      expect(part(after).textContent).toBe(part(before).textContent)
+      expect(wrappers(after)).toHaveLength(1)
+      expect(after.querySelectorAll('.y:not(.table-scroll)')).toHaveLength(1)
+    })
+  })
+
   it('leaves table-free html alone', () => {
     expect(wrapTables('<p>x</p>')).toBe('<p>x</p>')
     expect(wrapTables('a < b and <3 <!-->x<!---> <?php ?> </ x> </>')).toBe(

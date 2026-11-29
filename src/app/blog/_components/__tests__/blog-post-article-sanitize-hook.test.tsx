@@ -1,0 +1,64 @@
+// @vitest-environment jsdom
+import { describe, expect, it, vi } from 'vitest'
+import { render } from '@testing-library/react'
+
+/**
+ * The DOMPurify keep-hook on its own (soft-navigation path). wrapTables is replaced by
+ * the identity here, so stored `div.table-scroll` markup reaches the sanitizer exactly
+ * as written: the hook must not rely on wrapTables having stripped it.
+ */
+vi.mock('@/lib/table-scroll', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/table-scroll')>()
+  return { ...actual, wrapTables: (html: string) => html }
+})
+vi.mock('@/lib/logger', () => ({
+  createContextLogger: () => ({ debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() }),
+}))
+
+import { BlogPostArticle } from '../blog-post-article'
+
+const ATTRS = 'class="table-scroll" tabindex="0" role="region" aria-label="Table 1"'
+const TABLE = '<table><tr><td>x</td></tr></table>'
+
+function sanitized(body: string): Element {
+  const { container } = render(<BlogPostArticle content={body} contentType="HTML" />)
+  const div = container.querySelector('.blog-content > div > div.table-scroll')
+  if (!div) throw new Error('div.table-scroll missing from the sanitized output')
+  return div
+}
+
+describe('keepTableScrollAttrs', () => {
+  it('keeps tabindex and role on a div.table-scroll that wraps exactly one table', () => {
+    const div = sanitized(`<div ${ATTRS}>${TABLE}</div>`)
+    expect(div.getAttribute('tabindex')).toBe('0')
+    expect(div.getAttribute('role')).toBe('region')
+    expect(div.getAttribute('aria-label')).toBe('Table 1')
+  })
+
+  it('drops them from a div.table-scroll that does not wrap exactly one table', () => {
+    for (const inner of [
+      '<p>fake</p>',
+      '',
+      `<p>fake</p>${TABLE}`,
+      `${TABLE}${TABLE}`,
+      '<div><table></table></div>',
+    ]) {
+      const div = sanitized(`<div ${ATTRS}>${inner}</div>`)
+      expect(div.hasAttribute('tabindex'), inner).toBe(false)
+      expect(div.hasAttribute('role'), inner).toBe(false)
+    }
+  })
+
+  it('drops them from the svg style repro when the scanner is bypassed', () => {
+    const { container } = render(
+      <BlogPostArticle
+        content={`<svg><style><div ${ATTRS}><p>fake</p></div></style></svg><div ${ATTRS}>${TABLE}</div>`}
+        contentType="HTML"
+      />
+    )
+    const regions = container.querySelectorAll('[role="region"]')
+    expect(regions).toHaveLength(1)
+    expect(regions[0]?.firstElementChild?.tagName).toBe('TABLE')
+    expect(container.querySelectorAll('[tabindex]')).toHaveLength(1)
+  })
+})

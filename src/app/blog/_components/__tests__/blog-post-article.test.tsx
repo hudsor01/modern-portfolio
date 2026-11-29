@@ -285,6 +285,20 @@ describe('BlogPostArticle tables and code scrolling (25.1)', () => {
     expect(container.querySelectorAll('[tabindex]')).toHaveLength(1)
   })
 
+  it('A9: a stored region inside svg style is neither a region nor a duplicate label', () => {
+    const { container } = render(
+      html(
+        '<svg><style><div class="table-scroll" tabindex="0" role="region" aria-label="Table 1">' +
+          '<p>fake</p></div></style></svg><table><tr><td>x</td></tr></table>'
+      )
+    )
+    const regions = container.querySelectorAll('[role="region"]')
+    expect(regions).toHaveLength(1)
+    expect(regions[0]?.firstElementChild?.tagName).toBe('TABLE')
+    expect(container.querySelectorAll('.table-scroll')).toHaveLength(1)
+    expect(container.querySelectorAll('[aria-label="Table 1"][tabindex]')).toHaveLength(1)
+  })
+
   it('A8: a nested table in markdown raw HTML keeps the article intact', () => {
     const md =
       '<table><tr><td><table><tr><td>in</td></tr></table></td></tr></table>\n\n' +
