@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   buildOgCoverUrl,
+  CATEGORY_CHIP_CLASSES,
   DEFAULT_CHIP_LABEL,
   getCategoryChipLabel,
   resolveListCovers,
@@ -97,5 +98,19 @@ describe('resolveListCovers', () => {
     expect(out[0]).toBe(posts[0]?.featuredImage)
     expect(out[1]).toBe(buildOgCoverUrl('B', 'Cat'))
     expect(out[2]).toBe(posts[2]?.featuredImage)
+  })
+})
+
+describe('CATEGORY_CHIP_CLASSES', () => {
+  it('is a pill on the control scale with no legacy radius utility', () => {
+    const tokens = CATEGORY_CHIP_CLASSES.split(/\s+/)
+    expect(tokens).toContain('rounded-full')
+    expect(
+      tokens.filter((t) =>
+        /^rounded(?:-(?:t|r|b|l|s|e|tl|tr|br|bl|ss|se|es|ee))?(?:-(?:sm|md|lg|xl|2xl|3xl))?$/.test(
+          t
+        )
+      )
+    ).toEqual([])
   })
 })
