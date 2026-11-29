@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   chartFont,
   ESTIMATE_ADVANCE_EM,
+  estimatedAdvanceEm,
   estimatedTextMetrics,
   measureTextMetrics,
   useChartFrame,
@@ -77,18 +78,50 @@ describe('measureTextMetrics', () => {
 })
 
 describe('estimatedTextMetrics', () => {
-  it('gives every character ESTIMATE_ADVANCE_EM, above the widest measured glyph, plus spacing', () => {
+  /** Widest glyph per class among printable ASCII, 12px, Spline Sans or its fallbacks (em). */
+  const MEASURED = {
+    lower: 0.585,
+    lowerWide: 0.899,
+    upper: 0.789,
+    upperWide: 0.957,
+    digit: 0.594,
+    space: 0.282,
+    other: 1.029,
+  }
+
+  it('bounds each character class by its widest measured glyph', () => {
+    for (const [cls, em] of Object.entries(MEASURED)) {
+      expect(ESTIMATE_ADVANCE_EM[cls as keyof typeof MEASURED], cls).toBeGreaterThanOrEqual(em)
+    }
+    expect(estimatedAdvanceEm('a')).toBe(ESTIMATE_ADVANCE_EM.lower)
+    expect(estimatedAdvanceEm('m')).toBe(ESTIMATE_ADVANCE_EM.lowerWide)
+    expect(estimatedAdvanceEm('A')).toBe(ESTIMATE_ADVANCE_EM.upper)
+    expect(estimatedAdvanceEm('W')).toBe(ESTIMATE_ADVANCE_EM.upperWide)
+    expect(estimatedAdvanceEm('7')).toBe(ESTIMATE_ADVANCE_EM.digit)
+    expect(estimatedAdvanceEm(' ')).toBe(ESTIMATE_ADVANCE_EM.space)
+    expect(estimatedAdvanceEm('@')).toBe(ESTIMATE_ADVANCE_EM.other)
+    expect(estimatedAdvanceEm('é')).toBe(ESTIMATE_ADVANCE_EM.other)
+  })
+
+  it('sums the per-character bounds plus letter-spacing; a 1.3em line box', () => {
     const est = estimatedTextMetrics(12, 1)
-    // Widest printable ASCII glyph at 12px: 'W' 0.945em (Spline Sans), '@' 1.029em (fallback).
-    expect(ESTIMATE_ADVANCE_EM).toBeGreaterThan(1.029)
-    expect(est.width('WWW')).toBeCloseTo(3 * (ESTIMATE_ADVANCE_EM * 12 + 1), 9)
+    expect(est.width('Mw')).toBeCloseTo(
+      (ESTIMATE_ADVANCE_EM.upperWide + ESTIMATE_ADVANCE_EM.lowerWide) * 12 + 2,
+      9
+    )
     expect(est.ascent + est.descent).toBeGreaterThanOrEqual(15)
   })
 
   it('is wider than every radar word as 12px Spline Sans measures it', () => {
-    const measured: Record<string, number> = { Enablement: 65.8, Customer: 54.2, Lead: 26.27 }
+    const measured: Record<string, number> = {
+      Enablement: 65.8,
+      Customer: 54.2,
+      Lead: 26.27,
+      Accuracy: 50.9,
+    }
     const est = estimatedTextMetrics(12)
-    for (const [word, px] of Object.entries(measured)) expect(est.width(word)).toBeGreaterThan(px)
+    for (const [word, px] of Object.entries(measured))
+      expect(est.width(word), word).toBeGreaterThan(px)
   })
 })
 

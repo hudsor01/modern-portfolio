@@ -8,7 +8,7 @@ import {
   spokeAngle,
 } from '../polar-label-room'
 import { polarWordBlock, polarWordStack } from '../polar-ticks'
-import type { TextMetrics } from '../text-metrics'
+import { estimatedTextMetrics, type TextMetrics } from '../text-metrics'
 
 /** 12px Spline Sans, measured with canvas measureText in Chromium (widths in px). */
 const SPLINE: Record<string, number> = {
@@ -57,7 +57,17 @@ const OPTS = { tickSize: 8, gap: 4, layout: FULL_CIRCLE_FROM_TOP }
  * in a W×H chart and returns every label's box.
  */
 function layout(labels: string[], W: number, H: number, polar: PolarLayout = FULL_CIRCLE_FROM_TOP) {
-  const room = polarLabelRoom(labels, spline, W, { ...OPTS, layout: polar })
+  return layoutWith(spline, labels, W, H, polar)
+}
+
+function layoutWith(
+  metrics: TextMetrics,
+  labels: string[],
+  W: number,
+  H: number,
+  polar: PolarLayout = FULL_CIRCLE_FROM_TOP
+) {
+  const room = polarLabelRoom(labels, metrics, W, { ...OPTS, layout: polar })
   const plot = polarPlot(W, H, room, polar)
   if (!plot) return { room, plot, boxes: [] }
   const boxes = labels.map((label, i) => {
@@ -66,10 +76,10 @@ function layout(labels: string[], W: number, H: number, polar: PolarLayout = FUL
     const ax = plot.cx + (plot.outerRadius + OPTS.tickSize) * Math.cos(rad)
     const ay = plot.cy - (plot.outerRadius + OPTS.tickSize) * Math.sin(rad)
     const words = label.split(' ')
-    const w = Math.max(...words.map(spline.width))
+    const w = Math.max(...words.map(metrics.width))
     const c = Math.cos(rad)
     const [x0, x1] = c > 1e-6 ? [ax, ax + w] : c < -1e-6 ? [ax - w, ax] : [ax - w / 2, ax + w / 2]
-    const block = polarWordBlock(words.length, polarWordStack(angle), spline)
+    const block = polarWordBlock(words.length, polarWordStack(angle), metrics)
     return { label, x0, x1, y0: ay - block.above, y1: ay + block.below }
   })
   return { room, plot, boxes }
@@ -227,5 +237,26 @@ describe('polarLabelRoom', () => {
     const r = (W - 63 - 52) / 2
     const anchorX = 63 + r + r + 8 // cx + r + tickSize on the 3 o'clock spoke
     expect(anchorX + spline.width('Accuracy')).toBeGreaterThan(W)
+  })
+
+  it('with no canvas (the estimate), the radar still has a plot at 320 and 390', () => {
+    const est = estimatedTextMetrics(12)
+    // The estimate never under-measures a radar word.
+    for (const [word, px] of Object.entries(SPLINE))
+      expect(est.width(word), word).toBeGreaterThan(px)
+    // Plot boxes at a 320 and a 390 viewport: 220 and 290 wide, 308 tall.
+    for (const W of [220, 290]) {
+      const room = polarLabelRoom(RADAR, est, W, OPTS)
+      const plot = polarPlot(W, 308, room, FULL_CIRCLE_FROM_TOP)
+      expect(plot, `plot at ${W}`).not.toBeNull()
+      expect((plot?.outerRadius ?? 0) * 2, `diameter at ${W}`).toBeGreaterThanOrEqual(
+        W === 220 ? 50 : 100
+      )
+      // And its labels fit the chart, as with measured metrics.
+      const { boxes } = layoutWith(est, RADAR, W, 308)
+      for (const b of boxes) {
+        expect(b.x0 >= 0 && b.x1 <= W && b.y0 >= 0 && b.y1 <= 308, `${W} ${b.label}`).toBe(true)
+      }
+    }
   })
 })

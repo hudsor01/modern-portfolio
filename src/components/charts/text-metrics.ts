@@ -53,19 +53,44 @@ export function measureTextMetrics(font: string, letterSpacing = 0): TextMetrics
   }
 }
 
-/** Per-character advance of the estimate, in em. */
-export const ESTIMATE_ADVANCE_EM = 1.1
+/**
+ * Upper bounds on a character's advance, in em, by class: the widest glyph of each class
+ * among printable ASCII, measured at 12px in Chromium, Firefox and WebKit in Spline Sans
+ * and in its fallback stack, rounded up (measured: lowercase 0.585, 'm'/'w' 0.899,
+ * uppercase 0.789, 'M'/'W' 0.957, digits 0.594, space 0.282, punctuation 1.029 for '@').
+ */
+export const ESTIMATE_ADVANCE_EM = {
+  lower: 0.6,
+  lowerWide: 0.92,
+  upper: 0.8,
+  upperWide: 0.98,
+  digit: 0.6,
+  space: 0.3,
+  other: 1.05,
+} as const
+
+/** The estimate's advance for one character, in em. */
+export function estimatedAdvanceEm(ch: string): number {
+  if (/^[mw]$/.test(ch)) return ESTIMATE_ADVANCE_EM.lowerWide
+  if (/^[a-z]$/.test(ch)) return ESTIMATE_ADVANCE_EM.lower
+  if (/^[MW]$/.test(ch)) return ESTIMATE_ADVANCE_EM.upperWide
+  if (/^[A-Z]$/.test(ch)) return ESTIMATE_ADVANCE_EM.upper
+  if (/^\d$/.test(ch)) return ESTIMATE_ADVANCE_EM.digit
+  if (ch === ' ') return ESTIMATE_ADVANCE_EM.space
+  return ESTIMATE_ADVANCE_EM.other
+}
 
 /**
- * Stand-in where nothing can be measured (no 2D canvas): ESTIMATE_ADVANCE_EM per
- * character, plus letter-spacing, and a 1.3em line box. Measured at 12px in Chromium,
- * Firefox and WebKit, the widest printable ASCII glyph is 0.945em in Spline Sans ('W')
- * and 1.029em in its fallback stack ('@'), and the font box is at most 1.25em, so for
- * ASCII text in either the estimate is an upper bound: labels get more room, never less.
+ * Stand-in where nothing can be measured (no 2D canvas): each character at its class's
+ * upper bound (estimatedAdvanceEm) plus letter-spacing, and a 1.3em line box (the font
+ * box is at most 1.25em). For ASCII text in Spline Sans or its fallbacks it never
+ * under-measures, yet stays close enough (the radar's words run 10-20% over) that the
+ * radar still has a plot area at every supported width (320px and up).
  */
 export function estimatedTextMetrics(fontPx: number, letterSpacing = 0): TextMetrics {
   return {
-    width: (text) => [...text].length * (ESTIMATE_ADVANCE_EM * fontPx + letterSpacing),
+    width: (text) =>
+      [...text].reduce((sum, ch) => sum + estimatedAdvanceEm(ch) * fontPx + letterSpacing, 0),
     ascent: fontPx,
     descent: fontPx * 0.3,
   }
