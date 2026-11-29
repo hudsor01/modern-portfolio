@@ -16,14 +16,26 @@ import { DecorativeBlob } from '@/components/ui/decorative-blob'
 import { CaseStudyFooter } from './case-study-footer'
 import { TabStateBoundary } from './tab-state-boundary'
 
+/**
+ * The tab pills. `prerendered` marks the copy TabStateBoundary prerenders before the
+ * browser knows the URL's tab. Those buttons are `disabled`. React replaces a
+ * browser-rendered boundary's fallback with new elements, so no element identity
+ * survives the swap, and a pill focused before then would drop focus to <body>.
+ * Disabled buttons cannot take focus, so there is no focus to lose. They stay in the
+ * accessibility tree, announced as unavailable, which is true: they have no handler
+ * until the page hydrates, and with no JS they never get one. `disabled:opacity-100`
+ * keeps them pixel-identical to the live pills, so nothing flickers at the swap.
+ */
 function TimeframeSelector({
   timeframes,
   activeTimeframe,
   onTimeframeChange,
+  prerendered = false,
 }: {
   timeframes: string[]
   activeTimeframe?: string
   onTimeframeChange?: (timeframe: string) => void
+  prerendered?: boolean
 }) {
   return (
     <div
@@ -36,9 +48,11 @@ function TimeframeSelector({
           variant={activeTimeframe === timeframe ? 'default' : 'ghost'}
           size="sm"
           aria-pressed={activeTimeframe === timeframe}
+          disabled={prerendered}
           onClick={() => onTimeframeChange?.(timeframe)}
           className={cn(
             'px-4 text-sm font-medium',
+            prerendered && 'disabled:opacity-100',
             activeTimeframe === timeframe
               ? 'bg-primary text-primary-foreground shadow-sm'
               : ['text-muted-foreground', CONTROL_HOVER.muted]
@@ -136,7 +150,11 @@ export const ProjectPageLayout = React.forwardRef<HTMLDivElement, ProjectPageLay
                 {showTimeframes && timeframes.length > 0 && (
                   <TabStateBoundary
                     fallback={
-                      <TimeframeSelector timeframes={timeframes} activeTimeframe={timeframes[0]} />
+                      <TimeframeSelector
+                        timeframes={timeframes}
+                        activeTimeframe={timeframes[0]}
+                        prerendered
+                      />
                     }
                   >
                     <TimeframeSelector
