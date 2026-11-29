@@ -156,6 +156,9 @@ const TEXT_TAGS = [
 /** Axes whose tick text Recharts fills with the axis `stroke` (unless `tick` sets a fill). */
 const STROKE_TICK_AXES = new Set(['XAxis', 'YAxis', 'PolarAngleAxis', 'PolarRadiusAxis'])
 const POLAR_AXES = ['PolarAngleAxis', 'PolarRadiusAxis']
+/** A tick that only renders a src/components/charts/polar-ticks.tsx renderer. */
+const NEUTRAL_POLAR_TICK = /^\{\s*(?:\(\s*\w*\s*\)\s*=>\s*\(?\s*<\s*)?Polar(?:Word|Radius)Tick\b/
+const POLAR_TICKS_IMPORT = /\bfrom\s+['"]@\/components\/charts\/polar-ticks['"]/
 /** Elements whose `label` prop draws text; without a fill it takes the entry (series) fill. */
 const SERIES_LABEL_TAGS = [
   'Bar',
@@ -781,11 +784,13 @@ function textScan(raw: string, file = 'src/seeded.tsx'): string[] {
     }
   }
   // Without a stroke a polar axis keeps Recharts' default #ccc, which becomes the tick
-  // text fill (1.6:1); its tick must then carry a neutral fill, or be off.
+  // text fill (1.6:1); its tick must then carry a neutral fill, be off, or render one of
+  // the shared polar-ticks renderers (they paint their own <text>, held by the rule above).
   for (const name of POLAR_AXES) {
     for (const tag of openingTags(src, name)) {
       const attrs = jsxAttributes(tag)
       if (attrs.has('stroke') || attrs.get('tick') === '{false}') continue
+      if (NEUTRAL_POLAR_TICK.test(attrs.get('tick') ?? '') && POLAR_TICKS_IMPORT.test(src)) continue
       if (!neutralTextPaint(attrs.get('tick') ?? '')) hit('polar-tick-fill', tag)
     }
   }
@@ -929,6 +934,10 @@ describe('series colours stay out of chart text positions', () => {
     ['axis-stroke', '<PolarRadiusAxis stroke={chartCssVars.chart2} />'],
     ['polar-tick-fill', '<PolarAngleAxis dataKey="category" />'],
     ['polar-tick-fill', '<PolarRadiusAxis tick={{ fontSize: 12 }} />'],
+    ['polar-tick-fill', '<PolarAngleAxis tick={(props) => <OtherTick {...props} />} />'],
+    ['polar-tick-fill', '<PolarAngleAxis tick={(props) => <MyPolarWordTick {...props} />} />'],
+    // A PolarWordTick that is not the shared renderer is not trusted.
+    ['polar-tick-fill', '<PolarAngleAxis tick={(props) => <PolarWordTick {...props} />} />'],
     ['polar-axis-line', '<PolarRadiusAxis tick={false} />'],
     ['polar-axis-line', '<PolarRadiusAxis tick={false} axisLine={{ stroke: "#ccc" }} />'],
     [
@@ -1032,6 +1041,9 @@ describe('series colours stay out of chart text positions', () => {
     '<Pie label={{ fill: chartCssVars.text }} />',
     '<PolarAngleAxis dataKey="category" tick={{ fontSize: 12, fill: chartCssVars.axis }} />',
     '<PolarRadiusAxis stroke={chartCssVars.axis} />',
+    'import { PolarRadiusTick, PolarWordTick } from \'@/components/charts/polar-ticks\'\n<PolarAngleAxis dataKey="category" tick={(props) => <PolarWordTick {...props} />} />',
+    "import { PolarRadiusTick, PolarWordTick } from '@/components/charts/polar-ticks'\n<PolarAngleAxis tick={PolarWordTick} />",
+    "import { PolarRadiusTick, PolarWordTick } from '@/components/charts/polar-ticks'\n<PolarRadiusAxis axisLine={{ stroke: chartCssVars.axisLine }} tick={(props) => (\n  <PolarRadiusTick {...props} format={f} minStepPx={18} />\n)} />",
     '<PolarRadiusAxis tick={false} axisLine={false} />',
     '<PolarRadiusAxis tick={false} axisLine={{ stroke: chartCssVars.axisLine }} />',
     '<PolarRadiusAxis tick={false} axisLine={{ stroke: chartCssVars.grid }} />',

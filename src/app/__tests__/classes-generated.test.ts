@@ -67,6 +67,10 @@ const WHY =
 const SELECTOR_HOOKS: Record<string, string> = {
   'recharts-pie-label-text':
     "Recharts' own label class, kept on the custom pie label; read by e2e/chart-colors.spec.ts and pie-label.test.tsx",
+  'recharts-polar-angle-axis-tick-value':
+    "Recharts' own angle-tick class, kept on PolarWordTick (polar-ticks.tsx); read by e2e/chart-colors.spec.ts",
+  'recharts-polar-radius-axis-tick-value':
+    "Recharts' own radius-tick class, kept on PolarRadiusTick (polar-ticks.tsx); read by e2e/chart-colors.spec.ts",
   toaster:
     "the Sonner toaster's own class, read by the group-[.toaster]: variants on each toast in toaster.tsx",
   toast:
@@ -423,6 +427,8 @@ describe('every class token generates CSS', () => {
       `  description: 'group-[.toast]:text-muted-foreground',`,
       `} }} />`,
       `<text className="recharts-pie-label-text" />`,
+      `<text className="recharts-polar-angle-axis-tick-value" />`,
+      `<text className="recharts-polar-radius-axis-tick-value" />`,
     ].join('\n')
     expect(staleHooks([{ path: at, source }])).toEqual(['toast', 'toaster'])
   })
@@ -517,6 +523,8 @@ describe('every class token generates CSS', () => {
       'toaster',
       'toast',
       'recharts-pie-label-text',
+      'recharts-polar-angle-axis-tick-value',
+      'recharts-polar-radius-axis-tick-value',
     ]) {
       it(classes, () => {
         expect(dead(one(classes))).toEqual([])
