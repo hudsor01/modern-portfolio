@@ -111,7 +111,19 @@ test.describe('replay stays out of first-load JS', () => {
       carriers,
       `lazy chunks containing ${REPLAY_MARKER} (of ${lazy.size} lazy chunks scanned)`,
     ).not.toHaveLength(0)
-    expect(carriers.filter((path) => initial.has(path))).toEqual([])
+
+    // Not loaded up front, checked against the document itself rather than the walk's own
+    // seed set: no carrier is named anywhere in the HTML (script src, preload link or the
+    // inline RSC payload, which lists the client chunks hydration loads), and no chunk the
+    // HTML loads carries the marker.
+    const html = await (await request.get('/')).text()
+    const named = carriers.filter((path) => html.includes(path.replace(/^\/_next\//, '')))
+    expect(named, `replay chunks named by the HTML of /`).toEqual([])
+    const upFront: string[] = []
+    for (const src of await initialScripts(request, '/')) {
+      if ((await (await request.get(src)).text()).includes(REPLAY_MARKER)) upFront.push(src)
+    }
+    expect(upFront, `chunks the HTML of / loads that carry ${REPLAY_MARKER}`).toEqual([])
   })
 
   test('positive control: a chunk loaded after idle carries the replay marker', async ({
