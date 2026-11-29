@@ -787,7 +787,9 @@ function textScan(raw: string, file = 'src/seeded.tsx'): string[] {
   const out: string[] = []
   const hit = (rule: string, tag: string) => out.push(`${rule}: ${brief(tag)}`)
 
-  for (const tag of openingTags(src, 'Legend')) {
+  // A chart may draw Recharts' legend markup itself (DefaultLegendContent, outside the
+  // chart's SVG); it takes the same neutral label colour.
+  for (const tag of [...openingTags(src, 'Legend'), ...openingTags(src, 'DefaultLegendContent')]) {
     if (!tag.includes('{...legendProps}')) hit('legend-props', tag)
     const wrapper = /wrapperStyle=\{\{[^}]*\}\}/.exec(tag)?.[0]
     if (wrapper && /\bcolor\b/.test(wrapper)) hit('legend-wrapper-color', tag)
@@ -902,6 +904,7 @@ describe('series colours stay out of chart text positions', () => {
 
   it.each([
     ['legend-props', '<Legend />'],
+    ['legend-props', '<DefaultLegendContent payload={payload} />'],
     ['tooltip-props', '<Tooltip formatter={f} />'],
     [
       'legend-wrapper-color',
@@ -1133,6 +1136,7 @@ describe('series colours stay out of chart text positions', () => {
 
   it.each([
     '<Legend {...legendProps} />',
+    '<DefaultLegendContent {...legendProps} payload={payload} />',
     '<Tooltip {...tooltipProps} cursor={{ fill: chartCssVars.primary }} />',
     "import { ChartTooltipContent } from '@/components/ui/chart'\n<Tooltip content={<ChartTooltipContent />} />",
     "import { ChartTooltipContent } from '@/components/ui/chart'\n<ChartTooltip content={<ChartTooltipContent />} />",
