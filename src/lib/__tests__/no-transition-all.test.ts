@@ -337,12 +337,12 @@ const ANCHOR_TAGS = ['a', 'Link', 'BackButton', 'BreadcrumbLink'] as const
 /** Utilities the unlayered `a, button` rule overrides: transition list, duration, easing, delay. */
 const TIMING_UTILITY = /^(?:transition(?:-.+)?|duration-.+|ease-.+|delay-.+)$/
 
-/**
- * G7: transition timing utilities in the className of a JSX anchor. The unlayered
- * `a, button` rule beats every layered utility, so they never apply. Tokens whose variant
- * styles another box (`[&_svg]:transition-transform`) are not the anchor's and are kept.
- */
-function anchorTimingUtilities(src: string): string[] {
+/** An animation utility: its element runs a keyframe animation. */
+const ANIMATE_UTILITY = /^animate-.+$/
+const DURATION_UTILITY = /^duration-.+$/
+
+/** The screen class tokens of every JSX anchor in a source, one entry per opening tag. */
+function anchorClassTokens(src: string): { name: string; tokens: string[] }[] {
   const code = stripComments(src)
   return ANCHOR_TAGS.flatMap((name) =>
     openingTags(code, name).flatMap((tag) => {
@@ -352,12 +352,48 @@ function anchorTimingUtilities(src: string): string[] {
       const tokens = new Set(
         classRegions(`className=${value}`).flatMap((r) => classTokenList(r.literals))
       )
-      return screenTokens([...tokens])
-        .filter((t) => TIMING_UTILITY.test(t))
-        .map((t) => `<${name}> ${t}`)
+      return [{ name, tokens: screenTokens([...tokens]) }]
     })
   )
 }
+
+/**
+ * G7: transition timing utilities in the className of a JSX anchor. The unlayered
+ * `a, button` rule beats every layered utility, so they never apply. Tokens whose variant
+ * styles another box (`[&_svg]:transition-transform`) are not the anchor's and are kept.
+ *
+ * One exception: a `duration-*` on an anchor that also carries an `animate-*` class is
+ * live. globals.css defines unlayered `.duration-300/500/700 { animation-duration }`
+ * rules, which set the animation's duration, a property the `a, button` rule never
+ * touches. Those are skipped, never reported.
+ */
+function anchorTimingUtilities(src: string): string[] {
+  return anchorClassTokens(src).flatMap(({ name, tokens }) => {
+    const animates = tokens.some((t) => ANIMATE_UTILITY.test(t))
+    return tokens
+      .filter((t) => TIMING_UTILITY.test(t) && !(animates && DURATION_UTILITY.test(t)))
+      .map((t) => `<${name}> ${t}`)
+  })
+}
+
+/** Component files whose anchors lost timing utilities in Phase 25.1 (WR-05). */
+const EDITED_ANCHOR_FILES = [
+  'src/app/blog/_components/blog-post-layout.tsx',
+  'src/app/blog/category/[slug]/page.tsx',
+  'src/app/projects/[slug]/_components/project-detail-client-boundary.tsx',
+  'src/app/resume/_components/HeroHeader.tsx',
+  'src/app/resume/resume-viewer.tsx',
+  'src/components/about/personal-info.tsx',
+  'src/components/contact/contact-info.tsx',
+  'src/components/contact/featured-projects.tsx',
+  'src/components/layout/footer.tsx',
+  'src/components/layout/navbar.tsx',
+  'src/components/navigation/back-button.tsx',
+  'src/components/navigation/navigation-breadcrumbs.tsx',
+  'src/components/projects/case-study-footer.tsx',
+  'src/components/tools/tool-card.tsx',
+  'src/components/ui/breadcrumb.tsx',
+]
 
 const GOOD_CSS = `
 :root { --control-transition-property: ${CONTROL_PROPERTIES.join(', ')}; }
@@ -657,6 +693,28 @@ describe('G7 no transition timing utility on an anchor', () => {
         '<BreadcrumbLink> transition-none',
       ].sort()
     )
+  })
+
+  it('keeps duration-* on an anchor that runs an animate-* animation', () => {
+    const src = [
+      '<a href="/x" className="animate-pulse duration-500 transition-colors ease-out">x</a>',
+      '<Link href="/y" className="duration-500">y</Link>',
+    ].join('\n')
+    expect(anchorTimingUtilities(src).sort()).toEqual(
+      ['<a> transition-colors', '<a> ease-out', '<Link> duration-500'].sort()
+    )
+  })
+
+  it('no anchor that lost a timing utility in 25.1 runs an animation', () => {
+    const tags = EDITED_ANCHOR_FILES.flatMap((file) => {
+      const found = anchorClassTokens(readFileSync(join(process.cwd(), file), 'utf8'))
+      expect(found.length, `${file} still renders an anchor`).toBeGreaterThan(0)
+      return found.map((t) => ({ file, ...t }))
+    })
+    const animating = tags
+      .filter(({ tokens }) => tokens.some((t) => ANIMATE_UTILITY.test(t)))
+      .map(({ file, name }) => `${file}: <${name}>`)
+    expect(animating).toEqual([])
   })
 
   it('passes other elements, child-box variants and comments', () => {

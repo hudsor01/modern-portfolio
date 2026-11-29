@@ -529,7 +529,9 @@ main[tabindex="-1"]:focus-visible {
    link focus outline to ease like a button's. Moving the anchor rule into a layer instead
    would have given every anchor the group list above or whatever utilities it carries.
    Transition, duration and easing utilities on an anchor are therefore dead and are not
-   written (guarded in no-transition-all.test.ts G7). */
+   written (guarded in no-transition-all.test.ts G7). The one exception is duration-300/
+   500/700 on an anchor that runs an animate-* animation: the unlayered .duration-* rules
+   further down set its animation-duration, which this rule does not touch. */
 a,
 button {
   transition-property: var(--control-transition-property);
