@@ -113,4 +113,8 @@ describe('CATEGORY_CHIP_CLASSES', () => {
       )
     ).toEqual([])
   })
+
+  it('hugs its label wherever the parent stretches items (CardHeader grid)', () => {
+    expect(CATEGORY_CHIP_CLASSES.split(/\s+/)).toContain('w-fit')
+  })
 })
