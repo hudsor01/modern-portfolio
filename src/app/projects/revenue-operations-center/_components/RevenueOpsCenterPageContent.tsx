@@ -16,15 +16,10 @@ import { ProjectJsonLd } from '@/components/seo/json-ld/project-json-ld'
 import { KPIAlerts } from './KPIAlerts'
 import { StrategicImpact } from './StrategicImpact'
 import { NarrativeSections } from './NarrativeSections'
+import { OverviewTab } from './OverviewTab'
 
-// Lazy load tab components - only active tab loads
-const OverviewTab = nextDynamic(
-  () => import('./OverviewTab').then((m) => ({ default: m.OverviewTab })),
-  {
-    loading: () => <TabSkeleton />,
-    ssr: false,
-  }
-)
+// The default tab is a static import: it is TabStateBoundary's fallback, so it is in
+// the prerendered HTML. The other tabs load lazily, only when selected.
 const PipelineTab = nextDynamic(
   () => import('./PipelineTab').then((m) => ({ default: m.PipelineTab })),
   {
@@ -139,8 +134,8 @@ export default function RevenueOperationsCenter() {
         {/* KPI Alerts */}
         <KPIAlerts />
 
-        {/* Tab Content: browser-rendered, it follows the URL's ?tab= */}
-        <TabStateBoundary fallback={<TabSkeleton />}>
+        {/* Tab Content: follows the URL's ?tab= in the browser; prerendered as Overview */}
+        <TabStateBoundary fallback={<OverviewTab />}>
           {activeTab === 'overview' && <OverviewTab />}
           {activeTab === 'pipeline' && <PipelineTab />}
           {activeTab === 'forecasting' && <ForecastingTab />}

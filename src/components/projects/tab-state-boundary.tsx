@@ -28,8 +28,12 @@ import { browser } from 'react-dom'
  * digest, so the browser client-renders the boundary without a recoverable error.
  *
  * Everything that renders differently per tab (the tab content and the tab buttons'
- * pressed state) goes inside one of these; everything else stays prerendered, so the
- * fallback must reserve the space its children will fill.
+ * pressed state) goes inside one of these, with the page's default (first) tab as the
+ * fallback. The same guide warns that crawlers which don't run JavaScript see only the
+ * fallback, and the canonical URL is the bare one, which shows the default tab. So its
+ * prerendered HTML keeps that tab's headings, descriptions and captions. In the
+ * browser the boundary renders the URL's tab in place of the fallback: identical
+ * content on the bare URL, and a one-time swap on a `?tab=` deep link.
  */
 const REASON =
   "A project page's active tab comes from the URL's ?tab=, which its static prerender cannot see."

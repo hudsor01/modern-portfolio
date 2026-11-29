@@ -16,7 +16,8 @@ import { useQueryState } from 'nuqs'
  *
  * The pages are prerendered with `force-static`, where the query reads as empty, so
  * `activeTab` is only right in the browser: render anything that depends on it
- * inside a TabStateBoundary (ProjectPageLayout already does for the tab buttons).
+ * inside a TabStateBoundary whose fallback is the first (default) tab
+ * (ProjectPageLayout already does for the tab buttons).
  */
 function toLabel(tab: string): string {
   const spaced = tab.replace(/-/g, ' ')

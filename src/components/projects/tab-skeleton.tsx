@@ -1,9 +1,9 @@
 import { ChartSkeleton } from '@/components/charts/chart-skeleton'
 
 /**
- * Placeholder for a project page's tab content: a heading bar over a large chart
- * box, so the area the tab will fill is reserved while it is browser-rendered
- * (see TabStateBoundary) or while a lazily-loaded tab chunk downloads.
+ * Placeholder for a lazily-loaded tab (revenue-operations-center's non-default tabs)
+ * while its chunk downloads: a heading bar over a large chart box, so the area the
+ * tab will fill stays reserved.
  */
 export function TabSkeleton() {
   return (

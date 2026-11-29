@@ -131,10 +131,14 @@ export const ProjectPageLayout = React.forwardRef<HTMLDivElement, ProjectPageLay
               <div className="flex items-center gap-3">
                 {/* Timeframe Selector. The pressed pill follows the URL's ?tab=, which the
                     static prerender cannot see, so the pills are browser-rendered (see
-                    TabStateBoundary); the fallback is the same pills with none pressed,
-                    so the header keeps its size. */}
+                    TabStateBoundary). The fallback presses the first timeframe, the default
+                    tab useTabQueryState falls back to, matching the prerendered tab content. */}
                 {showTimeframes && timeframes.length > 0 && (
-                  <TabStateBoundary fallback={<TimeframeSelector timeframes={timeframes} />}>
+                  <TabStateBoundary
+                    fallback={
+                      <TimeframeSelector timeframes={timeframes} activeTimeframe={timeframes[0]} />
+                    }
+                  >
                     <TimeframeSelector
                       timeframes={timeframes}
                       activeTimeframe={activeTimeframe}
