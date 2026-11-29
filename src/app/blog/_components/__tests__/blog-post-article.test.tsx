@@ -269,4 +269,33 @@ describe('BlogPostArticle tables and code scrolling (25.1)', () => {
       expect(container.querySelector(sel)?.hasAttribute('tabindex')).toBe(false)
     }
   })
+
+  it('A7: a stored table-scroll div is not a region; generated labels stay unique', () => {
+    const { container } = render(
+      html(
+        '<div class="table-scroll" tabindex="0" role="region" aria-label="Table 2">' +
+          '<p>not a table</p></div><table><tr><td>x</td></tr></table>'
+      )
+    )
+    const regions = container.querySelectorAll('[role="region"]')
+    expect(regions).toHaveLength(1)
+    expect(regions[0]?.getAttribute('aria-label')).toBe('Table 1')
+    expect(regions[0]?.firstElementChild?.tagName).toBe('TABLE')
+    expect(container.querySelectorAll('.table-scroll')).toHaveLength(1)
+    expect(container.querySelectorAll('[tabindex]')).toHaveLength(1)
+  })
+
+  it('A8: a nested table in markdown raw HTML keeps the article intact', () => {
+    const md =
+      '<table><tr><td><table><tr><td>in</td></tr></table></td></tr></table>\n\n' +
+      `after\n\n${fence('x')}`
+    const { container } = render(<BlogPostArticle content={md} contentType="MARKDOWN" />)
+    const regions = container.querySelectorAll('div.table-scroll')
+    expect(regions).toHaveLength(1)
+    expect(regions[0]?.textContent).toBe('in')
+    const after = Array.from(container.querySelectorAll('p')).find((p) => p.textContent === 'after')
+    expect(after).toBeTruthy()
+    expect(regions[0]?.contains(after ?? null)).toBe(false)
+    expect(screen.getByRole('button', { name: 'Copy code' })).toBeTruthy()
+  })
 })
