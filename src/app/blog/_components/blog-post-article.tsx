@@ -223,6 +223,7 @@ export function BlogPostArticle({
   // `<pre><code class="language-x">…</code></pre>` with the body HTML-escaped;
   // we split those out into the themed <CodeBlock> (copy button) and decode the
   // entities so React renders the original source rather than double-escaping.
+  // Known limitation (pre-existing): a fence inside raw-HTML table markup splits the table across part divs.
   function renderMarkdownWithCodeBlocks(html: string): React.ReactNode[] {
     const parts = html.split(/(<pre><code(?: class="language-[\w-]+")?>[\s\S]*?<\/code><\/pre>)/g)
 
