@@ -5,6 +5,7 @@ import { ChartSkeleton } from '@/components/charts/chart-skeleton'
 import { ChartLoadError } from '@/components/charts/chart-load-error'
 import { safeLazy } from '@/lib/safe-lazy'
 import { ChartHeader } from '@/components/ui/chart-container'
+import { Card } from '@/components/ui/card'
 
 const ForecastAccuracyChart = dynamic(
   safeLazy(
@@ -20,7 +21,7 @@ const ForecastAccuracyChart = dynamic(
 
 export function ForecastingTab() {
   return (
-    <div className="p-8 mb-12">
+    <Card padding="lg" className="mb-12">
       <ChartHeader
         title="Revenue Forecasting & Accuracy Analysis"
         description="Predictive revenue modeling with confidence intervals and scenario planning"
@@ -28,6 +29,6 @@ export function ForecastingTab() {
         className="mb-6"
       />
       <ForecastAccuracyChart />
-    </div>
+    </Card>
   )
 }

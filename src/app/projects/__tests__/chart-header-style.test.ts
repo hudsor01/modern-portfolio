@@ -95,4 +95,35 @@ describe('project chart header style', () => {
       .filter((rel) => readFileSync(join(ROOT, rel), 'utf8').includes('CardTitle'))
     expect(offenders).toEqual([])
   })
+
+  it('every ROC tab that renders ChartHeader wraps it in Card', () => {
+    const dir = 'src/app/projects/revenue-operations-center/_components'
+    const checked = readdirSync(join(ROOT, dir))
+      .filter((n) => n.endsWith('Tab.tsx'))
+      .map((n) => ({ n, src: readFileSync(join(ROOT, dir, n), 'utf8') }))
+      .filter(({ src }) => src.includes('<ChartHeader'))
+    expect(checked.length).toBeGreaterThanOrEqual(4)
+    const offenders = checked.filter(({ src }) => !wrapsChartHeaderInCard(src)).map(({ n }) => n)
+    expect(offenders).toEqual([])
+  })
+})
+
+const CARD_IMPORT = /from\s+['"]@\/components\/ui\/card['"]/
+
+function wrapsChartHeaderInCard(src: string): boolean {
+  const cards = (src.match(/<Card\b/g) ?? []).length
+  const headers = (src.match(/<ChartHeader\b/g) ?? []).length
+  return CARD_IMPORT.test(src) && cards >= headers
+}
+
+describe('wrapsChartHeaderInCard detector', () => {
+  it('flags a bare div panel', () => {
+    expect(wrapsChartHeaderInCard('<div className="p-8"><ChartHeader title="x" /></div>')).toBe(
+      false
+    )
+  })
+  it('accepts a Card panel with the import', () => {
+    const src = `import { Card } from '@/components/ui/card'\n<Card padding="lg"><ChartHeader title="x" /></Card>`
+    expect(wrapsChartHeaderInCard(src)).toBe(true)
+  })
 })

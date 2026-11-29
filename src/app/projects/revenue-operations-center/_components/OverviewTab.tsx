@@ -5,6 +5,7 @@ import { ChartSkeleton } from '@/components/charts/chart-skeleton'
 import { ChartLoadError } from '@/components/charts/chart-load-error'
 import { safeLazy } from '@/lib/safe-lazy'
 import { ChartHeader } from '@/components/ui/chart-container'
+import { Card } from '@/components/ui/card'
 
 const RevenueOverviewChart = dynamic(
   safeLazy(
@@ -34,7 +35,7 @@ export function OverviewTab() {
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-12">
       {/* Revenue Overview */}
-      <div className="p-8">
+      <Card padding="lg">
         <ChartHeader
           title="Revenue Performance Overview"
           description="Multi-channel revenue tracking with growth trends and target progress"
@@ -42,10 +43,10 @@ export function OverviewTab() {
           className="mb-6"
         />
         <RevenueOverviewChart />
-      </div>
+      </Card>
 
       {/* Operational Efficiency */}
-      <div className="p-8">
+      <Card padding="lg">
         <ChartHeader
           title="Operational Efficiency Metrics"
           description="Key operational KPIs across sales, marketing, and partner channels"
@@ -53,7 +54,7 @@ export function OverviewTab() {
           className="mb-6"
         />
         <OperationalMetricsChart />
-      </div>
+      </Card>
     </div>
   )
 }

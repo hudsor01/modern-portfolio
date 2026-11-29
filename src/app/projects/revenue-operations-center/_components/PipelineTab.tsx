@@ -5,6 +5,7 @@ import { ChartSkeleton } from '@/components/charts/chart-skeleton'
 import { ChartLoadError } from '@/components/charts/chart-load-error'
 import { safeLazy } from '@/lib/safe-lazy'
 import { ChartHeader } from '@/components/ui/chart-container'
+import { Card } from '@/components/ui/card'
 
 const PipelineHealthChart = dynamic(
   safeLazy(
@@ -20,7 +21,7 @@ const PipelineHealthChart = dynamic(
 
 export function PipelineTab() {
   return (
-    <div className="p-8 mb-12">
+    <Card padding="lg" className="mb-12">
       <ChartHeader
         title="Pipeline Health & Velocity Analysis"
         description="Real-time pipeline tracking with stage progression and bottleneck identification"
@@ -28,6 +29,6 @@ export function PipelineTab() {
         className="mb-6"
       />
       <PipelineHealthChart />
-    </div>
+    </Card>
   )
 }

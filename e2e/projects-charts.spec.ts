@@ -1,4 +1,5 @@
 import { test, expect, type Locator } from '@playwright/test'
+import { CHART_PAGES } from './_helpers/chart-pages'
 
 /**
  * Case-study chart geometry (Phase 15 review A-3..A-12): nothing clipped, nothing
@@ -132,5 +133,34 @@ test.describe('/projects/revenue-kpi charts', () => {
     const legend = card.locator('.recharts-legend-wrapper')
     await expect(legend).toBeVisible()
     await within(legend, card)
+  })
+})
+
+test.describe('every chart title sits in a Card (25.1)', () => {
+  test('no chart title lacks a [data-slot="card"] ancestor', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'chromium', 'DOM structure is engine-independent')
+    test.setTimeout(240_000)
+    const urls = CHART_PAGES.flatMap((p) => p.urls).map((u) => u.url)
+    const bare: string[] = []
+    const counts = new Map<string, number>()
+    for (const url of urls) {
+      await page.goto(url)
+      await page.waitForLoadState('networkidle')
+      const titles = page.locator('[data-slot="chart-title"]')
+      counts.set(url, await titles.count())
+      const orphans = await titles.evaluateAll((els) =>
+        els
+          .filter((el) => !el.closest('[data-slot="card"]'))
+          .map((el) => el.textContent?.trim() ?? '')
+      )
+      for (const t of orphans) bare.push(`${url}: ${t}`)
+    }
+    expect(bare).toEqual([])
+    for (const tab of ['overview', 'pipeline', 'forecasting', 'operations']) {
+      const key = `/projects/revenue-operations-center?tab=${tab}`
+      const hit = [...counts.keys()].find((u) => u.endsWith(key) || u === key)
+      expect(hit, `${key} is in CHART_PAGES`).toBeDefined()
+      expect(counts.get(hit as string), `${key} showed chart titles`).toBeGreaterThan(0)
+    }
   })
 })
