@@ -272,7 +272,7 @@ describe('PolarRadiusTick', () => {
       </svg>
     ).container.querySelector('text')
 
-  it('draws an upright formatted label ending just left of its tick point', () => {
+  it('draws an upright formatted label below and left of its tick point', () => {
     const text = renderRadius(4, 100, 25)
     expect(text?.textContent).toBe('100%')
     expect(text?.getAttribute('x')).toBe('50')
@@ -280,7 +280,8 @@ describe('PolarRadiusTick', () => {
     expect(text?.getAttribute('text-anchor')).toBe('end')
     expect(text?.getAttribute('dx')).toBe(`-${POLAR_RADIUS_LABEL_GAP_EM}em`)
     expect(POLAR_RADIUS_LABEL_GAP_EM).toBeGreaterThan(0)
-    expect(text?.getAttribute('dy')).toBe('0.355em')
+    // The font box (1em ascent at 12px Spline Sans) starts at the tick point.
+    expect(text?.getAttribute('dy')).toBe('1em')
     expect(text?.getAttribute('transform')).toBeNull()
     expect(text?.getAttribute('fill')).toBe(chartCssVars.axis)
     expect(Number(text?.getAttribute('font-size'))).toBe(POLAR_TICK_FONT_PX)

@@ -152,15 +152,19 @@ interface PolarRadiusTickProps extends PolarTickProps {
   minStepPx: number
 }
 
-/** Gap between a radius label's end and its tick point, in em (6px at 12px). */
-export const POLAR_RADIUS_LABEL_GAP_EM = 0.5
+/** Gap between a radius label's end and its tick point, in em (9px at 12px). */
+export const POLAR_RADIUS_LABEL_GAP_EM = 0.75
 
 /**
- * PolarRadiusAxis tick: upright (Recharts rotates radius labels to the axis angle),
- * vertically centred on the tick point and ending POLAR_RADIUS_LABEL_GAP_EM left of it,
- * so an axis leaning right (between 3 and 12 o'clock) runs beside the labels, not through
- * them. When the rings sit closer than `minStepPx`, every other label is dropped (see
- * keepRadiusLabel) so the stacked labels never overlap; the rings still draw.
+ * PolarRadiusAxis tick: upright (Recharts rotates radius labels to the axis angle), its
+ * font box starting at the tick point and running down, and ending
+ * POLAR_RADIUS_LABEL_GAP_EM left of it. For an axis leaning right between 3 and 12
+ * o'clock (the radar's 67.5°) the line then runs beside the labels, not through them:
+ * over a label's 15px height it moves at most 15/tan(67.5°) = 6.2px left, inside the
+ * 9px gap. Starting at the point rather than centred on it leaves the outermost label a
+ * half line below the outer ring, clear of the 12 o'clock spoke label above it. When the
+ * rings sit closer than `minStepPx`, every other label is dropped (see keepRadiusLabel)
+ * so the stacked labels never overlap; the rings still draw.
  */
 export function PolarRadiusTick({
   x,
@@ -178,7 +182,7 @@ export function PolarRadiusTick({
       x={x}
       y={y}
       dx={em(-POLAR_RADIUS_LABEL_GAP_EM)}
-      dy={em(CAP_EM / 2)}
+      dy="1em"
       textAnchor="end"
       fill={chartCssVars.axis}
       fontSize={POLAR_TICK_FONT_PX}
