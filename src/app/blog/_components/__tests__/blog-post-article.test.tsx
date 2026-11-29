@@ -200,3 +200,73 @@ describe('BlogPostArticle leading title (B-3)', () => {
     expect(container.querySelector('h2')?.textContent).toBe('My Post')
   })
 })
+
+describe('BlogPostArticle tables and code scrolling (25.1)', () => {
+  const mdTable = '| a | b |\n|---|---|\n| 1 | 2 |'
+  const html = (c: string) => <BlogPostArticle content={c} contentType="HTML" />
+
+  it('A1: markdown table renders in a focusable labelled region', () => {
+    const { container } = render(<BlogPostArticle content={mdTable} contentType="MARKDOWN" />)
+    const wrap = container.querySelector('div.table-scroll')
+    expect(wrap?.getAttribute('tabindex')).toBe('0')
+    expect(wrap?.getAttribute('role')).toBe('region')
+    expect(wrap?.getAttribute('aria-label')).toBe('Table 1')
+    expect(wrap?.querySelector('table')).toBeTruthy()
+  })
+
+  it('A2: HTML body table gets the same wrapper', () => {
+    const { container } = render(html('<table><tr><td>x</td></tr></table>'))
+    const wrap = container.querySelector('div.table-scroll')
+    expect(wrap?.getAttribute('tabindex')).toBe('0')
+    expect(wrap?.getAttribute('role')).toBe('region')
+    expect(wrap?.getAttribute('aria-label')).toBe('Table 1')
+  })
+
+  it('A3: tabindex and role are stripped from every other element or value', () => {
+    const { container } = render(
+      html(
+        '<p tabindex="0" role="region">x</p>' +
+          '<div class="table-scroll" tabindex="5" role="button">y</div>' +
+          '<div class="other" tabindex="0" role="region">z</div>'
+      )
+    )
+    const els = container.querySelectorAll('.blog-content > div > *')
+    expect(els).toHaveLength(3)
+    for (const el of els) {
+      expect(el.hasAttribute('tabindex')).toBe(false)
+      expect(el.hasAttribute('role')).toBe(false)
+    }
+  })
+
+  it('A4: fenced code block pre is a tab stop', () => {
+    const { container } = render(<BlogPostArticle content={fence('x')} contentType="MARKDOWN" />)
+    expect(container.querySelector('pre')?.getAttribute('tabindex')).toBe('0')
+  })
+
+  it('A5: raw pre in HTML and in markdown non-fence parts is a tab stop; fences stay CodeBlocks', () => {
+    const a = render(html('<pre>long</pre>'))
+    expect(a.container.querySelector('pre')?.getAttribute('tabindex')).toBe('0')
+    cleanup()
+    const md = `<pre class="x">raw</pre>\n\n${fence('const a = 1')}`
+    const b = render(<BlogPostArticle content={md} contentType="MARKDOWN" />)
+    const pres = b.container.querySelectorAll('pre')
+    expect(pres).toHaveLength(2)
+    for (const p of pres) expect(p.getAttribute('tabindex')).toBe('0')
+    expect(screen.getByRole('button', { name: 'Copy code' })).toBeTruthy()
+  })
+
+  it('A6: sanitizer negatives', () => {
+    const { container } = render(
+      html(
+        '<pre tabindex="5">a</pre><pre role="region">b</pre>' +
+          '<span tabindex="0">c</span><a href="/x" tabindex="0">d</a><code tabindex="0">e</code>'
+      )
+    )
+    const pres = container.querySelectorAll('pre')
+    expect(pres[0]?.hasAttribute('tabindex')).toBe(false)
+    expect(pres[1]?.hasAttribute('role')).toBe(false)
+    for (const sel of ['span', 'a', 'code']) {
+      expect(container.querySelector(sel)?.hasAttribute('tabindex')).toBe(false)
+    }
+  })
+})

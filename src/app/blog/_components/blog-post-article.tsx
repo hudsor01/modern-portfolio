@@ -7,6 +7,7 @@ import { Copy, Check } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { CONTROL_HOVER } from '@/components/ui/control'
 import { cn } from '@/lib/utils'
+import { TABLE_SCROLL_CLASS, focusablePre, wrapTables } from '@/lib/table-scroll'
 import { markdownToHtml, decodeHtmlEntities, stripLeadingTitleHeading } from '@/lib/markdown'
 import type { ContentType } from '@/types/blog'
 // Plain `dompurify` (browser-only). Module-load is side-effect-free —
@@ -18,11 +19,35 @@ import type { ContentType } from '@/types/blog'
 // below already gates the actual sanitize call on `typeof window`, so the
 // server returns raw HTML (acceptable — blog content is from our own DB,
 // not untrusted user input). Sanitization happens after hydration.
-import DOMPurify from 'dompurify'
+import DOMPurify, { type UponSanitizeAttributeHook } from 'dompurify'
 import { createContextLogger } from '@/lib/logger'
 import { TIMING_CONSTANTS } from '@/lib/ui-thresholds'
 
 const logger = createContextLogger('BlogContent')
+
+// Scrollers must stay keyboard-scrollable, but no other element may gain a tab
+// stop or landmark from stored content. tabindex/role are therefore NOT in the
+// allow-lists; this hook force-keeps exactly: tabindex="0" on PRE and on
+// div.table-scroll, and role="region" on div.table-scroll. aria-label passes
+// through DOMPurify's default ARIA allowance.
+const keepTableScrollAttrs: UponSanitizeAttributeHook = (node, data) => {
+  const isTableScroll = node.nodeName === 'DIV' && node.getAttribute('class') === TABLE_SCROLL_CLASS
+  if (data.attrName === 'tabindex' && data.attrValue === '0') {
+    if (node.nodeName === 'PRE' || isTableScroll) data.forceKeepAttr = true
+  } else if (data.attrName === 'role' && data.attrValue === 'region' && isTableScroll) {
+    data.forceKeepAttr = true
+  }
+}
+
+// Dedicated instance so the hook never leaks onto the shared DOMPurify singleton.
+let purifier: ReturnType<typeof DOMPurify> | undefined
+function getPurifier(): ReturnType<typeof DOMPurify> {
+  if (!purifier) {
+    purifier = DOMPurify(window)
+    purifier.addHook('uponSanitizeAttribute', keepTableScrollAttrs)
+  }
+  return purifier
+}
 
 // Base allowed tags for sanitization
 const BASE_ALLOWED_TAGS = [
@@ -146,7 +171,11 @@ function CodeBlock({ children, className, language = 'text', allowCopy }: CodeBl
           {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
         </Button>
       )}
-      <pre className={cn('rounded-lg text-sm p-4 overflow-x-auto', 'bg-muted text-foreground')}>
+      <pre
+        // biome-ignore lint/a11y/noNoninteractiveTabindex: scroll container must be keyboard-scrollable when a line overflows (WCAG 2.1.1, axe scrollable-region-focusable)
+        tabIndex={0}
+        className={cn('rounded-lg text-sm p-4 overflow-x-auto', 'bg-muted text-foreground')}
+      >
         <code className={`language-${language}`}>{codeString}</code>
       </pre>
     </div>
@@ -166,7 +195,7 @@ export function BlogPostArticle({
     config: typeof DOMPURIFY_CONFIG | typeof DOMPURIFY_INLINE_CONFIG
   ): string {
     if (typeof window === 'undefined') return html
-    return DOMPurify.sanitize(html, config)
+    return getPurifier().sanitize(html, config)
   }
 
   // Extract and render code blocks for markdown. `marked` emits
@@ -199,7 +228,9 @@ export function BlogPostArticle({
         <div
           key={index}
           // biome-ignore lint/security/noDangerouslySetInnerHtml: blog HTML from trusted token-gated DB, sanitized client-side via DOMPurify
-          dangerouslySetInnerHTML={{ __html: sanitizeHtml(part, DOMPURIFY_INLINE_CONFIG) }}
+          dangerouslySetInnerHTML={{
+            __html: sanitizeHtml(focusablePre(part), DOMPURIFY_INLINE_CONFIG),
+          }}
         />
       )
     })
@@ -213,7 +244,10 @@ export function BlogPostArticle({
   // shipped with a literal <h1> matching the page title.
   const demoteH1 = (html: string): string =>
     html.replace(/<h1(\s[^>]*)?>/gi, '<h2$1>').replace(/<\/h1>/gi, '</h2>')
-  const renderedContent = contentType === 'MARKDOWN' ? markdownToHtml(content) : demoteH1(content)
+  const renderedContent =
+    contentType === 'MARKDOWN'
+      ? markdownToHtml(content)
+      : focusablePre(wrapTables(demoteH1(content)))
   const processedContent = title
     ? stripLeadingTitleHeading(renderedContent, title)
     : renderedContent
