@@ -339,7 +339,8 @@ const TIMING_UTILITY = /^(?:transition(?:-.+)?|duration-.+|ease-.+|delay-.+)$/
 
 /** An animation utility: its element runs a keyframe animation. */
 const ANIMATE_UTILITY = /^animate-.+$/
-const DURATION_UTILITY = /^duration-.+$/
+/** Exactly the unlayered `.duration-*` classes in globals.css that set animation-duration. */
+const ANIMATION_DURATION_CLASS = /^duration-(?:300|500|700)$/
 
 /** The screen class tokens of every JSX anchor in a source, one entry per opening tag. */
 function anchorClassTokens(src: string): { name: string; tokens: string[] }[] {
@@ -362,16 +363,18 @@ function anchorClassTokens(src: string): { name: string; tokens: string[] }[] {
  * `a, button` rule beats every layered utility, so they never apply. Tokens whose variant
  * styles another box (`[&_svg]:transition-transform`) are not the anchor's and are kept.
  *
- * One exception: a `duration-*` on an anchor that also carries an `animate-*` class is
- * live. globals.css defines unlayered `.duration-300/500/700 { animation-duration }`
- * rules, which set the animation's duration, a property the `a, button` rule never
- * touches. Those are skipped, never reported.
+ * One exception: `duration-300`, `duration-500` or `duration-700` on an anchor that also
+ * carries an `animate-*` class is live. globals.css defines unlayered
+ * `.duration-300/500/700 { animation-duration }` rules, which set the animation's
+ * duration, a property the `a, button` rule never touches. Any other `duration-*`
+ * (Tailwind's own, transition-duration only) is still dead there and is reported.
+ * The set is pinned to globals.css below.
  */
 function anchorTimingUtilities(src: string): string[] {
   return anchorClassTokens(src).flatMap(({ name, tokens }) => {
     const animates = tokens.some((t) => ANIMATE_UTILITY.test(t))
     return tokens
-      .filter((t) => TIMING_UTILITY.test(t) && !(animates && DURATION_UTILITY.test(t)))
+      .filter((t) => TIMING_UTILITY.test(t) && !(animates && ANIMATION_DURATION_CLASS.test(t)))
       .map((t) => `<${name}> ${t}`)
   })
 }
@@ -695,14 +698,35 @@ describe('G7 no transition timing utility on an anchor', () => {
     )
   })
 
-  it('keeps duration-* on an anchor that runs an animate-* animation', () => {
+  it('keeps duration-300/500/700 on an anchor that runs an animate-* animation, nothing else', () => {
     const src = [
       '<a href="/x" className="animate-pulse duration-500 transition-colors ease-out">x</a>',
       '<Link href="/y" className="duration-500">y</Link>',
+      '<a href="/z" className="animate-pulse duration-150">z</a>',
+      '<a href="/w" className="animate-pulse duration-[400ms]">w</a>',
     ].join('\n')
     expect(anchorTimingUtilities(src).sort()).toEqual(
-      ['<a> transition-colors', '<a> ease-out', '<Link> duration-500'].sort()
+      [
+        '<a> transition-colors',
+        '<a> ease-out',
+        '<Link> duration-500',
+        '<a> duration-150',
+        '<a> duration-[400ms]',
+      ].sort()
     )
+  })
+
+  it('the exempt set is exactly the unlayered animation-duration classes in globals.css', () => {
+    const css = stripCssComments(readFileSync(join(process.cwd(), 'src/app/globals.css'), 'utf8'))
+    const defined = parse(css)
+      .filter((r) => r.parents.length === 0 && /^\.duration-[\w-]+$/.test(r.selector.trim()))
+      .filter((r) => /animation-duration\s*:/.test(r.body))
+      .map((r) => r.selector.trim().slice(1))
+      .sort()
+    expect(defined).toEqual(['duration-300', 'duration-500', 'duration-700'])
+    for (const name of defined) expect(ANIMATION_DURATION_CLASS.test(name)).toBe(true)
+    for (const name of ['duration-150', 'duration-1000', 'duration-3000', 'duration-30'])
+      expect(ANIMATION_DURATION_CLASS.test(name)).toBe(false)
   })
 
   it('no anchor that lost a timing utility in 25.1 runs an animation', () => {
