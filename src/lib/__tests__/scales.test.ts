@@ -1116,7 +1116,7 @@ describe('S6 seeded negatives', () => {
 })
 
 /*
- * SCALE-01 / D-04 heading scale. Every h1 is the base rule (fluid 32px at 320 to 42px from 640 via
+ * SCALE-01 / D-04 heading scale. Every h1 is the base rule (fluid 30px at 320 to 42px from 640 via
  * --h1-font-size, 600, 1.25, Playfair, text-wrap: balance); section h2 = base h2 26.25/500; card/panel title = look-h3
  * 17.5/500 at either level; subsection h3 = base h3; prose h2/h3/h4 inside
  * .blog-content 26.25/21/17.5; eyebrow h4 and look-h4; ChartHeader 15.75/600 Spline;

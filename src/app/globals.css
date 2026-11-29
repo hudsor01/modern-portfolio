@@ -484,15 +484,19 @@ label[for],
   --hover-lift-offset: calc(-2rem / 14);
   --fade-in-up-offset: calc(20rem / 14);
   /*
-   * The one H1 size (SCALE-01, audit 25.1): 32px at 320, linear to 42px at 640
-   * (22px + 3.125vw), 42px from 640 up. The floor fits the longest real title
-   * word ("Implementation", 7.0em at weight 600) in the narrowest H1 box at 320
-   * (234px, blog post header card), so never raise it above about 33px. A :root
-   * custom property, not @theme (an @theme --font-size-* token mints a text
-   * utility) and not an ordinary declaration (Lightning CSS rounds
-   * calc(Nrem / 14) there; css-units.test.ts U3). Pinned by globals-cascade.test.ts.
+   * The one H1 size (SCALE-01, audit 25.1): 30px at 320, linear to 42px at 640
+   * (18px + 3.75vw), 42px from 640 up. The floor fits the longest real title word
+   * ("Implementation", 7.0em at weight 600, ~4px of overhang) in the narrowest H1
+   * box (the blog post header card: 234px at a 320 viewport) even when a classic
+   * 17px scrollbar takes layout width (217px; Linux/Windows desktops, CI Chromium).
+   * 32px did not: it overflowed by 4px under CI's 10px scrollbar. The h1 rule's
+   * overflow-wrap: break-word is the safety net for longer words arriving from the
+   * publishing pipeline. A :root custom property, not @theme (an @theme
+   * --font-size-* token mints a text utility) and not an ordinary declaration
+   * (Lightning CSS rounds calc(Nrem / 14) there; css-units.test.ts U3). Pinned by
+   * globals-cascade.test.ts.
    */
-  --h1-font-size: clamp(calc(32rem / 14), calc(22rem / 14 + 3.125vw), var(--font-size-6xl));
+  --h1-font-size: clamp(calc(30rem / 14), calc(18rem / 14 + 3.75vw), var(--font-size-6xl));
 }
 
 *:focus-visible {
@@ -926,6 +930,7 @@ input, textarea, select {
     letter-spacing: var(--letter-spacing-tight);
     line-height: var(--line-height-tight);
     text-wrap: balance;
+    overflow-wrap: break-word;
     color: var(--color-foreground);
   }
 

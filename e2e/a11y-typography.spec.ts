@@ -329,14 +329,14 @@ test.describe('chart titles share one header style (UI-09)', () => {
 })
 
 // Mirrors --h1-font-size in src/app/globals.css (pinned by globals-cascade.test.ts):
-// 32px at 320 rising 3.125vw to 42px at 640, 42px from 640 up; unitless 1.25 line-height.
+// 30px at 320 rising 3.75vw (18px + 3.75vw) to 42px at 640, 42px from 640 up; unitless 1.25 line-height.
 function expectedH1(width: number): { size: number; lineHeight: number } {
-  const size = width >= 640 ? 42 : Math.max(32, 22 + width * 0.03125)
+  const size = width >= 640 ? 42 : Math.max(30, 18 + width * 0.0375)
   return { size, lineHeight: size * 1.25 }
 }
 
 // SCALE-01 / D-04: every page H1 comes from the one base rule; fluid below 640
-// (32px at 320), 42px from 640 up (25.1).
+// (30px at 320), 42px from 640 up (25.1).
 test.describe('one H1 definition (SCALE-01)', () => {
   const BLOG_CATEGORY = '__first_blog_category__'
   const MISSING = '/this-page-does-not-exist'
