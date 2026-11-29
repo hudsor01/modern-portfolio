@@ -35,6 +35,9 @@ import {
  */
 
 const CASES = 3000
+// ~2.5s alone; the pre-push hook runs the whole suite beside typecheck, so the
+// 5s default is too tight for 3000 parser round-trips. Bounded, not unlimited.
+const GENERATED_CASES_TIMEOUT_MS = 30_000
 const SEED = 'table-scroll-parser-v1'
 
 function serverDocument(body: string): Document {
@@ -478,34 +481,38 @@ describe('table-scroll against the HTML parser', () => {
     expect(checkRewrite('wrap', `<svg></svg><pre>x</pre>`, past)).not.toEqual([])
   })
 
-  it(`${CASES} generated inputs: unchanged or the same tree`, () => {
-    const rng = createSeededRandom(SEED)
-    const failures: string[] = []
-    let rewritten = 0
-    let wrapped = 0
-    let bailCases = 0
-    let bailWrapped = 0
-    for (let i = 0; i < CASES; i++) {
-      const { input, bailMode } = generate(rng)
-      const step = pick(rng, ['wrap', 'pre', 'both'] as const)
-      const output = run(step, input)
-      if (output !== input) rewritten += 1
-      if (output.includes(tableScrollOpen(1))) wrapped += 1
-      if (bailMode) {
-        bailCases += 1
-        if (output.includes(tableScrollOpen(1)) && rewriteLimit(input, 'wrap') < input.length)
-          bailWrapped += 1
+  it(
+    `${CASES} generated inputs: unchanged or the same tree`,
+    () => {
+      const rng = createSeededRandom(SEED)
+      const failures: string[] = []
+      let rewritten = 0
+      let wrapped = 0
+      let bailCases = 0
+      let bailWrapped = 0
+      for (let i = 0; i < CASES; i++) {
+        const { input, bailMode } = generate(rng)
+        const step = pick(rng, ['wrap', 'pre', 'both'] as const)
+        const output = run(step, input)
+        if (output !== input) rewritten += 1
+        if (output.includes(tableScrollOpen(1))) wrapped += 1
+        if (bailMode) {
+          bailCases += 1
+          if (output.includes(tableScrollOpen(1)) && rewriteLimit(input, 'wrap') < input.length)
+            bailWrapped += 1
+        }
+        const problems = differential(step, input)
+        if (problems.length > 0 && failures.length < 10)
+          failures.push(`#${i} ${step} ${JSON.stringify(input)}: ${problems.join('; ')}`)
       }
-      const problems = differential(step, input)
-      if (problems.length > 0 && failures.length < 10)
-        failures.push(`#${i} ${step} ${JSON.stringify(input)}: ${problems.join('; ')}`)
-    }
-    expect(failures).toEqual([])
-    // Not vacuous: a large share of the corpus is actually rewritten and wrapped.
-    expect(rewritten).toBeGreaterThan(CASES * 0.3)
-    expect(wrapped).toBeGreaterThan(CASES * 0.15)
-    // And the prefix-then-bail mode really wraps before a bail point.
-    expect(bailCases).toBeGreaterThan(CASES * 0.25)
-    expect(bailWrapped).toBeGreaterThan(bailCases * 0.4)
-  })
+      expect(failures).toEqual([])
+      // Not vacuous: a large share of the corpus is actually rewritten and wrapped.
+      expect(rewritten).toBeGreaterThan(CASES * 0.3)
+      expect(wrapped).toBeGreaterThan(CASES * 0.15)
+      // And the prefix-then-bail mode really wraps before a bail point.
+      expect(bailCases).toBeGreaterThan(CASES * 0.25)
+      expect(bailWrapped).toBeGreaterThan(bailCases * 0.4)
+    },
+    GENERATED_CASES_TIMEOUT_MS
+  )
 })
