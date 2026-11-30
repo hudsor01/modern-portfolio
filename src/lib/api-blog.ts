@@ -35,7 +35,7 @@ export type { BlogPostWithRelations }
 // generateSlug lives in the dependency-free @/lib/slug so it can also be used
 // from Node CLI scripts (which can't import this module — it pulls in the
 // `server-only`-gated db client). Re-exported here for existing callers.
-export { generateSlug } from './slug'
+export { generateSlug }
 
 export function createErrorResponse(message: string): ApiResponse<never> {
   return {
