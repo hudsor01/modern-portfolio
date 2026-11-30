@@ -4,6 +4,8 @@ import { render, screen, fireEvent, cleanup, act } from '@testing-library/react'
 import { TIMING_CONSTANTS } from '@/lib/ui-thresholds'
 
 const { errorMock } = vi.hoisted(() => ({ errorMock: vi.fn() }))
+// BlogPostBody's server sanitizer is 'server-only'; the render here runs it as the server would.
+vi.mock('server-only', () => ({}))
 vi.mock('@/lib/logger', () => ({
   createContextLogger: () => ({
     debug: vi.fn(),
