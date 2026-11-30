@@ -14,13 +14,22 @@ type Req =
   | { op: 'swatches' }
   | { op: 'colors'; values: string[] }
   | { op: 'vars'; names: string[] }
+/** What each op returns; every kit branch `satisfies` its entry and each helper casts to it. */
+interface KitResults {
+  border: { ratio: number; border: string; fill: string }
+  alpha: number
+  foreground: ForegroundContrast[]
+  swatches: PaintSwatch[]
+  colors: Record<string, RGBA>
+  vars: Record<string, RGBA | null>
+}
 
 /**
  * The in-page colour kit behind every helper below. Playwright serialises this function
  * by its source text and runs it in the page, so it must stay self-contained: it may use
  * page globals only, never anything declared in this module (types aside).
  */
-function inPageKit(target: Element | Element[], req: Req): unknown {
+function inPageKit(target: Element | Element[], req: Req): KitResults[Req['op']] {
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = 1
   const ctx = canvas.getContext('2d', { willReadFrequently: true })
@@ -76,7 +85,7 @@ function inPageKit(target: Element | Element[], req: Req): unknown {
     const opacity = Number.parseFloat(scs.stopOpacity)
     return [c[0], c[1], c[2], c[3] * (Number.isFinite(opacity) ? opacity : 1)]
   }
-  // Opaque backdrop: walk ancestors until a background alpha stack reaches 1.
+  // Backdrop: every ancestor's background composited over white, outermost first.
   const backdrop = (node: Element): RGBA => {
     let stack: RGBA = [255, 255, 255, 1]
     const chain: Element[] = []
@@ -90,13 +99,17 @@ function inPageKit(target: Element | Element[], req: Req): unknown {
 
   if (req.op === 'alpha') {
     const css = getComputedStyle(target as Element).backgroundColor
-    return rgba(css, `unparseable background "${css}"`)[3]
+    return rgba(css, `unparseable background "${css}"`)[3] satisfies KitResults['alpha']
   }
   if (req.op === 'border') {
     const node = target as Element
     const stack = backdrop(node)
     const border = over(paint(getComputedStyle(node).borderTopColor), stack)
-    return { ratio: contrast(border, stack), border: fmt(border), fill: fmt(stack) }
+    return {
+      ratio: contrast(border, stack),
+      border: fmt(border),
+      fill: fmt(stack),
+    } satisfies KitResults['border']
   }
   if (req.op === 'foreground') {
     const all = target as Element[]
@@ -107,7 +120,7 @@ function inPageKit(target: Element | Element[], req: Req): unknown {
           [...n.childNodes].some((c) => c.nodeType === Node.TEXT_NODE && (c.textContent ?? '').trim() !== ''),
         )
       : all
-    return nodes.map((node) => {
+    return nodes.map((node): ForegroundContrast => {
       const isSvg = node instanceof SVGElement
       const cs = getComputedStyle(node)
       const p = isSvg ? cs.fill : cs.color
@@ -132,7 +145,7 @@ function inPageKit(target: Element | Element[], req: Req): unknown {
       const o = Number.parseFloat(raw)
       return [c[0], c[1], c[2], c[3] * (Number.isFinite(o) ? Math.min(1, Math.max(0, o)) : 1)]
     }
-    return (target as Element[]).map((node) => {
+    return (target as Element[]).map((node): PaintSwatch => {
       const cs = getComputedStyle(node)
       const fill = withOpacity(resolve(cs.fill), cs.fillOpacity)
       const stroke =
@@ -193,7 +206,7 @@ function inPageKit(target: Element | Element[], req: Req): unknown {
     )
   }
   probe.remove()
-  return out
+  return out satisfies KitResults['vars']
 }
 
 /** Contrast of an element's top border colour against the background stack behind and including the element. */
@@ -201,13 +214,13 @@ export async function borderContrast(
   el: Locator,
 ): Promise<{ ratio: number; border: string; fill: string }> {
   const req: Req = { op: 'border' }
-  return (await el.evaluate(inPageKit, req)) as { ratio: number; border: string; fill: string }
+  return (await el.evaluate(inPageKit, req)) as KitResults['border']
 }
 
 /** Alpha (0..1) of an element's computed background colour, whatever colour space it is written in. */
 export async function backgroundAlpha(el: Locator): Promise<number> {
   const req: Req = { op: 'alpha' }
-  return (await el.evaluate(inPageKit, req)) as number
+  return (await el.evaluate(inPageKit, req)) as KitResults['alpha']
 }
 
 export interface ForegroundContrast {
@@ -228,7 +241,7 @@ export async function foregroundContrasts(
   { ownTextOnly = false }: { ownTextOnly?: boolean } = {},
 ): Promise<ForegroundContrast[]> {
   const req: Req = { op: 'foreground', ownOnly: ownTextOnly }
-  return (await locator.evaluateAll(inPageKit, req)) as ForegroundContrast[]
+  return (await locator.evaluateAll(inPageKit, req)) as KitResults['foreground']
 }
 
 export interface PaintSwatch {
@@ -246,7 +259,7 @@ export interface PaintSwatch {
  */
 export async function paintSwatches(locator: Locator): Promise<PaintSwatch[]> {
   const req: Req = { op: 'swatches' }
-  return (await locator.evaluateAll(inPageKit, req)) as PaintSwatch[]
+  return (await locator.evaluateAll(inPageKit, req)) as KitResults['swatches']
 }
 
 /**
@@ -258,10 +271,8 @@ export async function resolveColors(
   values: string[],
 ): Promise<Record<string, [number, number, number, number]>> {
   const req: Req = { op: 'colors', values }
-  return (await page.locator(':root').evaluate(inPageKit, req)) as Record<
-    string,
-    [number, number, number, number]
-  >
+  // The colors op never stores null (only an unset var does).
+  return (await page.locator(':root').evaluate(inPageKit, req)) as KitResults['colors']
 }
 
 /** Each custom property's computed value on the root element, normalised to rgba (null when unset). */
@@ -270,8 +281,5 @@ export async function resolveVars(
   names: string[],
 ): Promise<Record<string, [number, number, number, number] | null>> {
   const req: Req = { op: 'vars', names }
-  return (await page.locator(':root').evaluate(inPageKit, req)) as Record<
-    string,
-    [number, number, number, number] | null
-  >
+  return (await page.locator(':root').evaluate(inPageKit, req)) as KitResults['vars']
 }
