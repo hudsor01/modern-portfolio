@@ -83,6 +83,14 @@ function reqPost(body: unknown) {
   })
 }
 
+function reqRawPost(raw: string) {
+  return new NextRequest('http://localhost:3000/api/blog/tags', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: raw,
+  })
+}
+
 describe('GET /api/blog/tags', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -136,6 +144,27 @@ describe('POST /api/blog/tags', () => {
     const res = await POST(reqPost({ name: 'x' }))
     expect(res.status).toBe(403)
     expect(dbMocks.findFirst).not.toHaveBeenCalled()
+  })
+
+  // The body is read only after the admin and CSRF checks, so a malformed body
+  // still gets their 401/403 first; past them, request.json() throws and the
+  // handler's catch answers a generic 500 (no parser detail leaks).
+  it('returns 401 for a malformed JSON body when the admin token is missing', async () => {
+    vi.mocked(isAdminRequest).mockReturnValueOnce(false)
+    const res = await POST(reqRawPost('{"name":'))
+    expect(res.status).toBe(401)
+    expect(dbMocks.findFirst).not.toHaveBeenCalled()
+  })
+
+  it('returns 500 with a generic error for a malformed JSON body', async () => {
+    const res = await POST(reqRawPost('{"name":'))
+    expect(res.status).toBe(500)
+    const body = await res.json()
+    expect(body).toMatchObject({ success: false, error: 'Failed to create blog tag' })
+    expect(JSON.stringify(body)).not.toMatch(/JSON|Unexpected|position/i)
+    expect(vi.mocked(validateCSRFOrRespond)).toHaveBeenCalledTimes(1)
+    expect(dbMocks.findFirst).not.toHaveBeenCalled()
+    expect(dbMocks.insertValues).not.toHaveBeenCalled()
   })
 
   it('returns 400 when name missing (zod validation)', async () => {
