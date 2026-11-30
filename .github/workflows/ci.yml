@@ -194,6 +194,14 @@ jobs:
       - name: Server runtime without require(esm)
         run: bun run check:server-runtime
 
+      # /contact shipped a ~271 KB Drizzle chunk until v1.6 (schemas.ts imported
+      # @/db/schema). The Vitest guard no-client-drizzle.test.ts catches client
+      # imports of the db layer; this scans the emitted client chunks
+      # (.next/static/chunks + each route's first-load list) for Drizzle markers.
+      # It fails on the pre-fix /contact build.
+      - name: Client bundle has no Drizzle
+        run: bun run check:client-bundle
+
   # Playwright. This job did not exist until PR #238, which is precisely why a
   # spec that asserted a production-only CSP invariant sat permanently red
   # against the old `bun run dev` webServer without anyone noticing.
