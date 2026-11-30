@@ -182,6 +182,7 @@ jobs:
             nextjs-${{ runner.os }}-
 
       - name: Build
+        id: build
         run: bun run build
 
       # Vercel's function runtime cannot require() an ES module; Node allows it by
@@ -198,8 +199,11 @@ jobs:
       # @/db/schema). The Vitest guard no-client-drizzle.test.ts catches client
       # imports of the db layer; this scans the emitted client chunks
       # (.next/static/chunks + each route's first-load list) for Drizzle markers.
-      # It fails on the pre-fix /contact build.
+      # It fails on the pre-fix /contact build. It runs even when the
+      # server-runtime check failed, so one run reports both, but never
+      # against a failed build.
       - name: Client bundle has no Drizzle
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: bun run check:client-bundle
 
   # Playwright. This job did not exist until PR #238, which is precisely why a
