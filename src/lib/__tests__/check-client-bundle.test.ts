@@ -102,6 +102,27 @@ describe('scanBuild', () => {
     }
   })
 
+  it('fails when there is nothing to scan or a stats row has no chunk list', () => {
+    const noChunks = fixture({}, { '/contact': [] })
+    try {
+      expect(scanBuild(noChunks).problems).toEqual([
+        `no client chunks found: 0 .js files under ${join(noChunks, '.next', 'static', 'chunks')}, 0 referenced by first loads`,
+      ])
+    } finally {
+      rmSync(noChunks, { recursive: true, force: true })
+    }
+    const root = fixture({ 'a.js': CLEAN }, { '/': ['a.js'] })
+    try {
+      const statsFile = join(root, '.next', 'diagnostics', 'route-bundle-stats.json')
+      const stats = JSON.parse(readFileSync(statsFile, 'utf8')) as Array<Record<string, unknown>>
+      stats.push({ route: '/contact' })
+      writeFileSync(statsFile, JSON.stringify(stats))
+      expect(scanBuild(root).problems).toEqual([`/contact: no firstLoadChunkPaths in ${statsFile}`])
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+
   it('fails without build output and on a listed chunk that does not exist', () => {
     const empty = mkdtempSync(join(tmpdir(), 'client-bundle-'))
     try {

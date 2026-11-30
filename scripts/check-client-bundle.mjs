@@ -86,6 +86,10 @@ export function scanBuild(root) {
   const referenced = new Set()
   let contact = null
   for (const row of stats) {
+    if (!Array.isArray(row.firstLoadChunkPaths)) {
+      problems.push(`${row.route ?? '(unnamed route)'}: no firstLoadChunkPaths in ${statsFile}`)
+      continue
+    }
     const marked = []
     let raw = 0
     let gz = 0
@@ -109,6 +113,12 @@ export function scanBuild(root) {
     if (found.length && !referenced.has(file)) {
       problems.push(`lazy chunk ${basename(file)} -> ${found.join(', ')}`)
     }
+  }
+  // A scan of nothing proves nothing (e.g. a future Next emitting another extension).
+  if (files.length === 0 || referenced.size === 0) {
+    problems.push(
+      `no client chunks found: ${files.length} .js files under ${chunkDir}, ${referenced.size} referenced by first loads`
+    )
   }
   return { problems, scanned: files.length, referenced: referenced.size, contact }
 }

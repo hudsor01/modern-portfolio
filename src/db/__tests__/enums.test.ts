@@ -26,7 +26,7 @@ import { ContentTypeSchema, PostStatusSchema } from '@/lib/schemas'
 /**
  * src/db/enums.ts is the one source of the six enum value lists: the Drizzle pgEnums
  * and the Zod enums are built from it, so the database enums, the API validation and
- * the snapshot drizzle-kit diffs against cannot drift apart.
+ * the latest snapshot drizzle-kit diffs against (per _journal.json) cannot drift apart.
  *
  * The expectTypeOf assertions are compile-time only: `bun run typecheck` enforces
  * them (the root tsconfig includes src/**\/__tests__), `vitest run` does not. The
@@ -53,9 +53,15 @@ describe('enum value tuples', () => {
     expect(ContentTypeSchema.options).toEqual([...CONTENT_TYPE_VALUES])
   })
 
-  it('every tuple matches the applied migration snapshot', () => {
+  it('every tuple matches the latest migration snapshot', () => {
+    const meta = join(process.cwd(), 'drizzle/migrations/meta')
+    const journal = JSON.parse(readFileSync(join(meta, '_journal.json'), 'utf8')) as {
+      entries: { idx: number; tag: string }[]
+    }
+    const last = journal.entries.at(-1)
+    if (!last) throw new Error('drizzle/migrations/meta/_journal.json lists no migrations')
     const snapshot = JSON.parse(
-      readFileSync(join(process.cwd(), 'drizzle/migrations/meta/0002_snapshot.json'), 'utf8')
+      readFileSync(join(meta, `${String(last.idx).padStart(4, '0')}_snapshot.json`), 'utf8')
     ) as { enums: Record<string, { name: string; values: string[] }> }
     for (const [dbName, , tuple] of ROWS) {
       expect(snapshot.enums[`public.${dbName}`]?.values, dbName).toEqual([...tuple])
@@ -71,9 +77,12 @@ describe('enum value tuples', () => {
   })
 
   it('src/db/enums.ts imports nothing', () => {
-    const source = readFileSync(join(process.cwd(), 'src/db/enums.ts'), 'utf8')
-    expect(source).not.toMatch(/^\s*import\b/m)
-    expect(source).not.toMatch(/\brequire\(/)
-    expect(source).not.toMatch(/^\s*export\b[^\n]*\bfrom\s*['"]/m)
+    const code = readFileSync(join(process.cwd(), 'src/db/enums.ts'), 'utf8')
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/\/\/[^\n]*/g, '')
+    expect(code).not.toMatch(/\bfrom\s*['"]/) // any import/export … from, multi-line too
+    expect(code).not.toMatch(/\bimport\s*\(/) // dynamic import
+    expect(code).not.toMatch(/^\s*import\s*['"]/m) // side-effect import
+    expect(code).not.toMatch(/\brequire\s*\(/)
   })
 })

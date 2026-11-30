@@ -82,13 +82,19 @@ function firstStatement(source: string): string {
 const isClientModule = (source: string) => /^(['"])use client\1/.test(firstStatement(source))
 const isServerBoundary = (source: string) => /^(['"])use server\1/.test(firstStatement(source))
 
+/** Block and line comments removed (used on an import clause, which holds no strings but names). */
+const stripClauseComments = (clause: string) =>
+  clause.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/\/\/[^\n]*/g, ' ')
+
 /** True when an import/export clause carries only types (erased by the compiler). */
 function typeOnlyClause(clause: string): boolean {
-  const brace = clause.indexOf('{')
-  if (brace < 0) return false
-  if (clause.slice(0, brace).replace(/,\s*$/, '').trim() !== '') return false
-  const names = clause
-    .slice(brace + 1, clause.lastIndexOf('}'))
+  const text = stripClauseComments(clause)
+  const open = text.indexOf('{')
+  const close = text.lastIndexOf('}')
+  if (open < 0 || close < open) return false
+  if (text.slice(0, open).trim() !== '' || text.slice(close + 1).trim() !== '') return false
+  const names = text
+    .slice(open + 1, close)
     .split(',')
     .map((n) => n.trim())
     .filter(Boolean)
@@ -96,16 +102,30 @@ function typeOnlyClause(clause: string): boolean {
 }
 
 /**
+ * An import/export clause: default and namespace names (any characters but quotes,
+ * braces, `;`, `(`, `)`, `=`, so a non-ASCII name matches; one flat character class,
+ * never nested quantifiers, so matching stays linear per statement), then an optional `{ … }`
+ * list that may hold anything but `}` (comments, string-named imports, non-ASCII), then
+ * more names. Quotes outside the braces end it, so the clause can never run on past a
+ * side-effect import into a later statement.
+ */
+const NAMES = String.raw`[^{}'"\`;()=]*?`
+const CLAUSE = String.raw`${NAMES}(?:\{[^}]*\})?${NAMES}`
+const STATEMENT = new RegExp(
+  String.raw`(?:^|[\n;])[ \t]*(?:import|export)\s+(type\s+)?(?:(${CLAUSE})\s*from\s*)?['"]([^'"\n]+)['"]`,
+  'g'
+)
+
+/**
  * Module specifiers that survive compilation: static import/export-from (multi-line
- * too), side-effect imports, dynamic import() and require(); type-only statements and
- * all-`type` brace lists are dropped. A statement must start a line (after
- * whitespace) or follow a `;`, so a commented-out `// import … 'x'` is not one.
+ * too, comments and string names inside the braces included), side-effect imports,
+ * dynamic import() and require(); type-only statements and all-`type` brace lists are
+ * dropped. A statement must start a line (after whitespace) or follow a `;`, so a
+ * commented-out `// import … 'x'` is not one.
  */
 function valueSpecifiers(source: string): string[] {
   const out: string[] = []
-  const statement =
-    /(?:^|[\n;])[ \t]*(?:import|export)\s+(type\s+)?(?:([\w$*\s{},]*?)\s*from\s*)?['"]([^'"\n]+)['"]/g
-  for (const m of source.matchAll(statement)) {
+  for (const m of source.matchAll(STATEMENT)) {
     if (m[1]) continue
     if (m[2] && typeOnlyClause(m[2])) continue
     out.push(m[3] as string)
@@ -204,6 +224,27 @@ describe('detectors', () => {
     ])
   })
 
+  it('finds imports whose lists hold comments, string names or non-ASCII names', () => {
+    const source = [
+      "import {\n  a, // keep\n  b,\n} from '@/lib/db'",
+      "import { a /* x */ } from '@/lib/one'",
+      "import { 'x-y' as z } from '@/lib/two'",
+      "import { café } from '@/lib/three'",
+      'import été from "@/lib/four"',
+      "import './side-effect'\nconst s = 'from'\nimport c from '@/lib/five'",
+      "export { a, b }\nimport { type T } from '@/lib/six'",
+    ].join('\n')
+    expect(valueSpecifiers(source)).toEqual([
+      '@/lib/db',
+      '@/lib/one',
+      '@/lib/two',
+      '@/lib/three',
+      '@/lib/four',
+      './side-effect',
+      '@/lib/five',
+    ])
+  })
+
   it('ignores commented-out imports and mere mentions', () => {
     const source = [
       "// import { db } from '@/lib/db'",
@@ -221,6 +262,7 @@ describe('detectors', () => {
       "import { type A, type B } from '@/db/index'",
       "import { type C, D } from './mixed'",
       "import E, { type F } from './default'",
+      "import {\n  type G, // note\n  type H,\n} from '@/db/schema'",
     ].join('\n')
     expect(valueSpecifiers(source)).toEqual(['./mixed', './default'])
   })
