@@ -1,3 +1,4 @@
+import { getDisplayYearMonth } from '@/lib/data-formatters'
 import { logger } from '@/lib/logger'
 
 export const BASE_METRICS = new Map<string, number>([
@@ -16,4 +17,17 @@ export function getBaseMetric(map: Map<string, number>, key: string): number {
     throw error
   }
   return value
+}
+
+/**
+ * UTC first-of-month dates for the latest display month and the `count - 1`
+ * months before it, newest first. Date math only: no rng draw happens here.
+ */
+export function displayMonthStarts(count: number): Date[] {
+  const { year, month } = getDisplayYearMonth()
+  const starts: Date[] = []
+  for (let i = 0; i < count; i++) {
+    starts.push(new Date(Date.UTC(year, month - i, 1)))
+  }
+  return starts
 }

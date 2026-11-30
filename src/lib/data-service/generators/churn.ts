@@ -1,7 +1,6 @@
 import { createSeededRandom } from '@/lib/seeded-random'
 import type { ChurnAnalyticsData } from '@/types/analytics'
-import { getDisplayYearMonth } from '@/lib/data-formatters'
-import { getBaseMetric } from './base'
+import { displayMonthStarts, getBaseMetric } from './base'
 
 export function generateChurnData(
   baseMetrics: Map<string, number>,
@@ -11,10 +10,9 @@ export function generateChurnData(
   const data: ChurnAnalyticsData[] = []
   const baseChurn = getBaseMetric(baseMetrics, 'churn_baseline')
   const basePartners = getBaseMetric(baseMetrics, 'base_partners')
-  const { year: currentYear, month: currentMonth } = getDisplayYearMonth()
+  const monthStarts = displayMonthStarts(monthsCount)
 
-  for (let i = 0; i < monthsCount; i++) {
-    const date = new Date(Date.UTC(currentYear, currentMonth - i, 1))
+  for (const date of monthStarts) {
     const monthName = date.toLocaleDateString('en-US', {
       month: 'short',
       year: 'numeric',
