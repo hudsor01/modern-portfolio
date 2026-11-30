@@ -65,7 +65,7 @@ export const NavigationBreadcrumbs = React.forwardRef<HTMLElement, NavigationBre
                     <BreadcrumbLink asChild>
                       <Link
                         href={item.href}
-                        className="hover:text-foreground rounded-sm"
+                        className="hover:text-foreground transition-colors duration-150 ease-out rounded-sm"
                         aria-label={`Navigate to ${item.label}`}
                       >
                         {item.label}

@@ -20,7 +20,6 @@ export function IncentivesTab() {
       <ChartContainer
         title="Performance Incentive Program Effectiveness"
         description="Targeted incentive programs driving partner performance with ROI-optimized bonus structures"
-        caption="Performance incentive program analysis showing budget allocation, payout efficiency, and effectiveness metrics across targeted partner programs"
         padding="lg"
       >
         <PerformanceIncentiveChart />

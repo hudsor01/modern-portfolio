@@ -69,29 +69,10 @@ describe('ChartContainer heading', () => {
     const p = root.lastElementChild as HTMLElement
     expect(p.tagName).toBe('P')
     expect(p.textContent).toBe('Foo')
-    expect(p.getAttribute('data-slot')).toBe('chart-caption')
     for (const c of ['text-base', 'text-muted-foreground', 'mt-4']) {
       expect(p.className).toContain(c)
     }
     expect(root.hasAttribute('caption')).toBe(false)
-  })
-
-  it('marks the sized chart box data-slot="chart-box", holding the children', () => {
-    const { container } = render(
-      <ChartContainer title="T" size="sm" caption="Foo">
-        <span data-testid="plot" />
-      </ChartContainer>
-    )
-    const boxes = container.querySelectorAll('[data-slot="chart-box"]')
-    expect(boxes).toHaveLength(1)
-    const box = boxes[0] as HTMLElement
-    expect(box.className).toContain('overflow-hidden')
-    expect(box.className).toContain('min-h-(--chart-height-sm)')
-    // A one-cell grid stretches the chart root to the box's used size in every engine.
-    const classes = box.className.split(/\s+/)
-    for (const c of ['grid', 'grid-cols-1', 'grid-rows-1']) expect(classes).toContain(c)
-    expect(box.querySelector('[data-testid="plot"]')).not.toBeNull()
-    expect(box.querySelector('[data-slot="chart-caption"]')).toBeNull()
   })
 
   it('renders description and merges className in a standalone ChartHeader', () => {
@@ -141,7 +122,6 @@ describe('ChartContainer heading', () => {
     const last = root.lastElementChild as HTMLElement
     expect(last.className).toContain('mt-4')
     expect(last.className).toContain('h-6')
-    expect(container.querySelector('[data-slot="chart-caption"]')).toBeNull()
   })
 
   it('error state renders the caption as the root last child', () => {
@@ -153,6 +133,5 @@ describe('ChartContainer heading', () => {
     const p = (container.firstElementChild as HTMLElement).lastElementChild as HTMLElement
     expect(p.tagName).toBe('P')
     expect(p.textContent).toBe('Foo')
-    expect(p.getAttribute('data-slot')).toBe('chart-caption')
   })
 })

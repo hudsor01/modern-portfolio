@@ -672,12 +672,7 @@ function drawnTogether(src: string): { found: Collection[]; unresolved: string[]
           )
         }
       }
-      // A Recharts Legend in the chart, or Recharts' legend markup drawn beside it
-      // (DefaultLegendContent): either way the legend icons show the series paints.
-      const legend =
-        openingTags(scope, 'Legend').length > 0 ||
-        openingTags(src, 'DefaultLegendContent').length > 0
-      settle(`<${root}> #${i + 1} series`, drawn, false, legend)
+      settle(`<${root}> #${i + 1} series`, drawn, false, openingTags(scope, 'Legend').length > 0)
     }
   }
   for (const parent of ['Pie', 'Bar', 'Scatter']) {
@@ -996,10 +991,6 @@ describe('the series-paint guard catches what it is meant to', () => {
     [
       'a Cell paint the guard cannot read',
       '<Pie data={d}><Cell fill={chartCssVars.chart1} /><Cell fill={shade(2)} /></Pie>',
-    ],
-    [
-      'one paint at two opacities beside a DefaultLegendContent legend',
-      "import { RadarChart, DefaultLegendContent } from 'recharts'\n<RadarChart><Radar stroke={chartCssVars.chart1} /><Radar stroke={chartCssVars.chart1} strokeOpacity={0.4} /></RadarChart>\n<DefaultLegendContent {...legendProps} payload={payload} />",
     ],
   ])('flags %s', (_name, seeded) => {
     expect(scan(seeded)).not.toEqual([])

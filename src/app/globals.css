@@ -8,9 +8,6 @@
 /* ============================================
    Interactive-element transitions (explicit property list) + hover-lift
    ============================================ */
-/* `a` and `button` take their timing from the later unlayered `a, button` rule (same
-   specificity, later wins), so the ease-in-out here reaches label[for], the button-type
-   inputs and .hover-lift. */
 a,
 button,
 input[type="button"],
@@ -28,6 +25,23 @@ label[for],
 .hover-lift:hover {
   transform: translateY(var(--hover-lift-offset));
   box-shadow: var(--shadow-md);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  a,
+  button,
+  input[type="button"],
+  input[type="submit"],
+  input[type="reset"],
+  label[for],
+  .hover-lift {
+    transition: none;
+    animation: none;
+  }
+
+  .hover-lift:hover {
+    transform: none;
+  }
 }
 
 @layer utilities {
@@ -82,14 +96,9 @@ label[for],
 
   /* Reading column: 42rem (588px at the 14px root) holds ~80 characters per line of the
      15.75px body (--font-size-xl). Body larger than UI text, and a
-     three-step heading scale (h2 > h3 > h4) in the serif, none of it caps.
-     overflow-wrap: break-word lets a long unbroken token (a bare URL, a long inline
-     <code> identifier) break inside its line instead of widening the page at 320.
-     break-word, not anywhere: it does not lower min-content widths, so table columns
-     keep their size and scroll in the wrapper, and <pre> (white-space: pre) never wraps. */
+     three-step heading scale (h2 > h3 > h4) in the serif, none of it caps. */
   .blog-content {
     max-width: 42rem;
-    overflow-wrap: break-word;
   }
 
   .blog-content p,
@@ -175,25 +184,11 @@ label[for],
     box-shadow: var(--shadow-lg);
   }
 
-  /* Wide tables and code scroll inside their own box, never the page (25.1).
-     The wrapper comes from wrapTables (src/lib/table-scroll.ts); tables keep
-     display: table, so spacing lives on the wrapper. */
-  .blog-content .table-scroll {
-    overflow-x: auto;
-    max-width: 100%;
-    margin: 1.5rem 0;
-  }
-
-  .blog-content pre {
-    overflow-x: auto;
-    max-width: 100%;
-  }
-
   .blog-content table {
     width: 100%;
     border-collapse: collapse;
     border: 1px solid var(--color-border);
-    margin: 0;
+    margin: 1.5rem 0;
     border-radius: 0.5rem;
     overflow: hidden;
   }
@@ -447,16 +442,12 @@ label[for],
   --height-control-md: calc(40rem / 14);
   --height-control-lg: calc(48rem / 14);
 
-  /* One literal per role: control 7px, card 14px. lg and 2xl alias the roles
-     rather than being deleted, because Tailwind's default theme would re-supply
-     0.5rem / 1rem under the same names. Interactive elements use rounded-control,
-     rounded-card or rounded-full (scales.test.ts R6). */
   --radius-none: 0;
   --radius-sm: 0.25rem;
   --radius-md: 0.375rem;
-  --radius-lg: var(--radius-control);
+  --radius-lg: 0.5rem;
   --radius-xl: 0.75rem;
-  --radius-2xl: var(--radius-card);
+  --radius-2xl: 1rem;
   --radius-3xl: 1.5rem;
   --radius-full: 9999px;
   --radius-control: calc(7rem / 14);
@@ -483,20 +474,6 @@ label[for],
      src/app/__tests__/css-units.test.ts. */
   --hover-lift-offset: calc(-2rem / 14);
   --fade-in-up-offset: calc(20rem / 14);
-  /*
-   * The one H1 size (SCALE-01, audit 25.1): 30px at 320, linear to 42px at 640
-   * (18px + 3.75vw), 42px from 640 up. The floor fits the longest real title word
-   * ("Implementation", 7.0em at weight 600, ~4px of overhang) in the narrowest H1
-   * box (the blog post header card: 234px at a 320 viewport) even when a classic
-   * 17px scrollbar takes layout width (217px; Linux/Windows desktops, CI Chromium).
-   * 32px did not: it overflowed by 4px under CI's 10px scrollbar. The h1 rule's
-   * overflow-wrap: break-word is the safety net for longer words arriving from the
-   * publishing pipeline. A :root custom property, not @theme (an @theme
-   * --font-size-* token mints a text utility) and not an ordinary declaration
-   * (Lightning CSS rounds calc(Nrem / 14) there; css-units.test.ts U3). Pinned by
-   * globals-cascade.test.ts.
-   */
-  --h1-font-size: clamp(calc(30rem / 14), calc(18rem / 14 + 3.75vw), var(--font-size-6xl));
 }
 
 *:focus-visible {
@@ -518,25 +495,13 @@ main[tabindex="-1"]:focus-visible {
    utility, so these rules, not the transition utilities a control carries, decide what
    a link, button or field animates (delay and transition-behavior included: they are
    reset here, as the old shorthand did). Layering them would hand each control's timing to
-   whatever utilities it happens to have. Anchors and buttons share one rule, so a link
-   animates the same property list (--control-transition-property),
-   --motion-duration-normal and --motion-ease-out as a button: hover fills, the
-   back-button nudge and the focus outline ease on links exactly as on buttons. A separate
-   `a { transition: color ... }` here once reset every anchor to colour alone (audit
-   2026-11-29). `.hover-lift` card links keep the group's card easing (higher
-   specificity). The property list is --control-transition-property (:root above);
-   pinned by src/lib/__tests__/no-transition-all.test.ts G5 and
-   e2e/transitions.spec.ts.
-   Decision (25.1 review, WR-05): every anchor, plain text links included, keeps this
-   button parity rather than a colour-only link rule. Phase 25.1 success criterion 2
-   requires anchor and button transitions to behave the same, and the owner asked for the
-   link focus outline to ease like a button's. Moving the anchor rule into a layer instead
-   would have given every anchor the group list above or whatever utilities it carries.
-   Transition, duration and easing utilities on an anchor are therefore dead and are not
-   written (guarded in no-transition-all.test.ts G7). The one exception is duration-300/
-   500/700 on an anchor that runs an animate-* animation: the unlayered .duration-* rules
-   further down set its animation-duration, which this rule does not touch. */
-a,
+   whatever utilities it happens to have. The property list is
+   --control-transition-property (:root above); pinned by
+   src/lib/__tests__/no-transition-all.test.ts. */
+a {
+  transition: color var(--motion-duration-fast) var(--motion-ease-out);
+}
+
 button {
   transition-property: var(--control-transition-property);
   transition-duration: var(--motion-duration-normal);
@@ -551,34 +516,6 @@ input, textarea, select {
   transition-timing-function: var(--motion-ease-out);
   transition-delay: 0s;
   transition-behavior: normal;
-}
-
-/* Reduced motion for the controls and fields. Each rule must come after the unlayered
-   rule it overrides above (`a, button`; `input, textarea, select`): the selectors share
-   its specificity, so an earlier copy lost to it and reduced motion only held through the
-   `*` 0.01ms !important rule further down. Pinned (coverage and order) by
-   src/lib/__tests__/no-transition-all.test.ts G5. */
-@media (prefers-reduced-motion: reduce) {
-  a,
-  button,
-  input[type="button"],
-  input[type="submit"],
-  input[type="reset"],
-  label[for],
-  .hover-lift {
-    transition: none;
-    animation: none;
-  }
-
-  input,
-  textarea,
-  select {
-    transition: none;
-  }
-
-  .hover-lift:hover {
-    transform: none;
-  }
 }
 
 .portfolio-container {
@@ -781,6 +718,18 @@ input, textarea, select {
   font-weight: var(--font-weight-bold);
 }
 
+/*
+ * Hero H1 fluid size (A11Y-05 / I-1). Hero-scoped: the global h1 rule in
+ * @layer base is untouched. Calibrated from a measured 6.086em-wide
+ * "Transforming" at 42px: 3rem is the horizontal space outside the H1
+ * (2 x px-6), 6.57 = 6.086 x 1.08 (8% headroom). The cap is the global h1
+ * size, so any viewport wider than ~318px renders exactly as before; the floor
+ * (1.75rem) stays far above the 12px text minimum.
+ */
+@utility hero-title {
+  font-size: clamp(1.75rem, calc((100vw - 3rem) / 6.57), var(--font-size-6xl));
+}
+
 @utility typography-p {
   line-height: var(--line-height-relaxed);
 }
@@ -925,12 +874,11 @@ input, textarea, select {
   /* Headings use Playfair Display (serif) - loaded via Next.js */
   h1 {
     font-family: var(--font-playfair), Georgia, 'Times New Roman', serif;
-    font-size: var(--h1-font-size);
+    font-size: var(--font-size-6xl);
     font-weight: var(--font-weight-semibold);
     letter-spacing: var(--letter-spacing-tight);
     line-height: var(--line-height-tight);
     text-wrap: balance;
-    overflow-wrap: break-word;
     color: var(--color-foreground);
   }
 

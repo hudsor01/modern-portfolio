@@ -1,6 +1,7 @@
 'use client'
 import { memo } from 'react'
 import { formatCompactCurrency } from '@/lib/data-formatters'
+import { CHART_BOX } from '@/components/charts/chart-skeleton'
 
 import { LazyLineChart as LineChart } from '@/components/charts/lazy-charts'
 import { Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Legend } from 'recharts'
@@ -85,7 +86,7 @@ const seriesColors = {
 
 const RevenueOverviewChart = memo(function RevenueOverviewChart() {
   return (
-    <div className="h-full w-full">
+    <div className={CHART_BOX.md}>
       <ResponsiveContainer width="100%" height="100%">
         <LineChart data={data} margin={{ top: 20, right: 30, left: 20, bottom: 20 }}>
           <CartesianGrid strokeDasharray="3 3" stroke={chartCssVars.grid} vertical={false} />
@@ -163,6 +164,10 @@ const RevenueOverviewChart = memo(function RevenueOverviewChart() {
           />
         </LineChart>
       </ResponsiveContainer>
+      <p className="mt-4 text-center italic">
+        Multi-channel revenue performance tracking showing 34.2% YoY growth with consistent target
+        outperformance
+      </p>
     </div>
   )
 })

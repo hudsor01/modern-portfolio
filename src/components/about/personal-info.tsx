@@ -81,7 +81,7 @@ function ContactInfo({ personalInfo }: ContactInfoProps) {
           data-track="Email Click"
           data-track-location="about-hero"
           href={`mailto:${personalInfo.email}`}
-          className="hover:text-primary"
+          className="hover:text-primary transition-colors"
         >
           {personalInfo.email}
         </a>

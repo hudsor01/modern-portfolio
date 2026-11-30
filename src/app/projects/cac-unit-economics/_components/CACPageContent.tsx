@@ -3,7 +3,6 @@
 import { ogImageUrl } from '@/lib/absolute-url'
 import { TrendingUp, DollarSign, Target, Calculator } from 'lucide-react'
 import { useTabQueryState } from '@/components/projects/use-tab-query-state'
-import { TabStateBoundary } from '@/components/projects/tab-state-boundary'
 
 import { ProjectPageLayout } from '@/components/projects/project-page-layout'
 import { MetricsGrid } from '@/components/projects/metrics-grid'
@@ -99,11 +98,9 @@ export default function CACUnitEconomics() {
           description="Detailed breakdown of CAC optimization across channels and products"
           className="mb-8"
         >
-          <TabStateBoundary fallback={<OverviewTab />}>
-            {activeTab === 'overview' && <OverviewTab />}
-            {activeTab === 'channels' && <ChannelsTab />}
-            {activeTab === 'products' && <ProductsTab />}
-          </TabStateBoundary>
+          {activeTab === 'overview' && <OverviewTab />}
+          {activeTab === 'channels' && <ChannelsTab />}
+          {activeTab === 'products' && <ProductsTab />}
         </SectionCard>
 
         {/* Strategic Impact wrapped in SectionCard */}

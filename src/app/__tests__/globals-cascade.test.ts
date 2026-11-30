@@ -2,8 +2,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { rel, walk } from '../../lib/__tests__/source-scan'
-import { declarations, parse, stripCssComments } from './css-rules'
+import { parse, stripCssComments } from './css-rules'
 
 /**
  * Guard for UI-03 / A11Y-02: unlayered element rules beat every Tailwind utility,
@@ -119,99 +118,19 @@ describe('globals.css cascade', () => {
 
   it('keeps element typography inside @layer base', () => {
     const h1 = rules.find((r) => r.selector === 'h1' && r.parents.includes('@layer base'))
-    expect(h1?.body).toContain('font-size: var(--h1-font-size)')
+    expect(h1?.body).toContain('font-size: var(--font-size-6xl)')
   })
 
-  describe('H1 fluid clamp (25.1)', () => {
-    const WHY =
-      'the H1 size is one :root clamp: 30px at 320 to 42px at 640, 42px above (owner decision 25.1, floor lowered so the longest title word fits beside a classic scrollbar); do not reintroduce hero-title'
-    const SHAPE =
-      /^clamp\(calc\(([\d.]+)rem \/ 14\), calc\(([\d.]+)rem \/ 14 \+ ([\d.]+)vw\), var\(--font-size-6xl\)\)$/
-    const REAL = 'clamp(calc(30rem / 14), calc(18rem / 14 + 3.75vw), var(--font-size-6xl))'
-    const sixXl = Number(css.match(/@theme\s*\{[^}]*--font-size-6xl:\s*([\d.]+)rem/)?.[1]) * 14
-
-    const sizeAt = (value: string, width: number): number => {
-      const m = value.match(SHAPE)
-      const [floor, base, slope] = [Number(m?.[1]), Number(m?.[2]), Number(m?.[3])]
-      return Math.min(sixXl, Math.max(floor, base + (slope / 100) * width))
-    }
-
-    function h1ClampProblems(value: string): string[] {
-      const m = value.match(SHAPE)
-      if (!m) return ['shape mismatch']
-      const problems: string[] = []
-      const floor = Number(m[1])
-      if (floor > 33 || floor < 12) problems.push(`floor ${floor}px outside 12..33`)
-      if (sizeAt(value, 640) !== 42) problems.push('does not reach 42px at 640')
-      if (sizeAt(value, 639) >= 42) problems.push('reaches 42px below 640')
-      if (sizeAt(value, 320) !== floor) problems.push('size at 320 is not the floor')
-      return problems
-    }
-
-    const decls = declarations(css).filter((d) => d.property === '--h1-font-size')
-
-    it('C1: one --h1-font-size, in :root, with the exact clamp', () => {
-      expect(decls.length, WHY).toBe(1)
-      expect(decls[0]?.context, WHY).toEqual([':root'])
-      expect(decls[0]?.value, WHY).toBe(REAL)
-    })
-
-    it('C2: the clamp measures 30 / 31.5 / 32.625 / 42 and never decreases', () => {
-      expect(sixXl).toBe(42)
-      expect(h1ClampProblems(REAL), WHY).toEqual([])
-      expect(sizeAt(REAL, 320)).toBe(30)
-      expect(sizeAt(REAL, 360)).toBeCloseTo(31.5, 4)
-      expect(sizeAt(REAL, 390)).toBeCloseTo(32.625, 4)
-      expect(sizeAt(REAL, 640)).toBe(42)
-      expect(sizeAt(REAL, 1440)).toBe(42)
-      for (let w = 320; w < 1440; w++) {
-        expect(sizeAt(REAL, w + 1)).toBeGreaterThanOrEqual(sizeAt(REAL, w))
-      }
-    })
-
-    // Measured in Chromium, Firefox and WebKit: "Implementation" (the longest real title
-    // word) is 7.0em in Playfair 600 at -0.025em tracking, plus ~4px of ink overhang that
-    // counts toward scrollWidth. The narrowest H1 box is the blog post header card, 234px
-    // at a 320 viewport; a classic desktop scrollbar (up to 17px) takes that from layout.
-    const LONGEST_WORD_EM = 7.0
-    const OVERHANG_PX = 4
-    const NARROWEST_BOX_AT_320 = 234
-    const CLASSIC_SCROLLBAR_PX = 17
-    const fitsAt320 = (value: string) =>
-      sizeAt(value, 320) * LONGEST_WORD_EM + OVERHANG_PX <=
-      NARROWEST_BOX_AT_320 - CLASSIC_SCROLLBAR_PX
-
-    it('C4: the longest title word fits the narrowest H1 box at 320 beside a classic scrollbar', () => {
-      expect(fitsAt320(REAL), WHY).toBe(true)
-      // seeded negative: the first 25.1 clamp (32px at 320) overflowed under CI's scrollbar
-      expect(
-        fitsAt320('clamp(calc(32rem / 14), calc(22rem / 14 + 3.125vw), var(--font-size-6xl))')
-      ).toBe(false)
-    })
-
-    it('C5: the h1 rule breaks a word that still cannot fit rather than overflow', () => {
-      const h1 = rules.find((r) => r.selector === 'h1' && r.parents.includes('@layer base'))
-      expect(h1?.body, WHY).toContain('overflow-wrap: break-word')
-    })
-
-    it('C2: seeded negatives are reported', () => {
-      const v = (floor: string, slope: string) =>
-        `clamp(calc(${floor}rem / 14), calc(18rem / 14 + ${slope}vw), var(--font-size-6xl))`
-      expect(h1ClampProblems(v('36', '3.75')).join()).toContain('floor 36px')
-      expect(h1ClampProblems(v('30', '4.5')).join()).toContain('reaches 42px below 640')
-      expect(h1ClampProblems(v('30', '3')).join()).toContain('does not reach 42px at 640')
-      expect(
-        h1ClampProblems('clamp(30px, calc(18rem / 14 + 3.75vw), var(--font-size-6xl))')
-      ).toEqual(['shape mismatch'])
-    })
-
-    it('C3: base h1 consumes it and hero-title is gone', () => {
-      const h1 = rules.find((r) => r.selector === 'h1' && r.parents.includes('@layer base'))
-      expect(h1?.body, WHY).toContain('font-size: var(--h1-font-size)')
-      expect(css, WHY).not.toMatch(/@utility\s+hero-title\b/)
-      const users = walk('src').filter((f) => readFileSync(f, 'utf8').includes('hero-title'))
-      expect(users.map(rel), WHY).toEqual([])
-    })
+  it('scopes the hero H1 fluid size to a hero-title utility capped at the global h1 size', () => {
+    const m = css.match(/@utility\s+hero-title\s*\{([^}]*)\}/)
+    expect(m).not.toBeNull()
+    const fontSize = (m?.[1] ?? '').match(/font-size:\s*clamp\(([^;]*)\);/)
+    expect(fontSize).not.toBeNull()
+    const args = fontSize?.[1] ?? ''
+    expect(args.trim().endsWith('var(--font-size-6xl)')).toBe(true)
+    const min = args.trim().match(/^([\d.]+)rem\b/)
+    expect(min).not.toBeNull()
+    expect(Number(min?.[1])).toBeGreaterThanOrEqual(12 / 14)
   })
 
   it('makes Tailwind font-sans resolve to Spline via the theme token (no shadowed custom utility)', () => {

@@ -71,6 +71,10 @@ const RevenueContributionChart = memo(function RevenueContributionChart() {
           <Legend {...legendProps} verticalAlign="bottom" height={36} />
         </PieChart>
       </ResponsiveContainer>
+      <p className="mt-4 text-center italic">
+        Channel revenue distribution following the Pareto principle (80/20): the top partners
+        generate 80% of revenue
+      </p>
     </div>
   )
 })

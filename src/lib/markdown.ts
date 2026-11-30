@@ -1,5 +1,4 @@
 import { marked } from 'marked'
-import { wrapTables } from './table-scroll'
 
 /**
  * Markdown rendering for trusted blog-post bodies.
@@ -11,14 +10,13 @@ import { wrapTables } from './table-scroll'
  * correctly; heading demotion and external-link hardening are applied as
  * post-passes.
  *
- * Output is NOT sanitized here: renderBlogBody (./blog-body) sanitizes it on the
- * server render, part by part after the fence split, with the shared sanitizer
- * (./blog-sanitize), as it does the HTML/RICH_TEXT path.
- * Tables are wrapped in a focusable scroll region (see ./table-scroll).
+ * Output is intentionally NOT sanitized here: the caller gates DOMPurify on the
+ * browser (`BlogPostArticle.sanitizeHtml`), matching the existing HTML/RICH_TEXT
+ * path. Blog content is trusted (token-gated admin writes), not user input.
  */
 export function markdownToHtml(markdown: string): string {
   const html = marked.parse(markdown, { gfm: true, breaks: true }) as string
-  return wrapTables(externalizeLinks(demoteHeadings(html)))
+  return externalizeLinks(demoteHeadings(html))
 }
 
 // Heading-demotion passes, ordered high→low so a heading demoted on one pass

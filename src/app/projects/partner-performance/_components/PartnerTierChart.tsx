@@ -88,6 +88,14 @@ const PartnerTierChart = memo(function PartnerTierChart() {
           />
         </BarChart>
       </ResponsiveContainer>
+      <p className="mt-4 text-center italic">
+        Certified partners drove $
+        {(
+          partnerProgramMetrics.partnerTiers.find((t) => t.tier === 'Certified')?.revenueUsd ?? 0
+        ).toLocaleString()}{' '}
+        across {partnerProgramMetrics.totals.transactions.toLocaleString()} transactions — legacy
+        partners show the highest revenue per active partner
+      </p>
     </div>
   )
 })

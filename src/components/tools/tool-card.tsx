@@ -53,7 +53,7 @@ export function ToolCard({ tool }: { tool: ToolEntry }) {
           href={tool.href}
           className={cn(
             controlVariants({ size: 'lg', fit: 'min' }),
-            "mt-auto inline-flex items-center justify-center gap-1.5 self-start bg-primary px-4 py-2 text-base font-semibold text-primary-foreground shadow-sm after:absolute after:inset-0 after:content-['']",
+            "mt-auto inline-flex items-center justify-center gap-1.5 self-start bg-primary px-4 py-2 text-base font-semibold text-primary-foreground shadow-sm transition duration-300 ease-out after:absolute after:inset-0 after:content-['']",
             CONTROL_HOVER.primary
           )}
         >

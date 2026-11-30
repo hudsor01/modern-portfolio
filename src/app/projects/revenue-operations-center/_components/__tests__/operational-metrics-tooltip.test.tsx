@@ -7,21 +7,17 @@ type Props = Record<string, unknown>
 
 const captured = vi.hoisted(() => ({ tooltips: [] as Props[] }))
 
-vi.mock('@/components/charts/text-metrics', () => ({
-  useChartFrame: () => ({
-    width: 220,
-    height: 287,
-    metrics: { width: (w: string) => w.length * 6, ascent: 12, descent: 3 },
-  }),
+vi.mock('@/components/charts/lazy-charts', () => ({
+  LazyRadarChart: ({ children }: { children: ReactNode }) => <div>{children}</div>,
 }))
 
 vi.mock('recharts', () => ({
-  RadarChart: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+  ResponsiveContainer: ({ children }: { children: ReactNode }) => <div>{children}</div>,
   PolarGrid: () => null,
   PolarAngleAxis: () => null,
   PolarRadiusAxis: () => null,
   Radar: () => null,
-  DefaultLegendContent: () => null,
+  Legend: () => null,
   Tooltip: (props: Props) => {
     captured.tooltips.push(props)
     return null

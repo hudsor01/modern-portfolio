@@ -148,7 +148,6 @@ const TEXT_TAGS = [
   'Legend',
   'Tooltip',
   'text',
-  'tspan',
   'Label',
   'LabelList',
   'PolarAngleAxis',
@@ -157,64 +156,6 @@ const TEXT_TAGS = [
 /** Axes whose tick text Recharts fills with the axis `stroke` (unless `tick` sets a fill). */
 const STROKE_TICK_AXES = new Set(['XAxis', 'YAxis', 'PolarAngleAxis', 'PolarRadiusAxis'])
 const POLAR_AXES = ['PolarAngleAxis', 'PolarRadiusAxis']
-/**
- * A `tick` value that is exactly one src/components/charts/polar-ticks.tsx renderer and
- * nothing else: the bare component (`{PolarWordTick}`), or one arrow that passes its own
- * parameter straight through (`{(p) => <PolarWordTick {...p} format={f} />}`, optionally
- * parenthesised). Extra attributes are plain `name={value}` pairs, never a paint or style
- * (the renderers paint their own text, held by the text-colour rule on <text>/<tspan>).
- */
-const NEUTRAL_POLAR_TICK = new RegExp(
-  [
-    String.raw`^\{\s*(?:`,
-    '(PolarWordTick|PolarRadiusTick)',
-    String.raw`|\(\s*([A-Za-z_$][\w$]*)\s*\)\s*=>\s*\(?\s*<\s*(PolarWordTick|PolarRadiusTick)`,
-    String.raw`\s+\{\s*\.\.\.\s*\2\s*\}`,
-    String.raw`(?:\s+(?!(?:fill|color|stroke|style|className)\b)[A-Za-z_$][\w$]*=\{[^{}<>]*\})*`,
-    String.raw`\s*\/>\s*\)?`,
-    String.raw`)\s*\}$`,
-  ].join('')
-)
-const POLAR_TICKS_MODULE = '@/components/charts/polar-ticks'
-
-/**
- * True when `name` in `src` is the shared renderer: a value import of exactly that name,
- * unaliased, from polar-ticks (not `import type`, not `{ name as X }` or `{ X as name }`,
- * not type-only per specifier), and no declaration in the file rebinds it.
- */
-function bindsSharedPolarTick(src: string, name: string): boolean {
-  const imports = [...src.matchAll(/\bimport\s+(type\s+)?\{([^}]*)\}\s*from\s*(['"])([^'"]+)\3/g)]
-  const imported = imports.some(
-    (m) =>
-      !m[1] &&
-      m[4] === POLAR_TICKS_MODULE &&
-      (m[2] ?? '')
-        .split(',')
-        .map((spec) => spec.trim())
-        .includes(name)
-  )
-  if (!imported) return false
-  const rebinds = [
-    // function / class / var declarations
-    new RegExp(String.raw`\b(?:function|class|const|let|var)\s+${name}\b`),
-    // destructuring: const { a, ${name} } = …  /  const [ ${name} ] = …
-    new RegExp(String.raw`\b(?:const|let|var)\s*[{[][^=;]*\b${name}\b[^=;]*[}\]]\s*=`),
-    // any import that aliases to the name, or a default / namespace import of it
-    new RegExp(String.raw`\bas\s+${name}\b|\bimport\s+${name}\b`),
-    // a parameter: (…${name}…) => / function f(…${name}…) {
-    new RegExp(String.raw`\([^()]*\b${name}\b[^()]*\)\s*(?:=>|\{)`),
-  ]
-  return !rebinds.some((re) => re.test(src))
-}
-
-/** The tick is exactly one shared polar-ticks renderer, bound to the shared module. */
-function sharedPolarTick(tick: string, src: string): boolean {
-  const m = NEUTRAL_POLAR_TICK.exec(tick)
-  if (!m) return false
-  const name = (m[1] ?? m[3]) as string
-  return bindsSharedPolarTick(src, name)
-}
-
 /** Elements whose `label` prop draws text; without a fill it takes the entry (series) fill. */
 const SERIES_LABEL_TAGS = [
   'Bar',
@@ -787,9 +728,7 @@ function textScan(raw: string, file = 'src/seeded.tsx'): string[] {
   const out: string[] = []
   const hit = (rule: string, tag: string) => out.push(`${rule}: ${brief(tag)}`)
 
-  // A chart may draw Recharts' legend markup itself (DefaultLegendContent, outside the
-  // chart's SVG); it takes the same neutral label colour.
-  for (const tag of [...openingTags(src, 'Legend'), ...openingTags(src, 'DefaultLegendContent')]) {
+  for (const tag of openingTags(src, 'Legend')) {
     if (!tag.includes('{...legendProps}')) hit('legend-props', tag)
     const wrapper = /wrapperStyle=\{\{[^}]*\}\}/.exec(tag)?.[0]
     if (wrapper && /\bcolor\b/.test(wrapper)) hit('legend-wrapper-color', tag)
@@ -842,14 +781,11 @@ function textScan(raw: string, file = 'src/seeded.tsx'): string[] {
     }
   }
   // Without a stroke a polar axis keeps Recharts' default #ccc, which becomes the tick
-  // text fill (1.6:1); its tick must then carry a neutral fill, be off, or be exactly one
-  // of the shared polar-ticks renderers (they paint their own <text>/<tspan>, held by the
-  // text-colour rule above when polar-ticks.tsx itself is scanned).
+  // text fill (1.6:1); its tick must then carry a neutral fill, or be off.
   for (const name of POLAR_AXES) {
     for (const tag of openingTags(src, name)) {
       const attrs = jsxAttributes(tag)
       if (attrs.has('stroke') || attrs.get('tick') === '{false}') continue
-      if (sharedPolarTick(attrs.get('tick') ?? '', src)) continue
       if (!neutralTextPaint(attrs.get('tick') ?? '')) hit('polar-tick-fill', tag)
     }
   }
@@ -904,7 +840,6 @@ describe('series colours stay out of chart text positions', () => {
 
   it.each([
     ['legend-props', '<Legend />'],
-    ['legend-props', '<DefaultLegendContent payload={payload} />'],
     ['tooltip-props', '<Tooltip formatter={f} />'],
     [
       'legend-wrapper-color',
@@ -994,56 +929,6 @@ describe('series colours stay out of chart text positions', () => {
     ['axis-stroke', '<PolarRadiusAxis stroke={chartCssVars.chart2} />'],
     ['polar-tick-fill', '<PolarAngleAxis dataKey="category" />'],
     ['polar-tick-fill', '<PolarRadiusAxis tick={{ fontSize: 12 }} />'],
-    ['polar-tick-fill', '<PolarAngleAxis tick={(props) => <OtherTick {...props} />} />'],
-    ['polar-tick-fill', '<PolarAngleAxis tick={(props) => <MyPolarWordTick {...props} />} />'],
-    // A PolarWordTick that is not the shared renderer is not trusted.
-    ['polar-tick-fill', '<PolarAngleAxis tick={(props) => <PolarWordTick {...props} />} />'],
-    // WR-01: the exemption is the whole value, bound to the shared module, and nothing more.
-    [
-      'polar-tick-fill',
-      "import { PolarRadiusTick, PolarWordTick } from '@/components/charts/polar-ticks'\n<PolarAngleAxis tick={(p) => <PolarWordTick {...p} /> && <Text {...p} />} />",
-    ],
-    [
-      'polar-tick-fill',
-      "import { PolarRadiusTick, PolarWordTick } from '@/components/charts/polar-ticks'\n<PolarAngleAxis tick={(p) => (<><PolarWordTick {...p} /><Text {...p} /></>)} />",
-    ],
-    [
-      'polar-tick-fill',
-      "import { PolarRadiusTick, PolarWordTick } from '@/components/charts/polar-ticks'\n<PolarAngleAxis tick={(p) => <PolarWordTick {...p} fill={seriesColors.current} />} />",
-    ],
-    [
-      'polar-tick-fill',
-      "import { PolarRadiusTick, PolarWordTick } from '@/components/charts/polar-ticks'\n<PolarAngleAxis tick={(p) => <PolarWordTick {...q} />} />",
-    ],
-    [
-      'polar-tick-fill',
-      "import { polarWordDy } from '@/components/charts/polar-ticks'\nfunction PolarWordTick(p) { return <Text {...p} fill={seriesColors.current} /> }\n<PolarAngleAxis tick={(p) => <PolarWordTick {...p} />} />",
-    ],
-    [
-      'polar-tick-fill',
-      "import type { PolarWordTick } from '@/components/charts/polar-ticks'\n<PolarAngleAxis tick={PolarWordTick} />",
-    ],
-    [
-      'polar-tick-fill',
-      "import { type PolarWordTick } from '@/components/charts/polar-ticks'\n<PolarAngleAxis tick={PolarWordTick} />",
-    ],
-    [
-      'polar-tick-fill',
-      "import { PolarWordTick as Shared } from '@/components/charts/polar-ticks'\nfunction PolarWordTick(p) { return <Text {...p} /> }\n<PolarAngleAxis tick={PolarWordTick} />",
-    ],
-    [
-      'polar-tick-fill',
-      "import { PolarRadiusTick, PolarWordTick } from '@/components/charts/polar-ticks'\nfunction Chart() {\n  const PolarWordTick = (p) => <Text {...p} />\n  return <PolarAngleAxis tick={PolarWordTick} />\n}",
-    ],
-    [
-      'polar-tick-fill',
-      "import { PolarRadiusTick, PolarWordTick } from '@/components/charts/polar-ticks'\nconst render = (PolarWordTick) => <PolarAngleAxis tick={PolarWordTick} />",
-    ],
-    [
-      'polar-tick-fill',
-      "import { PolarWordTick } from './polar-ticks'\n<PolarAngleAxis tick={PolarWordTick} />",
-    ],
-    ['text-colour', '<tspan fill={seriesColors.current}>x</tspan>'],
     ['polar-axis-line', '<PolarRadiusAxis tick={false} />'],
     ['polar-axis-line', '<PolarRadiusAxis tick={false} axisLine={{ stroke: "#ccc" }} />'],
     [
@@ -1136,7 +1021,6 @@ describe('series colours stay out of chart text positions', () => {
 
   it.each([
     '<Legend {...legendProps} />',
-    '<DefaultLegendContent {...legendProps} payload={payload} />',
     '<Tooltip {...tooltipProps} cursor={{ fill: chartCssVars.primary }} />',
     "import { ChartTooltipContent } from '@/components/ui/chart'\n<Tooltip content={<ChartTooltipContent />} />",
     "import { ChartTooltipContent } from '@/components/ui/chart'\n<ChartTooltip content={<ChartTooltipContent />} />",
@@ -1148,9 +1032,6 @@ describe('series colours stay out of chart text positions', () => {
     '<Pie label={{ fill: chartCssVars.text }} />',
     '<PolarAngleAxis dataKey="category" tick={{ fontSize: 12, fill: chartCssVars.axis }} />',
     '<PolarRadiusAxis stroke={chartCssVars.axis} />',
-    'import { PolarRadiusTick, PolarWordTick } from \'@/components/charts/polar-ticks\'\n<PolarAngleAxis dataKey="category" tick={(props) => <PolarWordTick {...props} />} />',
-    "import { PolarRadiusTick, PolarWordTick } from '@/components/charts/polar-ticks'\n<PolarAngleAxis tick={PolarWordTick} />",
-    "import { PolarRadiusTick, PolarWordTick } from '@/components/charts/polar-ticks'\n<PolarRadiusAxis axisLine={{ stroke: chartCssVars.axisLine }} tick={(props) => (\n  <PolarRadiusTick {...props} format={f} minStepPx={18} />\n)} />",
     '<PolarRadiusAxis tick={false} axisLine={false} />',
     '<PolarRadiusAxis tick={false} axisLine={{ stroke: chartCssVars.axisLine }} />',
     '<PolarRadiusAxis tick={false} axisLine={{ stroke: chartCssVars.grid }} />',

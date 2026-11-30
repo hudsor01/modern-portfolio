@@ -1,11 +1,11 @@
 'use client'
 
 import dynamic from 'next/dynamic'
-import { ChartSkeleton } from '@/components/charts/chart-skeleton'
+import { CHART_BOX, ChartSkeleton } from '@/components/charts/chart-skeleton'
 
 import { channelPerformance } from '../data/constants'
 import { formatCurrency, formatPercent } from '../utils'
-import { ChartContainer, ChartHeader } from '@/components/ui/chart-container'
+import { ChartHeader } from '@/components/ui/chart-container'
 
 const TouchpointAnalysisChart = dynamic(() => import('./TouchpointAnalysisChart'), {
   loading: () => <ChartSkeleton height="md" />,
@@ -16,15 +16,17 @@ export function ChannelsTab() {
   return (
     <div className="space-y-6 mb-8">
       {/* Touchpoint Analysis */}
-      <ChartContainer
-        title="Multi-Touch Attribution & Channel Performance"
-        description="Advanced touchpoint analysis revealing true cross-channel contribution and ROI optimization"
-        caption="Touchpoint sequence analysis showing channel contribution evolution across customer journey positions"
-        headingLevel={2}
-        size="md"
-      >
-        <TouchpointAnalysisChart />
-      </ChartContainer>
+      <div className="p-6">
+        <ChartHeader
+          title="Multi-Touch Attribution & Channel Performance"
+          description="Advanced touchpoint analysis revealing true cross-channel contribution and ROI optimization"
+          headingLevel={2}
+          className="mb-4"
+        />
+        <div className={CHART_BOX.md}>
+          <TouchpointAnalysisChart />
+        </div>
+      </div>
 
       {/* Channel Performance Table */}
       <div className="p-6">

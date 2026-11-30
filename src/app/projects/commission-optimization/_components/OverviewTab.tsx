@@ -21,7 +21,6 @@ export function OverviewTab() {
       <ChartContainer
         title="Commission Structure & Payout Analysis"
         description="Tier-based commission optimization with automated calculations and performance tracking"
-        caption="Commission tier structure showing earnings distribution and rate optimization across partner performance levels"
         size="sm"
       >
         <CommissionStructureChart />
@@ -31,7 +30,6 @@ export function OverviewTab() {
       <ChartContainer
         title="ROI Optimization & Performance Impact"
         description="Commission ROI analysis showing investment efficiency across partner tiers"
-        caption="Commission ROI optimization trends showing investment efficiency, revenue impact, and tier-based performance analysis across quarterly performance cycles"
         size="sm"
       >
         <ROIOptimizationChart />

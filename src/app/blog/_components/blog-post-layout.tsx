@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { BlogFeaturedImage } from '@/components/blog/blog-featured-image'
 import { ArrowLeft, CalendarDays, Clock } from 'lucide-react'
 import type { BlogPostData } from '@/types/api'
-import { BlogPostBody } from './blog-post-body'
+import { BlogPostArticle } from './blog-post-article'
 import { InlineMarkdown } from './inline-markdown'
 import { formatDate } from '@/lib/data-formatters'
 import { formatReads } from '@/lib/format-reads'
@@ -55,7 +55,7 @@ export function BlogPostLayout({ post }: PostLayoutProps) {
       <Link
         href="/blog"
         className={cn(
-          'inline-flex items-center gap-2 text-muted-foreground',
+          'inline-flex items-center gap-2 text-muted-foreground transition-colors',
           CONTROL_HOVER.navText
         )}
       >
@@ -64,9 +64,7 @@ export function BlogPostLayout({ post }: PostLayoutProps) {
       </Link>
 
       <div className="mt-8 grid gap-12 lg:grid-cols-[minmax(0,1fr)_280px]">
-        {/* min-w-0: below lg the grid has one implicit auto track sized by this
-            child's min-content, so a long word, code block or table widened the page (25.1). */}
-        <div className="min-w-0">
+        <div>
           {/* Header */}
           <Card asChild padding="lg" className="relative overflow-hidden">
             <header>
@@ -76,7 +74,11 @@ export function BlogPostLayout({ post }: PostLayoutProps) {
                   {post.category && (
                     <Link
                       href={`/blog/category/${post.category.slug}`}
-                      className={cn(CATEGORY_CHIP_CLASSES, CONTROL_HOVER.pill)}
+                      className={cn(
+                        CATEGORY_CHIP_CLASSES,
+                        CONTROL_HOVER.pill,
+                        'transition-colors duration-300 ease-out'
+                      )}
                     >
                       {post.category.name}
                     </Link>
@@ -152,7 +154,7 @@ export function BlogPostLayout({ post }: PostLayoutProps) {
 
           {/* Content */}
           <div className="mt-10">
-            <BlogPostBody
+            <BlogPostArticle
               content={post.content}
               contentType={post.contentType as ContentType}
               title={title}
@@ -178,7 +180,7 @@ export function BlogPostLayout({ post }: PostLayoutProps) {
           <div className="mt-12 pt-8 border-t border-border">
             <Link
               href="/blog"
-              className={`inline-flex items-center gap-2 text-primary ${CONTROL_HOVER.primaryText}`}
+              className={`inline-flex items-center gap-2 text-primary transition-colors ${CONTROL_HOVER.primaryText}`}
             >
               <ArrowLeft className="size-4" />
               Back to all posts

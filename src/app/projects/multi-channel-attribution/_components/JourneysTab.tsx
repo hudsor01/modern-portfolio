@@ -1,11 +1,11 @@
 'use client'
 
 import dynamic from 'next/dynamic'
-import { ChartSkeleton } from '@/components/charts/chart-skeleton'
+import { CHART_BOX, ChartSkeleton } from '@/components/charts/chart-skeleton'
 
 import { customerJourneyStages } from '../data/constants'
 import { formatPercent } from '../utils'
-import { ChartContainer, ChartHeader } from '@/components/ui/chart-container'
+import { ChartHeader } from '@/components/ui/chart-container'
 
 const CustomerJourneyChart = dynamic(() => import('./CustomerJourneyChart'), {
   loading: () => <ChartSkeleton height="md" />,
@@ -16,15 +16,17 @@ export function JourneysTab() {
   return (
     <div className="space-y-6 mb-8">
       {/* Customer Journey Visualization */}
-      <ChartContainer
-        title="Customer Journey Stage Analysis"
-        description="Multi-touchpoint customer journey mapping with conversion optimization insights"
-        caption="Customer journey funnel analysis showing touchpoint density and conversion optimization across 6 key stages"
-        headingLevel={2}
-        size="md"
-      >
-        <CustomerJourneyChart />
-      </ChartContainer>
+      <div className="p-6">
+        <ChartHeader
+          title="Customer Journey Stage Analysis"
+          description="Multi-touchpoint customer journey mapping with conversion optimization insights"
+          headingLevel={2}
+          className="mb-4"
+        />
+        <div className={CHART_BOX.md}>
+          <CustomerJourneyChart />
+        </div>
+      </div>
 
       {/* Journey Stages Details */}
       <div className="p-6">

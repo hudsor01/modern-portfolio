@@ -20,7 +20,7 @@ App Router, deployed to Vercel.
 | Validation      | Zod 4                                                               |
 | Email           | [Resend](https://resend.com) 6                                      |
 | Observability   | Sentry (`@sentry/nextjs` 11) · Vercel Analytics · Speed Insights    |
-| Runtime         | Bun 1.4.4 · Node.js `^22.22.2 \|\| ^24.15.0`                        |
+| Runtime         | Bun 1.4.4 · Node.js `>=22 <25`                                      |
 | Testing         | Vitest 5 · Playwright · `@axe-core/playwright`                      |
 | Tooling         | Biome 2 (lint + format) · Lefthook 2 · Dependabot                   |
 | Hosting         | Vercel (region `iad1`)                                              |
