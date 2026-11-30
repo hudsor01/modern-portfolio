@@ -12,7 +12,9 @@ import {
   MessageSquare,
   Building2,
   Phone,
+  type LucideIcon,
 } from 'lucide-react'
+import type { ComponentProps } from 'react'
 import Link from 'next/link'
 import { Input } from '@/components/ui/input'
 import { CONTROL_HOVER, controlVariants, FIELD_STATE } from '@/components/ui/control'
@@ -56,6 +58,40 @@ function fieldErrorText(
   const joined = texts.join(', ')
   if (joined !== '') return joined
   return meta.isDirty ? '' : (serverError ?? '')
+}
+
+/**
+ * Icon-prefixed text input shared by the name, email, company and phone fields:
+ * the field binds id, name, value and the change/blur handlers; every other
+ * input attribute is passed through in call-site order.
+ */
+function IconTextInput({
+  field,
+  icon: Icon,
+  ...rest
+}: {
+  field: TanStackFieldApi<string>
+  icon: LucideIcon
+} & Omit<
+  ComponentProps<typeof Input>,
+  'id' | 'name' | 'value' | 'onChange' | 'onBlur' | 'className'
+>) {
+  return (
+    <div className="relative">
+      <div className="pointer-events-none absolute left-3 top-0 flex h-control-md items-center text-muted-foreground">
+        <Icon className="w-5 h-5" />
+      </div>
+      <Input
+        id={field.name}
+        name={field.name}
+        value={field.state.value as string}
+        onChange={(e) => field.handleChange(e.target.value)}
+        onBlur={field.handleBlur}
+        {...rest}
+        className="pl-12"
+      />
+    </div>
+  )
 }
 
 export function ContactForm({ form: formHook }: ContactFormProps) {
@@ -121,31 +157,22 @@ export function ContactForm({ form: formHook }: ContactFormProps) {
               return (
                 <Field data-invalid={hasError}>
                   <Label htmlFor={field.name}>Name *</Label>
-                  <div className="relative">
-                    <div className="pointer-events-none absolute left-3 top-0 flex h-control-md items-center text-muted-foreground">
-                      <User className="w-5 h-5" />
-                    </div>
-                    <Input
-                      id={field.name}
-                      name={field.name}
-                      type="text"
-                      value={field.state.value as string}
-                      onChange={(e) => field.handleChange(e.target.value)}
-                      onBlur={field.handleBlur}
-                      placeholder="Jane Smith"
-                      autoComplete="name"
-                      // Native lengths count UTF-16 units of the raw value; the
-                      // schema counts code points, max before trim and min after.
-                      // So maxLength is never looser than the server (see
-                      // CONTACT_LIMITS), and minLength never blocks a valid value
-                      // but can pass one the schema rejects (see CONTACT_MINIMUMS).
-                      minLength={CONTACT_MINIMUMS.name}
-                      maxLength={CONTACT_LIMITS.name}
-                      required
-                      aria-invalid={hasError}
-                      className="pl-12"
-                    />
-                  </div>
+                  <IconTextInput
+                    field={field}
+                    icon={User}
+                    type="text"
+                    placeholder="Jane Smith"
+                    autoComplete="name"
+                    // Native lengths count UTF-16 units of the raw value; the
+                    // schema counts code points, max before trim and min after.
+                    // So maxLength is never looser than the server (see
+                    // CONTACT_LIMITS), and minLength never blocks a valid value
+                    // but can pass one the schema rejects (see CONTACT_MINIMUMS).
+                    minLength={CONTACT_MINIMUMS.name}
+                    maxLength={CONTACT_LIMITS.name}
+                    required
+                    aria-invalid={hasError}
+                  />
                   <FieldError>{errorText}</FieldError>
                 </Field>
               )
@@ -160,25 +187,16 @@ export function ContactForm({ form: formHook }: ContactFormProps) {
               return (
                 <Field data-invalid={hasError}>
                   <Label htmlFor={field.name}>Email *</Label>
-                  <div className="relative">
-                    <div className="pointer-events-none absolute left-3 top-0 flex h-control-md items-center text-muted-foreground">
-                      <Mail className="w-5 h-5" />
-                    </div>
-                    <Input
-                      id={field.name}
-                      name={field.name}
-                      type="email"
-                      value={field.state.value as string}
-                      onChange={(e) => field.handleChange(e.target.value)}
-                      onBlur={field.handleBlur}
-                      placeholder="jane@company.com"
-                      autoComplete="email"
-                      maxLength={CONTACT_LIMITS.email}
-                      required
-                      aria-invalid={hasError}
-                      className="pl-12"
-                    />
-                  </div>
+                  <IconTextInput
+                    field={field}
+                    icon={Mail}
+                    type="email"
+                    placeholder="jane@company.com"
+                    autoComplete="email"
+                    maxLength={CONTACT_LIMITS.email}
+                    required
+                    aria-invalid={hasError}
+                  />
                   <FieldError>{errorText}</FieldError>
                 </Field>
               )
@@ -196,24 +214,15 @@ export function ContactForm({ form: formHook }: ContactFormProps) {
               return (
                 <Field data-invalid={hasError}>
                   <Label htmlFor={field.name}>Company / Organization</Label>
-                  <div className="relative">
-                    <div className="pointer-events-none absolute left-3 top-0 flex h-control-md items-center text-muted-foreground">
-                      <Building2 className="w-5 h-5" />
-                    </div>
-                    <Input
-                      id={field.name}
-                      name={field.name}
-                      type="text"
-                      value={field.state.value as string}
-                      onChange={(e) => field.handleChange(e.target.value)}
-                      onBlur={field.handleBlur}
-                      placeholder="Acme Inc."
-                      autoComplete="organization"
-                      maxLength={CONTACT_LIMITS.company}
-                      aria-invalid={hasError}
-                      className="pl-12"
-                    />
-                  </div>
+                  <IconTextInput
+                    field={field}
+                    icon={Building2}
+                    type="text"
+                    placeholder="Acme Inc."
+                    autoComplete="organization"
+                    maxLength={CONTACT_LIMITS.company}
+                    aria-invalid={hasError}
+                  />
                   <FieldError>{errorText}</FieldError>
                 </Field>
               )
@@ -228,25 +237,16 @@ export function ContactForm({ form: formHook }: ContactFormProps) {
               return (
                 <Field data-invalid={hasError}>
                   <Label htmlFor={field.name}>Phone number</Label>
-                  <div className="relative">
-                    <div className="pointer-events-none absolute left-3 top-0 flex h-control-md items-center text-muted-foreground">
-                      <Phone className="w-5 h-5" />
-                    </div>
-                    <Input
-                      id={field.name}
-                      name={field.name}
-                      type="tel"
-                      value={field.state.value as string}
-                      onChange={(e) => field.handleChange(e.target.value)}
-                      onBlur={field.handleBlur}
-                      placeholder="(555) 123-4567"
-                      autoComplete="tel"
-                      maxLength={CONTACT_LIMITS.phone}
-                      pattern={PHONE_PATTERN}
-                      aria-invalid={hasError}
-                      className="pl-12"
-                    />
-                  </div>
+                  <IconTextInput
+                    field={field}
+                    icon={Phone}
+                    type="tel"
+                    placeholder="(555) 123-4567"
+                    autoComplete="tel"
+                    maxLength={CONTACT_LIMITS.phone}
+                    pattern={PHONE_PATTERN}
+                    aria-invalid={hasError}
+                  />
                   <FieldError>{errorText}</FieldError>
                 </Field>
               )
