@@ -95,9 +95,12 @@ Defensive controls currently in place:
   The server render (a hard load) uses parse5 + sanitize-html
   (`src/lib/blog-sanitize.server.ts`), with no DOM; client renders (soft
   navigations) use DOMPurify over the browser's window
-  (`src/lib/blog-sanitize.ts`). Both give the same string for the same input
-  (unit parity test plus a Chromium/Firefox/WebKit spec,
-  `e2e/blog-sanitize-parity.spec.ts`). Beyond the tag/attribute allow-lists:
+  (`src/lib/blog-sanitize.ts`). For the same input both give the same page DOM:
+  the same string for every fixture and ~99% of fuzz inputs, and otherwise the
+  server keeps the same or less (misnested `<p>` split differently, an unknown
+  URL scheme dropped); checked by a unit parity test and a
+  Chromium/Firefox/WebKit spec (`e2e/blog-sanitize-parity.spec.ts`). A body too
+  deep to sanitize is served empty and reported, never raw. Beyond the tag/attribute allow-lists:
   `data:` URLs in `href`/`src` are dropped; `style` is not allowed; class
   tokens are limited to the site's own `table-scroll` (div) and `language-*`
   (code/pre); ids must be slug-shaped and are kept prefixed as
@@ -109,10 +112,11 @@ Defensive controls currently in place:
   `isomorphic-dompurify` broke `/blog/[slug]` under Turbopack before commit
   `bdf52f4`, and requiring it at runtime failed on Vercel with
   `ERR_REQUIRE_ESM` (#272, reverted in #273). Vercel cannot `require()` an ES
-  module, so CI loads every page of the built server under
-  `node --no-experimental-require-module` and fails on any unknown server
-  external (`scripts/check-server-runtime.mjs`), and e2e serves under the same
-  flag
+  module, so CI loads every page and route handler of the built server under
+  `node --no-experimental-require-module` on Node 24 and fails on any unknown
+  server external (`scripts/check-server-runtime.mjs`), and e2e serves under
+  the same flag. The server sanitizer's copies of DOMPurify internals are
+  compared with the installed DOMPurify on every test run
 - **Structured logging** — `console.*` banned in application code; all error
   paths route through `src/lib/logger.ts` → Sentry in production
 
