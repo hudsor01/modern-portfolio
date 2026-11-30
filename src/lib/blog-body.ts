@@ -48,8 +48,9 @@ function demoteH1(html: string): string {
  * - HTML / RICH_TEXT: demote h1, wrapTables, focusablePre, drop a leading title
  *   heading, as one part for the full allow-list.
  *
- * Nothing is sanitized here: BlogPostArticle sanitizes each HTML part on client
- * renders (./blog-sanitize.client).
+ * Nothing is sanitized here: BlogPostBody sanitizes each HTML part on the server
+ * (./blog-sanitize.server), and BlogPostArticle again on client renders
+ * (./blog-sanitize.client), with the same policy.
  */
 export function renderBlogBody({ content, contentType, title }: BlogBodyInput): BlogBodyPart[] {
   if (contentType === 'MARKDOWN') {

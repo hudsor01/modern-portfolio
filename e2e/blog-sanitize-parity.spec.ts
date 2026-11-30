@@ -56,7 +56,7 @@ type Verdict =
   | 'identical'
   | 'sameDom'
   | 'schemeOnly'
-  | 'structural'
+  | 'paragraphs'
   | 'engineParser'
   | 'different'
 
@@ -100,21 +100,25 @@ test.describe('blog sanitizer: server output === client output in this engine', 
           const attrs = Array.from(el.attributes, (a) => `${a.name}=${a.value}`).sort()
           signatures.add(`${el.localName}[${attrs.join(' ')}]`)
         }
-        return { signatures, text: article.textContent ?? '' }
+        return { signatures }
       }
       const verdict = (input: string, client: string, server: string): Verdict => {
         if (client === server) return 'identical'
         if (inserted(client) === inserted(server)) return 'sameDom'
         if (client.replace(/ (?:href|src)="a1:b"/g, '') === server) return 'schemeOnly'
-        const c = shape(client)
-        const s = shape(server)
-        const subset = [...s.signatures].every((sig) => c.signatures.has(sig))
-        if (subset && c.text === s.text) return 'structural'
+        const pTag = /<\/?p(?:\s[^>]*)?>/g
+        if (inserted(client).replace(pTag, '') === inserted(server).replace(pTag, '')) {
+          return 'paragraphs'
+        }
         // Where this engine's HTML parser and parse5 (the server's, and jsdom's)
         // build different trees from the INPUT: <select> content (browsers ship
         // the customizable-select parser change, parse5 8.1 does not) and WebKit's
-        // breakout from foreign content. The server then keeps less markup or
-        // different text, but nothing this engine's DOMPurify would not keep.
+        // breakout from foreign content. Text may then differ (parse5 keeps a
+        // select's text where the engine keeps its markup), but every element and
+        // attribute the server keeps is one this engine's DOMPurify keeps too.
+        const c = shape(client)
+        const s = shape(server)
+        const subset = [...s.signatures].every((sig) => c.signatures.has(sig))
         if (subset && /<(?:select|svg|math)[\s>]/i.test(input)) return 'engineParser'
         return 'different'
       }
@@ -140,6 +144,8 @@ test.describe('blog sanitizer: server output === client output in this engine', 
 test.describe('blog sanitizer: real posts', () => {
   test('a hard load serves the body a soft navigation draws', async ({ browser, page, request }) => {
     test.skip(!(await databaseAvailable(request)), NEEDS_DATABASE)
+    // Same engine as chromium; the walk is the slowest part of this spec.
+    test.skip(test.info().project.name === 'mobile-chrome', 'covered by chromium')
     test.setTimeout(180_000)
 
     await getOnly(page)

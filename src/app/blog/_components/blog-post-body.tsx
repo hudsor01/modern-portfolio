@@ -1,7 +1,10 @@
-import { renderBlogBody } from '@/lib/blog-body'
+import { type BlogBodyPart, renderBlogBody } from '@/lib/blog-body'
 import { sanitizeBlogHtmlServer } from '@/lib/blog-sanitize.server'
+import { createContextLogger } from '@/lib/logger'
 import type { ContentType } from '@/types/blog'
 import { BlogPostArticle } from './blog-post-article'
+
+const logger = createContextLogger('BlogPostBody')
 
 interface BlogPostBodyProps {
   content: string
@@ -10,6 +13,24 @@ interface BlogPostBodyProps {
   title?: string
   className?: string
   allowCopy?: boolean
+}
+
+/**
+ * One HTML part, sanitized. Fails closed: a part the sanitizer cannot process
+ * (a body nested thousands of elements deep exhausts the stack) is served empty
+ * and reported, rather than unsanitized or as a failed page.
+ */
+function sanitizedPart(part: BlogBodyPart): BlogBodyPart {
+  if (part.kind !== 'html') return part
+  try {
+    return { ...part, html: sanitizeBlogHtmlServer(part.html, part.mode) }
+  } catch (error) {
+    logger.error(
+      'Blog body part could not be sanitized; served empty',
+      error instanceof Error ? error : new Error(String(error))
+    )
+    return { ...part, html: '' }
+  }
 }
 
 /**
@@ -26,8 +47,6 @@ export function BlogPostBody({
   className,
   allowCopy,
 }: BlogPostBodyProps) {
-  const parts = renderBlogBody({ content, contentType, title }).map((part) =>
-    part.kind === 'html' ? { ...part, html: sanitizeBlogHtmlServer(part.html, part.mode) } : part
-  )
+  const parts = renderBlogBody({ content, contentType, title }).map(sanitizedPart)
   return <BlogPostArticle parts={parts} className={className} allowCopy={allowCopy} />
 }

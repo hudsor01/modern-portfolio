@@ -13,7 +13,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
  * src/lib/__tests__/no-server-jsdom.test.ts).
  */
 
-const mocks = vi.hoisted(() => ({ findFirst: vi.fn() }))
+const mocks = vi.hoisted(() => ({ findFirst: vi.fn(), logError: vi.fn() }))
 
 // BlogPostBody's server sanitizer is 'server-only'; the render here runs it as the server would.
 vi.mock('server-only', () => ({}))
@@ -27,7 +27,12 @@ vi.mock('next/navigation', () => ({
   },
 }))
 vi.mock('@/lib/logger', () => ({
-  createContextLogger: () => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() }),
+  createContextLogger: () => ({
+    info: vi.fn(),
+    warn: vi.fn(),
+    error: mocks.logError,
+    debug: vi.fn(),
+  }),
 }))
 vi.mock('@/components/layout/navbar', () => ({ Navbar: () => null }))
 vi.mock('@/components/blog/related-posts', () => ({ RelatedPosts: () => null }))
@@ -129,7 +134,10 @@ async function served(
 }
 
 describe('the served /blog/[slug] HTML (server render, no jsdom)', () => {
-  beforeEach(() => mocks.findFirst.mockReset())
+  beforeEach(() => {
+    mocks.findFirst.mockReset()
+    mocks.logError.mockReset()
+  })
 
   it('MARKDOWN: tables scroll in a focusable region, raw pre is focusable, fences are code blocks', async () => {
     const article = await served('MARKDOWN')
@@ -183,6 +191,16 @@ describe('the served /blog/[slug] HTML (server render, no jsdom)', () => {
     expect(body).toContain('<img src="x">')
     expect(body).toContain('<p>clobber</p>')
     expect(body).toContain(TABLE_WRAPPER)
+  })
+
+  it('a body too deep to sanitize is served empty and reported, never raw', async () => {
+    const deep = `${'<div>'.repeat(20_000)}<img src=x onerror=alert(1)>`
+    const body = await articleBody(await served('HTML', deep))
+    expect(body).toBe('<div></div>')
+    expect(mocks.logError).toHaveBeenCalledWith(
+      'Blog body part could not be sanitized; served empty',
+      expect.any(RangeError)
+    )
   })
 
   it('a hostile MARKDOWN body is served sanitized on a hard load', async () => {

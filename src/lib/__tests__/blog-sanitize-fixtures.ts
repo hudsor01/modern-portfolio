@@ -289,6 +289,14 @@ export const EDGE_INPUTS: readonly string[] = [
   '<p>unclosed <strong>bold <em>both</p><p>next',
   '<p>a &lt; b &amp;&amp; c &gt; d "quoted" \'single\' &nbsp; &copy; \u00e9 \u{1F600}</p>',
   '<ul><li>one<li>two</ul><p>para<p>para2',
+  // `is` on a kept element: DOMPurify removes the element with its content.
+  '<p is="x-y">kept text</p><p>after</p>',
+  '<div><span is="">s</span>t</div>',
+  // A stored wrapper whose table sits in a <p>: no direct TABLE child, no tab stop.
+  '<div class="table-scroll" tabindex="0" role="region"><p>x<table><tr><td>1</td></tr></table></p></div>',
+  '<svg></svg><div class="table-scroll" tabindex="0" role="region"><p>x<table><tr><td>1</td></tr></table></p></div>',
+  // DOMPurify's markup probe: no element child, markup-like text next to a comment.
+  '<p>Use &lt;div&gt; tags<!-- note --></p><p>kept</p>',
 ]
 
 /** A MARKDOWN body exercising every post-pass (tables, raw pre, fences, links, title). */
@@ -346,6 +354,10 @@ export const PAYLOAD_BODIES = {
 export const SAME_DOM_ONLY: ReadonlySet<string> = new Set([
   '<a href="/x">1<object><a href="/y">2</a></object></a>',
   '<table><tr><td><a>q<table><a>r</a></table></a></td></tr></table>',
+  // DOMPurify parses in quirks mode, where <table> does not close an open <p>;
+  // the page (standards mode) and sanitize-html's parser do close it.
+  '<div class="table-scroll" tabindex="0" role="region"><p>x<table><tr><td>1</td></tr></table></p></div>',
+  '<svg></svg><div class="table-scroll" tabindex="0" role="region"><p>x<table><tr><td>1</td></tr></table></p></div>',
 ])
 
 // ----- seeded fuzz inputs (blog-sanitize-parity.test.ts, e2e/blog-sanitize-parity.spec.ts) -----
@@ -355,7 +367,7 @@ const FUZZ_TAGS =
     ' '
   )
 const FUZZ_ATTRS =
-  'href src id class style onclick onerror target rel tabindex role aria-label aria-describedby aria-owns data-language data-x alt width height loading srcdoc name title for value formaction xlink:href'.split(
+  'href src id class style onclick onerror target rel tabindex role aria-label aria-describedby aria-owns data-language data-x alt width height loading srcdoc name title for value formaction xlink:href is'.split(
     ' '
   )
 const FUZZ_VALUES = [

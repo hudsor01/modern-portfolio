@@ -6,6 +6,7 @@ import {
   BLOG_ID_PREFIX,
   BLOG_POLICY,
   type BlogSanitizeMode,
+  ELEMENT_MARKUP_PROBE,
   FORBID_CONTENTS,
   hardenedRel,
   isDataUrlAttribute,
@@ -31,11 +32,19 @@ import {
  *    DOMParser): the body of a quirks-mode document with scripting disabled, so
  *    misnesting, foster parenting and head-only elements resolve as a browser
  *    resolves them. DOMPurify's structural removals apply to that tree:
- *    comments, FORBID_CONTENTS elements with everything in them, and an element
- *    whose text hides markup next to a comment (DOMPurify's mXSS probe).
+ *    comments, FORBID_CONTENTS elements with everything in them, an element
+ *    whose text hides markup next to a comment (DOMPurify's mXSS probe), and a
+ *    kept element with an `is` attribute (DOMPurify removes it whole). Facts
+ *    step 3 needs about DOMPurify's tree (a div's direct TABLE child) are
+ *    recorded here, as an internal attribute step 3 reads and removes.
  * 2. sanitize-html over the normalised HTML enforces the allow-lists: elements
  *    not on the list are unwrapped, attribute names not on the list and URLs with
- *    a scheme not on the list are removed.
+ *    a scheme not on the list are removed. Its parser (htmlparser2) does not
+ *    build the standard's tree: it closes an open <p> at <table> even in quirks
+ *    mode, so step 3 can see a misnested <p> split where DOMPurify keeps it
+ *    whole. That only moves allowed elements (the parity test's `sameDom` and
+ *    `structural` cases), and every decision that depends on the tree's shape
+ *    is taken from step 1's tree.
  * 3. Re-parse that with parse5 and run DOMPurify's attribute pass with the
  *    blog rules (the client's hooks): trimmed values, the URL check on every
  *    non-URI-safe value, no `data:` URLs, slug ids served as `user-content-<id>`,
@@ -64,8 +73,12 @@ const HTML_NS = 'http://www.w3.org/1999/xhtml'
 const PARSE5_OPTIONS = { scriptingEnabled: false } as const
 // DOMPurify keeps leading whitespace the body parse drops.
 const LEADING_WHITESPACE = /^[\r\n\t ]+/
-// DOMPurify's ELEMENT_MARKUP_PROBE.
-const ELEMENT_MARKUP_PROBE = /<[/\w!]/
+/**
+ * Set in step 1 on a div whose direct children include a TABLE in DOMPurify's
+ * tree; read and removed in step 3. Any stored attribute of this name is removed
+ * first, so content cannot fake it.
+ */
+const TABLE_CHILD_MARK = 'data-blog-sanitize-table-child'
 
 const isElement = (node: ChildNode | ParentNode): node is Element => 'tagName' in node
 
@@ -117,8 +130,11 @@ function unwrap(parent: ParentNode, index: number, element: Element): void {
 
 // ----- step 1: normalise -----
 
-/** DOMPurify's structural removals, before any allow-list. */
-function removeStructurally(parent: ParentNode, allowed: ReadonlySet<string>): void {
+const hasAttribute = (element: Element, name: string) =>
+  element.attrs.some((a) => a.name === name && !a.namespace)
+
+/** DOMPurify's structural removals, before any allow-list, and the table-child mark. */
+function removeStructurally(parent: ParentNode, kept: ReadonlySet<string>): void {
   for (let i = 0; i < parent.childNodes.length; ) {
     const child = parent.childNodes[i] as ChildNode
     if (child.nodeName === '#comment') {
@@ -137,11 +153,24 @@ function removeStructurally(parent: ParentNode, allowed: ReadonlySet<string>): v
       !child.childNodes.some(isElement) &&
       ELEMENT_MARKUP_PROBE.test(textContent(child)) &&
       ELEMENT_MARKUP_PROBE.test(serialize(child, PARSE5_OPTIONS))
-    if (probed || (!allowed.has(tag) && FORBID_CONTENTS.has(tag))) {
+    const isKept = kept.has(tag) && child.namespaceURI === HTML_NS
+    // A kept element loses every attribute off the allow-list; when that is an
+    // `is`, DOMPurify (RETURN_DOM) removes the element itself, content included.
+    if (probed || (!isKept && FORBID_CONTENTS.has(tag)) || (isKept && hasAttribute(child, 'is'))) {
       removeChild(parent, i)
       continue
     }
-    removeStructurally(child, allowed)
+    child.attrs = child.attrs.filter((a) => a.name !== TABLE_CHILD_MARK)
+    if (
+      isKept &&
+      tag === 'div' &&
+      child.childNodes.some(
+        (c) => isElement(c) && c.tagName === 'table' && c.namespaceURI === HTML_NS
+      )
+    ) {
+      child.attrs.push({ name: TABLE_CHILD_MARK, value: '' })
+    }
+    removeStructurally(child, kept)
     i += 1
   }
 }
@@ -156,7 +185,7 @@ function sanitizeHtmlOptions(mode: BlogSanitizeMode): sanitizeHtml.IOptions {
       '*': [...policy.attrs, 'aria-*'],
       // Kept only where step 3's scroll rule says so.
       pre: ['tabindex'],
-      div: ['tabindex', 'role'],
+      div: ['tabindex', 'role', TABLE_CHILD_MARK],
     },
     // Class tokens are decided by step 3 (restrictClassValue), as on the client.
     allowedClasses: undefined,
@@ -208,11 +237,15 @@ function removeAttribute(element: Element, name: string): void {
 function sanitizeAttributes(element: Element, mode: BlogSanitizeMode): void {
   const tag = element.tagName
   const nodeName = tag.toUpperCase()
+  // Whether DOMPurify's tree gave this div a direct TABLE child (step 1), not this
+  // re-parsed tree, where htmlparser2 may have moved a table out of a <p>.
+  const hadTableChild = hasAttribute(element, TABLE_CHILD_MARK)
+  removeAttribute(element, TABLE_CHILD_MARK)
   const isWrapper = () =>
     isTableScrollWrapperShape(
       nodeName,
       scopable(element).getAttribute('class'),
-      element.childNodes.filter(isElement).map((c) => c.tagName.toUpperCase())
+      hadTableChild ? ['TABLE'] : []
     )
   for (let l = element.attrs.length - 1; l >= 0; l -= 1) {
     const attr = element.attrs[l]
@@ -230,11 +263,9 @@ function sanitizeAttributes(element: Element, mode: BlogSanitizeMode): void {
       if (kept === null) keep = false
       else value = kept
     }
-    let recreated = false
     if ((name === 'id' || name === 'name') && !value.startsWith(BLOG_ID_PREFIX)) {
       removeAttribute(element, name)
       value = BLOG_ID_PREFIX + value
-      recreated = true
     }
     if (isUnsafeAttributeValue(name, value)) {
       removeAttribute(element, name)
@@ -245,8 +276,8 @@ function sanitizeAttributes(element: Element, mode: BlogSanitizeMode): void {
       removeAttribute(element, name)
       continue
     }
+    // A recreated id always changed (it gained the prefix): re-added at the end.
     if (value !== initValue) setAttribute(element, name, value)
-    else if (recreated) setAttribute(element, name, value)
   }
   if (tag === 'a' && element.attrs.some((a) => a.name === 'target')) {
     const next = hardenedRel(scopable(element).getAttribute('rel'))

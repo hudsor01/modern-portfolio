@@ -146,10 +146,12 @@ const DATA_URI_TAGS: ReadonlySet<string> = new Set([
   'image',
   'track',
 ])
-const ARIA_ATTR = /^aria-[-\w]+$/
+// biome-ignore lint/complexity/noUselessEscapeInRegex: DOMPurify's source verbatim (see DOMPURIFY_MIRROR)
+const ARIA_ATTR = /^aria-[\-\w]+$/
 /** Every non-URI-safe attribute value must look like this once whitespace is removed. */
 const IS_ALLOWED_URI =
-  /^(?:(?:(?:f|ht)tps?|mailto|tel|callto|sms|cid|xmpp|matrix):|[^a-z]|[a-z+.-]+(?:[^a-z+.\-:]|$))/i
+  // biome-ignore lint/complexity/noUselessEscapeInRegex: DOMPurify's source verbatim (see DOMPURIFY_MIRROR)
+  /^(?:(?:(?:f|ht)tps?|mailto|tel|callto|sms|cid|xmpp|matrix):|[^a-z]|[a-z+.\-]+(?:[^a-z+.\-:]|$))/i
 /** DOMPurify's ATTR_WHITESPACE class, C0 controls included. */
 // biome-ignore lint/suspicious/noControlCharactersInRegex: DOMPurify's own ATTR_WHITESPACE class
 const ATTR_WHITESPACE = /[\u0000-\u0020\u00A0\u1680\u180E\u2000-\u2029\u205F\u3000]/g
@@ -171,6 +173,29 @@ export const ALLOWED_URL_SCHEMES = [
 /** A value that could close a comment or raw-text element when re-parsed: always removed. */
 const UNSAFE_ATTR_VALUE =
   /((--!?|])>)|<\/(style|script|title|xmp|textarea|noscript|iframe|noembed|noframes)/i
+
+/**
+ * DOMPurify's ELEMENT_MARKUP_PROBE: an element with no element child whose text
+ * and whose serialized content both match it is removed whole (mXSS defence).
+ */
+export const ELEMENT_MARKUP_PROBE = /<[/\w!]/
+
+/**
+ * The DOMPurify internals this policy copies, written as DOMPurify writes them.
+ * src/lib/__tests__/blog-sanitize-dompurify-mirror.test.ts compares each with
+ * the installed dompurify, so an upgrade that changes one fails CI instead of
+ * splitting the server sanitizer from the browser one.
+ */
+export const DOMPURIFY_MIRROR = {
+  FORBID_CONTENTS,
+  URI_SAFE_ATTRIBUTES,
+  DATA_URI_TAGS,
+  ARIA_ATTR,
+  IS_ALLOWED_URI,
+  ATTR_WHITESPACE,
+  UNSAFE_ATTR_VALUE,
+  ELEMENT_MARKUP_PROBE,
+} as const
 
 /** Whether DOMPurify removes this attribute value outright, even one a rule force-keeps. */
 export function isUnsafeAttributeValue(name: string, value: string): boolean {
@@ -326,6 +351,7 @@ export function hardenedRel(current: string | null): string | null {
 
 /** ARIA attributes whose value is a list of id references (IDREFS). */
 const IDREF_ARIA_ATTRS = [
+  'aria-actions',
   'aria-activedescendant',
   'aria-controls',
   'aria-describedby',

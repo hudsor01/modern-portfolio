@@ -73,6 +73,7 @@ describe('every sanitizer fixture: server output === client output', () => {
         } else {
           expect(fromServer).toBe(fromClient)
         }
+        expectSoftNavMatchesHardLoad(fromServer, mode)
         expect(activeContent(fromServer, parseDocument), fromServer).toEqual([])
       })
     }
@@ -99,40 +100,39 @@ describe('renderBlogBody parts: server output === client output', () => {
 
 // ----- seeded fuzz -----
 
-/** Element+attribute signatures and text of a fragment, as the page would hold it. */
-function shape(html: string): { signatures: Set<string>; text: string } {
-  article.innerHTML = html
-  const signatures = new Set<string>()
-  for (const el of article.querySelectorAll('*')) {
-    const attrs = Array.from(el.attributes, (a) => `${a.name}=${a.value}`).sort()
-    signatures.add(`${el.localName}[${attrs.join(' ')}]`)
-  }
-  return { signatures, text: article.textContent ?? '' }
-}
+type Category = 'identical' | 'sameDom' | 'schemeOnly' | 'paragraphs'
 
-type Category = 'identical' | 'sameDom' | 'schemeOnly' | 'structural'
+const P_TAG = /<\/?p(?:\s[^>]*)?>/g
 
 /**
  * How a server output relates to the client output for the same input:
  * - identical: the same string;
- * - sameDom: the same DOM once the page inserts it (DOMPurify left a non-parser tree);
+ * - sameDom: the same DOM once the page inserts it (DOMPurify left a tree the
+ *   parser would not build, or one only quirks mode builds);
  * - schemeOnly: the server dropped an href/src whose value has an unknown scheme
  *   with a digit (`a1:b`), which DOMPurify's looser URL test reads as relative;
- * - structural: same text, and every element+attribute combination the server
- *   keeps the client keeps too (misnested input where the parsers close a <p>
- *   at different points: the server adds or splits only empty or text-only <p>).
+ * - paragraphs: as inserted, the two DOMs differ only in where <p> elements
+ *   open and close (misnested input; sanitize-html's parser closes a <p> where
+ *   DOMPurify's quirks-mode parse does not). Every other element, attribute and
+ *   character is the same, in the same order.
  * Anything else is a failure.
  */
 function categorize(fromClient: string, fromServer: string): Category | null {
   if (fromClient === fromServer) return 'identical'
-  if (asInserted(fromClient) === asInserted(fromServer)) return 'sameDom'
+  const c = asInserted(fromClient)
+  const s = asInserted(fromServer)
+  if (c === s) return 'sameDom'
   if (fromClient.replace(/ (?:href|src)="a1:b"/g, '') === fromServer) return 'schemeOnly'
-  const c = shape(fromClient)
-  const s = shape(fromServer)
-  if (c.text === s.text && [...s.signatures].every((sig) => c.signatures.has(sig))) {
-    return 'structural'
-  }
+  if (c.replace(P_TAG, '') === s.replace(P_TAG, '')) return 'paragraphs'
   return null
+}
+
+/**
+ * What a soft navigation draws: BlogPostArticle runs DOMPurify over the parts
+ * the server already sanitized. It must be the DOM the hard load serves.
+ */
+function expectSoftNavMatchesHardLoad(fromServer: string, mode: BlogSanitizeMode): void {
+  expect(asInserted(client(fromServer, mode)), fromServer).toBe(asInserted(fromServer))
 }
 
 describe('seeded fuzz: every difference is equal or safer', () => {
@@ -142,7 +142,7 @@ describe('seeded fuzz: every difference is equal or safer', () => {
         identical: 0,
         sameDom: 0,
         schemeOnly: 0,
-        structural: 0,
+        paragraphs: 0,
       }
       for (const input of fuzzInputs(seed, 1500)) {
         for (const mode of MODES) {
@@ -154,6 +154,7 @@ describe('seeded fuzz: every difference is equal or safer', () => {
             `${mode}\n${input}\nclient ${fromClient}\nserver ${fromServer}`
           ).not.toBe(null)
           counts[category as Category] += 1
+          expectSoftNavMatchesHardLoad(fromServer, mode)
           if (category !== 'identical') {
             expect(activeContent(fromServer, parseDocument), fromServer).toEqual([])
           }
