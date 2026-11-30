@@ -14,6 +14,56 @@ import type { ProjectPageLayoutProps } from '@/types/design-system'
 import { designTokens } from '@/lib/tokens'
 import { DecorativeBlob } from '@/components/ui/decorative-blob'
 import { CaseStudyFooter } from './case-study-footer'
+import { TabStateBoundary } from './tab-state-boundary'
+
+/**
+ * The tab pills. `prerendered` marks the copy TabStateBoundary prerenders before the
+ * browser knows the URL's tab. Those buttons are `disabled`. React replaces a
+ * browser-rendered boundary's fallback with new elements, so no element identity
+ * survives the swap, and a pill focused before then would drop focus to <body>.
+ * Disabled buttons cannot take focus, so there is no focus to lose. They stay in the
+ * accessibility tree, announced as unavailable, which is true: they have no handler
+ * until the page hydrates, and with no JS they never get one. `disabled:opacity-100`
+ * keeps them pixel-identical to the live pills, so nothing flickers at the swap.
+ */
+function TimeframeSelector({
+  timeframes,
+  activeTimeframe,
+  onTimeframeChange,
+  prerendered = false,
+}: {
+  timeframes: string[]
+  activeTimeframe?: string
+  onTimeframeChange?: (timeframe: string) => void
+  prerendered?: boolean
+}) {
+  return (
+    <div
+      className="flex items-center gap-1 bg-card border border-border rounded-xl p-1 shadow-sm"
+      data-testid="timeframe-selector"
+    >
+      {timeframes.map((timeframe) => (
+        <Button
+          key={timeframe}
+          variant={activeTimeframe === timeframe ? 'default' : 'ghost'}
+          size="sm"
+          aria-pressed={activeTimeframe === timeframe}
+          disabled={prerendered}
+          onClick={() => onTimeframeChange?.(timeframe)}
+          className={cn(
+            'px-4 text-sm font-medium',
+            prerendered && 'disabled:opacity-100',
+            activeTimeframe === timeframe
+              ? 'bg-primary text-primary-foreground shadow-sm'
+              : ['text-muted-foreground', CONTROL_HOVER.muted]
+          )}
+        >
+          {timeframe}
+        </Button>
+      ))}
+    </div>
+  )
+}
 
 /**
  * Standardized Project Page Layout Component
@@ -77,11 +127,6 @@ export const ProjectPageLayout = React.forwardRef<HTMLDivElement, ProjectPageLay
                 <BackButton
                   href={navigation?.backUrl || '/projects'}
                   label={navigation?.backLabel || 'Back to Projects'}
-                  className="transition duration-150 ease-out"
-                  style={{
-                    transitionDuration: designTokens.animations.duration.normal,
-                    transitionTimingFunction: designTokens.animations.ease.out,
-                  }}
                 />
 
                 {/* Breadcrumbs */}
@@ -98,34 +143,26 @@ export const ProjectPageLayout = React.forwardRef<HTMLDivElement, ProjectPageLay
 
               {/* Header Controls */}
               <div className="flex items-center gap-3">
-                {/* Timeframe Selector */}
+                {/* Timeframe Selector. The pressed pill follows the URL's ?tab=, which the
+                    static prerender cannot see, so the pills are browser-rendered (see
+                    TabStateBoundary). The fallback presses the first timeframe, the default
+                    tab useTabQueryState falls back to, matching the prerendered tab content. */}
                 {showTimeframes && timeframes.length > 0 && (
-                  <div
-                    className="flex items-center gap-1 bg-card border border-border rounded-xl p-1 shadow-sm"
-                    data-testid="timeframe-selector"
+                  <TabStateBoundary
+                    fallback={
+                      <TimeframeSelector
+                        timeframes={timeframes}
+                        activeTimeframe={timeframes[0]}
+                        prerendered
+                      />
+                    }
                   >
-                    {timeframes.map((timeframe) => (
-                      <Button
-                        key={timeframe}
-                        variant={activeTimeframe === timeframe ? 'default' : 'ghost'}
-                        size="sm"
-                        aria-pressed={activeTimeframe === timeframe}
-                        onClick={() => onTimeframeChange?.(timeframe)}
-                        className={cn(
-                          'px-4 text-sm font-medium',
-                          activeTimeframe === timeframe
-                            ? 'bg-primary text-primary-foreground shadow-sm'
-                            : ['text-muted-foreground', CONTROL_HOVER.muted]
-                        )}
-                        style={{
-                          transitionDuration: designTokens.animations.duration.normal,
-                          transitionTimingFunction: designTokens.animations.ease.out,
-                        }}
-                      >
-                        {timeframe}
-                      </Button>
-                    ))}
-                  </div>
+                    <TimeframeSelector
+                      timeframes={timeframes}
+                      activeTimeframe={activeTimeframe}
+                      onTimeframeChange={onTimeframeChange}
+                    />
+                  </TabStateBoundary>
                 )}
               </div>
             </div>

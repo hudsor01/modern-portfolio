@@ -1,4 +1,7 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { describe, it, expect } from 'vitest'
+import { tableScrollOpen } from '@/lib/table-scroll'
 import { markdownToHtml, decodeHtmlEntities, stripLeadingTitleHeading } from '@/lib/markdown'
 
 describe('markdownToHtml', () => {
@@ -117,5 +120,26 @@ describe('stripLeadingTitleHeading (B-3)', () => {
     expect(stripLeadingTitleHeading(other, title)).toBe(other)
     const later = markdownToHtml(`Intro\n\n## ${title}`)
     expect(stripLeadingTitleHeading(later, title)).toBe(later)
+  })
+})
+
+describe('markdownToHtml table scrolling (25.1)', () => {
+  const table = '| a | b |\n|---|---|\n| 1 | 2 |'
+
+  it('wraps a table in the focusable scroll region from table-scroll.ts', () => {
+    const html = markdownToHtml(table)
+    expect(html).toContain(`${tableScrollOpen(1)}<table>`)
+    expect(html).toContain('</table></div>')
+  })
+
+  it('labels tables in document order', () => {
+    const html = markdownToHtml(`${table}\n\ntext\n\n${table}`)
+    expect(html).toContain('aria-label="Table 1"')
+    expect(html).toContain('aria-label="Table 2"')
+  })
+
+  it('imports the wrapper from ./table-scroll', () => {
+    const src = readFileSync(join(__dirname, '..', 'markdown.ts'), 'utf8')
+    expect(src).toContain("from './table-scroll'")
   })
 })

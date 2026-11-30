@@ -8,7 +8,7 @@ vi.mock('next/image', () => ({
   default: () => <img alt="" />,
 }))
 vi.mock('@/components/blog/blog-featured-image', () => ({ BlogFeaturedImage: () => null }))
-vi.mock('../blog-post-article', () => ({ BlogPostArticle: () => null }))
+vi.mock('../blog-post-body', () => ({ BlogPostBody: () => null }))
 
 import { CATEGORY_CHIP_CLASSES } from '@/lib/blog-list'
 import { BlogPostLayout } from '../blog-post-layout'
@@ -158,5 +158,11 @@ describe('BlogPostLayout', () => {
     expect(lede?.tagName).toBe('P')
     expect(lede?.textContent).toBe(excerpt)
     expect(lede?.querySelectorAll('em, strong')).toHaveLength(0)
+  })
+
+  it('L1: the article column can shrink below its content (min-w-0)', () => {
+    const { container } = render(<BlogPostLayout post={makePost()} />)
+    const grid = container.querySelector('[class*="lg:grid-cols-[minmax(0,1fr)_280px]"]')
+    expect(grid?.firstElementChild?.classList.contains('min-w-0')).toBe(true)
   })
 })

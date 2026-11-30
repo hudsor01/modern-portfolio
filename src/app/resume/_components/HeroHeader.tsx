@@ -121,7 +121,7 @@ export function HeroHeader({
             data-track-location="resume-hero"
             href={href}
             {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
-            className={`inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-lg text-muted-foreground transition-colors ${CONTROL_HOVER.iconLink}`}
+            className={`inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-control text-muted-foreground ${CONTROL_HOVER.iconLink}`}
             aria-label={label}
           >
             <Icon className="h-6 w-6" aria-hidden="true" />
