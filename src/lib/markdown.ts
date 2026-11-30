@@ -11,10 +11,10 @@ import { wrapTables } from './table-scroll'
  * correctly; heading demotion and external-link hardening are applied as
  * post-passes.
  *
- * Output is NOT sanitized here: BlogPostArticle sanitizes the parts
- * renderBlogBody (./blog-body) splits it into on client renders, with the shared
- * sanitizer (./blog-sanitize), as it does the HTML/RICH_TEXT path. Blog content
- * is trusted (token-gated admin writes), not user input.
+ * Output is NOT sanitized here: the parts renderBlogBody (./blog-body) splits it
+ * into are sanitized on the server (./blog-sanitize.server) and again on client
+ * renders (./blog-sanitize), as the HTML/RICH_TEXT path is. Blog content is
+ * trusted (token-gated admin writes), not user input.
  * Tables are wrapped in a focusable scroll region (see ./table-scroll).
  */
 export function markdownToHtml(markdown: string): string {

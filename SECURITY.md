@@ -90,21 +90,33 @@ Defensive controls currently in place:
   `vbscript:` injection, including the WHATWG-parser-divergence bypass
   class (CVE-2026-31809 — embedded ASCII tab/CR/LF in the scheme) and
   protocol-relative URLs (`//evil.com`, open-redirect class)
-- **Output sanitization** — blog post bodies go through DOMPurify on client
-  renders (`src/lib/blog-sanitize.ts`, over the browser's window); the server
-  render serves the token-gated stored body as is (React does not patch
-  `dangerouslySetInnerHTML` while hydrating). Beyond the tag/attribute
-  allow-lists: `data:` URLs in `href`/`src` are dropped; `style` is not
-  allowed; class tokens are limited to the site's own `table-scroll` (div)
-  and `language-*` (code/pre); ids must be slug-shaped and are kept
-  prefixed as `user-content-<id>`, a namespace the page shell never uses;
-  in-body `#fragment` links and ARIA id references follow the prefix, and
-  ARIA references to anything outside the article are dropped; every link
-  with a `target` gets `rel="noopener noreferrer"`. Server code must not
-  import `jsdom` (`src/lib/__tests__/no-server-jsdom.test.ts`): bundling it via
+- **Output sanitization** — blog post bodies are sanitized on the server and
+  again on client renders, with one policy (`src/lib/blog-sanitize-policy.ts`).
+  The server render (a hard load) uses parse5 + sanitize-html
+  (`src/lib/blog-sanitize.server.ts`), with no DOM; client renders (soft
+  navigations) use DOMPurify over the browser's window
+  (`src/lib/blog-sanitize.ts`). For the same input both give the same page DOM:
+  the same string for every fixture and ~99% of fuzz inputs, and otherwise the
+  server keeps the same or less (misnested `<p>` split differently, an unknown
+  URL scheme dropped); checked by a unit parity test and a
+  Chromium/Firefox/WebKit spec (`e2e/blog-sanitize-parity.spec.ts`). A body too
+  deep to sanitize is served empty and reported, never raw. Beyond the tag/attribute allow-lists:
+  `data:` URLs in `href`/`src` are dropped; `style` is not allowed; class
+  tokens are limited to the site's own `table-scroll` (div) and `language-*`
+  (code/pre); ids must be slug-shaped and are kept prefixed as
+  `user-content-<id>`, a namespace the page shell never uses; in-body
+  `#fragment` links and ARIA id references follow the prefix, and ARIA
+  references to anything outside the article are dropped; every link with a
+  `target` gets `rel="noopener noreferrer"`. Server code must not import
+  `jsdom` (`src/lib/__tests__/no-server-jsdom.test.ts`): bundling it via
   `isomorphic-dompurify` broke `/blog/[slug]` under Turbopack before commit
   `bdf52f4`, and requiring it at runtime failed on Vercel with
-  `ERR_REQUIRE_ESM` (#272, reverted in #273)
+  `ERR_REQUIRE_ESM` (#272, reverted in #273). Vercel cannot `require()` an ES
+  module, so CI loads every page and route handler of the built server under
+  `node --no-experimental-require-module` on Node 24 and fails on any unknown
+  server external (`scripts/check-server-runtime.mjs`), and e2e serves under
+  the same flag. The server sanitizer's copies of DOMPurify internals are
+  compared with the installed DOMPurify on every test run
 - **Structured logging** — `console.*` banned in application code; all error
   paths route through `src/lib/logger.ts` → Sentry in production
 

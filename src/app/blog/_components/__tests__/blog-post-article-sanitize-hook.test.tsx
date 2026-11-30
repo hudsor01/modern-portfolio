@@ -9,6 +9,8 @@ import { render } from '@testing-library/react'
  * `div.table-scroll` markup reaches the sanitizer exactly as written: the hook must
  * not rely on wrapTables having stripped it.
  */
+// BlogPostBody's server sanitizer is 'server-only'; the render here runs it as the server would.
+vi.mock('server-only', () => ({}))
 vi.mock('@/lib/table-scroll', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/table-scroll')>()
   return { ...actual, wrapTables: (html: string) => html }

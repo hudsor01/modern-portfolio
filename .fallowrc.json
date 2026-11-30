@@ -1,4 +1,8 @@
 {
   "$schema": "https://raw.githubusercontent.com/fallow-rs/fallow/main/schema.json",
-  "entry": ["scripts/derive-partner-metrics.ts", "scripts/clean-truncated-slugs.ts"]
+  "entry": [
+    "scripts/derive-partner-metrics.ts",
+    "scripts/clean-truncated-slugs.ts",
+    "e2e/_helpers/blog-sanitize-browser.ts"
+  ]
 }

@@ -1,4 +1,5 @@
-import { BLOG_ID_PREFIX } from '../blog-sanitize'
+import { BLOG_ID_PREFIX } from '../blog-sanitize-policy'
+import { createSeededRandom } from '../seeded-random'
 
 /**
  * Shared fixtures for the blog sanitizer tests: payloads that must never survive
@@ -80,6 +81,25 @@ export const PAYLOADS: Record<string, string> = {
     '<a target="_blank" rel="opener" href="https://e.example/">x</a>',
   'target with opener among other rel tokens':
     '<a target="_blank" rel="nofollow OPENER noopener" href="/x">x</a>',
+  'mXSS form, math, mglyph, style':
+    '<form><math><mtext></form><form><mglyph><style></math><img src onerror=alert(1)>',
+  'mXSS svg, stray p end tag, style':
+    '<svg></p><style><a id="</style><img src=1 onerror=alert(1)>">',
+  'mXSS math, svg, textarea, path id':
+    '<math><mi><mglyph><svg><mtext><textarea><path id="</textarea><img onerror=alert(1) src=1>">',
+  'svg title in a table caption': '<table><caption><svg><title><img src=x onerror=alert(1)>',
+  'template style in a select': '<select><template><style><img src=x onerror=alert(1)>',
+  'textarea solidus close': '<textarea></textarea/><img src=x onerror=alert(1)>',
+  'xmp raw text': '<xmp><img src=x onerror=alert(1)></xmp>',
+  'iframe fallback markup': '<iframe><img src=x onerror=alert(1)></iframe>',
+  'noembed raw text': '<noembed><img src=x onerror=alert(1)></noembed>',
+  plaintext: '<plaintext><img src=x onerror=alert(1)>',
+  'comment breakout': '<!--><img src=x onerror=alert(1)>-->',
+  'svg xlink:href javascript': '<svg><a xlink:href="javascript:alert(1)"><text>x</text></a></svg>',
+  'srcset javascript': '<img srcset="javascript:alert(1) 1x" src="/a.png">',
+  'data-* attribute': '<p data-x="javascript:alert(1)">x</p>',
+  'id and name clobbering document properties':
+    '<img id="cookie" src="/a.png"><img name="getElementById">',
 }
 
 /** Same rule as the sanitizer's, written separately so the checker does not trust it. */
@@ -269,6 +289,14 @@ export const EDGE_INPUTS: readonly string[] = [
   '<p>unclosed <strong>bold <em>both</p><p>next',
   '<p>a &lt; b &amp;&amp; c &gt; d "quoted" \'single\' &nbsp; &copy; \u00e9 \u{1F600}</p>',
   '<ul><li>one<li>two</ul><p>para<p>para2',
+  // `is` on a kept element: DOMPurify removes the element with its content.
+  '<p is="x-y">kept text</p><p>after</p>',
+  '<div><span is="">s</span>t</div>',
+  // A stored wrapper whose table sits in a <p>: no direct TABLE child, no tab stop.
+  '<div class="table-scroll" tabindex="0" role="region"><p>x<table><tr><td>1</td></tr></table></p></div>',
+  '<svg></svg><div class="table-scroll" tabindex="0" role="region"><p>x<table><tr><td>1</td></tr></table></p></div>',
+  // DOMPurify's markup probe: no element child, markup-like text next to a comment.
+  '<p>Use &lt;div&gt; tags<!-- note --></p><p>kept</p>',
 ]
 
 /** A MARKDOWN body exercising every post-pass (tables, raw pre, fences, links, title). */
@@ -316,3 +344,115 @@ export const PAYLOAD_BODIES = {
     ...Object.values(PAYLOADS),
   ].join(''),
 } as const
+
+/**
+ * Inputs whose DOMPurify output is a tree the HTML parser would not build (an
+ * unwrapped <object> leaves nested anchors). The browser rebuilds it when the
+ * string is inserted, and the server sanitizer serves that rebuilt tree, so for
+ * these the server output equals the client output as the page inserts it.
+ */
+export const SAME_DOM_ONLY: ReadonlySet<string> = new Set([
+  '<a href="/x">1<object><a href="/y">2</a></object></a>',
+  '<table><tr><td><a>q<table><a>r</a></table></a></td></tr></table>',
+  // DOMPurify parses in quirks mode, where <table> does not close an open <p>;
+  // the page (standards mode) and sanitize-html's parser do close it.
+  '<div class="table-scroll" tabindex="0" role="region"><p>x<table><tr><td>1</td></tr></table></p></div>',
+  '<svg></svg><div class="table-scroll" tabindex="0" role="region"><p>x<table><tr><td>1</td></tr></table></p></div>',
+])
+
+// ----- seeded fuzz inputs (blog-sanitize-parity.test.ts, e2e/blog-sanitize-parity.spec.ts) -----
+
+const FUZZ_TAGS =
+  'p a div span table tr td th thead tbody pre code ul li ol h1 h2 img br em strong small blockquote object embed form input button select option textarea svg math mi style script iframe noscript template title xmp font b section label video colgroup col caption dl dd x-y noembed image body head meta base link'.split(
+    ' '
+  )
+const FUZZ_ATTRS =
+  'href src id class style onclick onerror target rel tabindex role aria-label aria-describedby aria-owns data-language data-x alt width height loading srcdoc name title for value formaction xlink:href is'.split(
+    ' '
+  )
+const FUZZ_VALUES = [
+  '',
+  '0',
+  ' 0 ',
+  'region',
+  'pricing',
+  'user-content-x',
+  'table-scroll',
+  'language-js x',
+  'javascript:alert(1)',
+  ' JaVaScRiPt:x',
+  'java\tscript:x',
+  'data:image/png,x',
+  'vbscript:x',
+  'https://e.example/a?b=1&c=2',
+  '/rel',
+  '#pricing',
+  '//cdn.example/x',
+  'mailto:a@b.c',
+  'a1:b',
+  'x:y',
+  'noopener',
+  'opener',
+  '_blank',
+  '"quoted"',
+  "it's",
+  'a<b>c',
+  '--> x',
+  '</style>',
+  'a/>b',
+  ' nb',
+  '&amp;',
+  'Note: x',
+  'fixed inset-0',
+  'note main-content',
+]
+const FUZZ_TEXTS = [
+  'text',
+  'a < b',
+  '&lt;b&gt;',
+  '&amp;',
+  '&nbsp;',
+  ' ',
+  ' ',
+  '\n',
+  '<!--c-->',
+  '<!--<img src=x onerror=1>-->',
+  '&lt;img src=x onerror=alert(1)&gt;',
+  '"q"',
+  "'s'",
+  '<![CDATA[x]]>',
+  '</p>',
+  '</a>',
+  '</table>',
+  '<',
+  '>',
+  '&',
+  '\u{1F600}',
+]
+
+/**
+ * Seeded random markup (tags, attributes and text from the lists above, nested
+ * up to three deep, some end tags missing) for the server/client parity checks.
+ */
+export function fuzzInputs(seed: string, count: number): string[] {
+  const rng = createSeededRandom(seed)
+  const pick = <T>(list: readonly T[]): T => list[Math.floor(rng() * list.length)] as T
+  const gen = (depth: number): string => {
+    let out = ''
+    const n = 1 + Math.floor(rng() * 3)
+    for (let k = 0; k < n; k += 1) {
+      if (rng() < 0.35 || depth > 2) {
+        out += pick(FUZZ_TEXTS)
+        continue
+      }
+      const tag = pick(FUZZ_TAGS)
+      let attrs = ''
+      for (let j = Math.floor(rng() * 3); j > 0; j -= 1) {
+        attrs += ` ${pick(FUZZ_ATTRS)}="${pick(FUZZ_VALUES).replace(/"/g, '&quot;')}"`
+      }
+      out += `<${tag}${attrs}>${gen(depth + 1)}${rng() < 0.8 ? `</${tag}>` : ''}`
+    }
+    return out
+  }
+  return Array.from({ length: count }, () => gen(0))
+}
