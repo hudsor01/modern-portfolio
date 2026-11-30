@@ -178,6 +178,15 @@ jobs:
       - name: Build
         run: bun run build
 
+      # Vercel's function runtime cannot require() an ES module; Node allows it by
+      # default, so a local or CI server hides the failure (PR #272: an external
+      # jsdom took down every /blog/[slug] on Vercel only). This loads every page
+      # of the standalone build under `node --no-experimental-require-module` and
+      # fails on any server external it does not know. The e2e job serves under
+      # the same flag (`e2e:serve`).
+      - name: Server runtime without require(esm)
+        run: bun run check:server-runtime
+
   # Playwright. This job did not exist until PR #238, which is precisely why a
   # spec that asserted a production-only CSP invariant sat permanently red
   # against the old `bun run dev` webServer without anyone noticing.
