@@ -102,10 +102,10 @@ describe('HomePageContent — ImpactMetric (regression #3)', () => {
     expect(dataValues.every((v) => v !== '0' && v !== null)).toBe(true)
   })
 
-  it('renders the hero H1 from the base rule and keeps its copy', () => {
+  it('scopes the hero H1 size with the hero-title class and keeps its copy', () => {
     render(<HomePageContent featuredProjects={featured} />)
     const h1 = screen.getByRole('heading', { level: 1 })
-    expect(h1.getAttribute('class')).toBeNull()
+    expect(h1.className).toContain('hero-title')
     expect(h1.textContent).toContain('Transforming')
     expect(h1.textContent).toContain('Revenue')
     expect(h1.textContent).toContain('Operations')

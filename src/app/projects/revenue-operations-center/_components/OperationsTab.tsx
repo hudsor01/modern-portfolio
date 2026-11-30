@@ -3,13 +3,12 @@
 import { TrendingUp, TrendingDown } from 'lucide-react'
 import { departmentMetrics } from '../data/constants'
 import { ChartHeader } from '@/components/ui/chart-container'
-import { Card } from '@/components/ui/card'
 
 export function OperationsTab() {
   return (
     <div className="space-y-8 mb-12">
       {departmentMetrics.map((dept, index) => (
-        <Card key={index} padding="lg">
+        <div key={index} className="p-8">
           {/* Avoid "Operations Operations" when the department is itself "Operations" */}
           <ChartHeader
             title={
@@ -36,7 +35,7 @@ export function OperationsTab() {
               </div>
             ))}
           </div>
-        </Card>
+        </div>
       ))}
     </div>
   )

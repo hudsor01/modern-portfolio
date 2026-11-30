@@ -29,7 +29,6 @@ export function OverviewTab() {
       <ChartContainer
         title="Customer Acquisition Cost Breakdown by Channel"
         description="Strategic CAC analysis revealing certified partners acquire customers at $98 vs $289 for direct sales channels"
-        caption="Partner channel CAC optimization: certified partners at $98 vs $289 for direct sales acquisition"
         size="sm"
       >
         <CACBreakdownChart />
@@ -39,7 +38,6 @@ export function OverviewTab() {
       <ChartContainer
         title="Unit Economics Performance Dashboard"
         description="LTV:CAC ratio trending from 2.8:1 to 4.0:1 through systematic partner optimization and payback period reduction strategies"
-        caption="LTV:CAC ratio optimization achieving industry-benchmark 3.6:1+ efficiency through strategic partner channel management"
         size="sm"
       >
         <UnitEconomicsChart />

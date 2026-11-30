@@ -5,13 +5,9 @@
 
 export const DEFAULT_CHIP_LABEL = 'Revenue Operations'
 
-/**
- * The one category-chip look, shared by the /blog cards and the post header. w-fit:
- * a pill hugs its label even where the parent stretches items (CardHeader is a grid),
- * so a card chip is the same pill as the header chip, not a full-width bar.
- */
+/** The one category-chip look, shared by the /blog cards and the post header. */
 export const CATEGORY_CHIP_CLASSES =
-  'inline-flex w-fit items-center px-2.5 py-1 text-xs font-semibold tracking-wide uppercase text-primary bg-primary/8 border border-border rounded-full'
+  'inline-flex items-center px-2.5 py-1 text-xs font-semibold tracking-wide uppercase text-primary bg-primary/8 border border-border rounded-md'
 
 /** Chip text: category, else first tag, else the default label. */
 export function getCategoryChipLabel(post: {

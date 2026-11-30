@@ -1,6 +1,7 @@
 'use client'
 import { memo } from 'react'
 import { formatCompactCurrency } from '@/lib/data-formatters'
+import { CHART_BOX } from '@/components/charts/chart-skeleton'
 
 import { LazyComposedChart as ComposedChart } from '@/components/charts/lazy-charts'
 import {
@@ -128,7 +129,7 @@ const seriesColors = {
 
 const ForecastAccuracyChart = memo(function ForecastAccuracyChart() {
   return (
-    <div className="h-full w-full">
+    <div className={CHART_BOX.md}>
       <ResponsiveContainer width="100%" height="100%">
         <ComposedChart data={data} margin={{ top: 20, right: 30, left: 20, bottom: 20 }}>
           <CartesianGrid strokeDasharray="3 3" stroke={chartCssVars.grid} vertical={false} />
@@ -233,6 +234,10 @@ const ForecastAccuracyChart = memo(function ForecastAccuracyChart() {
           />
         </ComposedChart>
       </ResponsiveContainer>
+      <p className="mt-4 text-center italic">
+        Revenue forecasting accuracy analysis showing 96.8% average accuracy with predictive
+        confidence intervals
+      </p>
     </div>
   )
 })

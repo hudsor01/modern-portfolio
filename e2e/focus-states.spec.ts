@@ -18,12 +18,10 @@ import { getOnly, settleTransitions } from './_helpers/settle'
  * through getOnly.
  *
  * Pagination: /blog renders its nav only above BLOG_PAGE_SIZE (24) posts, and the e2e
- * database holds fewer, so the real nav never renders here. The page-link cases run on a
- * standalone, script-free document served by `page.route`, linking the production stylesheets
- * of `/`, so no React tree exists to hydrate over the probe (the version injected into main
- * raced hydration on webkit, 25.1 audit). Its links carry paginationLinkClass's exact strings
- * (src/lib/blog-pagination.ts); blog-list.test.tsx pins that BlogList renders every
- * pagination link with those strings.
+ * database holds fewer, so the real nav never renders here. The page-link cases inject a
+ * `nav[aria-label="Blog pages"]` probe whose links carry paginationLinkClass's exact
+ * strings (src/lib/blog-pagination.ts) into a route with the same global stylesheet;
+ * blog-list.test.tsx pins that BlogList renders every pagination link with those strings.
  */
 
 const DESKTOP = { width: 1440, height: 900 }
@@ -42,51 +40,33 @@ interface FocusTarget {
   needsDatabase?: boolean
   /** Scroll to the bottom first so a scroll-gated control renders. */
   scrollToBottom?: boolean
-  /** Runs before navigation (registers the pagination probe route). */
-  setup?: (page: Page) => Promise<void>
+  /** Runs after load, before the rest read (the pagination probe). */
+  prepare?: (page: Page) => Promise<void>
 }
 
 const PAGINATION_KINDS: PaginationLinkKind[] = ['step', 'page', 'current']
 
-const PAGINATION_PROBE = '/__pagination-probe'
-
-const escapeAttr = (value: string) =>
-  value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;')
-
-/**
- * Serve a standalone, script-free document at PAGINATION_PROBE: the production stylesheets of `/`
- * plus the pagination nav. Registered after getOnly, so this handler runs first for the probe URL
- * (Playwright runs route handlers in reverse registration order).
- */
-async function routePaginationProbe(page: Page): Promise<void> {
-  const home = await page.request.get('/')
-  expect(home.ok(), 'GET / for its stylesheets').toBe(true)
-  const html = await home.text()
-  const hrefs: string[] = []
-  for (const [tag] of html.matchAll(/<link\b[^>]*>/gi)) {
-    const rel = /\brel="([^"]*)"/i.exec(tag)?.[1] ?? ''
-    const href = /\bhref="([^"]*)"/i.exec(tag)?.[1]
-    if (href && rel.split(/\s+/).includes('stylesheet')) hrefs.push(href.replace(/&amp;/g, '&'))
-  }
-  expect(hrefs.length, 'stylesheets linked by /').toBeGreaterThan(0)
-  const link = (kind: PaginationLinkKind, text: string, attrs: Record<string, string>) =>
-    `<a href="/blog?page=2" class="${escapeAttr(paginationLinkClass(kind))}" data-kind="${kind}"` +
-    Object.entries(attrs)
-      .map(([k, v]) => ` ${k}="${escapeAttr(v)}"`)
-      .join('') +
-    `>${text}</a>`
-  const body =
-    '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Pagination probe</title>' +
-    hrefs.map((href) => `<link rel="stylesheet" href="${escapeAttr(href)}">`).join('') +
-    '</head><body><main id="main-content">' +
-    '<nav aria-label="Blog pages" class="mt-12 flex flex-wrap items-center justify-center gap-2">' +
-    link('step', 'Previous', { rel: 'prev' }) +
-    link('page', '1', { 'aria-label': 'Page 1' }) +
-    link('current', '2', { 'aria-label': 'Page 2', 'aria-current': 'page' }) +
-    '</nav></main></body></html>'
-  await page.route(`**${PAGINATION_PROBE}`, (route) =>
-    route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body }),
-  )
+/** Insert the pagination probe as main's first child, so Tab reaches it right after the header. */
+async function injectPagination(page: Page): Promise<void> {
+  const classes = Object.fromEntries(PAGINATION_KINDS.map((k) => [k, paginationLinkClass(k)]))
+  await page.evaluate((classes) => {
+    const nav = document.createElement('nav')
+    nav.setAttribute('aria-label', 'Blog pages')
+    nav.className = 'mt-12 flex flex-wrap items-center justify-center gap-2'
+    const link = (kind: string, text: string, attrs: Record<string, string>) => {
+      const a = document.createElement('a')
+      a.href = '/blog?page=2'
+      a.className = classes[kind] ?? ''
+      a.dataset.kind = kind
+      a.textContent = text
+      for (const [k, v] of Object.entries(attrs)) a.setAttribute(k, v)
+      nav.append(a)
+    }
+    link('step', 'Previous', { rel: 'prev' })
+    link('page', '1', { 'aria-label': 'Page 1' })
+    link('current', '2', { 'aria-label': 'Page 2', 'aria-current': 'page' })
+    document.querySelector('main#main-content')?.prepend(nav)
+  }, classes)
 }
 
 const paginationLink = (page: Page, kind: PaginationLinkKind) =>
@@ -186,8 +166,8 @@ const FOCUS_TARGETS: FocusTarget[] = [
   ...PAGINATION_KINDS.map(
     (kind): FocusTarget => ({
       id: kind === 'page' ? 'page-link' : `page-link-${kind}`,
-      route: PAGINATION_PROBE,
-      setup: routePaginationProbe,
+      route: '/',
+      prepare: injectPagination,
       locate: (page) => paginationLink(page, kind),
     }),
   ),
@@ -279,9 +259,9 @@ async function startAtPageEnd(page: Page): Promise<void> {
 async function openTarget(page: Page, target: FocusTarget): Promise<void> {
   await getOnly(page)
   await page.setViewportSize(DESKTOP)
-  await target.setup?.(page)
   await page.goto(target.route)
   await page.waitForLoadState('networkidle')
+  if (target.prepare) await target.prepare(page)
   if (target.scrollToBottom) {
     await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight }))
     await expect(target.locate(page)).toBeVisible()
@@ -346,22 +326,16 @@ test.describe('focus states: one outline per control type', () => {
     }
   })
 
-  test('the pagination probe carries the shipped class strings', async ({ page }, testInfo) => {
+  test('the pagination probe carries the shipped class strings', async ({ page }) => {
     await getOnly(page)
-    await routePaginationProbe(page)
-    await page.goto(PAGINATION_PROBE)
+    await page.goto('/')
+    // After hydration, as openTarget does: hydration would otherwise discard the probe.
+    await page.waitForLoadState('networkidle')
+    await injectPagination(page)
     for (const kind of PAGINATION_KINDS) {
       await expect(paginationLink(page, kind)).toHaveCount(1)
       expect(await paginationLink(page, kind).getAttribute('class')).toBe(paginationLinkClass(kind))
     }
-    expect(await page.locator('script').count()).toBe(0)
-    expect(await page.locator('link[rel="stylesheet"]').count()).toBeGreaterThan(0)
-    // The global outline applying proves the production stylesheet loaded on the probe.
-    await focusByKeyboard(page, testInfo.project.name, paginationLink(page, 'step'), false)
-    await settleTransitions(page)
-    const outline = await readOutline(paginationLink(page, 'step'))
-    expect(outline.outlineStyle).toBe('solid')
-    expect(outline.outlineWidth).toBe('2px')
   })
 })
 

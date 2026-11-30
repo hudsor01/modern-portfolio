@@ -15,77 +15,83 @@ const seriesColors = {
 
 const UnitEconomicsChart = memo(function UnitEconomicsChart() {
   return (
-    <div className="h-full w-full">
-      <ResponsiveContainer width="100%" height="100%">
-        <LineChart
-          data={unitEconomicsTrendData}
-          margin={{ top: 20, right: 30, left: 20, bottom: 20 }}
-        >
-          <CartesianGrid strokeDasharray="3 3" stroke={chartCssVars.grid} vertical={false} />
-          <XAxis
-            dataKey="month"
-            stroke={chartCssVars.axis}
-            fontSize={12}
-            tickLine={false}
-            axisLine={{ stroke: chartCssVars.axisLine }}
-          />
-          <YAxis
-            yAxisId="currency"
-            stroke={chartCssVars.axis}
-            fontSize={12}
-            tickLine={false}
-            axisLine={{ stroke: chartCssVars.axisLine }}
-            tickFormatter={(value) => formatCompactCurrency(Number(value))}
-          />
-          <YAxis
-            yAxisId="ratio"
-            orientation="right"
-            stroke={chartCssVars.axis}
-            fontSize={12}
-            tickLine={false}
-            axisLine={{ stroke: chartCssVars.axisLine }}
-            tickFormatter={(value) => `${value}:1`}
-          />
-          <Tooltip
-            {...tooltipProps}
-            formatter={(value, name, item) => {
-              const safeValue = Number(value ?? 0)
-              const safeName = String(name ?? '')
-              // Match the series by dataKey: the display name ("LTV:CAC Ratio") is not the key.
-              if (item?.dataKey === 'ratio') return [`${safeValue.toFixed(1)}:1`, safeName]
-              return [formatCompactCurrency(safeValue), safeName]
-            }}
-          />
-          <Legend {...legendProps} />
-          <Line
-            yAxisId="currency"
-            type="monotone"
-            dataKey="ltv"
-            stroke={seriesColors.ltv}
-            strokeWidth={3}
-            dot={{ fill: seriesColors.ltv, strokeWidth: 2, r: 4 }}
-            name="LTV"
-          />
-          <Line
-            yAxisId="currency"
-            type="monotone"
-            dataKey="cac"
-            stroke={seriesColors.cac}
-            strokeWidth={3}
-            dot={{ fill: seriesColors.cac, strokeWidth: 2, r: 4 }}
-            name="CAC"
-          />
-          <Line
-            yAxisId="ratio"
-            type="monotone"
-            dataKey="ratio"
-            stroke={seriesColors.ratio}
-            strokeWidth={3}
-            dot={{ fill: seriesColors.ratio, strokeWidth: 2, r: 4 }}
-            name="LTV:CAC Ratio"
-          />
-        </LineChart>
-      </ResponsiveContainer>
+    <div className="flex h-full w-full flex-col">
+      <div className="min-h-0 flex-1">
+        <ResponsiveContainer width="100%" height="100%">
+          <LineChart
+            data={unitEconomicsTrendData}
+            margin={{ top: 20, right: 30, left: 20, bottom: 20 }}
+          >
+            <CartesianGrid strokeDasharray="3 3" stroke={chartCssVars.grid} vertical={false} />
+            <XAxis
+              dataKey="month"
+              stroke={chartCssVars.axis}
+              fontSize={12}
+              tickLine={false}
+              axisLine={{ stroke: chartCssVars.axisLine }}
+            />
+            <YAxis
+              yAxisId="currency"
+              stroke={chartCssVars.axis}
+              fontSize={12}
+              tickLine={false}
+              axisLine={{ stroke: chartCssVars.axisLine }}
+              tickFormatter={(value) => formatCompactCurrency(Number(value))}
+            />
+            <YAxis
+              yAxisId="ratio"
+              orientation="right"
+              stroke={chartCssVars.axis}
+              fontSize={12}
+              tickLine={false}
+              axisLine={{ stroke: chartCssVars.axisLine }}
+              tickFormatter={(value) => `${value}:1`}
+            />
+            <Tooltip
+              {...tooltipProps}
+              formatter={(value, name, item) => {
+                const safeValue = Number(value ?? 0)
+                const safeName = String(name ?? '')
+                // Match the series by dataKey: the display name ("LTV:CAC Ratio") is not the key.
+                if (item?.dataKey === 'ratio') return [`${safeValue.toFixed(1)}:1`, safeName]
+                return [formatCompactCurrency(safeValue), safeName]
+              }}
+            />
+            <Legend {...legendProps} />
+            <Line
+              yAxisId="currency"
+              type="monotone"
+              dataKey="ltv"
+              stroke={seriesColors.ltv}
+              strokeWidth={3}
+              dot={{ fill: seriesColors.ltv, strokeWidth: 2, r: 4 }}
+              name="LTV"
+            />
+            <Line
+              yAxisId="currency"
+              type="monotone"
+              dataKey="cac"
+              stroke={seriesColors.cac}
+              strokeWidth={3}
+              dot={{ fill: seriesColors.cac, strokeWidth: 2, r: 4 }}
+              name="CAC"
+            />
+            <Line
+              yAxisId="ratio"
+              type="monotone"
+              dataKey="ratio"
+              stroke={seriesColors.ratio}
+              strokeWidth={3}
+              dot={{ fill: seriesColors.ratio, strokeWidth: 2, r: 4 }}
+              name="LTV:CAC Ratio"
+            />
+          </LineChart>
+        </ResponsiveContainer>
+      </div>
+      <p className="mt-4 text-center italic">
+        LTV:CAC ratio optimization achieving industry-benchmark 3.6:1+ efficiency through strategic
+        partner channel management
+      </p>
     </div>
   )
 })

@@ -51,7 +51,7 @@ export default function ProjectDetailClientBoundary({
               <Link
                 href="/projects"
                 className={cn(
-                  'inline-flex items-center text-base text-muted-foreground mb-8',
+                  'inline-flex items-center text-base text-muted-foreground transition-colors mb-8',
                   CONTROL_HOVER.navText
                 )}
               >

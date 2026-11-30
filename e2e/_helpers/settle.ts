@@ -16,47 +16,6 @@ async function nextFrames(page: Page): Promise<void> {
   )
 }
 
-/**
- * After a viewport resize: wait for fonts, then until `frames` consecutive animation
- * frames show the same layout (document size, every heading box, every Recharts
- * wrapper and surface). Charts resize from a ResizeObserver and re-render a frame or
- * more later, so one frame is not enough. Resolves false if the layout is still
- * changing after `timeoutMs`, so the caller reports it instead of measuring mid-change.
- */
-export async function settleLayout(page: Page, frames = 3, timeoutMs = 5000): Promise<boolean> {
-  await page.evaluate(() => document.fonts.ready)
-  return page.evaluate(
-    ({ frames, timeoutMs }) =>
-      new Promise<boolean>((resolve) => {
-        const signature = () => {
-          const root = document.documentElement
-          const parts: (number | string)[] = [root.scrollWidth, root.clientWidth, root.scrollHeight]
-          for (const el of document.querySelectorAll('h1, h2, h3, .recharts-wrapper')) {
-            const r = el.getBoundingClientRect()
-            parts.push(r.left, r.width, r.height)
-          }
-          for (const svg of document.querySelectorAll('.recharts-surface')) {
-            parts.push(svg.getAttribute('width') ?? '', svg.getAttribute('height') ?? '')
-          }
-          return parts.join(',')
-        }
-        const deadline = performance.now() + timeoutMs
-        let last = signature()
-        let same = 0
-        const tick = () => {
-          const next = signature()
-          same = next === last ? same + 1 : 0
-          last = next
-          if (same >= frames) resolve(true)
-          else if (performance.now() > deadline) resolve(false)
-          else requestAnimationFrame(tick)
-        }
-        requestAnimationFrame(tick)
-      }),
-    { frames, timeoutMs },
-  )
-}
-
 /** Wait for every finite Web Animation / CSS transition on the page to finish. */
 export async function settleTransitions(page: Page): Promise<void> {
   await nextFrames(page)

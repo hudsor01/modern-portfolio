@@ -146,20 +146,15 @@ export const chartConfig = {
 // CHART STYLES
 // ============================================================================
 
-// One tooltip surface for every chart (25.1): popover tokens, card-role radius, border,
-// shadow-lg. Class twin TOOLTIP_SURFACE_CLASSES below; parity pinned by charts.test.ts.
+// Standard tooltip styling
 export const tooltipStyles = {
-  backgroundColor: 'var(--color-popover)',
-  borderRadius: 'var(--radius-card)',
+  backgroundColor: 'var(--color-card)',
+  borderRadius: '12px',
   border: '1px solid var(--color-border)',
-  color: 'var(--color-popover-foreground)',
+  color: 'var(--color-card-foreground)',
   boxShadow: 'var(--shadow-lg)',
   padding: '12px',
 } as const
-
-// Class-based tooltips (ChartTooltipContent, LeadSourceTooltip) draw the same surface.
-export const TOOLTIP_SURFACE_CLASSES =
-  'rounded-card border border-border bg-popover text-popover-foreground shadow-lg'
 
 // Grid styling
 export const gridStyles = {
