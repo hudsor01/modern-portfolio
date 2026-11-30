@@ -18,6 +18,14 @@ import {
   varchar,
 } from 'drizzle-orm/pg-core'
 import { createId } from './cuid'
+import {
+  CONTENT_TYPE_VALUES,
+  INTERACTION_TYPE_VALUES,
+  POST_STATUS_VALUES,
+  SECURITY_EVENT_TYPE_VALUES,
+  SECURITY_SEVERITY_VALUES,
+  SUBMISSION_STATUS_VALUES,
+} from './enums'
 
 // citext (case-insensitive text) — Postgres extension already enabled in DB
 const citext = customType<{ data: string; driverData: string }>({
@@ -51,51 +59,18 @@ const updatedAtColumn = () =>
     .defaultNow()
     .$defaultFn(() => new Date())
 
-// Enums
-export const postStatus = pgEnum('PostStatus', [
-  'DRAFT',
-  'REVIEW',
-  'SCHEDULED',
-  'PUBLISHED',
-  'ARCHIVED',
-  'DELETED',
-])
+// Enums (value lists in ./enums, the dependency-free single source shared with Zod)
+export const postStatus = pgEnum('PostStatus', POST_STATUS_VALUES)
 
-export const contentType = pgEnum('ContentType', ['MARKDOWN', 'HTML', 'RICH_TEXT'])
+export const contentType = pgEnum('ContentType', CONTENT_TYPE_VALUES)
 
-export const interactionType = pgEnum('InteractionType', [
-  'LIKE',
-  'SHARE',
-  'COMMENT',
-  'BOOKMARK',
-  'SUBSCRIBE',
-  'DOWNLOAD',
-])
+export const interactionType = pgEnum('InteractionType', INTERACTION_TYPE_VALUES)
 
-export const submissionStatus = pgEnum('SubmissionStatus', [
-  'NEW',
-  'READ',
-  'IN_PROGRESS',
-  'RESPONDED',
-  'ARCHIVED',
-  'SPAM',
-])
+export const submissionStatus = pgEnum('SubmissionStatus', SUBMISSION_STATUS_VALUES)
 
-export const securityEventType = pgEnum('SecurityEventType', [
-  'RATE_LIMIT_EXCEEDED',
-  'CSRF_VALIDATION_FAILED',
-  'INVALID_INPUT',
-  'SUSPICIOUS_ACTIVITY',
-  'BOT_DETECTED',
-  'BRUTE_FORCE_ATTEMPT',
-  'BLOCKED_REQUEST',
-  'AUTH_FAILURE',
-  'SQL_INJECTION_ATTEMPT',
-  'XSS_ATTEMPT',
-  'UNAUTHORIZED_ACCESS',
-])
+export const securityEventType = pgEnum('SecurityEventType', SECURITY_EVENT_TYPE_VALUES)
 
-export const securitySeverity = pgEnum('SecuritySeverity', ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'])
+export const securitySeverity = pgEnum('SecuritySeverity', SECURITY_SEVERITY_VALUES)
 
 // Authors
 export const authors = pgTable('authors', {
