@@ -35,7 +35,7 @@ export function ContactInfo() {
           target="_blank"
           rel="noopener noreferrer"
           className={cn(
-            'flex items-center gap-4 p-4 bg-muted/30 rounded-xl border border-border transition-colors duration-300 ease-out group',
+            'flex items-center gap-4 p-4 bg-muted/30 rounded-xl border border-border group',
             CONTROL_HOVER.tile
           )}
         >
@@ -53,7 +53,7 @@ export function ContactInfo() {
           target="_blank"
           rel="noopener noreferrer"
           className={cn(
-            'flex items-center gap-4 p-4 bg-muted/30 rounded-xl border border-border transition-colors duration-300 ease-out group',
+            'flex items-center gap-4 p-4 bg-muted/30 rounded-xl border border-border group',
             CONTROL_HOVER.tile
           )}
         >

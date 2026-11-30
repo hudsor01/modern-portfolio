@@ -249,6 +249,9 @@ for (const width of [320, 390, 768, 1440]) {
           colour: norm(cs.color),
           linkColour,
           height: h.getBoundingClientRect().height,
+          overflow: h.scrollWidth - h.clientWidth,
+          top: Math.round(h.getBoundingClientRect().top),
+          listTop: Math.round(h.parentElement?.querySelector('ul')?.getBoundingClientRect().top ?? -1),
         }
       })
     })
@@ -261,7 +264,18 @@ for (const width of [320, 390, 768, 1440]) {
       expect(h.family, h.text).toMatch(/spline/i)
       expect(h.colour, h.text).toBe(h.linkColour)
       expect(h.lineHeight, h.text).toBe('16px')
-      expect(h.height, `${h.text} single line`).toBeLessThanOrEqual(Number.parseFloat(h.lineHeight) + 1)
+      expect(h.overflow, `${h.text} stays inside its column`).toBeLessThanOrEqual(0)
+      // One line wherever it fits. At 320 the 'Revenue Operations' column (about 132px) is
+      // narrower than the uppercase label (about 138px), so that heading alone may wrap (25.1).
+      if (!(width === 320 && h.text === 'Revenue Operations')) {
+        expect(h.height, `${h.text} single line`).toBeLessThanOrEqual(Number.parseFloat(h.lineHeight) + 1)
+      }
+    }
+    // Sections side by side start their lists on one line even when a heading wraps (subgrid).
+    const byRow = new Map<number, number[]>()
+    for (const h of result) byRow.set(h.top, [...(byRow.get(h.top) ?? []), h.listTop])
+    for (const [top, listTops] of byRow) {
+      expect(new Set(listTops).size, `lists beside each other at heading y=${top}`).toBe(1)
     }
   })
 }
@@ -314,7 +328,15 @@ test.describe('chart titles share one header style (UI-09)', () => {
   }
 })
 
-// SCALE-01 / D-04: every page H1 comes from the one base rule.
+// Mirrors --h1-font-size in src/app/globals.css (pinned by globals-cascade.test.ts):
+// 30px at 320 rising 3.75vw (18px + 3.75vw) to 42px at 640, 42px from 640 up; unitless 1.25 line-height.
+function expectedH1(width: number): { size: number; lineHeight: number } {
+  const size = width >= 640 ? 42 : Math.max(30, 18 + width * 0.0375)
+  return { size, lineHeight: size * 1.25 }
+}
+
+// SCALE-01 / D-04: every page H1 comes from the one base rule; fluid below 640
+// (30px at 320), 42px from 640 up (25.1).
 test.describe('one H1 definition (SCALE-01)', () => {
   const BLOG_CATEGORY = '__first_blog_category__'
   const MISSING = '/this-page-does-not-exist'
@@ -323,7 +345,9 @@ test.describe('one H1 definition (SCALE-01)', () => {
   for (const path of h1Pages) {
     for (const [width, height] of [
       [1440, 900],
+      [640, 900],
       [390, 844],
+      [320, 700],
     ] as const) {
       test(`${path} h1 @${width}px`, async ({ page }, testInfo) => {
         test.skip(testInfo.project.name !== 'chromium', SKIP)
@@ -354,10 +378,19 @@ test.describe('one H1 definition (SCALE-01)', () => {
             wrapStyle: cs.getPropertyValue('text-wrap-style'),
           }
         })
-        expect(style.size, `${path} font-size`).toBe('42px')
+        const expected = expectedH1(width)
+        if (width >= 640) {
+          expect(style.size, `${path} font-size`).toBe('42px')
+          expect(style.lineHeight, `${path} line-height`).toBe('52.5px')
+        } else {
+          expect(parseFloat(style.size), `${path} font-size`).toBeCloseTo(expected.size, 2)
+          expect(parseFloat(style.lineHeight), `${path} line-height`).toBeCloseTo(
+            expected.lineHeight,
+            1
+          )
+        }
         expect(style.weight, `${path} font-weight`).toBe('600')
         expect(style.family, `${path} font-family`).toMatch(/Playfair/i)
-        expect(style.lineHeight, `${path} line-height`).toBe('52.5px')
         expect([style.wrap, style.wrapStyle].join(' '), `${path} text-wrap`).toContain('balance')
       })
     }

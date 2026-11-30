@@ -182,7 +182,11 @@ const ChartContainer = React.forwardRef<HTMLDivElement, ChartContainerProps>(
               </div>
             </div>
           </div>
-          {caption && <p className="text-base text-muted-foreground mt-4">{caption}</p>}
+          {caption && (
+            <p data-slot="chart-caption" className="text-base text-muted-foreground mt-4">
+              {caption}
+            </p>
+          )}
         </Card>
       )
     }
@@ -197,12 +201,27 @@ const ChartContainer = React.forwardRef<HTMLDivElement, ChartContainerProps>(
             headingLevel={headingLevel}
           />
 
-          {/* Chart content */}
-          <div className={size === 'auto' ? undefined : cn(CHART_BOX[size], 'overflow-hidden')}>
+          {/* Chart content. A one-cell grid (minmax(0, 1fr) both ways), so the chart root
+              stretches to exactly the box's used size: WebKit resolves a child's
+              height: 100% against the box's aspect-ratio height, ignoring its min-height
+              (a 350px box gave its chart 165px at 320 wide), and a zero track minimum keeps
+              the chart's own content from widening the cell. */}
+          <div
+            data-slot="chart-box"
+            className={
+              size === 'auto'
+                ? undefined
+                : cn(CHART_BOX[size], 'grid grid-cols-1 grid-rows-1 overflow-hidden')
+            }
+          >
             {children}
           </div>
         </div>
-        {caption && <p className="text-base text-muted-foreground mt-4">{caption}</p>}
+        {caption && (
+          <p data-slot="chart-caption" className="text-base text-muted-foreground mt-4">
+            {caption}
+          </p>
+        )}
       </Card>
     )
   }

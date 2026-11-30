@@ -4,7 +4,8 @@ import { memo } from 'react'
 import { CHART_BOX } from '@/components/charts/chart-skeleton'
 import { LazyPieChart as PieChart } from '@/components/charts/lazy-charts'
 import { Pie, Cell, Tooltip, ResponsiveContainer, type PieLabelRenderProps } from 'recharts'
-import { chartCssVars } from '@/lib/charts'
+import { chartCssVars, TOOLTIP_SURFACE_CLASSES } from '@/lib/charts'
+import { cn } from '@/lib/utils'
 import { neutralPieLabel } from '@/components/charts/pie-label'
 
 interface LeadSourceTooltipProps {
@@ -57,7 +58,7 @@ export function LeadSourceTooltip({ total, active, payload }: LeadSourceTooltipP
     const percentage = ((data.value / total) * 100).toFixed(1)
 
     return (
-      <div className="p-3 rounded-xl bg-popover border border-border">
+      <div className={cn(TOOLTIP_SURFACE_CLASSES, 'p-3')}>
         <p>{data.name}</p>
         <p className="typography-small">
           Leads: <span className="font-medium text-foreground">{data.value.toLocaleString()}</span>

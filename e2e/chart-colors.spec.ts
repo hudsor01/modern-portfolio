@@ -39,7 +39,8 @@ function showsRawNumber(text: string): boolean {
 const CHART_TEXT = [
   '.recharts-wrapper .recharts-cartesian-axis-tick-value',
   '.recharts-wrapper .recharts-label',
-  '.recharts-wrapper .recharts-legend-item-text',
+  // Legends by their wrapper: a chart may draw Recharts' legend beside its SVG.
+  '.recharts-legend-wrapper .recharts-legend-item-text',
   '.recharts-wrapper .recharts-pie-label-text',
   '.recharts-wrapper .recharts-polar-angle-axis-tick-value',
   '.recharts-wrapper .recharts-polar-radius-axis-tick-value',

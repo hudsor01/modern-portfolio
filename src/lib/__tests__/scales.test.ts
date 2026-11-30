@@ -136,8 +136,52 @@ function tokenSet(classes: string): Set<string> {
   return new Set(classes.split(/\s+/).filter(Boolean))
 }
 
+const ROLE_RADIUS_VALUES = new Set([
+  '0.5rem',
+  '1rem',
+  '7px',
+  '14px',
+  'calc(7rem / 14)',
+  'calc(14rem / 14)',
+])
+
+/**
+ * One literal per radius role: `--radius-lg` and `--radius-2xl` must alias the role tokens
+ * (Tailwind's default theme would re-supply 0.5rem / 1rem if they were deleted), and no other
+ * @theme radius may restate a role value.
+ */
+function radiusAliasProblems(css: string): string[] {
+  const tokens = themeTokens(css)
+  const out: string[] = []
+  if (tokens.get('--radius-lg') !== 'var(--radius-control)') out.push('--radius-lg')
+  if (tokens.get('--radius-2xl') !== 'var(--radius-card)') out.push('--radius-2xl')
+  for (const [name, value] of tokens) {
+    if (!name.startsWith('--radius-') || name === '--radius-control' || name === '--radius-card')
+      continue
+    if (name === '--radius-lg' || name === '--radius-2xl') continue
+    if (ROLE_RADIUS_VALUES.has(value.trim())) out.push(name)
+  }
+  return out
+}
+
 describe('S1 tokens', () => {
   const tokens = themeTokens(CSS)
+
+  it('R6 alias: lg and 2xl alias the role tokens; no other radius restates a role value', () => {
+    expect(radiusAliasProblems(CSS)).toEqual([])
+  })
+
+  it.each([
+    ['--radius-lg: 0.5rem;', '--radius-lg'],
+    ['--radius-2xl: 1rem;', '--radius-2xl'],
+    ['--radius-panel: calc(7rem / 14);', '--radius-panel'],
+    ['--radius-slab: 14px;', '--radius-slab'],
+  ])('R6 alias reports %s', (decl, name) => {
+    const css = `@theme {\n  --radius-control: calc(7rem / 14);\n  --radius-card: calc(14rem / 14);\n  --radius-lg: var(--radius-control);\n  --radius-2xl: var(--radius-card);\n  ${decl}\n}`
+    // The planted declaration wins for lg/2xl (declared last) and is new for the others.
+    const problems = radiusAliasProblems(css)
+    expect(problems).toContain(name)
+  })
 
   it.each(SIZES)('--height-control-%s equals the pixel table', (size) => {
     expect(pxOf(tokens.get(`--height-control-${size}`))).toBe(CONTROL_PX[size])
@@ -405,6 +449,49 @@ function rawControlHits(file: string, src: string): string[] {
   return tagsOf(src, RAW_TAGS).flatMap((tag) => classTokens(tag).filter((t) => R2_BAD.test(t)))
 }
 
+/**
+ * R6: every a/Link/button/Button carries only a role radius (rounded-control, rounded-card,
+ * rounded-full, rounded-none). Legacy Tailwind radius utilities are reported unless the tag is
+ * allowlisted (own file, tag text contains the match). Variant-prefixed and child-scoped
+ * tokens are screened out by screenTokens.
+ */
+const R6_TAGS = ['a', 'Link', 'button', 'Button'] as const
+const LEGACY_RADIUS =
+  /^rounded(?:-(?:t|r|b|l|s|e|tl|tr|br|bl|ss|se|es|ee))?(?:-(?:sm|md|lg|xl|2xl|3xl))?$/
+
+const R6_ALLOW: Allow[] = [
+  {
+    file: 'src/components/contact/contact-info.tsx',
+    reason: 'contact link tiles: tile role (10.5px, remeasure C-06), not a control',
+    match: 'flex items-center gap-4 p-4 bg-muted/30 rounded-xl border border-border',
+  },
+  {
+    file: 'src/components/contact/featured-projects.tsx',
+    reason: 'featured-project link tiles: same tile role as the contact tiles',
+    match: 'flex items-center gap-4 p-4 bg-muted/30 rounded-xl border border-border',
+  },
+  {
+    file: 'src/components/navigation/navigation-breadcrumbs.tsx',
+    reason: 'inline breadcrumb text link: rounded-sm only shapes its focus outline',
+    match: 'hover:text-foreground rounded-sm',
+  },
+  {
+    file: 'src/components/tools/tool-card.tsx',
+    reason:
+      'decorative icon tile link (aria-hidden, tabIndex -1): pointer-only duplicate of the card link',
+    match: 'size-10 items-center justify-center rounded-xl',
+  },
+]
+
+function roleRadiusHits(file: string, src: string, allow: Allow[] = R6_ALLOW): string[] {
+  if (R2_FILES.has(file)) return []
+  const entries = allow.filter((a) => a.file === file)
+  return tagsOf(src, R6_TAGS).flatMap((tag) => {
+    if (entries.some((a) => tag.includes(a.match))) return []
+    return classTokens(tag).filter((t) => LEGACY_RADIUS.test(t))
+  })
+}
+
 /** R5: raw anchors shaped like a CTA (D-01: every CTA draws from the map). */
 const CTA_TAGS = ['a', 'Link'] as const
 const CTA_BORDER = /^border(?:-[0-9]+)?$/
@@ -515,7 +602,8 @@ function heldClassLists(value: string, consts: ReadonlyMap<string, ClassConst>):
 /**
  * R5: a CTA-shaped a/Link without a control height, or with a legacy radius or height.
  * An anchor that declares `aria-current` (a literal or an expression, so every link of a
- * mapped nav list) is navigation state, not a CTA (D-05: nav links are not controls), so
+ * mapped nav list) is navigation state, not a CTA (D-05: nav links are not CTA-height controls but carry
+ * the control radius, R6, 25.1), so
  * the navbar's desktop and mobile links may take any active fill. The exemption is the
  * attribute, never the file: the navbar's "Let's Talk" CTAs carry no `aria-current` and
  * are still checked. The exemption covers only anchors that do not draw their classes
@@ -588,6 +676,21 @@ describe('S5 legacy control classes', () => {
       )
       // The same reason covers its Link CTA (R5): without the exemption it would be reported.
       expect(anchorCtaHits('', src).length).toBeGreaterThan(0)
+    }
+  })
+
+  it('R6: interactive elements carry only a role radius', () => {
+    const bad = files.flatMap((f) => roleRadiusHits(f.file, f.src).map((t) => `${f.file}: ${t}`))
+    expect(bad).toEqual([])
+  })
+
+  it('R6 allowlist entries have a reason, match their file and are not stale', () => {
+    expect(R6_ALLOW).toHaveLength(4)
+    for (const a of R6_ALLOW) {
+      expect(a.reason.length).toBeGreaterThan(0)
+      const src = readFileSync(join(process.cwd(), a.file), 'utf8')
+      expect(src).toContain(a.match)
+      expect(roleRadiusHits(a.file, src, []).length, a.file).toBeGreaterThan(0)
     }
   })
 
@@ -847,9 +950,9 @@ describe('S6 seeded negatives', () => {
     '<a className="flex gap-4 p-4 bg-muted/30 border border-border rounded-xl">row</a>',
     '<a className="border-b border-border pb-2">x</a>',
     // REVIEW-4 WR-03: navbar link shapes with an active fill at or above the 40% line.
-    `<Link href="/x" aria-current={current} className={\`relative text-sm px-2 lg:text-base lg:px-4 py-2 rounded-lg \${isActive ? 'text-primary bg-muted' : 'text-muted-foreground hover:bg-muted'}\`}>x</Link>`,
-    `<Link href="/x" aria-current={current} className={\`w-full text-left px-4 py-3 rounded-lg text-base min-h-[44px] flex items-center \${current ? 'text-primary bg-primary/40' : 'hover:bg-muted'}\`}>x</Link>`,
-    '<a href="/x" aria-current="page" className="px-4 py-2 bg-primary rounded-lg">x</a>',
+    `<Link href="/x" aria-current={current} className={\`relative text-sm px-2 lg:text-base lg:px-4 py-2 rounded-control \${isActive ? 'text-primary bg-muted' : 'text-muted-foreground hover:bg-muted'}\`}>x</Link>`,
+    `<Link href="/x" aria-current={current} className={\`w-full text-left px-4 py-3 rounded-control text-base min-h-[44px] flex items-center \${current ? 'text-primary bg-primary/40' : 'hover:bg-muted'}\`}>x</Link>`,
+    '<a href="/x" aria-current="page" className="px-4 py-2 bg-primary rounded-control">x</a>',
     // Follow-up: a numbered pagination link (aria-current + PAGE_LINK) is checked and passes.
     `const PAGE_LINK = cn(controlVariants({ size: 'md' }), 'inline-flex px-3 border text-sm')\n<Link aria-current={item === page ? 'page' : undefined} className={\`\${PAGE_LINK} \${item === page ? 'border-primary/30 bg-primary/20 text-primary' : 'border-border'}\`} href="/x">2</Link>`,
     // REVIEW-4 IN-04: image backgrounds are not fills; a mapped const is a control height.
@@ -859,6 +962,41 @@ describe('S6 seeded negatives', () => {
     "const LINK = controlVariants({ size: 'lg' })\n<a className={cn(LINK, 'bg-primary px-6')}>x</a>",
   ])('R5 passes %s', (src) => {
     expect(anchorCtaHits(planted, src)).toEqual([])
+  })
+
+  it.each([
+    '<Link href="/x" aria-current={c} className="relative text-sm px-2 lg:text-base lg:px-4 transition-colors duration-300 ease-out py-2 rounded-lg">x</Link>',
+    '<button className="w-full text-left px-4 py-3 rounded-lg transition-colors duration-300 ease-out text-base min-h-[44px] flex items-center">x</button>',
+    '<a href="#main-content" className="sr-only focus:not-sr-only focus:rounded-lg">x</a>',
+    '<a className="inline-flex min-w-[44px] min-h-[44px] rounded-lg">x</a>',
+    '<Button className="rounded-xl">x</Button>',
+    '<button className="rounded-t-md">x</button>',
+    '<Link className="rounded" href="/x">x</Link>',
+    '<a className="flex items-center gap-4 p-4 bg-muted/30 rounded-xl border border-border">x</a>',
+  ])('R6 reports %s', (src) => {
+    // The contact-tile shape is allowlisted only in its own files, never here.
+    expect(roleRadiusHits(planted, src).length).toBeGreaterThan(0)
+  })
+
+  it('R6 allowlist exempts a tag only in its own file', () => {
+    const tile =
+      '<a className="flex items-center gap-4 p-4 bg-muted/30 rounded-xl border border-border">x</a>'
+    expect(roleRadiusHits('src/components/contact/contact-info.tsx', tile)).toEqual([])
+    expect(roleRadiusHits('src/components/contact/contact-form.tsx', tile).length).toBeGreaterThan(
+      0
+    )
+  })
+
+  it.each([
+    '<a className="rounded-control">x</a>',
+    '<Link className="rounded-card" href="/x">x</Link>',
+    '<button className="rounded-full">x</button>',
+    '<Button className="rounded-none">x</Button>',
+    '<a className="print:rounded-lg">x</a>',
+    '<a className="*:rounded-lg">x</a>',
+    '<div className="rounded-xl">x</div>',
+  ])('R6 passes %s', (src) => {
+    expect(roleRadiusHits(planted, src)).toEqual([])
   })
 
   it('R2 passes pills, the control radius and print variants', () => {
@@ -978,8 +1116,8 @@ describe('S6 seeded negatives', () => {
 })
 
 /*
- * SCALE-01 / D-04 heading scale. Every h1 is the base rule (42/600/1.25 Playfair,
- * text-wrap: balance); section h2 = base h2 26.25/500; card/panel title = look-h3
+ * SCALE-01 / D-04 heading scale. Every h1 is the base rule (fluid 30px at 320 to 42px from 640 via
+ * --h1-font-size, 600, 1.25, Playfair, text-wrap: balance); section h2 = base h2 26.25/500; card/panel title = look-h3
  * 17.5/500 at either level; subsection h3 = base h3; prose h2/h3/h4 inside
  * .blog-content 26.25/21/17.5; eyebrow h4 and look-h4; ChartHeader 15.75/600 Spline;
  * footer chrome keeps its own small caps heading. Headings never carry a size or
@@ -1046,7 +1184,7 @@ function h23Hits(file: string, src: string): string[] {
 
 const DELETED_SELECTORS =
   /(?:^|[\s,])\.(?:heading-page|text-body(?:-lg|-sm)?|typography-h[1-4])(?![\w-])/
-const DELETED_UTILITY = /@utility\s+typography-h[1-4]\b/
+const DELETED_UTILITY = /@utility\s+(?:typography-h[1-4]|hero-title)\b/
 
 /** H-CSS problems in a globals.css source. */
 function headingCssProblems(css: string): string[] {
@@ -1057,12 +1195,15 @@ function headingCssProblems(css: string): string[] {
   const sizing = h1Rules.filter((r) => /(?:^|[;\s])font-size\s*:/.test(r.body))
   if (sizing.length !== 1) problems.push(`expected one h1 font-size rule, found ${sizing.length}`)
   else if (!sizing[0]!.parents.includes('@layer base')) problems.push('h1 rule not in @layer base')
+  else if (!/(?:^|[;\s])font-size\s*:\s*var\(--h1-font-size\)/.test(sizing[0]!.body))
+    problems.push('base h1 font-size is not var(--h1-font-size)')
   if (!sizing.some((r) => /text-wrap\s*:\s*balance/.test(r.body)))
     problems.push('base h1 lacks text-wrap: balance')
   for (const r of rules) {
     if (DELETED_SELECTORS.test(r.selector)) problems.push(`deleted selector ${r.selector}`)
   }
-  if (DELETED_UTILITY.test(clean)) problems.push('deleted @utility typography-h*')
+  const deletedUtility = clean.match(DELETED_UTILITY)
+  if (deletedUtility) problems.push(`deleted ${deletedUtility[0]}`)
   return problems
 }
 
@@ -1099,7 +1240,6 @@ describe('H1 one definition', () => {
 
   it('clean H1s pass', () => {
     for (const src of [
-      '<h1 className="hero-title">x</h1>',
       '<h1 className="print:text-4xl mb-2">x</h1>',
       '<h1 className="after:text-xs [&_span]:font-bold placeholder:text-sm">x</h1>',
       "<h1 style={{ animationDelay: '80ms' }}>x</h1>",
@@ -1115,14 +1255,22 @@ describe('H-CSS legacy classes gone', () => {
   })
 
   it('seeded negatives are reported', () => {
-    const base = '@layer base { h1 { font-size: 1px; text-wrap: balance; } }'
+    const base = '@layer base { h1 { font-size: var(--h1-font-size); text-wrap: balance; } }'
     expect(headingCssProblems(base)).toEqual([])
     expect(headingCssProblems(`${base} .heading-page{font-size:1px}`).length).toBeGreaterThan(0)
     expect(headingCssProblems(`${base} .typography-h2{font-size:1px}`).length).toBeGreaterThan(0)
     expect(
       headingCssProblems(`${base} @utility typography-h3 { color: red; }`).length
     ).toBeGreaterThan(0)
-    expect(headingCssProblems('@layer base { h1 { font-size: 1px; } }').length).toBeGreaterThan(0)
+    expect(
+      headingCssProblems('@layer base { h1 { font-size: var(--h1-font-size); } }').length
+    ).toBeGreaterThan(0)
+    expect(headingCssProblems(`${base} @utility hero-title { color: red; }`)).toEqual([
+      'deleted @utility hero-title',
+    ])
+    expect(
+      headingCssProblems('@layer base { h1 { font-size: 3rem; text-wrap: balance; } }')
+    ).toEqual(['base h1 font-size is not var(--h1-font-size)'])
     expect(headingCssProblems(`${base} .x h1, h1 { font-size: 3px }`).length).toBeGreaterThan(0)
   })
 })

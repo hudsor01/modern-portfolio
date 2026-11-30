@@ -71,14 +71,6 @@ export const LazyComposedChart = dynamic(
 )
 
 /**
- * Lazy-loaded RadarChart
- */
-export const LazyRadarChart = dynamic(() => import('recharts').then((mod) => mod.RadarChart), {
-  ssr: false,
-  loading: () => <ChartSkeleton height="sm" />,
-})
-
-/**
  * Lazy-loaded ScatterChart
  */
 export const LazyScatterChart = dynamic(() => import('recharts').then((mod) => mod.ScatterChart), {

@@ -1,99 +1,35 @@
 'use client'
 
-import type React from 'react'
 import { useEffect, useRef, useState } from 'react'
 
 import { Copy, Check } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { CONTROL_HOVER } from '@/components/ui/control'
 import { cn } from '@/lib/utils'
-import { markdownToHtml, decodeHtmlEntities, stripLeadingTitleHeading } from '@/lib/markdown'
-import type { ContentType } from '@/types/blog'
-// Plain `dompurify` (browser-only). Module-load is side-effect-free —
-// the factory only touches `window` when `.sanitize()` is called. We
-// previously used `isomorphic-dompurify`, which pulled `jsdom` into the
-// server bundle; under Next.js 16 / Turbopack production runtime, jsdom's
-// `data/patch.json` lookup fails ("Cannot find module '../data/patch.json'
-// from ''") and 500s every /blog/[slug] render. The `sanitizeHtml` helper
-// below already gates the actual sanitize call on `typeof window`, so the
-// server returns raw HTML (acceptable — blog content is from our own DB,
-// not untrusted user input). Sanitization happens after hydration.
-import DOMPurify from 'dompurify'
+import type { BlogBodyPart } from '@/lib/blog-body'
+import { sanitizeBlogHtml } from '@/lib/blog-sanitize'
+import { clientBlogPurifier } from '@/lib/blog-sanitize.client'
 import { createContextLogger } from '@/lib/logger'
 import { TIMING_CONSTANTS } from '@/lib/ui-thresholds'
 
 const logger = createContextLogger('BlogContent')
 
-// Base allowed tags for sanitization
-const BASE_ALLOWED_TAGS = [
-  'h1',
-  'h2',
-  'h3',
-  'h4',
-  'h5',
-  'h6',
-  'p',
-  'br',
-  'em',
-  'strong',
-  'a',
-  'code',
-  'pre',
-  'blockquote',
-  'ul',
-  'ol',
-  'li',
-  'img',
-  'table',
-  'thead',
-  'tbody',
-  'tr',
-  'td',
-  'th',
-  'div',
-  'span',
-] as const
-
-// Base allowed attributes
-const BASE_ALLOWED_ATTR = [
-  'href',
-  'src',
-  'alt',
-  'class',
-  'data-language',
-  'target',
-  'rel',
-  'loading',
-] as const
-
-// Shared DOMPurify base configuration
-const DOMPURIFY_BASE = {
-  ALLOW_DATA_ATTR: false,
-  RETURN_DOM: false,
-  RETURN_DOM_FRAGMENT: false,
-} as const
-
-// Full config with additional tags and attributes
-const DOMPURIFY_CONFIG = {
-  ...DOMPURIFY_BASE,
-  ALLOWED_TAGS: [...BASE_ALLOWED_TAGS, 'small'],
-  ALLOWED_ATTR: [...BASE_ALLOWED_ATTR, 'id', 'width', 'height', 'style'],
-  FORBID_TAGS: ['script', 'object', 'embed', 'form', 'input', 'button'],
-  FORBID_ATTR: ['on*', 'srcdoc', 'lowsrc', 'dynsrc'],
-}
-
-// Simplified config for inline content
-const DOMPURIFY_INLINE_CONFIG = {
-  ...DOMPURIFY_BASE,
-  ALLOWED_TAGS: [...BASE_ALLOWED_TAGS],
-  ALLOWED_ATTR: [...BASE_ALLOWED_ATTR],
-}
-
+/**
+ * Draws a post body from the parts BlogPostBody rendered on the server
+ * (src/lib/blog-body.ts): the table-scroll wrappers and focusable pre boxes are
+ * already in them, so the served HTML has them too.
+ *
+ * Sanitizing is client-only (src/lib/blog-sanitize.ts over the browser's
+ * window). The server render returns each part as stored: blog bodies come from
+ * token-gated admin writes, and the server has no DOM to run DOMPurify on (a
+ * jsdom window failed to load on Vercel: #272, reverted in #273; the guard
+ * src/lib/__tests__/no-server-jsdom.test.ts keeps jsdom out of server code). On a
+ * hard load React does not apply dangerouslySetInnerHTML while hydrating, so the
+ * served DOM stays as parsed; the client pass protects soft navigations, whose
+ * parts arrive in the RSC payload.
+ */
 interface BlogContentProps {
-  content: string
-  contentType: ContentType
-  /** Post title: a body that opens by repeating it has that heading dropped at render. */
-  title?: string
+  parts: readonly BlogBodyPart[]
   className?: string
   allowCopy?: boolean
 }
@@ -146,86 +82,37 @@ function CodeBlock({ children, className, language = 'text', allowCopy }: CodeBl
           {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
         </Button>
       )}
-      <pre className={cn('rounded-lg text-sm p-4 overflow-x-auto', 'bg-muted text-foreground')}>
+      <pre
+        // biome-ignore lint/a11y/noNoninteractiveTabindex: scroll container must be keyboard-scrollable when a line overflows (WCAG 2.1.1, axe scrollable-region-focusable)
+        tabIndex={0}
+        className={cn('rounded-lg text-sm p-4 overflow-x-auto', 'bg-muted text-foreground')}
+      >
         <code className={`language-${language}`}>{codeString}</code>
       </pre>
     </div>
   )
 }
 
-export function BlogPostArticle({
-  content,
-  contentType = 'MARKDOWN',
-  title,
-  className,
-  allowCopy = true,
-}: BlogContentProps) {
-  // Helper to sanitize HTML content (no-op during SSR, sanitized on client)
-  function sanitizeHtml(
-    html: string,
-    config: typeof DOMPURIFY_CONFIG | typeof DOMPURIFY_INLINE_CONFIG
-  ): string {
-    if (typeof window === 'undefined') return html
-    return DOMPurify.sanitize(html, config)
-  }
-
-  // Extract and render code blocks for markdown. `marked` emits
-  // `<pre><code class="language-x">…</code></pre>` with the body HTML-escaped;
-  // we split those out into the themed <CodeBlock> (copy button) and decode the
-  // entities so React renders the original source rather than double-escaping.
-  function renderMarkdownWithCodeBlocks(html: string): React.ReactNode[] {
-    const parts = html.split(/(<pre><code(?: class="language-[\w-]+")?>[\s\S]*?<\/code><\/pre>)/g)
-
-    return parts.map((part, index) => {
-      const codeBlockMatch = part.match(
-        /^<pre><code(?: class="language-([\w-]+)")?>([\s\S]*?)<\/code><\/pre>$/
-      )
-
-      if (codeBlockMatch) {
-        const [, language, code] = codeBlockMatch
-        return (
-          <CodeBlock
-            key={index}
-            language={language || 'text'}
-            className="my-6"
-            allowCopy={allowCopy}
-          >
-            {decodeHtmlEntities(code || '')}
-          </CodeBlock>
-        )
-      }
-
-      return (
-        <div
-          key={index}
-          // biome-ignore lint/security/noDangerouslySetInnerHtml: blog HTML from trusted token-gated DB, sanitized client-side via DOMPurify
-          dangerouslySetInnerHTML={{ __html: sanitizeHtml(part, DOMPURIFY_INLINE_CONFIG) }}
-        />
-      )
-    })
-  }
-
-  // Process content: parse markdown if needed, sanitize for non-markdown content.
-  // For HTML/RICH_TEXT content, defensively demote any in-body <h1> to <h2> so
-  // we never get a double-h1 alongside the page title in blog-post-layout.tsx.
-  // (Markdown content has its headings demoted by markdownToHtml.) Browser audit
-  // surfaced this on `/blog/stop-using-generic-scripts...` — the post body
-  // shipped with a literal <h1> matching the page title.
-  const demoteH1 = (html: string): string =>
-    html.replace(/<h1(\s[^>]*)?>/gi, '<h2$1>').replace(/<\/h1>/gi, '</h2>')
-  const renderedContent = contentType === 'MARKDOWN' ? markdownToHtml(content) : demoteH1(content)
-  const processedContent = title
-    ? stripLeadingTitleHeading(renderedContent, title)
-    : renderedContent
-  const sanitizedContent = sanitizeHtml(processedContent, DOMPURIFY_CONFIG)
-
+export function BlogPostArticle({ parts, className, allowCopy = true }: BlogContentProps) {
+  const onClient = typeof window !== 'undefined'
   return (
     <div className={cn('blog-content animate-fade-in-up', className)}>
-      {contentType === 'MARKDOWN' ? (
-        renderMarkdownWithCodeBlocks(processedContent)
-      ) : (
-        // biome-ignore lint/security/noDangerouslySetInnerHtml: blog HTML from trusted token-gated DB, sanitized client-side via DOMPurify
-        <div dangerouslySetInnerHTML={{ __html: sanitizedContent }} />
+      {parts.map((part, index) =>
+        part.kind === 'code' ? (
+          <CodeBlock key={index} language={part.language} className="my-6" allowCopy={allowCopy}>
+            {part.code}
+          </CodeBlock>
+        ) : (
+          <div
+            key={index}
+            // biome-ignore lint/security/noDangerouslySetInnerHtml: blog HTML from token-gated admin writes, sanitized on client renders via DOMPurify (see top of file)
+            dangerouslySetInnerHTML={{
+              __html: onClient
+                ? sanitizeBlogHtml(clientBlogPurifier(), part.html, part.mode)
+                : part.html,
+            }}
+          />
+        )
       )}
     </div>
   )
