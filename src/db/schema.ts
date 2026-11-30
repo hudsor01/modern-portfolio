@@ -59,6 +59,32 @@ const updatedAtColumn = () =>
     .defaultNow()
     .$defaultFn(() => new Date())
 
+// Leading columns shared by `categories` and `tags`. A function, called once per
+// table, because column builders are stateful and must never be shared between
+// tables; spreading it first keeps each table's column order (DDL unchanged).
+function taxonomyIdentityColumns() {
+  return {
+    id: text('id').primaryKey().$defaultFn(createId),
+    name: text('name').notNull().unique(),
+    slug: citext('slug').notNull().unique(),
+    description: text('description'),
+    color: text('color'),
+  }
+}
+
+// Trailing stats and timestamp columns shared by `categories` and `tags`. Called
+// once per table (builders are stateful); spreading it last keeps each table's
+// column order (DDL unchanged), and each table still gets its own
+// updatedAtColumn().
+function taxonomyStatsColumns() {
+  return {
+    postCount: integer('postCount').notNull().default(0),
+    totalViews: integer('totalViews').notNull().default(0),
+    createdAt: timestamp('createdAt', { precision: 3, withTimezone: false }).notNull().defaultNow(),
+    updatedAt: updatedAtColumn(),
+  }
+}
+
 // Enums (value lists in ./enums, the dependency-free single source shared with Zod)
 export const postStatus = pgEnum('PostStatus', POST_STATUS_VALUES)
 
@@ -95,11 +121,7 @@ export const authors = pgTable('authors', {
 export const categories = pgTable(
   'categories',
   {
-    id: text('id').primaryKey().$defaultFn(createId),
-    name: text('name').notNull().unique(),
-    slug: citext('slug').notNull().unique(),
-    description: text('description'),
-    color: text('color'),
+    ...taxonomyIdentityColumns(),
     icon: text('icon'),
     metaTitle: text('metaTitle'),
     metaDescription: varchar('metaDescription', { length: 160 }),
@@ -109,26 +131,16 @@ export const categories = pgTable(
     parentId: text('parentId').references((): AnyPgColumn => categories.id, {
       onDelete: 'set null',
     }),
-    postCount: integer('postCount').notNull().default(0),
-    totalViews: integer('totalViews').notNull().default(0),
-    createdAt: timestamp('createdAt', { precision: 3, withTimezone: false }).notNull().defaultNow(),
-    updatedAt: updatedAtColumn(),
+    ...taxonomyStatsColumns(),
   },
   (t) => [index('categories_parentId_idx').on(t.parentId)]
 )
 
 // Tags
 export const tags = pgTable('tags', {
-  id: text('id').primaryKey().$defaultFn(createId),
-  name: text('name').notNull().unique(),
-  slug: citext('slug').notNull().unique(),
-  description: text('description'),
-  color: text('color'),
+  ...taxonomyIdentityColumns(),
   metaDescription: varchar('metaDescription', { length: 160 }),
-  postCount: integer('postCount').notNull().default(0),
-  totalViews: integer('totalViews').notNull().default(0),
-  createdAt: timestamp('createdAt', { precision: 3, withTimezone: false }).notNull().defaultNow(),
-  updatedAt: updatedAtColumn(),
+  ...taxonomyStatsColumns(),
 })
 
 // Blog posts
