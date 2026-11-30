@@ -70,6 +70,8 @@ describe('GET /api/cron/purge-contact-submissions', () => {
     expect(unset.status).toBe(401)
     expect(wrong.status).toBe(401)
     expect(await unset.json()).toEqual(await wrong.json())
+    expect(unset.headers.get('cache-control')).toBe('no-store')
+    expect(wrong.headers.get('cache-control')).toBe('no-store')
     expect(whereMock).not.toHaveBeenCalled()
     expect(withMonitorMock).not.toHaveBeenCalled()
   })

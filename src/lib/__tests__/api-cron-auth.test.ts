@@ -65,7 +65,7 @@ describe('authorizeCronRequest', () => {
     if (!res) return
     expect(res.status).toBe(401)
     expect(await res.text()).toBe('{"error":"Unauthorized"}')
-    expect(res.headers.get('cache-control')).toBeNull()
+    expect(res.headers.get('cache-control')).toBe('no-store')
   })
 
   it('answers every rejection with the byte-identical 401', async () => {

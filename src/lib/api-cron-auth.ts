@@ -13,7 +13,9 @@ import { timingSafeEqualString } from '@/lib/timing-safe-equal'
  * METRICS_API_TOKEN.
  *
  * Fails closed: with no CRON_SECRET configured every request gets the 401.
- * The 401 is identical whether the secret is unset or the token is wrong.
+ * The 401 is identical whether the secret is unset or the token is wrong, and
+ * carries `Cache-Control: no-store` like the routes' 200s, so no cache keeps a
+ * cron response of either kind.
  * Returns null when the request is authorized, so a route can
  * `if (unauthorized) return unauthorized` before doing any work. It never logs
  * and never creates a Sentry check-in; routes start their monitor only after
@@ -29,7 +31,10 @@ export function authorizeCronRequest(request: Request): NextResponse | null {
   if (!cronSecret || !timingSafeEqualString(provided, cronSecret)) {
     // Deliberately terse and identical for "not configured" and "wrong token" —
     // a distinguishable response would confirm whether the secret is set.
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    return NextResponse.json(
+      { error: 'Unauthorized' },
+      { status: 401, headers: { 'Cache-Control': 'no-store' } }
+    )
   }
 
   return null
