@@ -3,9 +3,6 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, cleanup, act } from '@testing-library/react'
 import { TIMING_CONSTANTS } from '@/lib/ui-thresholds'
 
-// BlogPostBody imports the server sanitizer, which is `server-only`.
-vi.mock('server-only', () => ({}))
-
 const { errorMock } = vi.hoisted(() => ({ errorMock: vi.fn() }))
 vi.mock('@/lib/logger', () => ({
   createContextLogger: () => ({

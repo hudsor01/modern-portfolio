@@ -55,11 +55,12 @@
  * src/lib/__tests__/table-scroll.parser.test.ts checks this against the real
  * parser (jsdom/parse5) on generated tag soup and every review repro.
  *
- * Trust model. These rewrites are not a security boundary: their output goes
- * through the blog sanitizer on the server render (./blog-body), so a hard load
- * and a soft navigation both serve sanitized HTML. Removing stored `table-scroll`
- * classes (wrapTables, before the bail point only) together with the keep-hook's
- * TABLE-child check is what stops stored markup from minting a region or tab stop.
+ * Trust model. These rewrites are not a security boundary: they run on the
+ * server render (./blog-body), and client renders pass their output through the
+ * blog sanitizer (./blog-sanitize). Removing stored `table-scroll` classes
+ * (wrapTables, before the bail point only) together with the sanitizer
+ * keep-hook's TABLE-child check is what stops stored markup from minting a
+ * region or tab stop on a client render.
  *
  * Both functions run once per render on the stored body. They are not meant to
  * be fed their own output: wrapTables strips every stored `table-scroll` class

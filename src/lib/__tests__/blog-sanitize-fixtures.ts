@@ -1,11 +1,10 @@
 import { BLOG_ID_PREFIX } from '../blog-sanitize'
 
 /**
- * Shared fixtures for the blog sanitizer tests (vitest and the Chromium parity
- * spec, e2e/blog-sanitize-parity.spec.ts, which bundles this module for the
- * browser): payloads that must never reach a post page, legitimate content that
- * must survive, and a checker that lists anything active or off-policy left in a
- * body. Not a test file itself (no `.test.` in the name).
+ * Shared fixtures for the blog sanitizer tests: payloads that must never survive
+ * the sanitizer, legitimate content that must, and a checker that lists anything
+ * active or off-policy left in a body. Not a test file itself (no `.test.` in the
+ * name).
  */
 
 const TAB = String.fromCharCode(9)
@@ -205,7 +204,7 @@ export function activeContent(html: string, parse: (doc: string) => Document): s
 }
 
 // Canonical serialization (what the parser writes back), so survival is byte-for-byte.
-export const LEGIT_TABLE =
+const LEGIT_TABLE =
   '<div class="table-scroll" tabindex="0" role="region" aria-label="Table 1"><table><thead><tr><th>Stage</th><th>Rate</th></tr></thead><tbody><tr><td>SQL</td><td>42%</td></tr></tbody></table></div>'
 
 /** Content the inline (MARKDOWN part) allow-list keeps byte-for-byte. */
@@ -226,17 +225,17 @@ export const LEGIT_INLINE = [
 
 /**
  * What only the full (HTML/RICH_TEXT) allow-list adds: id, width/height, small.
- * Stored form; LEGIT_FULL_EXTRA_SERVED is what the sanitizer serves for it.
+ * Stored form; LEGIT_FULL_EXTRA_SANITIZED is what the sanitizer returns for it.
  */
-export const LEGIT_FULL_EXTRA = [
+const LEGIT_FULL_EXTRA = [
   '<p><a href="#pricing">Jump to pricing</a> <a href="#missing">no target</a></p>',
   '<h2 id="pricing">Pricing</h2><h3 id="q3-2026-results" aria-describedby="q3-note">Q3</h3>',
   '<p id="q3-note"><small>Fine print</small></p>',
   '<p><img src="/images/b.png" alt="B" width="640" height="360"></p>',
 ].join('')
 
-/** LEGIT_FULL_EXTRA as served: ids prefixed, in-body references following them. */
-export const LEGIT_FULL_EXTRA_SERVED = [
+/** LEGIT_FULL_EXTRA sanitized: ids prefixed, in-body references following them. */
+const LEGIT_FULL_EXTRA_SANITIZED = [
   '<p><a href="#user-content-pricing">Jump to pricing</a> <a href="#missing">no target</a></p>',
   // DOMPurify re-creates a prefixed id, so it moves after the element's other attributes.
   '<h2 id="user-content-pricing">Pricing</h2><h3 aria-describedby="user-content-q3-note" id="user-content-q3-2026-results">Q3</h3>',
@@ -251,9 +250,9 @@ export const LEGIT_FULL_EXTRA_SERVED = [
 export const LEGIT_FULL_EXTRA_INLINE =
   '<p><a href="#pricing">Jump to pricing</a> <a href="#missing">no target</a></p><h2>Pricing</h2><h3>Q3</h3><p>Fine print</p><p><img src="/images/b.png" alt="B"></p>'
 
-/** Stored content the full allow-list keeps (as LEGIT_FULL_SERVED). */
+/** Stored content the full allow-list keeps (as LEGIT_FULL_SANITIZED). */
 export const LEGIT_FULL = LEGIT_INLINE + LEGIT_FULL_EXTRA
-export const LEGIT_FULL_SERVED = LEGIT_INLINE + LEGIT_FULL_EXTRA_SERVED
+export const LEGIT_FULL_SANITIZED = LEGIT_INLINE + LEGIT_FULL_EXTRA_SANITIZED
 
 /**
  * Inputs where runtimes or passes could disagree: ids that are properties of some
@@ -261,7 +260,7 @@ export const LEGIT_FULL_SERVED = LEGIT_INLINE + LEGIT_FULL_EXTRA_SERVED
  * the parser rebuilds (nested anchors left by an unwrapped forbidden element,
  * foster parenting, misnested formatting), and text that must stay escaped.
  */
-export const PARITY_INPUTS: readonly string[] = [
+export const EDGE_INPUTS: readonly string[] = [
   '<h2 id="timeline">Timeline</h2><h2 id="domain">Domain</h2><h2 id="all">All</h2><h2 id="fonts">Fonts</h2>',
   '<h2 id="body">B</h2><h2 id="cookie">C</h2><h2 id="images">I</h2><h2 id="location">L</h2><h2 id="designmode">D</h2>',
   '<a href="/x">1<object><a href="/y">2</a></object></a>',

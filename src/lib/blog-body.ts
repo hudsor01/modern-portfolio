@@ -1,18 +1,18 @@
 import type { ContentType } from '@/types/blog'
-import { type BlogPurifier, type BlogSanitizeMode, sanitizeBlogHtml } from './blog-sanitize'
+import type { BlogSanitizeMode } from './blog-sanitize'
 import { decodeHtmlEntities, markdownToHtml, stripLeadingTitleHeading } from './markdown'
 import { focusablePre, wrapTables } from './table-scroll'
 
 /**
- * A rendered post body, as the ordered parts BlogPostArticle draws: sanitized HTML
- * (with the allow-list it was sanitized with, so a second pass uses the same one)
- * or a fenced code block's decoded source, which React renders as text.
+ * A rendered post body, as the ordered parts BlogPostArticle draws: HTML (with the
+ * allow-list a client render sanitizes it with) or a fenced code block's decoded
+ * source, which React renders as text.
  */
 export type BlogBodyPart =
   | { kind: 'html'; mode: BlogSanitizeMode; html: string }
   | { kind: 'code'; language: string; code: string }
 
-export interface BlogBodyInput {
+interface BlogBodyInput {
   content: string
   contentType: ContentType
   /** Post title: a body that opens by repeating it has that heading dropped at render. */
@@ -38,7 +38,9 @@ function demoteH1(html: string): string {
 
 /**
  * A stored post body split into the parts BlogPostArticle draws, with every
- * post-pass applied and nothing sanitized yet:
+ * post-pass applied. Pure string work (no DOM), so it runs in the Server
+ * Component (BlogPostBody) and the served HTML already carries the table-scroll
+ * wrappers and focusable pre boxes:
  *
  * - MARKDOWN: markdownToHtml (which wraps tables), drop a leading title heading,
  *   split out the fences, then each other part gets focusablePre and is marked
@@ -46,14 +48,10 @@ function demoteH1(html: string): string {
  * - HTML / RICH_TEXT: demote h1, wrapTables, focusablePre, drop a leading title
  *   heading, as one part for the full allow-list.
  *
- * Exported so tests can sanitize exactly what the render sanitizes
- * (e2e/blog-sanitize-parity.spec.ts runs these parts in real browsers).
+ * Nothing is sanitized here: BlogPostArticle sanitizes each HTML part on client
+ * renders (./blog-sanitize.client).
  */
-export function unsanitizedBlogBody({
-  content,
-  contentType,
-  title,
-}: BlogBodyInput): BlogBodyPart[] {
+export function renderBlogBody({ content, contentType, title }: BlogBodyInput): BlogBodyPart[] {
   if (contentType === 'MARKDOWN') {
     const rendered = markdownToHtml(content)
     const processed = title ? stripLeadingTitleHeading(rendered, title) : rendered
@@ -69,18 +67,4 @@ export function unsanitizedBlogBody({
   const rendered = focusablePre(wrapTables(demoteH1(content)))
   const processed = title ? stripLeadingTitleHeading(rendered, title) : rendered
   return [{ kind: 'html', mode: 'full', html: processed }]
-}
-
-/**
- * Render a stored post body to sanitized parts: unsanitizedBlogBody, then each
- * HTML part through the shared sanitizer with its part's allow-list. Runs on the
- * server render (BlogPostBody, with the server purifier), so the served HTML is
- * sanitized.
- */
-export function renderBlogBody(input: BlogBodyInput, purifier: BlogPurifier): BlogBodyPart[] {
-  return unsanitizedBlogBody(input).map((part) =>
-    part.kind === 'html'
-      ? { ...part, html: sanitizeBlogHtml(purifier, part.html, part.mode) }
-      : part
-  )
 }

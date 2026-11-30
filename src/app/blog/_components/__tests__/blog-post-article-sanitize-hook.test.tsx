@@ -3,13 +3,12 @@ import { describe, expect, it, vi } from 'vitest'
 import { render } from '@testing-library/react'
 
 /**
- * The DOMPurify keep-hook on its own, through the real render chain: the server
- * sanitizer (BlogPostBody, jsdom purifier) and then the client pass (this jsdom
+ * The DOMPurify keep-hook on its own, through the real render chain: BlogPostBody
+ * renders the parts, then BlogPostArticle's client pass sanitizes them (this jsdom
  * environment's window). wrapTables is replaced by the identity here, so stored
  * `div.table-scroll` markup reaches the sanitizer exactly as written: the hook must
  * not rely on wrapTables having stripped it.
  */
-vi.mock('server-only', () => ({}))
 vi.mock('@/lib/table-scroll', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/table-scroll')>()
   return { ...actual, wrapTables: (html: string) => html }

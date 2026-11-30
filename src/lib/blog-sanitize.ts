@@ -6,31 +6,27 @@ import DOMPurify, {
 import { TABLE_SCROLL_CLASS } from './table-scroll'
 
 /**
- * The one blog-body sanitizer: allow-lists, hooks and sanitize core shared by the
- * server render and the client.
+ * The one blog-body sanitizer: allow-lists, hooks and sanitize core, run on
+ * client renders of a post body (./blog-sanitize.client.ts, over the browser's
+ * `window`; BlogPostArticle). The server render does not sanitize: it has no DOM,
+ * and server code must not import jsdom (src/lib/__tests__/no-server-jsdom.test.ts).
  *
- * Window-agnostic on purpose. The server builds its purifier over a jsdom window
- * (./blog-sanitize.server.ts, `server-only`); the browser builds one over its own
- * `window` (./blog-sanitize.client.ts). Both go through createBlogPurifier, so
- * they run the same DOMPurify version, the same configs and the same hooks. No
- * check depends on the window: DOMPurify's SANITIZE_DOM (`id in document`, whose
- * answer differs between jsdom, Chromium, Firefox and WebKit) is off, and every
- * kept id is namespaced instead (see restrictIds). So the server and a browser
- * give the same string for the same input (e2e/blog-sanitize-parity.spec.ts
- * checks jsdom against Chromium, Firefox and WebKit on every fixture).
+ * Window-agnostic on purpose: createBlogPurifier takes the window, so tests run
+ * it over jsdom. No check depends on the window: DOMPurify's SANITIZE_DOM
+ * (`id in document`, whose answer differs between jsdom, Chromium, Firefox and
+ * WebKit) is off, and every kept id is namespaced instead (see restrictIds), so
+ * every engine gives the same string for the same input.
  *
  * The output is not always a fixed point. When DOMPurify unwraps a forbidden
  * element it keeps its content, which can leave a tree the HTML parser would not
  * build (`<a>1<object><a>2</a></object></a>` becomes `<a>1<a>2</a></a>`), so a
  * second pass over the string can change it. What holds: the output is safe after
- * any number of re-parses, and a browser builds the same DOM from the server string
- * (a hard load) as from the client pass over it (a soft navigation); the parity
- * spec checks both.
+ * any number of re-parses.
  *
  * Trust model. Stored bodies are admin content written through token-gated
- * endpoints, but the published page does not rely on that: the server render
- * sanitizes every body before it is served, so a hard load and a soft navigation
- * both show sanitized HTML.
+ * endpoints. A hard load serves them as stored (React does not patch
+ * dangerouslySetInnerHTML while hydrating); client renders (soft navigations)
+ * are sanitized here.
  *
  * `dompurify` is side-effect-free at module load: the factory only touches a
  * window when it is called.
@@ -169,12 +165,12 @@ const dropDataUrls: UponSanitizeAttributeHook = (_node, data) => {
  * "Related reading" landmark's name. Every kept id now starts with
  * `user-content-`, which has hyphens and so is no JavaScript identifier (no bare
  * or dotted global read can reach it), and no id outside the article uses the
- * prefix (blog-sanitized-html.spec.ts checks the served page shell). No
- * deny-list of page or runtime names is needed.
+ * prefix (e2e/blog-id-namespace.spec.ts checks the page shell). No deny-list of
+ * page or runtime names is needed.
  *
  * The slug check runs on the stored value, before the prefix is added. A value
- * that already carries the prefix is kept as written, which keeps a second pass
- * (the client's) from prefixing twice.
+ * that already carries the prefix is kept as written, so a second pass does not
+ * prefix twice.
  */
 const SAFE_ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 export const BLOG_ID_PREFIX = 'user-content-'
@@ -211,7 +207,7 @@ const IDREF_ARIA_ATTRS = [
  *   element the body keeps, prefixed the same way; if none is left the attribute
  *   is removed. So stored content can neither relabel nor re-parent (aria-owns)
  *   anything outside the article. No stored post carries one.
- * Running it on its own output changes nothing, so the client pass agrees.
+ * Running it on its own output changes nothing.
  */
 function scopeReferences(body: Element): void {
   const ids = new Set<string>()
@@ -289,7 +285,7 @@ export type BlogPurifier = Purifier
 /**
  * A dedicated DOMPurify instance over `window`, with the blog hooks registered, so
  * they never leak onto the shared `dompurify` default instance. Callers keep one
- * per runtime (see the server and client entries); never one per render.
+ * per window (see ./blog-sanitize.client.ts); never one per render.
  */
 export function createBlogPurifier(window: WindowLike): BlogPurifier {
   const purifier = DOMPurify(window)

@@ -16,17 +16,17 @@ const logger = createContextLogger('BlogContent')
 
 /**
  * Draws a post body from the parts BlogPostBody rendered on the server
- * (src/lib/blog-body.ts). Every HTML part is already sanitized there, so the
- * served HTML of a hard load is sanitized and the RSC payload of a soft
- * navigation carries the same sanitized parts.
+ * (src/lib/blog-body.ts): the table-scroll wrappers and focusable pre boxes are
+ * already in them, so the served HTML has them too.
  *
- * Client renders pass each part through the same sanitizer again, over the
- * browser's own window (src/lib/blog-sanitize.ts). That pass protects soft
- * navigations only: on a hard load React does not apply dangerouslySetInnerHTML
- * while hydrating, so the served DOM stays as parsed and the client result is
- * used for nothing but React's development-mode mismatch check. The second pass
- * may re-serialize a tree the parser rebuilt (nested anchors), but a browser
- * builds the same DOM from either string (e2e/blog-sanitize-parity.spec.ts).
+ * Sanitizing is client-only (src/lib/blog-sanitize.ts over the browser's
+ * window). The server render returns each part as stored: blog bodies come from
+ * token-gated admin writes, and the server has no DOM to run DOMPurify on (a
+ * jsdom window failed to load on Vercel: #272, reverted in #273; the guard
+ * src/lib/__tests__/no-server-jsdom.test.ts keeps jsdom out of server code). On a
+ * hard load React does not apply dangerouslySetInnerHTML while hydrating, so the
+ * served DOM stays as parsed; the client pass protects soft navigations, whose
+ * parts arrive in the RSC payload.
  */
 interface BlogContentProps {
   parts: readonly BlogBodyPart[]
@@ -105,7 +105,7 @@ export function BlogPostArticle({ parts, className, allowCopy = true }: BlogCont
         ) : (
           <div
             key={index}
-            // biome-ignore lint/security/noDangerouslySetInnerHtml: sanitized on the server render; client renders run the same sanitizer again (see top of file)
+            // biome-ignore lint/security/noDangerouslySetInnerHtml: blog HTML from token-gated admin writes, sanitized on client renders via DOMPurify (see top of file)
             dangerouslySetInnerHTML={{
               __html: onClient
                 ? sanitizeBlogHtml(clientBlogPurifier(), part.html, part.mode)
