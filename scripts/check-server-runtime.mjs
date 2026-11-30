@@ -19,9 +19,11 @@
  *    runtime dependency loaded outside the bundle; review it, then add it here.
  *    sanitize-html, htmlparser2 and parse5 (the blog sanitizer) must never be
  *    one: they are partly ESM-only and work only bundled.
- * 2. In a child `node --no-experimental-require-module`, every App Router page
- *    of the standalone server is loaded and its layouts/pages evaluated, which
- *    runs every external require() they make. Any failure fails the check.
+ * 2. In a child `node --no-experimental-require-module` (which must report
+ *    require(esm) off, or the check fails), every App Router page of the
+ *    standalone server is loaded and its layouts/pages evaluated, and every
+ *    route handler (api/**, sitemap, robots, …) is loaded, which runs every
+ *    external require() they make. Any failure fails the check.
  *
  * Usage: node scripts/check-server-runtime.mjs [projectRoot]
  */
@@ -73,16 +75,23 @@ export function aliasProblems(aliases) {
   return problems
 }
 
-function pageFiles(dir) {
+/** Every `page.js` and `route.js` under the built app directory. */
+function entryFiles(dir) {
   return readdirSync(dir).flatMap((name) => {
     const path = join(dir, name)
-    if (statSync(path).isDirectory()) return pageFiles(path)
-    return name === 'page.js' ? [path] : []
+    if (statSync(path).isDirectory()) return entryFiles(path)
+    return name === 'page.js' || name === 'route.js' ? [path] : []
   })
 }
 
-/** Loads every page and evaluates its loader tree, in this process. Used by the child. */
-async function loadPages(files) {
+/**
+ * Loads every entry, and evaluates each page's loader tree, in this process.
+ * Used by the child, which must run with require(esm) off.
+ */
+async function loadEntries(files) {
+  if (process.features.require_module !== false) {
+    return ['require(esm) is still enabled in the child: the check would prove nothing']
+  }
   const { createRequire } = await import('node:module')
   const require = createRequire(import.meta.url)
   globalThis.AsyncLocalStorage = require('node:async_hooks').AsyncLocalStorage
@@ -90,10 +99,14 @@ async function loadPages(files) {
   for (const file of files) {
     try {
       const mod = require(file)
+      if (file.endsWith('route.js')) continue
       const loaders = []
       const walk = (value, depth) => {
         if (value == null || depth > 64) return
-        if (typeof value === 'function') loaders.push(value)
+        // Segment loaders are `() => require(...)`; skip anything that takes arguments.
+        if (typeof value === 'function') {
+          if (value.length === 0) loaders.push(value)
+        }
         else if (Array.isArray(value)) for (const v of value) walk(v, depth + 1)
         else if (typeof value === 'object') for (const v of Object.values(value)) walk(v, depth + 1)
       }
@@ -117,17 +130,26 @@ function main(root) {
   const problems = aliasProblems(listAliases(join(nextDir, 'node_modules')))
 
   const appDir = join(standalone, '.next', 'server', 'app')
-  const pages = pageFiles(appDir)
+  const entries = entryFiles(appDir)
+  const pages = entries.filter((p) => p.endsWith('page.js'))
+  const routes = entries.length - pages.length
   const blog = pages.find((p) => relative(appDir, p) === join('blog', '[slug]', 'page.js'))
   if (!blog) problems.push('the standalone build has no blog/[slug]/page.js')
+  if (routes === 0) problems.push('the standalone build has no route handlers')
 
   const child = spawnSync(
     process.execPath,
-    ['--no-experimental-require-module', fileURLToPath(import.meta.url), '--load-pages', ...pages],
-    { cwd: standalone, encoding: 'utf8', env: { ...process.env, NODE_OPTIONS: '' } }
+    ['--no-experimental-require-module', fileURLToPath(import.meta.url), '--load-entries', ...entries],
+    {
+      cwd: standalone,
+      encoding: 'utf8',
+      env: { ...process.env, NODE_OPTIONS: '' },
+      timeout: 120_000,
+    }
   )
-  if (child.status !== 0) {
-    problems.push(`loading the pages without require(esm) failed:\n${child.stderr}${child.stdout}`)
+  if (child.error) problems.push(`the loader child did not finish: ${child.error.message}`)
+  else if (child.status !== 0) {
+    problems.push(`loading without require(esm) failed:\n${child.stderr}${child.stdout}`)
   }
 
   if (problems.length > 0) {
@@ -135,7 +157,7 @@ function main(root) {
     return 1
   }
   console.log(
-    `check-server-runtime: ${pages.length} pages load without require(esm); server externals: ${
+    `check-server-runtime: ${pages.length} pages and ${routes} route handlers load without require(esm); server externals: ${
       listAliases(join(nextDir, 'node_modules')).join(', ') || 'none'
     }`
   )
@@ -143,8 +165,8 @@ function main(root) {
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
-  if (process.argv[2] === '--load-pages') {
-    const failures = await loadPages(process.argv.slice(3))
+  if (process.argv[2] === '--load-entries') {
+    const failures = await loadEntries(process.argv.slice(3))
     if (failures.length > 0) {
       console.error(failures.join('\n\n'))
       process.exit(1)

@@ -1,7 +1,7 @@
 // @vitest-environment node
-import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
   aliasProblems,
@@ -42,24 +42,68 @@ describe('sanitizer packages are never server externals', () => {
 
   it('next.config.js does not add them to serverExternalPackages', () => {
     const config = readFileSync(join(ROOT, 'next.config.js'), 'utf8')
+    if (!config.includes('serverExternalPackages')) return
+    // Present: it must be a literal array this test can read, without them.
     const match = config.match(/serverExternalPackages\s*:\s*\[([^\]]*)\]/)
-    const listed = match
-      ? [...(match[1] as string).matchAll(/['"]([^'"]+)['"]/g)].map((m) => m[1])
-      : []
+    expect(match, 'serverExternalPackages must be a literal array').not.toBeNull()
+    const listed = [...(match?.[1] ?? '').matchAll(/['"]([^'"]+)['"]/g)].map((m) => m[1])
     for (const pkg of MUST_BE_BUNDLED) expect(listed, pkg).not.toContain(pkg)
   })
 
-  it('MUST_BE_BUNDLED covers the sanitizer runtime dependencies', () => {
+  it('every ESM-only package the sanitizers load is in MUST_BE_BUNDLED', () => {
     const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) as {
       dependencies: Record<string, string>
     }
     expect(pkg.dependencies['sanitize-html']).toBeDefined()
     expect(pkg.dependencies.parse5).toBeDefined()
-    for (const name of ['sanitize-html', 'htmlparser2', 'parse5']) {
-      expect(MUST_BE_BUNDLED).toContain(name)
-    }
+    const esmOnly = esmOnlyClosure(['sanitize-html', 'parse5'])
+    expect(esmOnly).toContain('htmlparser2') // non-vacuous: the reason this exists
+    expect(esmOnly).toContain('parse5')
+    for (const name of esmOnly) expect(MUST_BE_BUNDLED, name).toContain(name)
   })
 })
+
+interface Manifest {
+  type?: string
+  exports?: unknown
+  dependencies?: Record<string, string>
+}
+
+/** Whether `require()` of the package needs require(esm): ESM with no `require` export. */
+function isEsmOnly(manifest: Manifest): boolean {
+  if (manifest.type !== 'module') return false
+  return !JSON.stringify(manifest.exports ?? {}).includes('"require"')
+}
+
+/**
+ * The ESM-only packages among `roots` and their runtime dependencies, resolved
+ * as Node does from each package's own directory (nested copies included).
+ */
+function esmOnlyClosure(roots: readonly string[]): string[] {
+  const seen = new Set<string>()
+  const found = new Set<string>()
+  const visit = (name: string, fromDir: string) => {
+    let dir = fromDir
+    let manifestPath = ''
+    for (;;) {
+      const candidate = join(dir, 'node_modules', name, 'package.json')
+      if (existsSync(candidate)) {
+        manifestPath = candidate
+        break
+      }
+      const parent = dirname(dir)
+      if (parent === dir) throw new Error(`cannot resolve ${name} from ${fromDir}`)
+      dir = parent
+    }
+    if (seen.has(manifestPath)) return
+    seen.add(manifestPath)
+    const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as Manifest
+    if (isEsmOnly(manifest)) found.add(name)
+    for (const dep of Object.keys(manifest.dependencies ?? {})) visit(dep, dirname(manifestPath))
+  }
+  for (const root of roots) visit(root, ROOT)
+  return [...found].sort()
+}
 
 describe('check-server-runtime alias rules', () => {
   it('accepts exactly the known externals', () => {
