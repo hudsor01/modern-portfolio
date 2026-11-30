@@ -4,8 +4,7 @@ import * as Sentry from '@sentry/nextjs'
 import { and, eq, isNull, lte } from 'drizzle-orm'
 import { db } from '@/lib/db'
 import { blogPosts } from '@/db/schema'
-import { env } from '@/lib/env-validation'
-import { timingSafeEqualString } from '@/lib/timing-safe-equal'
+import { authorizeCronRequest } from '@/lib/api-cron-auth'
 import { createContextLogger } from '@/lib/logger'
 
 const logger = createContextLogger('CronPublishScheduled')
@@ -40,7 +39,9 @@ const MONITOR_CONFIG = {
  * is set, Vercel sends `Authorization: Bearer <CRON_SECRET>` on the invocation
  * (https://vercel.com/docs/cron-jobs/manage-cron-jobs). Vercel's own example
  * compares with `!==`; this uses the repo's constant-time helper instead, in
- * line with how ADMIN_API_TOKEN and METRICS_API_TOKEN are checked.
+ * line with how ADMIN_API_TOKEN and METRICS_API_TOKEN are checked. The check
+ * lives in `authorizeCronRequest` (`src/lib/api-cron-auth.ts`), shared with
+ * the purge-contact-submissions cron.
  *
  * Fails closed: with no CRON_SECRET configured the route 401s rather than
  * running unauthenticated. The endpoint is a public URL — an open version would
@@ -51,15 +52,8 @@ const MONITOR_CONFIG = {
  * No-op without an initialised Sentry client (tests, no DSN).
  */
 export async function GET(request: Request): Promise<NextResponse> {
-  const cronSecret = env.CRON_SECRET
-  const header = request.headers.get('authorization') ?? ''
-  const provided = header.match(/^Bearer\s+(.+)$/i)?.[1]?.trim() ?? ''
-
-  if (!cronSecret || !timingSafeEqualString(provided, cronSecret)) {
-    // Deliberately terse and identical for "not configured" and "wrong token" —
-    // a distinguishable response would confirm whether the secret is set.
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-  }
+  const unauthorized = authorizeCronRequest(request)
+  if (unauthorized) return unauthorized
 
   try {
     const published = await Sentry.withMonitor(
