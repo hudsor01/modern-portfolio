@@ -19,6 +19,7 @@ export function TiersTab() {
       <ChartContainer
         title="Commission Tier Performance & ROI Analysis"
         description="Multi-tier commission structure optimization with performance-based adjustments"
+        caption="Commission tier analysis showing earnings distribution, partner retention rates, satisfaction scores, and commission rate optimization across performance tiers"
         padding="lg"
       >
         <CommissionTierChart />

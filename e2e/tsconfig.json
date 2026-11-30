@@ -6,6 +6,6 @@
     "types": ["node"],
     "plugins": []
   },
-  "include": ["**/*.ts"],
+  "include": ["**/*.ts", "../src/types/jsdom.d.ts"],
   "exclude": []
 }
