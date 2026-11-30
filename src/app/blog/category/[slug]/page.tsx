@@ -212,10 +212,7 @@ export default async function BlogCategoryPage({ params }: BlogCategoryPageProps
               <div className="mb-12">
                 <Link
                   href="/blog"
-                  className={cn(
-                    'text-sm text-muted-foreground transition-colors',
-                    CONTROL_HOVER.navText
-                  )}
+                  className={cn('text-sm text-muted-foreground', CONTROL_HOVER.navText)}
                 >
                   ← All articles
                 </Link>

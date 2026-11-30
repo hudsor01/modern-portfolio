@@ -55,7 +55,7 @@ const FOCUS_ALLOWLIST: Allowed[] = [
     'focus:py-2',
     'focus:bg-primary',
     'focus:text-primary-foreground',
-    'focus:rounded-lg',
+    'focus:rounded-control',
   ].map((token) => ({
     file: 'src/app/layout.tsx',
     token,
@@ -201,7 +201,7 @@ describe('single focus indicator (STATE-01, D-F1)', () => {
     const path = 'src/lib/blog-list.ts'
     const tokens = tokensOf(readFileSync(path, 'utf8'))
     expect(tokens).toContain('bg-primary/8')
-    expect(tokens).toContain('rounded-md')
+    expect(tokens).toContain('rounded-full')
   })
 
   it('F6: every allowlist entry has a reason and is still present in its file', () => {

@@ -1,13 +1,13 @@
 'use client'
 
 import dynamic from 'next/dynamic'
-import { CHART_BOX, ChartSkeleton } from '@/components/charts/chart-skeleton'
+import { ChartSkeleton } from '@/components/charts/chart-skeleton'
 import { ChartLoadError } from '@/components/charts/chart-load-error'
 import { safeLazy } from '@/lib/safe-lazy'
 
 import { customerSegments } from '../data/constants'
 import { formatCurrency, formatPercent } from '../utils'
-import { ChartHeader } from '@/components/ui/chart-container'
+import { ChartContainer, ChartHeader } from '@/components/ui/chart-container'
 
 const CustomerSegmentChart = dynamic(
   safeLazy(() => import('./CustomerSegmentChart'), 'CustomerSegmentChart', ChartLoadError),
@@ -21,17 +21,15 @@ export function SegmentsTab() {
   return (
     <div className="space-y-6 mb-8">
       {/* Customer Segment Chart */}
-      <div className="p-6">
-        <ChartHeader
-          title="Customer Segment Distribution & CLV Analysis"
-          description="RFM-based customer segmentation with predictive CLV modeling across behavioral clusters"
-          headingLevel={2}
-          className="mb-4"
-        />
-        <div className={CHART_BOX.sm}>
-          <CustomerSegmentChart />
-        </div>
-      </div>
+      <ChartContainer
+        title="Customer Segment Distribution & CLV Analysis"
+        description="RFM-based customer segmentation with predictive CLV modeling across behavioral clusters"
+        caption="RFM-based customer segmentation showing distribution of customers and average CLV per segment"
+        headingLevel={2}
+        size="sm"
+      >
+        <CustomerSegmentChart />
+      </ChartContainer>
 
       {/* Segment Details Table */}
       <div className="p-6">

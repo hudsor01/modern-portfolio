@@ -69,7 +69,7 @@ export function ResumeViewer({ pdfUrl }: ResumeViewerProps) {
               rel="noopener noreferrer"
               className={cn(
                 controlVariants({ size: 'lg' }),
-                'inline-flex items-center justify-center gap-2 px-6 bg-primary text-primary-foreground transition-colors',
+                'inline-flex items-center justify-center gap-2 px-6 bg-primary text-primary-foreground',
                 CONTROL_HOVER.primary
               )}
             >
@@ -88,7 +88,7 @@ export function ResumeViewer({ pdfUrl }: ResumeViewerProps) {
               download={RESUME_PDF_DOWNLOAD_NAME}
               className={cn(
                 controlVariants({ size: 'lg' }),
-                'inline-flex items-center justify-center gap-2 px-6 bg-secondary/10 text-foreground border border-border transition-colors',
+                'inline-flex items-center justify-center gap-2 px-6 bg-secondary/10 text-foreground border border-border',
                 CONTROL_HOVER.secondaryTint
               )}
             >

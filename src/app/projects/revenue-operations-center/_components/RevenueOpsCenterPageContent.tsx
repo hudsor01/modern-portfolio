@@ -1,10 +1,11 @@
 'use client'
 
-import { Suspense, useMemo } from 'react'
-import { ChartSkeleton } from '@/components/charts/chart-skeleton'
+import { useMemo } from 'react'
 import nextDynamic from 'next/dynamic'
 import { DollarSign, Target, BarChart3, Users, Activity } from 'lucide-react'
 import { useTabQueryState } from '@/components/projects/use-tab-query-state'
+import { TabStateBoundary } from '@/components/projects/tab-state-boundary'
+import { TabSkeleton } from '@/components/projects/tab-skeleton'
 
 import { ProjectPageLayout } from '@/components/projects/project-page-layout'
 import { revenueMetrics } from '../data/constants'
@@ -15,25 +16,10 @@ import { ProjectJsonLd } from '@/components/seo/json-ld/project-json-ld'
 import { KPIAlerts } from './KPIAlerts'
 import { StrategicImpact } from './StrategicImpact'
 import { NarrativeSections } from './NarrativeSections'
+import { OverviewTab } from './OverviewTab'
 
-// Tab loading skeleton
-function TabSkeleton() {
-  return (
-    <div className="p-8 mb-12">
-      <div className="h-8 w-64 bg-muted animate-pulse rounded mb-4" />
-      <ChartSkeleton height="lg" />
-    </div>
-  )
-}
-
-// Lazy load tab components - only active tab loads
-const OverviewTab = nextDynamic(
-  () => import('./OverviewTab').then((m) => ({ default: m.OverviewTab })),
-  {
-    loading: () => <TabSkeleton />,
-    ssr: false,
-  }
-)
+// The default tab is a static import: it is TabStateBoundary's fallback, so it is in
+// the prerendered HTML. The other tabs load lazily, only when selected.
 const PipelineTab = nextDynamic(
   () => import('./PipelineTab').then((m) => ({ default: m.PipelineTab })),
   {
@@ -148,13 +134,13 @@ export default function RevenueOperationsCenter() {
         {/* KPI Alerts */}
         <KPIAlerts />
 
-        {/* Tab Content with Suspense */}
-        <Suspense fallback={<TabSkeleton />}>
+        {/* Tab Content: follows the URL's ?tab= in the browser; prerendered as Overview */}
+        <TabStateBoundary fallback={<OverviewTab />}>
           {activeTab === 'overview' && <OverviewTab />}
           {activeTab === 'pipeline' && <PipelineTab />}
           {activeTab === 'forecasting' && <ForecastingTab />}
           {activeTab === 'operations' && <OperationsTab />}
-        </Suspense>
+        </TabStateBoundary>
 
         {/* Strategic Impact */}
         <StrategicImpact />
