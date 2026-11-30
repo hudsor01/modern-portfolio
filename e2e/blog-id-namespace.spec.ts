@@ -9,9 +9,9 @@ import { getOnly } from './_helpers/settle'
  * real posts of the database under test. Every id the sanitizer keeps is
  * `user-content-<id>`, so it relies on the page shell never using that prefix:
  * then no sanitized content id can equal a page id. Checked on every post's
- * served page (JS off), and on client renders, the only renders that sanitize:
- * after a soft navigation every body id carries the prefix and none equals a
- * shell id. Read-only: posts are only fetched, getOnly aborts any non-GET, and
+ * served page (JS off; sanitized on the server, src/lib/blog-sanitize.server.ts)
+ * and on client renders (DOMPurify, after a soft navigation): every body id
+ * carries the prefix and none equals a shell id. Read-only: posts are only fetched, getOnly aborts any non-GET, and
  * ViewBeacon never counts an automated browser. Chromium only.
  */
 
@@ -48,7 +48,7 @@ test.describe('blog content ids and the page shell', () => {
     test.skip(!(await databaseAvailable(request)), NEEDS_DATABASE)
   })
 
-  test('no page-shell id uses the user-content- prefix (every post, as served)', async ({
+  test('as served, no shell id uses the user-content- prefix and every body id does', async ({
     browser,
     request,
   }) => {
@@ -69,6 +69,8 @@ test.describe('blog content ids and the page shell', () => {
         ids.shell.filter((id) => id.startsWith(BLOG_ID_PREFIX)),
         `${path}: shell ids must not use ${BLOG_ID_PREFIX}`,
       ).toEqual([])
+      expect(ids.body.filter((id) => !id.startsWith(BLOG_ID_PREFIX)), path).toEqual([])
+      expect(ids.body.filter((id) => ids.shell.includes(id)), path).toEqual([])
     }
     await context.close()
   })
