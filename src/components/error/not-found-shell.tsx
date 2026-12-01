@@ -6,9 +6,9 @@ import Link from 'next/link'
 
 // The one 404 frame (Navbar + 404 body + analytics event) behind the root and
 // the three segment-level not-found.tsx templates. The HTTP 404 status comes
-// from the notFound() call in the page or layout, never from this template:
-// calling notFound() here would be recursive and Vercel would serve the 404
-// body with HTTP 200 (a Google "Soft 404").
+// from the notFound() call in the page or layout, never from this shell or a
+// not-found.tsx: calling notFound() there is recursive, and Vercel then serves
+// the 404 body with HTTP 200 (a Google "Soft 404").
 export function NotFoundShell({
   heading,
   message,

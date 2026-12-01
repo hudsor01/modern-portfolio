@@ -12,12 +12,12 @@ export const metadata: Metadata = {
 }
 
 // Rendered (with HTTP 404) whenever any page or layout calls `notFound()`
-// from Next's navigation API. The previous version called notFound() from inside
+// from next/navigation. The previous version called notFound() from inside
 // itself, which is recursive and caused Vercel to serve the rendered HTML
 // with HTTP 200 instead of 404 — Google's "Soft 404" bucket flagged dead
-// /blog/[slug] URLs because of that. The template now matches the
-// segment-level not-found.tsx files (Navbar + 404 body) so a global 404
-// (e.g. /totally-fake-url) is visually consistent with /blog/<bad>,
+// /blog/[slug] URLs because of that. It renders the same NotFoundShell
+// (Navbar + 404 body) as the segment-level not-found.tsx files, so a global
+// 404 (e.g. /totally-fake-url) is visually consistent with /blog/<bad>,
 // /projects/<bad>, /blog/category/<bad>.
 export default function NotFound() {
   return (

@@ -1,4 +1,6 @@
-export function ToolFaq({ faqs }: { faqs: ReadonlyArray<{ question: string; answer: string }> }) {
+import type { FaqItem } from '@/components/seo/json-ld/faq-json-ld'
+
+export function ToolFaq({ faqs }: { faqs: ReadonlyArray<FaqItem> }) {
   return (
     <section className="mt-12 max-w-3xl">
       <h2 className="mb-6">Frequently asked questions</h2>

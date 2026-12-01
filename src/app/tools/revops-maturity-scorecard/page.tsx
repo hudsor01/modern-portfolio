@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { FAQPageJsonLd } from '@/components/seo/json-ld/faq-json-ld'
+import { type FaqItem, FAQPageJsonLd } from '@/components/seo/json-ld/faq-json-ld'
 import { BreadcrumbListJsonLd } from '@/components/seo/json-ld/breadcrumb-json-ld'
 import { getTool, toolTrail, trailJsonLdItems } from '@/data/tools'
 import { ToolPageHeader, ToolPageShell } from '@/components/tools/tool-page-shell'
@@ -17,7 +17,7 @@ const TITLE = 'RevOps Maturity Scorecard: Free Assessment'
 const DESCRIPTION =
   'Free RevOps maturity assessment: score process, data, technology and alignment in two minutes and get your maturity level and next move. No email required.'
 
-const FAQS: Array<{ question: string; answer: string }> = [
+const FAQS: FaqItem[] = [
   {
     question: 'What is RevOps maturity?',
     answer:
@@ -85,7 +85,7 @@ export default function RevOpsMaturityScorecardPage() {
         />
 
         {/* First use sends one 'Tool Used' event via the layout listener; no
-              answers are sent and the tool itself imports no analytics. */}
+            answers are sent and the tool itself imports no analytics. */}
         <div data-track-input="Tool Used" data-track-location="revops-maturity-scorecard">
           <RevOpsMaturityScorecard />
         </div>

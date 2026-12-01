@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { FAQPageJsonLd } from '@/components/seo/json-ld/faq-json-ld'
+import { type FaqItem, FAQPageJsonLd } from '@/components/seo/json-ld/faq-json-ld'
 import { BreadcrumbListJsonLd } from '@/components/seo/json-ld/breadcrumb-json-ld'
 import { getTool, toolTrail, trailJsonLdItems } from '@/data/tools'
 import { ToolPageHeader, ToolPageShell } from '@/components/tools/tool-page-shell'
@@ -17,7 +17,7 @@ const TITLE = 'Pipeline Coverage Calculator by Win Rate'
 const DESCRIPTION =
   'Free pipeline coverage calculator: enter your win rate and revenue target to get the coverage ratio and qualified pipeline you need, not the generic 3× rule.'
 
-const FAQS: Array<{ question: string; answer: string }> = [
+const FAQS: FaqItem[] = [
   {
     question: 'What is pipeline coverage?',
     answer:
@@ -79,7 +79,7 @@ export default function PipelineCoverageCalculatorPage() {
         />
 
         {/* First use sends one 'Tool Used' event via the layout listener; no
-              values are sent and the tool itself imports no analytics. */}
+            values are sent and the tool itself imports no analytics. */}
         <div data-track-input="Tool Used" data-track-location="pipeline-coverage-calculator">
           <PipelineCoverageCalculator />
         </div>
