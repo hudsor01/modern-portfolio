@@ -792,16 +792,6 @@ input, textarea, select {
   font-style: italic;
 }
 
-@utility typography-code {
-  position: relative;
-  border-radius: var(--radius-md);
-  background-color: var(--color-muted);
-  padding: 0.2rem 0.3rem;
-  font-family: var(--font-roboto-mono), 'Fira Code', Consolas, monospace;
-  font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-semibold);
-}
-
 @utility typography-lead {
   font-size: var(--font-size-xl);
   color: var(--color-muted-foreground);
@@ -934,7 +924,12 @@ input, textarea, select {
     color: var(--color-foreground);
   }
 
-  h2 {
+  /* Heading looks: each h2/h3/h4 rule also styles its .look-h2/.look-h3/.look-h4
+     class, so markup can carry the correct heading level (or a non-heading tag)
+     without changing how it looks. In this base layer the class beats the element
+     rules (class over element) and every utility still beats it, exactly as
+     utilities beat the element rules. */
+  h2, .look-h2 {
     font-family: var(--font-playfair), Georgia, 'Times New Roman', serif;
     font-size: var(--font-size-4xl);
     font-weight: var(--font-weight-medium);
@@ -943,7 +938,7 @@ input, textarea, select {
     color: var(--color-foreground);
   }
 
-  h3 {
+  h3, .look-h3 {
     font-family: var(--font-playfair), Georgia, 'Times New Roman', serif;
     font-size: var(--font-size-2xl);
     font-weight: var(--font-weight-medium);
@@ -953,40 +948,7 @@ input, textarea, select {
   }
 
   /* Subheadings use Spline Sans (sans-serif) with small caps style */
-  h4 {
-    font-family: var(--font-spline), system-ui, sans-serif;
-    font-size: var(--font-size-sm);
-    font-weight: var(--font-weight-semibold);
-    letter-spacing: var(--letter-spacing-wider);
-    text-transform: uppercase;
-    line-height: var(--line-height-snug);
-    color: var(--color-muted-foreground);
-  }
-
-  /* Heading looks for an element at a different level: the same declarations as
-     the h2/h3/h4 rules above, as classes, so markup can carry the correct heading
-     level (or a non-heading tag) without changing how it looks. In this base layer
-     they beat the element rules (class over element) and every utility still
-     beats them, exactly as utilities beat the element rules. */
-  .look-h2 {
-    font-family: var(--font-playfair), Georgia, 'Times New Roman', serif;
-    font-size: var(--font-size-4xl);
-    font-weight: var(--font-weight-medium);
-    letter-spacing: var(--letter-spacing-tight);
-    line-height: var(--line-height-tight);
-    color: var(--color-foreground);
-  }
-
-  .look-h3 {
-    font-family: var(--font-playfair), Georgia, 'Times New Roman', serif;
-    font-size: var(--font-size-2xl);
-    font-weight: var(--font-weight-medium);
-    letter-spacing: var(--letter-spacing-tight);
-    line-height: var(--line-height-snug);
-    color: var(--color-foreground);
-  }
-
-  .look-h4 {
+  h4, .look-h4 {
     font-family: var(--font-spline), system-ui, sans-serif;
     font-size: var(--font-size-sm);
     font-weight: var(--font-weight-semibold);
