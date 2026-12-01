@@ -35,13 +35,9 @@ function inPageKit(target: Element | Element[], req: Req): KitResults[Req['op']]
   const ctx = canvas.getContext('2d', { willReadFrequently: true })
   if (!ctx) throw new Error('2d canvas unavailable')
   const SENTINEL = '#010203'
-  // The background-alpha and colour-resolving ops keep their original, stricter check:
-  // only the bare sentinel hex counts as a deliberate sentinel paint.
-  const sentinelForms = new Set(
-    req.op === 'alpha' || req.op === 'colors' || req.op === 'vars'
-      ? [SENTINEL]
-      : [SENTINEL, 'rgb(1, 2, 3)', 'rgb(1 2 3)'],
-  )
+  // A real computed colour equal to the sentinel (getComputedStyle serialises it as rgb())
+  // is a deliberate paint, not a parse miss.
+  const sentinelForms = new Set([SENTINEL, 'rgb(1, 2, 3)', 'rgb(1 2 3)'])
   // A paint the canvas rejects keeps the previous fillStyle. Starting from a sentinel
   // (not black, which passes on light surfaces) turns a parse miss into a failure.
   const rgba = (css: string, miss: string): RGBA => {
@@ -179,33 +175,36 @@ function inPageKit(target: Element | Element[], req: Req): KitResults[Req['op']]
       }
     })
   }
-  // colors / vars: each value as the page computes it on a probe element. A throw leaves
-  // the probe attached, as the original helpers did.
+  // colors / vars: each value as the page computes it on a probe element, removed even
+  // when a value throws.
   const colors = req.op === 'colors'
   const out: Record<string, RGBA | null> = {}
   const probe = document.createElement('span')
   document.documentElement.appendChild(probe)
-  for (const key of colors ? req.values : req.names) {
-    if (colors) {
-      probe.style.color = ''
-      probe.style.color = key
-      if (probe.style.color === '') throw new Error(`"${key}" is not a CSS colour`)
-    } else {
-      if (!getComputedStyle(document.documentElement).getPropertyValue(key).trim()) {
-        out[key] = null
-        continue
+  try {
+    for (const key of colors ? req.values : req.names) {
+      if (colors) {
+        probe.style.color = ''
+        probe.style.color = key
+        if (probe.style.color === '') throw new Error(`"${key}" is not a CSS colour`)
+      } else {
+        if (!getComputedStyle(document.documentElement).getPropertyValue(key).trim()) {
+          out[key] = null
+          continue
+        }
+        probe.style.color = `var(${key})`
       }
-      probe.style.color = `var(${key})`
+      const css = getComputedStyle(probe).color
+      out[key] = rgba(
+        css,
+        colors
+          ? `"${key}" resolves to unparseable "${css}"`
+          : `${key} resolves to unparseable "${css}"`,
+      )
     }
-    const css = getComputedStyle(probe).color
-    out[key] = rgba(
-      css,
-      colors
-        ? `"${key}" resolves to unparseable "${css}"`
-        : `${key} resolves to unparseable "${css}"`,
-    )
+  } finally {
+    probe.remove()
   }
-  probe.remove()
   return out satisfies KitResults['vars']
 }
 
