@@ -66,10 +66,7 @@ const SITES: Site[] = [
   { file: 'src/app/tools/revops-maturity-scorecard/page.tsx', kind: 'top', count: 1 },
   { file: 'src/app/privacy/page.tsx', kind: 'top', count: 1 },
   { file: 'src/app/contact/sent/page.tsx', kind: 'top', count: 1 },
-  { file: 'src/app/not-found.tsx', kind: 'top', count: 1 },
-  { file: 'src/app/projects/[slug]/not-found.tsx', kind: 'top', count: 1 },
-  { file: 'src/app/blog/[slug]/not-found.tsx', kind: 'top', count: 1 },
-  { file: 'src/app/blog/category/[slug]/not-found.tsx', kind: 'top', count: 1 },
+  { file: 'src/components/error/not-found-shell.tsx', kind: 'top', count: 1 },
 ]
 
 /**
@@ -369,9 +366,9 @@ describe('section rhythm (SCALE-04)', () => {
     expect(css.match(/@utility[^{]*(section|rhythm)/g) ?? []).toEqual([])
   })
 
-  it('T1: the site table matches the source (31 sites, 21 files)', () => {
-    expect(SITES.reduce((n, s) => n + s.count, 0)).toBe(31)
-    expect(new Set(SITES.map((s) => s.file)).size).toBe(21)
+  it('T1: the site table matches the source (28 sites, 18 files)', () => {
+    expect(SITES.reduce((n, s) => n + s.count, 0)).toBe(28)
+    expect(new Set(SITES.map((s) => s.file)).size).toBe(18)
     const problems = SITES.flatMap((s) =>
       siteMismatch(s.file, readFileSync(join(process.cwd(), s.file), 'utf8'), s)
     )
