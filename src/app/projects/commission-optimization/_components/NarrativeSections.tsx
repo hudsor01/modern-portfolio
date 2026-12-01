@@ -1,183 +1,172 @@
 'use client'
 
-import { SectionCard } from '@/components/ui/section-card'
 import { FeatureCard } from '@/components/projects/shared/feature-card'
 import { ResultCard } from '@/components/projects/shared/result-card'
+import {
+  BulletList,
+  HeadedList,
+  NarrativeColumns,
+  NarrativeParagraph,
+  NarrativeSection,
+  NarrativeStack,
+  ResultCardGrid,
+} from '@/components/projects/shared/narrative'
 import { commissionMetrics } from '../data/constants'
 import { formatCurrency, formatPercentage } from '@/lib/data-formatters'
 
 export function NarrativeSections() {
   return (
-    <div className="space-y-12 mt-12">
+    <NarrativeStack>
       {/* Situation */}
-      <SectionCard title="Situation">
-        <div className="space-y-4 text-muted-foreground">
-          <p className="max-w-prose text-base">
-            When I took ownership of commission operations, the organization was managing{' '}
-            {formatCurrency(commissionMetrics.totalCommissionPool)} in annual partner commissions
-            through manual processes that were creating significant friction. Finance spent 8.5
-            hours weekly on calculations, error rates were unacceptable, and partners were
-            increasingly frustrated with payment delays and calculation disputes.
-          </p>
-          <p className="max-w-prose text-base">
-            The commission structure itself had become a strategic liability—static tiers weren't
-            motivating top performers, dispute rates hit 3.8%, and we had zero visibility into which
-            commission investments were actually driving revenue. Something had to change.
-          </p>
-        </div>
-      </SectionCard>
+      <NarrativeSection title="Situation">
+        <NarrativeParagraph>
+          When I took ownership of commission operations, the organization was managing{' '}
+          {formatCurrency(commissionMetrics.totalCommissionPool)} in annual partner commissions
+          through manual processes that were creating significant friction. Finance spent 8.5 hours
+          weekly on calculations, error rates were unacceptable, and partners were increasingly
+          frustrated with payment delays and calculation disputes.
+        </NarrativeParagraph>
+        <NarrativeParagraph>
+          The commission structure itself had become a strategic liability—static tiers weren't
+          motivating top performers, dispute rates hit 3.8%, and we had zero visibility into which
+          commission investments were actually driving revenue. Something had to change.
+        </NarrativeParagraph>
+      </NarrativeSection>
 
       {/* Task */}
-      <SectionCard title="Task">
-        <div className="space-y-4 text-muted-foreground">
-          <p className="max-w-prose text-base">
-            I was tasked with completely transforming our commission operations—not just fixing the
-            immediate problems, but building a system that would scale. My mandate was clear:
-          </p>
-          <ul className="max-w-prose list-disc list-inside space-y-2 ml-4">
-            <li>Eliminate manual calculation errors and reduce processing time by at least 60%</li>
-            <li>
-              Design commission structures that actively drive partner performance improvement
-            </li>
-            <li>Build real-time transparency to slash dispute rates below 2%</li>
-            <li>Create analytics capabilities to measure and optimize commission ROI</li>
-            <li>Automate tier adjustments based on actual performance data</li>
-            <li>Deliver measurable partner satisfaction improvements within 6 months</li>
-          </ul>
-        </div>
-      </SectionCard>
+      <NarrativeSection title="Task">
+        <NarrativeParagraph>
+          I was tasked with completely transforming our commission operations—not just fixing the
+          immediate problems, but building a system that would scale. My mandate was clear:
+        </NarrativeParagraph>
+        <BulletList
+          variant="indented"
+          items={[
+            'Eliminate manual calculation errors and reduce processing time by at least 60%',
+            'Design commission structures that actively drive partner performance improvement',
+            'Build real-time transparency to slash dispute rates below 2%',
+            'Create analytics capabilities to measure and optimize commission ROI',
+            'Automate tier adjustments based on actual performance data',
+            'Deliver measurable partner satisfaction improvements within 6 months',
+          ]}
+        />
+      </NarrativeSection>
 
       {/* Action */}
-      <SectionCard title="Action">
-        <div className="space-y-4 text-muted-foreground">
-          <p className="max-w-prose text-base">
-            I designed and built a comprehensive commission optimization platform from scratch,
-            architecting every component to address the specific pain points I'd identified:
-          </p>
+      <NarrativeSection title="Action">
+        <NarrativeParagraph>
+          I designed and built a comprehensive commission optimization platform from scratch,
+          architecting every component to address the specific pain points I'd identified:
+        </NarrativeParagraph>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-6">
-            <FeatureCard title="Automation Engine I Built">
-              <ul className="max-w-prose list-disc list-inside space-y-1">
-                <li>Real-time commission calculation engine achieving 99.8% accuracy</li>
-                <li>Automated tier adjustment algorithms based on rolling performance metrics</li>
-                <li>Dynamic incentive program management with A/B testing capabilities</li>
-                <li>Integrated dispute resolution workflows with full audit trails</li>
-                <li>Compliance monitoring and automated reporting</li>
-              </ul>
-            </FeatureCard>
-            <FeatureCard title="Analytics & Optimization Layer">
-              <ul className="max-w-prose list-disc list-inside space-y-1">
-                <li>ROI analysis dashboards for each commission tier and program</li>
-                <li>Predictive models for partner performance and tier advancement</li>
-                <li>Partner satisfaction tracking integrated with commission events</li>
-                <li>Scenario modeling for commission structure optimization</li>
-                <li>Executive reporting with actionable insights</li>
-              </ul>
-            </FeatureCard>
-          </div>
+        <NarrativeColumns spaced>
+          <FeatureCard title="Automation Engine I Built">
+            <BulletList
+              variant="compact"
+              items={[
+                'Real-time commission calculation engine achieving 99.8% accuracy',
+                'Automated tier adjustment algorithms based on rolling performance metrics',
+                'Dynamic incentive program management with A/B testing capabilities',
+                'Integrated dispute resolution workflows with full audit trails',
+                'Compliance monitoring and automated reporting',
+              ]}
+            />
+          </FeatureCard>
+          <FeatureCard title="Analytics & Optimization Layer">
+            <BulletList
+              variant="compact"
+              items={[
+                'ROI analysis dashboards for each commission tier and program',
+                'Predictive models for partner performance and tier advancement',
+                'Partner satisfaction tracking integrated with commission events',
+                'Scenario modeling for commission structure optimization',
+                'Executive reporting with actionable insights',
+              ]}
+            />
+          </FeatureCard>
+        </NarrativeColumns>
 
-          <p className="max-w-prose text-base mt-4">
-            I personally led the integration with our CRM and finance systems, designed the
-            stakeholder-specific dashboards, and trained the team on leveraging the new
-            capabilities. The rollout was phased to minimize disruption while maximizing adoption.
-          </p>
-        </div>
-      </SectionCard>
+        <NarrativeParagraph spaced>
+          I personally led the integration with our CRM and finance systems, designed the
+          stakeholder-specific dashboards, and trained the team on leveraging the new capabilities.
+          The rollout was phased to minimize disruption while maximizing adoption.
+        </NarrativeParagraph>
+      </NarrativeSection>
 
       {/* Result */}
-      <SectionCard title="Result">
-        <div className="space-y-6 text-muted-foreground">
-          <p className="max-w-prose text-base">
-            The commission optimization system I built delivered transformational results across
-            every metric we tracked:
-          </p>
+      <NarrativeSection title="Result" stack="loose">
+        <NarrativeParagraph>
+          The commission optimization system I built delivered transformational results across every
+          metric we tracked:
+        </NarrativeParagraph>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <ResultCard
-              value={formatCurrency(commissionMetrics.totalCommissionPool)}
-              label="Annual Commission Pool Managed"
-              variant="primary"
-            />
-            <ResultCard
-              value={`+${formatPercentage(commissionMetrics.performanceImprovement / 100)}`}
-              label="Partner Performance Improvement"
-              variant="secondary"
-            />
-            <ResultCard
-              value={formatPercentage(commissionMetrics.automationEfficiency / 100)}
-              label="Automation Efficiency Achieved"
-              variant="accent"
-            />
-          </div>
+        <ResultCardGrid layout="three">
+          <ResultCard
+            value={formatCurrency(commissionMetrics.totalCommissionPool)}
+            label="Annual Commission Pool Managed"
+            variant="primary"
+          />
+          <ResultCard
+            value={`+${formatPercentage(commissionMetrics.performanceImprovement / 100)}`}
+            label="Partner Performance Improvement"
+            variant="secondary"
+          />
+          <ResultCard
+            value={formatPercentage(commissionMetrics.automationEfficiency / 100)}
+            label="Automation Efficiency Achieved"
+            variant="accent"
+          />
+        </ResultCardGrid>
 
-          <div className="space-y-3">
-            <h3>Quantified Business Outcomes I Delivered:</h3>
-            <ul className="max-w-prose list-disc list-inside space-y-2 ml-4">
-              <li>
-                Reduced commission processing time from 8.5 to 2.3 hours weekly (73% improvement)
-              </li>
-              <li>
-                Decreased dispute rate from 3.8% to 1.2% through transparent real-time tracking
-              </li>
-              <li>Increased partner satisfaction scores by 19 points to 94.7%</li>
-              <li>Improved calculation accuracy from 87.8% to 99.8%</li>
-              <li>Generated $127K additional revenue through optimized incentive structures</li>
-              <li>Achieved 4.2x average ROI across all commission tiers</li>
-            </ul>
-          </div>
+        <HeadedList
+          heading="Quantified Business Outcomes I Delivered:"
+          list="indented"
+          items={[
+            'Reduced commission processing time from 8.5 to 2.3 hours weekly (73% improvement)',
+            'Decreased dispute rate from 3.8% to 1.2% through transparent real-time tracking',
+            'Increased partner satisfaction scores by 19 points to 94.7%',
+            'Improved calculation accuracy from 87.8% to 99.8%',
+            'Generated $127K additional revenue through optimized incentive structures',
+            'Achieved 4.2x average ROI across all commission tiers',
+          ]}
+        />
 
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mt-6">
-            <ResultCard value="73%" label="Processing Time Reduction" variant="primary" />
-            <ResultCard value="68%" label="Dispute Rate Reduction" variant="secondary" />
-            <ResultCard value="99.8%" label="Calculation Accuracy" variant="accent" />
-            <ResultCard value="94.7%" label="Partner Satisfaction" variant="primary" />
-          </div>
-        </div>
-      </SectionCard>
+        <ResultCardGrid layout="fourSpaced">
+          <ResultCard value="73%" label="Processing Time Reduction" variant="primary" />
+          <ResultCard value="68%" label="Dispute Rate Reduction" variant="secondary" />
+          <ResultCard value="99.8%" label="Calculation Accuracy" variant="accent" />
+          <ResultCard value="94.7%" label="Partner Satisfaction" variant="primary" />
+        </ResultCardGrid>
+      </NarrativeSection>
 
       {/* Key Learnings */}
-      <SectionCard title="Key Learnings">
-        <div className="space-y-4 text-muted-foreground">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div className="space-y-3">
-              <h3>Business Strategy Insights</h3>
-              <ul className="max-w-prose list-disc list-inside space-y-2">
-                <li>
-                  Commission structures are behavioral levers—small, targeted adjustments yield
-                  disproportionate performance changes
-                </li>
-                <li>
-                  Transparency in calculations builds more partner trust than higher rates;
-                  visibility reduces disputes faster than generosity
-                </li>
-                <li>Dynamic tier structures outperform static ones by 23% in partner engagement</li>
-              </ul>
-            </div>
-            <div className="space-y-3">
-              <h3>Technical Implementation Insights</h3>
-              <ul className="max-w-prose list-disc list-inside space-y-2">
-                <li>
-                  Real-time calculation engines require robust error handling and atomic rollback
-                  mechanisms—I learned this the hard way
-                </li>
-                <li>
-                  Automated audit trails aren't just for compliance—they're dispute resolution
-                  accelerators
-                </li>
-                <li>
-                  Performance optimization is critical at scale; I implemented caching strategies
-                  that reduced query times by 80%
-                </li>
-              </ul>
-            </div>
-          </div>
-          <p className="max-w-prose text-base mt-4">
-            This project reinforced my belief that commission optimization is both art and science.
-            The most successful strategies I've implemented combine rigorous data analysis with deep
-            understanding of what actually motivates partner behavior.
-          </p>
-        </div>
-      </SectionCard>
-    </div>
+      <NarrativeSection title="Key Learnings">
+        <NarrativeColumns>
+          <HeadedList
+            heading="Business Strategy Insights"
+            list="relaxed"
+            items={[
+              'Commission structures are behavioral levers—small, targeted adjustments yield disproportionate performance changes',
+              'Transparency in calculations builds more partner trust than higher rates; visibility reduces disputes faster than generosity',
+              'Dynamic tier structures outperform static ones by 23% in partner engagement',
+            ]}
+          />
+          <HeadedList
+            heading="Technical Implementation Insights"
+            list="relaxed"
+            items={[
+              'Real-time calculation engines require robust error handling and atomic rollback mechanisms—I learned this the hard way',
+              "Automated audit trails aren't just for compliance—they're dispute resolution accelerators",
+              'Performance optimization is critical at scale; I implemented caching strategies that reduced query times by 80%',
+            ]}
+          />
+        </NarrativeColumns>
+        <NarrativeParagraph spaced>
+          This project reinforced my belief that commission optimization is both art and science.
+          The most successful strategies I've implemented combine rigorous data analysis with deep
+          understanding of what actually motivates partner behavior.
+        </NarrativeParagraph>
+      </NarrativeSection>
+    </NarrativeStack>
   )
 }
