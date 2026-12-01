@@ -12,8 +12,9 @@ import { describe, expect, it } from 'vitest'
  * A narrative renders its prose either as raw `<p>`/`<ul>` (read per file below) or
  * through the shared primitives in `src/components/projects/shared/narrative.tsx`
  * (`NarrativeParagraph`, `BulletList`, `HeadedList`), whose class strings are pinned
- * exactly. Every narrative must reach paragraphs and lists through one of the two, so
- * moving markup into the shared file can never leave a file unchecked.
+ * exactly. A narrative that imports the primitives may not also write raw `<p>`, `<ul>`,
+ * `<ol>` or `<li>` (the primitives replace them), and every narrative must render at least
+ * one paragraph and one list through a checked path.
  */
 const PROJECTS = join(process.cwd(), 'src/app/projects')
 const SHARED = join(process.cwd(), 'src/components/projects/shared/narrative.tsx')
@@ -66,6 +67,7 @@ describe('NarrativeSections typography', () => {
         (shared ? (src.match(/<(?:BulletList|HeadedList)\b/g) ?? []).length : 0)
       expect(paragraphs).toBeGreaterThan(0)
       expect(lists).toBeGreaterThan(0)
+      if (shared) expect(src.match(/<(?:p|ul|ol|li)\b[^>]*>/g)).toBeNull()
     })
   }
 })
@@ -76,8 +78,16 @@ describe('shared narrative primitives typography', () => {
   const constant = (name: string) => {
     const m = new RegExp(`const ${name} = \\{([\\s\\S]*?)\\} as const`).exec(src)
     if (!m) throw new Error(`${name} not found in ${SHARED}`)
-    // Entry values only (`key: '…'`), so an apostrophe in a doc comment is never read.
-    return [...(m[1] as string).matchAll(/^\s*\w+: '([^']*)',?$/gm)].map((e) => e[1] as string)
+    // Entry values only (`key: '…'`), so an apostrophe in a doc comment is never read. Every
+    // key must parse as a one-line single-quoted value: a template literal, a wrapped value
+    // or a trailing comment would otherwise be dropped and slip past the pin.
+    const body = (m[1] as string).replace(/\/\*[\s\S]*?\*\//g, '')
+    const keys = body.match(/^\s*\w+\s*:/gm) ?? []
+    const values = [...body.matchAll(/^\s*\w+: '([^']*)',?$/gm)].map((e) => e[1] as string)
+    expect(values, `${name}: every entry must be a one-line single-quoted literal`).toHaveLength(
+      keys.length
+    )
+    return values
   }
 
   it('the shared file is imported by at least one narrative', () => {
@@ -103,9 +113,50 @@ describe('shared narrative primitives typography', () => {
       'max-w-prose list-disc list-inside space-y-2',
       'max-w-prose list-disc list-inside space-y-2 ml-4',
     ])
+    for (const value of constant('BULLET_LIST_CLASSES')) {
+      expect(value).toContain('max-w-prose')
+      expect(value).not.toMatch(/\btext-(?:xs|sm)\b/)
+    }
   })
 
   it('HeadedList renders its items through BulletList, not a raw list', () => {
     expect(src).toContain('<BulletList variant={list} items={items} />')
+  })
+})
+
+describe('shared project primitives boundaries', () => {
+  const SHARED_DIR = join(process.cwd(), 'src/components/projects/shared')
+  const PRIMITIVES = ['narrative', 'data-table', 'metric-rows-card']
+  const importers = (dir: string): string[] =>
+    readdirSync(dir, { withFileTypes: true }).flatMap((d) => {
+      const full = join(dir, d.name)
+      if (d.isDirectory()) return d.name === '__tests__' ? [] : importers(full)
+      if (!/\.tsx?$/.test(d.name)) return []
+      const code = readFileSync(full, 'utf8')
+      return PRIMITIVES.some((p) => code.includes(`from '@/components/projects/shared/${p}'`))
+        ? [full]
+        : []
+    })
+
+  // BulletList and DataTable map arrays into keyed children. Rendered from a Server
+  // Component those keys would enter the RSC payload, so every importer is a client module.
+  it('every importer of the keyed primitives is a client module', () => {
+    const found = importers(join(process.cwd(), 'src'))
+    expect(found.length).toBeGreaterThan(0)
+    const server = found.filter((f) => !readFileSync(f, 'utf8').startsWith("'use client'"))
+    expect(server).toEqual([])
+  })
+
+  it('the primitives carry no client directive of their own', () => {
+    for (const p of PRIMITIVES) {
+      expect(readFileSync(join(SHARED_DIR, `${p}.tsx`), 'utf8')).not.toMatch(/^'use client'/)
+    }
+  })
+
+  // MetricRowsCard repeats FeatureCard's chrome on purpose (FeatureCard stays untouched).
+  it('MetricRowsCard and FeatureCard share one chrome string', () => {
+    const chrome = 'bg-muted/50 rounded-xl p-6 border border-border'
+    expect(readFileSync(join(SHARED_DIR, 'metric-rows-card.tsx'), 'utf8')).toContain(`"${chrome}"`)
+    expect(readFileSync(join(SHARED_DIR, 'feature-card.tsx'), 'utf8')).toContain(`'${chrome}'`)
   })
 })

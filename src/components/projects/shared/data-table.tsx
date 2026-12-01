@@ -23,8 +23,8 @@ export function DataTable<T>({
       <table className="w-full">
         <thead>
           <tr className={ruled ? 'border-b border-border' : undefined}>
-            {headers.map((header) => (
-              <th key={header} className="text-left py-3 px-4 font-semibold">
+            {headers.map((header, index) => (
+              <th key={index} className="text-left py-3 px-4 font-semibold">
                 {header}
               </th>
             ))}

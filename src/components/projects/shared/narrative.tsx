@@ -101,7 +101,10 @@ export function BulletList({
   )
 }
 
-/** Two columns from `md`: FeatureCards (`spaced`, after the Action lead-in) or Key Learnings. */
+/**
+ * Two columns from `md`: FeatureCards after the Action lead-in (`spaced` adds `mt-6`) or the
+ * Key Learnings insight columns.
+ */
 export function NarrativeColumns({
   spaced = false,
   children,
@@ -124,7 +127,8 @@ export function NarrativeColumns({
 
 /**
  * An `<h3>` over a bullet list: the Result outcomes (`indented`) or one Key Learnings
- * column (`relaxed`). `spaced` adds `mt-6` (partnership-program-implementation).
+ * column (`relaxed`). `spaced` adds `mt-6` (partnership-program-implementation); note
+ * NarrativeParagraph's `spaced` is `mt-4`.
  */
 export function HeadedList({
   heading,
