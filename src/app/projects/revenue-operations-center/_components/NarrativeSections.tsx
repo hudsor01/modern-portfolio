@@ -1,198 +1,162 @@
 'use client'
 
-import { SectionCard } from '@/components/ui/section-card'
 import { FeatureCard } from '@/components/projects/shared/feature-card'
 import { ResultCard } from '@/components/projects/shared/result-card'
+import {
+  BulletList,
+  HeadedList,
+  NarrativeColumns,
+  NarrativeParagraph,
+  NarrativeSection,
+  NarrativeStack,
+  ResultCardGrid,
+} from '@/components/projects/shared/narrative'
 
 export function NarrativeSections() {
   return (
-    <div className="space-y-12 mt-12">
+    <NarrativeStack>
       {/* Situation */}
-      <SectionCard title="Situation">
-        <div className="space-y-4 text-muted-foreground">
-          <p className="max-w-prose text-base">
-            When I was brought in to lead revenue operations transformation, I inherited a chaotic
-            environment where revenue data was scattered across 12 different systems with no single
-            source of truth. Sales, marketing, and customer success operated in complete silos with
-            misaligned metrics. Manual reporting consumed 25+ hours weekly across departments, and
-            revenue forecasting accuracy was hovering below 75%.
-          </p>
-          <p className="max-w-prose text-base">
-            The organization couldn't see the complete customer journey from lead to retention,
-            strategic decisions were delayed by weeks due to data accessibility issues, and process
-            automation was essentially non-existent—creating massive scalability constraints as the
-            company grew. Something fundamental had to change.
-          </p>
-        </div>
-      </SectionCard>
+      <NarrativeSection title="Situation">
+        <NarrativeParagraph>
+          When I was brought in to lead revenue operations transformation, I inherited a chaotic
+          environment where revenue data was scattered across 12 different systems with no single
+          source of truth. Sales, marketing, and customer success operated in complete silos with
+          misaligned metrics. Manual reporting consumed 25+ hours weekly across departments, and
+          revenue forecasting accuracy was hovering below 75%.
+        </NarrativeParagraph>
+        <NarrativeParagraph>
+          The organization couldn't see the complete customer journey from lead to retention,
+          strategic decisions were delayed by weeks due to data accessibility issues, and process
+          automation was essentially non-existent—creating massive scalability constraints as the
+          company grew. Something fundamental had to change.
+        </NarrativeParagraph>
+      </NarrativeSection>
 
       {/* Task */}
-      <SectionCard title="Task">
-        <div className="space-y-4 text-muted-foreground">
-          <p className="max-w-prose text-base">
-            I was charged with architecting and implementing a comprehensive Revenue Operations
-            Center that would serve as the central hub for all revenue-related data, processes, and
-            strategic decision-making. My mandate was clear:
-          </p>
-          <ul className="max-w-prose list-disc list-inside space-y-2 ml-4">
-            <li>
-              Consolidate 12 disparate systems into a unified data platform with real-time
-              integration
-            </li>
-            <li>Create 360-degree customer journey visibility from first touch to renewal</li>
-            <li>Implement predictive revenue forecasting with accuracy above 90%</li>
-            <li>Automate workflow orchestration for lead routing, follow-up, and reporting</li>
-            <li>Build executive dashboards that enable real-time strategic decision-making</li>
-            <li>
-              Establish cross-functional alignment through standardized metrics and shared
-              visibility
-            </li>
-            <li>Reduce manual reporting time by at least 60%</li>
-          </ul>
-        </div>
-      </SectionCard>
+      <NarrativeSection title="Task">
+        <NarrativeParagraph>
+          I was charged with architecting and implementing a comprehensive Revenue Operations Center
+          that would serve as the central hub for all revenue-related data, processes, and strategic
+          decision-making. My mandate was clear:
+        </NarrativeParagraph>
+        <BulletList
+          variant="indented"
+          items={[
+            'Consolidate 12 disparate systems into a unified data platform with real-time integration',
+            'Create 360-degree customer journey visibility from first touch to renewal',
+            'Implement predictive revenue forecasting with accuracy above 90%',
+            'Automate workflow orchestration for lead routing, follow-up, and reporting',
+            'Build executive dashboards that enable real-time strategic decision-making',
+            'Establish cross-functional alignment through standardized metrics and shared visibility',
+            'Reduce manual reporting time by at least 60%',
+          ]}
+        />
+      </NarrativeSection>
 
       {/* Action */}
-      <SectionCard title="Action">
-        <div className="space-y-4 text-muted-foreground">
-          <p className="max-w-prose text-base">
-            I designed and built a comprehensive Revenue Operations Center from scratch, unifying
-            all revenue-related functions into a single intelligent platform with advanced analytics
-            and automation capabilities:
-          </p>
+      <NarrativeSection title="Action">
+        <NarrativeParagraph>
+          I designed and built a comprehensive Revenue Operations Center from scratch, unifying all
+          revenue-related functions into a single intelligent platform with advanced analytics and
+          automation capabilities:
+        </NarrativeParagraph>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-6">
-            <FeatureCard title="Unified Data Platform I Built">
-              <ul className="max-w-prose list-disc list-inside space-y-1">
-                <li>
-                  Real-time data integration from 12 source systems with automated ETL pipelines
-                </li>
-                <li>360-degree customer journey tracking from first touch to renewal</li>
-                <li>Unified revenue metrics and KPI standardization across all departments</li>
-                <li>Advanced data validation and quality monitoring systems</li>
-                <li>Role-based access controls and comprehensive data governance framework</li>
-              </ul>
-            </FeatureCard>
-            <FeatureCard title="Intelligence & Automation Layer">
-              <ul className="max-w-prose list-disc list-inside space-y-1">
-                <li>Predictive revenue forecasting using ML models I trained and deployed</li>
-                <li>Automated workflow orchestration for lead routing and follow-up sequences</li>
-                <li>Real-time performance monitoring with proactive alerting systems</li>
-                <li>Executive dashboards with drill-down capabilities and insight generation</li>
-                <li>Automated reporting that runs without human intervention</li>
-              </ul>
-            </FeatureCard>
-          </div>
+        <NarrativeColumns spaced>
+          <FeatureCard title="Unified Data Platform I Built">
+            <BulletList
+              variant="compact"
+              items={[
+                'Real-time data integration from 12 source systems with automated ETL pipelines',
+                '360-degree customer journey tracking from first touch to renewal',
+                'Unified revenue metrics and KPI standardization across all departments',
+                'Advanced data validation and quality monitoring systems',
+                'Role-based access controls and comprehensive data governance framework',
+              ]}
+            />
+          </FeatureCard>
+          <FeatureCard title="Intelligence & Automation Layer">
+            <BulletList
+              variant="compact"
+              items={[
+                'Predictive revenue forecasting using ML models I trained and deployed',
+                'Automated workflow orchestration for lead routing and follow-up sequences',
+                'Real-time performance monitoring with proactive alerting systems',
+                'Executive dashboards with drill-down capabilities and insight generation',
+                'Automated reporting that runs without human intervention',
+              ]}
+            />
+          </FeatureCard>
+        </NarrativeColumns>
 
-          <p className="max-w-prose text-base mt-4">
-            I personally led the integration architecture, designed the cross-functional workflows,
-            and managed the change management process to shift from siloed operations to unified
-            revenue intelligence. The rollout was phased by department to build confidence before
-            expanding capabilities.
-          </p>
-        </div>
-      </SectionCard>
+        <NarrativeParagraph spaced>
+          I personally led the integration architecture, designed the cross-functional workflows,
+          and managed the change management process to shift from siloed operations to unified
+          revenue intelligence. The rollout was phased by department to build confidence before
+          expanding capabilities.
+        </NarrativeParagraph>
+      </NarrativeSection>
 
       {/* Result */}
-      <SectionCard title="Result">
-        <div className="space-y-6 text-muted-foreground">
-          <p className="max-w-prose text-base">
-            The Revenue Operations Center I built transformed how the organization manages and
-            optimizes revenue, delivering unprecedented visibility and efficiency across all revenue
-            functions:
-          </p>
+      <NarrativeSection title="Result" stack="loose">
+        <NarrativeParagraph>
+          The Revenue Operations Center I built transformed how the organization manages and
+          optimizes revenue, delivering unprecedented visibility and efficiency across all revenue
+          functions:
+        </NarrativeParagraph>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <ResultCard value="96.8%" label="Revenue Forecast Accuracy" variant="primary" />
-            <ResultCard value="34.2%" label="YoY Revenue Growth" variant="secondary" />
-            <ResultCard value="89.7%" label="Operational Efficiency Score" variant="primary" />
-          </div>
+        <ResultCardGrid layout="three">
+          <ResultCard value="96.8%" label="Revenue Forecast Accuracy" variant="primary" />
+          <ResultCard value="34.2%" label="YoY Revenue Growth" variant="secondary" />
+          <ResultCard value="89.7%" label="Operational Efficiency Score" variant="primary" />
+        </ResultCardGrid>
 
-          <div className="space-y-3">
-            <h3>Quantified Business Outcomes I Delivered:</h3>
-            <ul className="max-w-prose list-disc list-inside space-y-2 ml-4">
-              <li>
-                Improved revenue forecasting accuracy from 74% to 96.8% using my predictive
-                analytics models
-              </li>
-              <li>Reduced manual reporting time by 78% through automated dashboard generation</li>
-              <li>
-                Increased lead-to-opportunity conversion rate by 31% through optimized routing
-                algorithms
-              </li>
-              <li>
-                Shortened sales cycle by 22 days average through process automation I implemented
-              </li>
-              <li>
-                Achieved 34.2% YoY revenue growth, exceeding 25% target through data-driven
-                optimization
-              </li>
-              <li>Improved customer retention rate by 18% through proactive churn prediction</li>
-              <li>
-                Enabled real-time decision making, reducing strategic planning cycles from weeks to
-                days
-              </li>
-              <li>
-                Created unified team alignment, improving cross-department collaboration scores by
-                45%
-              </li>
-            </ul>
-          </div>
-        </div>
-      </SectionCard>
+        <HeadedList
+          heading="Quantified Business Outcomes I Delivered:"
+          list="indented"
+          items={[
+            'Improved revenue forecasting accuracy from 74% to 96.8% using my predictive analytics models',
+            'Reduced manual reporting time by 78% through automated dashboard generation',
+            'Increased lead-to-opportunity conversion rate by 31% through optimized routing algorithms',
+            'Shortened sales cycle by 22 days average through process automation I implemented',
+            'Achieved 34.2% YoY revenue growth, exceeding 25% target through data-driven optimization',
+            'Improved customer retention rate by 18% through proactive churn prediction',
+            'Enabled real-time decision making, reducing strategic planning cycles from weeks to days',
+            'Created unified team alignment, improving cross-department collaboration scores by 45%',
+          ]}
+        />
+      </NarrativeSection>
 
       {/* Key Learnings */}
-      <SectionCard title="Key Learnings">
-        <div className="space-y-4 text-muted-foreground">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div className="space-y-3">
-              <h3>Revenue Operations Strategy</h3>
-              <ul className="max-w-prose list-disc list-inside space-y-2">
-                <li>
-                  Unified data architecture is the absolute foundation of effective revenue
-                  operations—I learned to never compromise on this
-                </li>
-                <li>
-                  Cross-functional team alignment requires standardized metrics and shared
-                  visibility; politics disappear when everyone sees the same numbers
-                </li>
-                <li>
-                  Predictive analytics dramatically outperform traditional forecasting—I now default
-                  to ML models for any forecasting need
-                </li>
-                <li>
-                  Process automation scales human expertise and reduces operational overhead; I
-                  automate everything I can
-                </li>
-              </ul>
-            </div>
-            <div className="space-y-3">
-              <h3>Implementation Excellence</h3>
-              <ul className="max-w-prose list-disc list-inside space-y-2">
-                <li>
-                  Data governance must be established before building analytics layers—I learned
-                  this the hard way
-                </li>
-                <li>
-                  User adoption requires intuitive interfaces and immediate value demonstration; I
-                  now show wins within the first week
-                </li>
-                <li>Phased rollout prevents disruption while building confidence in new systems</li>
-                <li>
-                  Executive sponsorship and change management are critical for transformation
-                  success—technology alone won't drive adoption
-                </li>
-              </ul>
-            </div>
-          </div>
-          <p className="max-w-prose text-base mt-4">
-            This project taught me that revenue operations is not just about technology—it's about
-            creating a culture of data-driven decision making that permeates every aspect of the
-            revenue organization. I now focus on people and processes as much as platforms in every
-            RevOps engagement.
-          </p>
-        </div>
-      </SectionCard>
-    </div>
+      <NarrativeSection title="Key Learnings">
+        <NarrativeColumns>
+          <HeadedList
+            heading="Revenue Operations Strategy"
+            list="relaxed"
+            items={[
+              'Unified data architecture is the absolute foundation of effective revenue operations—I learned to never compromise on this',
+              'Cross-functional team alignment requires standardized metrics and shared visibility; politics disappear when everyone sees the same numbers',
+              'Predictive analytics dramatically outperform traditional forecasting—I now default to ML models for any forecasting need',
+              'Process automation scales human expertise and reduces operational overhead; I automate everything I can',
+            ]}
+          />
+          <HeadedList
+            heading="Implementation Excellence"
+            list="relaxed"
+            items={[
+              'Data governance must be established before building analytics layers—I learned this the hard way',
+              'User adoption requires intuitive interfaces and immediate value demonstration; I now show wins within the first week',
+              'Phased rollout prevents disruption while building confidence in new systems',
+              "Executive sponsorship and change management are critical for transformation success—technology alone won't drive adoption",
+            ]}
+          />
+        </NarrativeColumns>
+        <NarrativeParagraph spaced>
+          This project taught me that revenue operations is not just about technology—it's about
+          creating a culture of data-driven decision making that permeates every aspect of the
+          revenue organization. I now focus on people and processes as much as platforms in every
+          RevOps engagement.
+        </NarrativeParagraph>
+      </NarrativeSection>
+    </NarrativeStack>
   )
 }
