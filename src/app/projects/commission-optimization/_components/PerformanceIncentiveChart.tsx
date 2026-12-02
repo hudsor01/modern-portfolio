@@ -11,6 +11,7 @@ import {
   legendProps,
   tooltipProps,
 } from '@/lib/charts'
+import { seriesTooltipFormatter } from '@/components/charts/series-tooltip'
 import { formatCompactCurrency } from '@/lib/data-formatters'
 
 // Performance incentive program data
@@ -59,6 +60,15 @@ const seriesColors = {
   effectiveness: chartCssVars.warning,
 }
 
+const formatTooltip = seriesTooltipFormatter({
+  budget: [formatCompactCurrency, 'Budget'],
+  payout: [formatCompactCurrency, 'Payout'],
+  effectiveness: [(value) => `${value}%`, 'Effectiveness'],
+  avgBonus: [formatCompactCurrency, 'Avg Bonus'],
+  performanceLift: [(value) => `${value}%`, 'Performance Lift'],
+  participants: [(value) => value, 'Participants'],
+})
+
 const PerformanceIncentiveChart = memo(function PerformanceIncentiveChart() {
   return (
     <div className="h-full w-full">
@@ -79,18 +89,7 @@ const PerformanceIncentiveChart = memo(function PerformanceIncentiveChart() {
           />
           <Tooltip
             {...tooltipProps}
-            formatter={(value, name, item) => {
-              const safeName = String(name ?? '')
-              const key = String(item?.dataKey ?? '')
-              const safeValue = Number(value ?? 0)
-              if (key === 'budget') return [formatCompactCurrency(safeValue), 'Budget']
-              if (key === 'payout') return [formatCompactCurrency(safeValue), 'Payout']
-              if (key === 'effectiveness') return [`${safeValue}%`, 'Effectiveness']
-              if (key === 'avgBonus') return [formatCompactCurrency(safeValue), 'Avg Bonus']
-              if (key === 'performanceLift') return [`${safeValue}%`, 'Performance Lift']
-              if (key === 'participants') return [safeValue, 'Participants']
-              return [safeValue, safeName]
-            }}
+            formatter={formatTooltip}
             labelFormatter={(label) => `${label} Program`}
           />
           <Legend

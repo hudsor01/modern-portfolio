@@ -11,6 +11,7 @@ import {
   horizontalGridProps,
   tooltipProps,
 } from '@/lib/charts'
+import { seriesTooltipFormatter } from '@/components/charts/series-tooltip'
 import { attributionModels } from '../data/constants'
 
 const seriesColors = {
@@ -18,6 +19,12 @@ const seriesColors = {
   conversions: chartCssVars.primary,
   roi: chartCssVars.success,
 }
+
+const formatTooltip = seriesTooltipFormatter({
+  accuracy: [(value) => `${value}%`, 'Attribution Accuracy'],
+  conversions: [(value) => value.toLocaleString(), 'Attributed Conversions'],
+  roi: [formatCompactCurrency, 'Attributed ROI'],
+})
 
 const AttributionModelChart = memo(function AttributionModelChart() {
   return (
@@ -40,15 +47,7 @@ const AttributionModelChart = memo(function AttributionModelChart() {
           />
           <Tooltip
             {...tooltipProps}
-            formatter={(value, name) => {
-              const safeValue = Number(value ?? 0)
-              const safeName = String(name ?? '')
-              if (safeName === 'accuracy') return [`${safeValue}%`, 'Attribution Accuracy']
-              if (safeName === 'conversions')
-                return [safeValue.toLocaleString(), 'Attributed Conversions']
-              if (safeName === 'roi') return [formatCompactCurrency(safeValue), 'Attributed ROI']
-              return [safeValue, safeName]
-            }}
+            formatter={formatTooltip}
             labelFormatter={(label) => `Model: ${label}`}
           />
           <Bar

@@ -10,6 +10,7 @@ import {
   horizontalGridProps,
   tooltipProps,
 } from '@/lib/charts'
+import { seriesTooltipFormatter } from '@/components/charts/series-tooltip'
 
 // Customer journey funnel data
 const data = [
@@ -63,6 +64,13 @@ const seriesColors = {
   conversionRate: chartCssVars.warning,
 }
 
+const formatTooltip = seriesTooltipFormatter({
+  touchpoints: [(value) => value.toLocaleString(), 'Touchpoints'],
+  cumulativeConversions: [(value) => value.toLocaleString(), 'Conversions'],
+  conversionRate: [(value) => `${value}%`, 'Conversion Rate'],
+  channels: [(value) => value, 'Active Channels'],
+})
+
 const CustomerJourneyChart = memo(function CustomerJourneyChart() {
   return (
     <div className="h-full w-full">
@@ -73,16 +81,7 @@ const CustomerJourneyChart = memo(function CustomerJourneyChart() {
           <YAxis {...axisStyles} tickFormatter={(value) => `${(value / 1000).toFixed(0)}K`} />
           <Tooltip
             {...tooltipProps}
-            formatter={(value, name) => {
-              const safeValue = Number(value ?? 0)
-              const safeName = String(name ?? '')
-              if (safeName === 'touchpoints') return [safeValue.toLocaleString(), 'Touchpoints']
-              if (safeName === 'cumulativeConversions')
-                return [safeValue.toLocaleString(), 'Conversions']
-              if (safeName === 'conversionRate') return [`${safeValue}%`, 'Conversion Rate']
-              if (safeName === 'channels') return [safeValue, 'Active Channels']
-              return [safeValue, safeName]
-            }}
+            formatter={formatTooltip}
             labelFormatter={(label) => `Stage: ${label}`}
           />
           <Area

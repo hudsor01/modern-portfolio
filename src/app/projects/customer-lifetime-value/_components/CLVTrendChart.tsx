@@ -21,6 +21,7 @@ import {
   legendProps,
   tooltipProps,
 } from '@/lib/charts'
+import { seriesTooltipFormatter } from '@/components/charts/series-tooltip'
 import { clvTrendData } from '../data/constants'
 
 type CLVTrendPoint = (typeof clvTrendData)[number]
@@ -34,6 +35,21 @@ const seriesColors = {
   predicted: chartCssVars.primary,
 }
 
+const formatTooltip = seriesTooltipFormatter(
+  {
+    actual: [formatCompactCurrency, 'Actual CLV'],
+    predicted: [formatCompactCurrency, 'Predicted CLV'],
+    customers: [(value) => value.toLocaleString(), 'Customer Count'],
+  },
+  // A range Area's value is the [low, high] pair.
+  {
+    dataKey: confidenceRange,
+    format: formatCompactCurrency,
+    label: 'Confidence Interval',
+    missing: 'N/A',
+  }
+)
+
 const CLVTrendChart = memo(function CLVTrendChart() {
   return (
     <div className="h-full w-full">
@@ -42,28 +58,7 @@ const CLVTrendChart = memo(function CLVTrendChart() {
           <CartesianGrid {...horizontalGridProps} />
           <XAxis dataKey="month" {...axisStyles} angle={-45} textAnchor="end" height={80} />
           <YAxis {...axisStyles} tickFormatter={(value) => formatCompactCurrency(Number(value))} />
-          <Tooltip
-            {...tooltipProps}
-            formatter={(value, name, item) => {
-              const safeName = String(name ?? '')
-              const key = String(item?.dataKey ?? '')
-              if (key === 'actual') return [formatCompactCurrency(Number(value)), 'Actual CLV']
-              if (key === 'predicted')
-                return [formatCompactCurrency(Number(value)), 'Predicted CLV']
-              if (item?.dataKey === confidenceRange) {
-                // A range Area's value is the [low, high] pair.
-                const [low, high] = Array.isArray(value) ? value : []
-                return typeof low === 'number' && typeof high === 'number'
-                  ? [
-                      `${formatCompactCurrency(low)} – ${formatCompactCurrency(high)}`,
-                      'Confidence Interval',
-                    ]
-                  : ['N/A', 'Confidence Interval']
-              }
-              if (key === 'customers') return [Number(value).toLocaleString(), 'Customer Count']
-              return [String(value), safeName]
-            }}
-          />
+          <Tooltip {...tooltipProps} formatter={formatTooltip} />
           <Legend {...legendProps} />
 
           {/* Confidence interval: one range Area from low to high, so nothing paints

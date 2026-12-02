@@ -12,6 +12,7 @@ import {
   legendProps,
   tooltipProps,
 } from '@/lib/charts'
+import { seriesTooltipFormatter } from '@/components/charts/series-tooltip'
 
 // Revenue overview data showing multi-channel performance
 const data = [
@@ -90,6 +91,14 @@ const seriesColors = {
   target: chartCssVars.destructive,
 }
 
+const formatTooltip = seriesTooltipFormatter({
+  direct: [formatCompactCurrency, 'Direct Sales'],
+  partners: [formatCompactCurrency, 'Partner Channel'],
+  marketing: [formatCompactCurrency, 'Marketing Driven'],
+  total: [formatCompactCurrency, 'Total Revenue'],
+  target: [formatCompactCurrency, 'Target'],
+})
+
 const RevenueOverviewChart = memo(function RevenueOverviewChart() {
   return (
     <div className="h-full w-full">
@@ -98,22 +107,7 @@ const RevenueOverviewChart = memo(function RevenueOverviewChart() {
           <CartesianGrid {...horizontalGridProps} />
           <XAxis dataKey="month" {...axisStyles} />
           <YAxis {...axisStyles} tickFormatter={(value) => formatCompactCurrency(Number(value))} />
-          <Tooltip
-            {...tooltipProps}
-            formatter={(value, name, item) => {
-              const safeName = String(name ?? '')
-              const key = String(item?.dataKey ?? '')
-              const safeValue = Number(value ?? 0)
-              const labels: Record<string, string> = {
-                direct: 'Direct Sales',
-                partners: 'Partner Channel',
-                marketing: 'Marketing Driven',
-                total: 'Total Revenue',
-                target: 'Target',
-              }
-              return [formatCompactCurrency(safeValue), labels[key] || safeName]
-            }}
-          />
+          <Tooltip {...tooltipProps} formatter={formatTooltip} />
           <Legend {...legendProps} />
           <Line
             type="monotone"

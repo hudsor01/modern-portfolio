@@ -12,6 +12,7 @@ import {
   legendProps,
   tooltipProps,
 } from '@/lib/charts'
+import { seriesTooltipFormatter } from '@/components/charts/series-tooltip'
 
 // Touchpoint sequence analysis data
 const data = [
@@ -78,6 +79,14 @@ const seriesColors = {
   direct: chartTints.chart1,
 }
 
+const formatTooltip = seriesTooltipFormatter({
+  paidSearch: [(value) => `${value}%`, 'Paid Search'],
+  email: [(value) => `${value}%`, 'Email Marketing'],
+  social: [(value) => `${value}%`, 'Social Media'],
+  organic: [(value) => `${value}%`, 'Organic Search'],
+  direct: [(value) => `${value}%`, 'Direct Traffic'],
+})
+
 const TouchpointAnalysisChart = memo(function TouchpointAnalysisChart() {
   return (
     <div className="h-full w-full">
@@ -86,22 +95,7 @@ const TouchpointAnalysisChart = memo(function TouchpointAnalysisChart() {
           <CartesianGrid {...horizontalGridProps} />
           <XAxis dataKey="position" {...axisStyles} angle={-45} textAnchor="end" height={80} />
           <YAxis {...axisStyles} tickFormatter={(value) => `${value}%`} domain={[0, 40]} />
-          <Tooltip
-            {...tooltipProps}
-            formatter={(value, name, item) => {
-              const safeName = String(name ?? '')
-              const key = String(item?.dataKey ?? '')
-              const safeValue = Number(value ?? 0)
-              const labels: Record<string, string> = {
-                paidSearch: 'Paid Search',
-                email: 'Email Marketing',
-                social: 'Social Media',
-                organic: 'Organic Search',
-                direct: 'Direct Traffic',
-              }
-              return [`${safeValue}%`, labels[key] || safeName]
-            }}
-          />
+          <Tooltip {...tooltipProps} formatter={formatTooltip} />
           <Legend {...legendProps} />
           <Line
             type="monotone"

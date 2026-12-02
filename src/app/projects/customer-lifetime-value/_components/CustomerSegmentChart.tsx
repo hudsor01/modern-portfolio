@@ -12,7 +12,14 @@ import {
   legendProps,
   tooltipProps,
 } from '@/lib/charts'
+import { seriesTooltipFormatter } from '@/components/charts/series-tooltip'
 import { customerSegmentChartData } from '../data/constants'
+
+const formatTooltip = seriesTooltipFormatter({
+  count: [(value) => value.toLocaleString(), 'Customer Count'],
+  clv: [formatCompactCurrency, 'Average CLV'],
+  probability: [(value) => `${value}%`, 'Engagement Probability'],
+})
 
 const CustomerSegmentChart = memo(function CustomerSegmentChart() {
   return (
@@ -34,15 +41,7 @@ const CustomerSegmentChart = memo(function CustomerSegmentChart() {
           />
           <Tooltip
             {...tooltipProps}
-            formatter={(value, name, item) => {
-              const safeValue = Number(value ?? 0)
-              const safeName = String(name ?? '')
-              const key = String(item?.dataKey ?? '')
-              if (key === 'count') return [safeValue.toLocaleString(), 'Customer Count']
-              if (key === 'clv') return [formatCompactCurrency(safeValue), 'Average CLV']
-              if (key === 'probability') return [`${safeValue}%`, 'Engagement Probability']
-              return [safeValue, safeName]
-            }}
+            formatter={formatTooltip}
             labelFormatter={(label) => `Segment: ${label}`}
           />
           <Legend {...legendProps} />

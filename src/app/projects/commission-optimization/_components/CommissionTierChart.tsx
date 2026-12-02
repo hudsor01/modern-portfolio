@@ -21,6 +21,7 @@ import {
   legendProps,
   tooltipProps,
 } from '@/lib/charts'
+import { seriesTooltipFormatter } from '@/components/charts/series-tooltip'
 
 // Commission tier performance data
 const data = [
@@ -78,6 +79,17 @@ const seriesColors = {
   satisfaction: chartCssVars.chart4,
 }
 
+const formatTooltip = seriesTooltipFormatter({
+  totalEarnings: [formatCompactCurrency, 'Total Earnings'],
+  avgEarnings: [formatCompactCurrency, 'Avg Earnings'],
+  commissionRate: [(value) => `${value}%`, 'Commission Rate'],
+  roi: [(value) => `${value}x`, 'ROI'],
+  retentionRate: [(value) => `${value}%`, 'Retention Rate'],
+  satisfactionScore: [(value) => `${value}%`, 'Satisfaction Score'],
+  performanceBonus: [(value) => `${value}%`, 'Performance Bonus'],
+  partners: [(value) => value, 'Partner Count'],
+})
+
 const CommissionTierChart = memo(function CommissionTierChart() {
   return (
     <div className="h-full w-full">
@@ -99,21 +111,7 @@ const CommissionTierChart = memo(function CommissionTierChart() {
           />
           <Tooltip
             {...tooltipProps}
-            formatter={(value, name, item) => {
-              const safeValue = Number(value ?? 0)
-              const safeName = String(name ?? '')
-              const key = String(item?.dataKey ?? '')
-              if (key === 'totalEarnings')
-                return [formatCompactCurrency(safeValue), 'Total Earnings']
-              if (key === 'avgEarnings') return [formatCompactCurrency(safeValue), 'Avg Earnings']
-              if (key === 'commissionRate') return [`${safeValue}%`, 'Commission Rate']
-              if (key === 'roi') return [`${safeValue}x`, 'ROI']
-              if (key === 'retentionRate') return [`${safeValue}%`, 'Retention Rate']
-              if (key === 'satisfactionScore') return [`${safeValue}%`, 'Satisfaction Score']
-              if (key === 'performanceBonus') return [`${safeValue}%`, 'Performance Bonus']
-              if (key === 'partners') return [safeValue, 'Partner Count']
-              return [safeValue, safeName]
-            }}
+            formatter={formatTooltip}
             labelFormatter={(label) => `${label} Tier Performance`}
           />
           <Legend

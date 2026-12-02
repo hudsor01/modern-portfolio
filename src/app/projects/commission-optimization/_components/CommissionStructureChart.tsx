@@ -11,6 +11,7 @@ import {
   horizontalGridProps,
   tooltipProps,
 } from '@/lib/charts'
+import { seriesTooltipFormatter } from '@/components/charts/series-tooltip'
 
 // Commission structure data by tier
 const data = [
@@ -53,6 +54,14 @@ const seriesColors = {
   commissionRate: chartCssVars.primary,
 }
 
+const formatTooltip = seriesTooltipFormatter({
+  totalEarnings: [formatCompactCurrency, 'Total Earnings'],
+  avgEarnings: [formatCompactCurrency, 'Avg Earnings'],
+  commissionRate: [(value) => `${value}%`, 'Commission Rate'],
+  performanceBonus: [(value) => `${value}%`, 'Performance Bonus'],
+  partners: [(value) => value, 'Partner Count'],
+})
+
 const CommissionStructureChart = memo(function CommissionStructureChart() {
   return (
     <div className="h-full w-full">
@@ -73,18 +82,7 @@ const CommissionStructureChart = memo(function CommissionStructureChart() {
           />
           <Tooltip
             {...tooltipProps}
-            formatter={(value, name) => {
-              const safeValue = Number(value ?? 0)
-              const safeName = String(name ?? '')
-              if (safeName === 'totalEarnings')
-                return [formatCompactCurrency(safeValue), 'Total Earnings']
-              if (safeName === 'avgEarnings')
-                return [formatCompactCurrency(safeValue), 'Avg Earnings']
-              if (safeName === 'commissionRate') return [`${safeValue}%`, 'Commission Rate']
-              if (safeName === 'performanceBonus') return [`${safeValue}%`, 'Performance Bonus']
-              if (safeName === 'partners') return [safeValue, 'Partner Count']
-              return [safeValue, safeName]
-            }}
+            formatter={formatTooltip}
             labelFormatter={(label) => `${label} Partners`}
           />
           <Bar

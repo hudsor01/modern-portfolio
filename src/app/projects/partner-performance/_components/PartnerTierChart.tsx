@@ -11,6 +11,7 @@ import {
   horizontalGridProps,
   tooltipProps,
 } from '@/lib/charts'
+import { seriesTooltipFormatter } from '@/components/charts/series-tooltip'
 import { partnerProgramMetrics } from '@/data/partner-program-metrics'
 
 // Real figures, derived from the 2024 partner-platform export by
@@ -34,6 +35,11 @@ const seriesColors = {
   perPartner: chartCssVars.success,
 }
 
+const formatTooltip = seriesTooltipFormatter({
+  revenue: [formatCompactCurrency, 'Revenue'],
+  perPartner: [formatCompactCurrency, 'Revenue / active partner'],
+})
+
 const PartnerTierChart = memo(function PartnerTierChart() {
   return (
     <div className="h-full w-full">
@@ -52,17 +58,7 @@ const PartnerTierChart = memo(function PartnerTierChart() {
             {...axisStyles}
             tickFormatter={(value) => formatCompactCurrency(Number(value))}
           />
-          <Tooltip
-            {...tooltipProps}
-            formatter={(value, name) => {
-              const safeName = String(name ?? '')
-              const safeValue = Number(value ?? 0)
-              if (safeName === 'revenue') return [formatCompactCurrency(safeValue), 'Revenue']
-              if (safeName === 'perPartner')
-                return [formatCompactCurrency(safeValue), 'Revenue / active partner']
-              return [safeValue, safeName]
-            }}
-          />
+          <Tooltip {...tooltipProps} formatter={formatTooltip} />
           <Bar
             yAxisId="revenue"
             dataKey="revenue"

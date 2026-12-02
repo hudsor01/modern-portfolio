@@ -11,6 +11,7 @@ import {
   horizontalGridProps,
   tooltipProps,
 } from '@/lib/charts'
+import { seriesTooltipFormatter } from '@/components/charts/series-tooltip'
 
 // Pipeline health data across stages
 const data = [
@@ -69,6 +70,14 @@ const seriesColors = {
   health: chartCssVars.chart2,
 }
 
+const formatTooltip = seriesTooltipFormatter({
+  count: [(value) => value.toLocaleString(), 'Deal Count'],
+  value: [formatCompactCurrency, 'Pipeline Value'],
+  health: [(value) => `${value}%`, 'Health Score'],
+  conversion: [(value) => `${value}%`, 'Conversion Rate'],
+  velocity: [(value) => `${value} days`, 'Avg Days in Stage'],
+})
+
 const PipelineHealthChart = memo(function PipelineHealthChart() {
   return (
     <div className="h-full w-full">
@@ -89,16 +98,7 @@ const PipelineHealthChart = memo(function PipelineHealthChart() {
           />
           <Tooltip
             {...tooltipProps}
-            formatter={(value, name) => {
-              const safeName = String(name ?? '')
-              const safeValue = Number(value ?? 0)
-              if (safeName === 'count') return [safeValue.toLocaleString(), 'Deal Count']
-              if (safeName === 'value') return [formatCompactCurrency(safeValue), 'Pipeline Value']
-              if (safeName === 'health') return [`${safeValue}%`, 'Health Score']
-              if (safeName === 'conversion') return [`${safeValue}%`, 'Conversion Rate']
-              if (safeName === 'velocity') return [`${safeValue} days`, 'Avg Days in Stage']
-              return [safeValue, safeName]
-            }}
+            formatter={formatTooltip}
             labelFormatter={(label) => `Stage: ${label}`}
           />
           <Bar

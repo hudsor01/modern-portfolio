@@ -21,6 +21,7 @@ import {
   legendProps,
   tooltipProps,
 } from '@/lib/charts'
+import { seriesTooltipFormatter } from '@/components/charts/series-tooltip'
 
 // Forecast accuracy data with confidence intervals
 const data = [
@@ -133,6 +134,21 @@ const seriesColors = {
   accuracy: chartCssVars.warning,
 }
 
+const formatTooltip = seriesTooltipFormatter(
+  {
+    forecast: [formatCompactCurrency, 'Forecast'],
+    actual: [formatCompactCurrency, 'Actual Revenue'],
+    accuracy: [(value) => `${value}%`, 'Accuracy'],
+  },
+  // A range Area's value is the [low, high] pair.
+  {
+    dataKey: confidenceRange,
+    format: formatCompactCurrency,
+    label: 'Confidence Interval',
+    missing: 'N/A',
+  }
+)
+
 const ForecastAccuracyChart = memo(function ForecastAccuracyChart() {
   return (
     <div className="h-full w-full">
@@ -152,27 +168,7 @@ const ForecastAccuracyChart = memo(function ForecastAccuracyChart() {
             tickFormatter={(value) => `${value}%`}
             domain={[70, 100]}
           />
-          <Tooltip
-            {...tooltipProps}
-            formatter={(value, name, item) => {
-              const safeName = String(name ?? '')
-              const key = String(item?.dataKey ?? '')
-              if (key === 'forecast') return [formatCompactCurrency(Number(value)), 'Forecast']
-              if (key === 'actual') return [formatCompactCurrency(Number(value)), 'Actual Revenue']
-              if (key === 'accuracy') return [`${Number(value)}%`, 'Accuracy']
-              if (item?.dataKey === confidenceRange) {
-                // A range Area's value is the [low, high] pair.
-                const [low, high] = Array.isArray(value) ? value : []
-                return typeof low === 'number' && typeof high === 'number'
-                  ? [
-                      `${formatCompactCurrency(low)} – ${formatCompactCurrency(high)}`,
-                      'Confidence Interval',
-                    ]
-                  : ['N/A', 'Confidence Interval']
-              }
-              return [String(value), safeName]
-            }}
-          />
+          <Tooltip {...tooltipProps} formatter={formatTooltip} />
           <Legend {...legendProps} />
 
           {/* Confidence interval: one range Area from low to high, so nothing paints
