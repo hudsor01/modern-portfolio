@@ -70,22 +70,37 @@ function childTags(src: string): string[] {
 
 const esc = (s: string) => s.replace(/[.$]/g, (c) => `\\${c}`)
 
-/** PascalCase top-level declarations whose body renders a Recharts child but no chart root. */
+/**
+ * PascalCase declarations (top-level or nested in another component) whose body renders a
+ * Recharts child but no chart root. Source is biome-formatted, so a declaration's body is
+ * its line through the line before the next one indented no deeper that does not just
+ * close a bracket.
+ */
 function wrappers(raw: string): string[] {
   const src = stripComments(raw)
   const tags = childTags(src)
   if (tags.length === 0) return []
   const child = new RegExp(`<(?:${tags.map(esc).join('|')})(?=[\\s/>])`)
   const root = /<(?:[\w$]+\.)?(?:[A-Z][\w$]*Chart|ResponsiveContainer)(?=[\s/>])/
-  const starts = [
-    ...src.matchAll(/^(?:export\s+)?(?:default\s+)?(?:function|const|let|class)\s+([\w$]+)/gm),
-  ]
-  return starts.flatMap((m, i) => {
-    const name = m[1]!
-    if (!/^[A-Z]/.test(name)) return []
-    const body = src.slice(m.index, starts[i + 1]?.index ?? src.length)
-    return child.test(body) && !root.test(body) ? [name] : []
+  const lines = src.split('\n')
+  const indent = (line: string) => line.length - line.trimStart().length
+  const out: string[] = []
+  lines.forEach((line, i) => {
+    const m =
+      /^(\s*)(?:export\s+)?(?:default\s+)?(?:function|const|let|class)\s+([A-Z][\w$]*)/.exec(line)
+    if (!m) return
+    let end = i + 1
+    while (
+      end < lines.length &&
+      (!lines[end]!.trim() ||
+        indent(lines[end]!) > m[1]!.length ||
+        /^[)}\]]/.test(lines[end]!.trim()))
+    )
+      end++
+    const body = lines.slice(i, end).join('\n')
+    if (child.test(body) && !root.test(body)) out.push(m[2]!)
   })
+  return out
 }
 
 const files = ['src/app', 'src/components'].flatMap((root) =>
@@ -125,5 +140,31 @@ describe('no wrapper component between a chart and its Recharts children', () =>
     expect(
       wrappers("import type { TooltipProps } from 'recharts'\nfunction Tip() { return <div /> }")
     ).toEqual([])
+  })
+
+  it('reads a wrapper declared inside the chart component', () => {
+    const imp = "import { Bar, XAxis } from 'recharts'\n"
+    const chart = [
+      'const C = memo(function C() {',
+      '  const Axis = () =>',
+      '    <XAxis dataKey="m" {...axisStyles} />',
+      '',
+      '  return (',
+      '    <ResponsiveContainer>',
+      '      <BarChart>',
+      '        <Axis />',
+      '        <Bar dataKey="a" />',
+      '      </BarChart>',
+      '    </ResponsiveContainer>',
+      '  )',
+      '})',
+      "C.displayName = 'C'",
+    ].join('\n')
+    expect(wrappers(`${imp}${chart}`)).toEqual(['Axis'])
+    expect(wrappers(`${imp}${chart.replace('<Axis />', '<XAxis dataKey="m" />')}`)).toEqual([
+      'Axis',
+    ])
+    const plain = chart.replace(/ {2}const Axis = \(\) =>\n {4}<XAxis[^\n]*\n\n/, '')
+    expect(wrappers(`${imp}${plain.replace('<Axis />', '<XAxis dataKey="m" />')}`)).toEqual([])
   })
 })
