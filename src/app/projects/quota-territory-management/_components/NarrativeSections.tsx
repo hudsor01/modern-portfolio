@@ -1,184 +1,174 @@
 'use client'
 
-import { SectionCard } from '@/components/ui/section-card'
 import { FeatureCard } from '@/components/projects/shared/feature-card'
 import { ResultCard } from '@/components/projects/shared/result-card'
+import {
+  BulletList,
+  HeadedList,
+  NarrativeColumns,
+  NarrativeParagraph,
+  NarrativeSection,
+  NarrativeStack,
+  ResultCardGrid,
+} from '@/components/projects/shared/narrative'
 import { formatCurrency, formatNumber } from '@/lib/data-formatters'
 
 export function NarrativeSections() {
   return (
-    <div className="space-y-12 mt-12">
+    <NarrativeStack>
       {/* Situation */}
-      <SectionCard title="Situation">
-        <div className="space-y-4 text-muted-foreground">
-          <p className="max-w-prose text-base">
-            When I took over territory and quota planning, I inherited a system that was failing
-            sales reps and the business alike. Territory assignments were based on arbitrary
-            geographic boundaries created years ago, with no consideration of actual market
-            potential. Quota setting was a political process rather than a scientific one—top
-            performers received ever-increasing quotas that eventually drove them out, while
-            underperformers were protected with achievable targets.
-          </p>
-          <p className="max-w-prose text-base">
-            The results were predictable: quota attainment variance exceeded 32%, meaning some reps
-            were crushing their numbers while others missed by wide margins. Sales turnover was 28%
-            annually—largely driven by perceived quota unfairness. Territory coverage was
-            inefficient, with some markets over-resourced while high-potential areas were neglected.
-            With 47 territories and {formatCurrency(8700000)} in revenue at stake, we needed a
-            complete redesign.
-          </p>
-        </div>
-      </SectionCard>
+      <NarrativeSection title="Situation">
+        <NarrativeParagraph>
+          When I took over territory and quota planning, I inherited a system that was failing sales
+          reps and the business alike. Territory assignments were based on arbitrary geographic
+          boundaries created years ago, with no consideration of actual market potential. Quota
+          setting was a political process rather than a scientific one—top performers received
+          ever-increasing quotas that eventually drove them out, while underperformers were
+          protected with achievable targets.
+        </NarrativeParagraph>
+        <NarrativeParagraph>
+          The results were predictable: quota attainment variance exceeded 32%, meaning some reps
+          were crushing their numbers while others missed by wide margins. Sales turnover was 28%
+          annually—largely driven by perceived quota unfairness. Territory coverage was inefficient,
+          with some markets over-resourced while high-potential areas were neglected. With 47
+          territories and {formatCurrency(8700000)} in revenue at stake, we needed a complete
+          redesign.
+        </NarrativeParagraph>
+      </NarrativeSection>
 
       {/* Task */}
-      <SectionCard title="Task">
-        <div className="space-y-4 text-muted-foreground">
-          <p className="max-w-prose text-base">
-            I was tasked with building an intelligent territory and quota management system that
-            would replace politics with data, creating fair quotas and optimized territories. My
-            specific objectives included:
-          </p>
-          <ul className="max-w-prose list-disc list-inside space-y-2 ml-4">
-            <li>Reduce quota attainment variance from 32% to under 15%</li>
-            <li>Improve territory revenue forecast accuracy by at least 25%</li>
-            <li>Create fairness-first quota methodology with objective, defensible criteria</li>
-            <li>Design optimal territory boundaries based on market potential and coverage</li>
-            <li>Reduce sales rep turnover by addressing perceived quota inequity</li>
-            <li>Enable what-if scenario planning for annual territory realignment</li>
-          </ul>
-        </div>
-      </SectionCard>
+      <NarrativeSection title="Task">
+        <NarrativeParagraph>
+          I was tasked with building an intelligent territory and quota management system that would
+          replace politics with data, creating fair quotas and optimized territories. My specific
+          objectives included:
+        </NarrativeParagraph>
+        <BulletList
+          variant="indented"
+          items={[
+            'Reduce quota attainment variance from 32% to under 15%',
+            'Improve territory revenue forecast accuracy by at least 25%',
+            'Create fairness-first quota methodology with objective, defensible criteria',
+            'Design optimal territory boundaries based on market potential and coverage',
+            'Reduce sales rep turnover by addressing perceived quota inequity',
+            'Enable what-if scenario planning for annual territory realignment',
+          ]}
+        />
+      </NarrativeSection>
 
       {/* Action */}
-      <SectionCard title="Action">
-        <div className="space-y-4 text-muted-foreground">
-          <p className="max-w-prose text-base">
-            I designed and built a comprehensive territory intelligence platform combining machine
-            learning, geospatial analysis, and fairness algorithms. The system analyzed
-            {formatNumber(2500000)} data points to create scientifically-optimized territories and
-            quotas:
-          </p>
+      <NarrativeSection title="Action">
+        <NarrativeParagraph>
+          I designed and built a comprehensive territory intelligence platform combining machine
+          learning, geospatial analysis, and fairness algorithms. The system analyzed
+          {formatNumber(2500000)} data points to create scientifically-optimized territories and
+          quotas:
+        </NarrativeParagraph>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-6">
-            <FeatureCard title="Territory Optimization I Built">
-              <ul className="max-w-prose list-disc list-inside space-y-1">
-                <li>Market potential scoring using 50+ demographic and firmographic signals</li>
-                <li>Geospatial clustering for optimal boundary design</li>
-                <li>Travel time optimization for field rep coverage</li>
-                <li>Account concentration analysis to balance workloads</li>
-                <li>Historical performance attribution by territory</li>
-              </ul>
-            </FeatureCard>
-            <FeatureCard title="Quota Setting Methodology">
-              <ul className="max-w-prose list-disc list-inside space-y-1">
-                <li>Fairness-first algorithm weighing potential, history, and experience</li>
-                <li>Regression models predicting territory revenue potential</li>
-                <li>Rep ramp factor adjustments for tenure and role changes</li>
-                <li>Seasonal adjustment based on historical patterns</li>
-                <li>What-if scenario planning for leadership review</li>
-              </ul>
-            </FeatureCard>
-          </div>
+        <NarrativeColumns spaced>
+          <FeatureCard title="Territory Optimization I Built">
+            <BulletList
+              variant="compact"
+              items={[
+                'Market potential scoring using 50+ demographic and firmographic signals',
+                'Geospatial clustering for optimal boundary design',
+                'Travel time optimization for field rep coverage',
+                'Account concentration analysis to balance workloads',
+                'Historical performance attribution by territory',
+              ]}
+            />
+          </FeatureCard>
+          <FeatureCard title="Quota Setting Methodology">
+            <BulletList
+              variant="compact"
+              items={[
+                'Fairness-first algorithm weighing potential, history, and experience',
+                'Regression models predicting territory revenue potential',
+                'Rep ramp factor adjustments for tenure and role changes',
+                'Seasonal adjustment based on historical patterns',
+                'What-if scenario planning for leadership review',
+              ]}
+            />
+          </FeatureCard>
+        </NarrativeColumns>
 
-          <p className="max-w-prose text-base mt-4">
-            I personally led the data science work, built the optimization algorithms, and designed
-            the executive scenario planning interface. I also led change management with the sales
-            leadership team, walking them through the methodology transparency that would help them
-            defend quotas to their teams. The system was validated with the top 10 territories
-            before full rollout.
-          </p>
-        </div>
-      </SectionCard>
+        <NarrativeParagraph spaced>
+          I personally led the data science work, built the optimization algorithms, and designed
+          the executive scenario planning interface. I also led change management with the sales
+          leadership team, walking them through the methodology transparency that would help them
+          defend quotas to their teams. The system was validated with the top 10 territories before
+          full rollout.
+        </NarrativeParagraph>
+      </NarrativeSection>
 
       {/* Result */}
-      <SectionCard title="Result">
-        <div className="space-y-6 text-muted-foreground">
-          <p className="max-w-prose text-base">
-            The territory intelligence system I built transformed how the organization sets quotas
-            and designs territories, creating measurable improvements in fairness, forecast
-            accuracy, and sales team retention:
-          </p>
+      <NarrativeSection title="Result" stack="loose">
+        <NarrativeParagraph>
+          The territory intelligence system I built transformed how the organization sets quotas and
+          designs territories, creating measurable improvements in fairness, forecast accuracy, and
+          sales team retention:
+        </NarrativeParagraph>
 
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-            <ResultCard value="+28 pts" label="Forecast Accuracy Improvement" variant="primary" />
-            <ResultCard value="32% → 11%" label="Quota Attainment Variance" variant="secondary" />
-            <ResultCard
-              value={formatCurrency(8700000, { compact: true })}
-              label="Incremental Revenue"
-              variant="primary"
-            />
-            <ResultCard value="28% → 10%" label="Sales Rep Turnover" variant="secondary" />
-          </div>
+        <ResultCardGrid layout="four">
+          <ResultCard value="+28 pts" label="Forecast Accuracy Improvement" variant="primary" />
+          <ResultCard value="32% → 11%" label="Quota Attainment Variance" variant="secondary" />
+          <ResultCard
+            value={formatCurrency(8700000, { compact: true })}
+            label="Incremental Revenue"
+            variant="primary"
+          />
+          <ResultCard value="28% → 10%" label="Sales Rep Turnover" variant="secondary" />
+        </ResultCardGrid>
 
-          <div className="space-y-3">
-            <h3>Quantified Business Outcomes I Delivered:</h3>
-            <ul className="max-w-prose list-disc list-inside space-y-2 ml-4">
-              <li>
-                Improved territory revenue forecast accuracy from 64% to 92%—a 28 point improvement
-              </li>
-              <li>Reduced quota attainment variance from 32% to 11%—creating perceived fairness</li>
-              <li>
-                Generated {formatCurrency(8700000)} in incremental revenue through optimized
-                territories
-              </li>
-              <li>
-                Reduced sales rep turnover from 28% to 10%—saving {formatCurrency(2100000)} in
-                recruiting costs
-              </li>
-              <li>Increased average territory efficiency by 23% through better boundary design</li>
-              <li>Reduced planning cycle from 8 weeks to 3 weeks through scenario automation</li>
-            </ul>
-          </div>
-        </div>
-      </SectionCard>
+        <HeadedList
+          heading="Quantified Business Outcomes I Delivered:"
+          list="indented"
+          items={[
+            'Improved territory revenue forecast accuracy from 64% to 92%—a 28 point improvement',
+            'Reduced quota attainment variance from 32% to 11%—creating perceived fairness',
+            <>
+              Generated {formatCurrency(8700000)} in incremental revenue through optimized
+              territories
+            </>,
+            <>
+              Reduced sales rep turnover from 28% to 10%—saving {formatCurrency(2100000)} in
+              recruiting costs
+            </>,
+            'Increased average territory efficiency by 23% through better boundary design',
+            'Reduced planning cycle from 8 weeks to 3 weeks through scenario automation',
+          ]}
+        />
+      </NarrativeSection>
 
       {/* Key Learnings */}
-      <SectionCard title="Key Learnings">
-        <div className="space-y-4 text-muted-foreground">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div className="space-y-3">
-              <h3>Territory Strategy Insights</h3>
-              <ul className="max-w-prose list-disc list-inside space-y-2">
-                <li>
-                  Perceived fairness matters as much as actual fairness—transparency in methodology
-                  is essential for sales buy-in
-                </li>
-                <li>
-                  Territory boundaries should follow market logic, not administrative
-                  convenience—geospatial optimization reveals hidden potential
-                </li>
-                <li>
-                  Quota setting should consider rep experience level—aggressive ramp expectations
-                  cause early attrition
-                </li>
-              </ul>
-            </div>
-            <div className="space-y-3">
-              <h3>Technical Insights</h3>
-              <ul className="max-w-prose list-disc list-inside space-y-2">
-                <li>
-                  Clustering algorithms outperform manual boundary drawing for territory design—the
-                  data reveals patterns humans miss
-                </li>
-                <li>
-                  What-if scenario planning drives executive adoption—leaders want to explore
-                  options, not receive edicts
-                </li>
-                <li>
-                  Historical performance must be adjusted for market changes—past success doesn't
-                  predict future potential
-                </li>
-              </ul>
-            </div>
-          </div>
-          <p className="max-w-prose text-base mt-4">
-            This project taught me that territory and quota planning is fundamentally about
-            trust—sales teams need to believe the system is fair, even if they don't understand
-            every algorithm. I now prioritize methodology transparency and change management as
-            heavily as the data science itself.
-          </p>
-        </div>
-      </SectionCard>
-    </div>
+      <NarrativeSection title="Key Learnings">
+        <NarrativeColumns>
+          <HeadedList
+            heading="Territory Strategy Insights"
+            list="relaxed"
+            items={[
+              'Perceived fairness matters as much as actual fairness—transparency in methodology is essential for sales buy-in',
+              'Territory boundaries should follow market logic, not administrative convenience—geospatial optimization reveals hidden potential',
+              'Quota setting should consider rep experience level—aggressive ramp expectations cause early attrition',
+            ]}
+          />
+          <HeadedList
+            heading="Technical Insights"
+            list="relaxed"
+            items={[
+              'Clustering algorithms outperform manual boundary drawing for territory design—the data reveals patterns humans miss',
+              'What-if scenario planning drives executive adoption—leaders want to explore options, not receive edicts',
+              "Historical performance must be adjusted for market changes—past success doesn't predict future potential",
+            ]}
+          />
+        </NarrativeColumns>
+        <NarrativeParagraph spaced>
+          This project taught me that territory and quota planning is fundamentally about
+          trust—sales teams need to believe the system is fair, even if they don't understand every
+          algorithm. I now prioritize methodology transparency and change management as heavily as
+          the data science itself.
+        </NarrativeParagraph>
+      </NarrativeSection>
+    </NarrativeStack>
   )
 }

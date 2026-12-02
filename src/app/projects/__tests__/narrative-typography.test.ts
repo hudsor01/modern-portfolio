@@ -33,7 +33,7 @@ const files = readdirSync(PROJECTS, { withFileTypes: true })
 
 describe('NarrativeSections typography', () => {
   it('finds the narrative files', () => {
-    expect(files.length).toBeGreaterThanOrEqual(12)
+    expect(files.length).toBe(14)
   })
 
   for (const f of files) {
@@ -90,10 +90,29 @@ describe('shared narrative primitives typography', () => {
     return values
   }
 
-  it('the shared file is imported by at least one narrative', () => {
-    expect(
-      files.filter((f) => readFileSync(f, 'utf8').includes(SHARED_IMPORT)).length
-    ).toBeGreaterThan(0)
+  // Every narrative but sales-enablement renders through the primitives: its rewrite would
+  // drop the `<h3>`/`space-y-3` markup that is the only "3" its page copy's "within 3 months"
+  // is matched against (the write-up says "within 90 days"), so it waits on that copy.
+  it('exactly the adopted narratives import the shared primitives', () => {
+    const adopters = files
+      .filter((f) => readFileSync(f, 'utf8').includes(SHARED_IMPORT))
+      .map((f) => f.slice(PROJECTS.length + 1).split('/')[0])
+      .sort()
+    expect(adopters).toEqual([
+      'cac-unit-economics',
+      'churn-retention',
+      'commission-optimization',
+      'customer-lifetime-value',
+      'deal-funnel',
+      'forecast-pipeline-intelligence',
+      'lead-attribution',
+      'multi-channel-attribution',
+      'partner-performance',
+      'partnership-program-implementation',
+      'quota-territory-management',
+      'revenue-kpi',
+      'revenue-operations-center',
+    ])
   })
 
   it('NarrativeParagraph is the only <p>, at body size and prose measure (exact classes)', () => {
