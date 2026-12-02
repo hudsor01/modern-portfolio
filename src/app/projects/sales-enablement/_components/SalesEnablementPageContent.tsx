@@ -63,7 +63,7 @@ export default function SalesEnablementProject() {
       description:
         '450+ pieces of multi-format content including videos, case studies, battle cards, and industry-specific playbooks',
       achievements: [
-        '82% adoption rate within 3 months',
+        '82% adoption rate within 90 days',
         'Real-time coaching library integrated with CRM',
         'Updated quarterly based on market feedback',
       ],

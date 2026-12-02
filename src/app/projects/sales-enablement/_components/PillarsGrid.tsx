@@ -38,7 +38,7 @@ export function PillarsGrid({ pillars }: PillarsGridProps) {
         },
         {
           value: formatPercentage(0.82),
-          label: 'Adoption rate for coaching materials within 3 months',
+          label: 'Adoption rate for coaching materials within 90 days',
           variant: 'secondary',
         },
         {
