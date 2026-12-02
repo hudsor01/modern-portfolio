@@ -3,8 +3,9 @@
  *
  * The case-study write-up is the source of truth for every project figure. A
  * figure is "sourced" only when it appears in that project's NARRATIVE sources:
- * `_components/NarrativeSections.tsx`, every `.ts`/`.tsx` under `<slug>/data/`,
- * plus the explicit NARRATIVE_CONSTANTS snippets below. Page copy (page.tsx,
+ * the copy of `_components/NarrativeSections.tsx` (`copyText`: markup never vouches
+ * for a figure), every `.ts`/`.tsx` under `<slug>/data/`, plus the explicit
+ * NARRATIVE_CONSTANTS snippets below. Page copy (page.tsx,
  * PageContent files, metadata.json) is deliberately never part of the corpus,
  * so stale page copy cannot vouch for itself.
  */
@@ -62,11 +63,164 @@ function walkTs(dir: string): string[] {
   return out.sort()
 }
 
+/** JSX attributes whose values are the project's copy; every other attribute is markup. */
+const COPY_ATTRIBUTES = new Set(['title', 'heading', 'label', 'value', 'items', 'description'])
+const CLOSER: Record<string, string> = { '(': ')', '[': ']', '{': '}' }
+
+/**
+ * A narrative's copy, with everything else blanked to spaces (newlines kept, so every
+ * offset is unchanged and proximity windows measure the same distances). Kept: JSX text,
+ * the values of copy attributes (`title`, `heading`, `label`, `value`, `items`,
+ * `description`) and rendered `{…}` expressions (formatter calls, data references,
+ * string-literal list items, fragments' text). Blanked: tag and attribute names, markup
+ * attributes (`className`, `variant`, `layout`, …), JSX comments, and the module code
+ * outside its JSX (directive, imports, types, the function signature). So a class token
+ * such as `space-y-3` or an `<h3>` can never vouch for a figure.
+ */
+export function copyText(src: string): string {
+  const keep = new Uint8Array(src.length)
+  const n = src.length
+  let i = 0
+  const mark = (a: number, b: number) => {
+    keep.fill(1, a, b)
+  }
+  const nameEnd = (from: number) => {
+    let j = from
+    while (j < n && /[\w.$-]/.test(src[j] as string)) j++
+    return j
+  }
+  const skipSpace = () => {
+    while (i < n && /\s/.test(src[i] as string)) i++
+  }
+  const jsxStart = (at: number): boolean => {
+    if (!/[A-Za-z>]/.test(src[at + 1] ?? '')) return false
+    let j = at - 1
+    while (j >= 0 && /\s/.test(src[j] as string)) j--
+    return j < 0 || /[([{,?:=&|>]/.test(src[j] as string) || src.slice(j - 5, j + 1) === 'return'
+  }
+  const quoted = (kept: boolean) => {
+    const q = src[i]
+    const start = i
+    i++
+    while (i < n && src[i] !== q) i += src[i] === '\\' ? 2 : 1
+    i++
+    if (kept) mark(start, i)
+  }
+  const template = (kept: boolean) => {
+    if (kept) mark(i, i + 1)
+    i++
+    while (i < n && src[i] !== '`') {
+      if (src[i] === '\\') {
+        if (kept) mark(i, i + 2)
+        i += 2
+      } else if (src.startsWith('${', i)) {
+        if (kept) mark(i, i + 2)
+        i += 2
+        expr(kept, '}')
+        if (kept) mark(i, i + 1)
+        i++
+      } else {
+        if (kept) mark(i, i + 1)
+        i++
+      }
+    }
+    if (kept) mark(i, i + 1)
+    i++
+  }
+  // JS code up to (not past) `close`; `kept` marks it as copy. JSX inside is element().
+  function expr(kept: boolean, close: string): void {
+    while (i < n) {
+      const c = src[i] as string
+      if (c === close) return
+      if (c === "'" || c === '"') quoted(kept)
+      else if (c === '`') template(kept)
+      else if (src.startsWith('//', i)) while (i < n && src[i] !== '\n') i++
+      else if (src.startsWith('/*', i)) i = src.indexOf('*/', i) + 2
+      else if (c === '<' && jsxStart(i)) element()
+      else if (CLOSER[c]) {
+        if (kept) mark(i, i + 1)
+        i++
+        expr(kept, CLOSER[c] as string)
+        if (kept) mark(i, i + 1)
+        i++
+      } else {
+        if (kept) mark(i, i + 1)
+        i++
+      }
+    }
+  }
+  function children(): void {
+    while (i < n) {
+      if (src.startsWith('</', i)) {
+        i = src.indexOf('>', i) + 1
+        return
+      }
+      if (src[i] === '<') element()
+      else if (src.startsWith('{/*', i)) i = src.indexOf('*/}', i) + 3
+      else if (src[i] === '{') {
+        mark(i, i + 1)
+        i++
+        expr(true, '}')
+        mark(i, i + 1)
+        i++
+      } else {
+        mark(i, i + 1)
+        i++
+      }
+    }
+  }
+  function element(): void {
+    i++
+    if (src[i] === '>') {
+      i++
+      children()
+      return
+    }
+    i = nameEnd(i)
+    while (i < n) {
+      skipSpace()
+      if (src.startsWith('/>', i)) {
+        i += 2
+        return
+      }
+      if (src[i] === '>') {
+        i++
+        children()
+        return
+      }
+      if (src[i] === '{') {
+        i++
+        expr(false, '}')
+        i++
+        continue
+      }
+      const nameStart = i
+      i = nameEnd(i)
+      const copy = COPY_ATTRIBUTES.has(src.slice(nameStart, i))
+      skipSpace()
+      if (src[i] !== '=') continue
+      i++
+      skipSpace()
+      if (src[i] === '{') {
+        if (copy) mark(i, i + 1)
+        i++
+        expr(copy, '}')
+        if (copy) mark(i, i + 1)
+        i++
+      } else quoted(copy)
+    }
+  }
+  expr(false, '')
+  let out = ''
+  for (let k = 0; k < n; k++) out += keep[k] || src[k] === '\n' ? src[k] : ' '
+  return out
+}
+
 export function narrativeCorpus(slug: string): string {
   const dir = join(PROJECTS_DIR, slug)
   const parts: string[] = []
   const narrative = join(dir, '_components/NarrativeSections.tsx')
-  if (existsSync(narrative)) parts.push(readFileSync(narrative, 'utf8'))
+  if (existsSync(narrative)) parts.push(copyText(readFileSync(narrative, 'utf8')))
   for (const f of walkTs(join(dir, 'data'))) parts.push(readFileSync(f, 'utf8'))
   for (const c of NARRATIVE_CONSTANTS.filter((n) => n.slug === slug)) {
     const src = readFileSync(join(dir, c.file), 'utf8')
