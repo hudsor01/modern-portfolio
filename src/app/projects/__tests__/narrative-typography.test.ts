@@ -90,10 +90,7 @@ describe('shared narrative primitives typography', () => {
     return values
   }
 
-  // Every narrative but sales-enablement renders through the primitives: its rewrite would
-  // drop the `<h3>`/`space-y-3` markup that is the only "3" its page copy's "within 3 months"
-  // is matched against (the write-up says "within 90 days"), so it waits on that copy.
-  it('exactly the adopted narratives import the shared primitives', () => {
+  it('every narrative imports the shared primitives', () => {
     const adopters = files
       .filter((f) => readFileSync(f, 'utf8').includes(SHARED_IMPORT))
       .map((f) => f.slice(PROJECTS.length + 1).split('/')[0])
@@ -112,6 +109,7 @@ describe('shared narrative primitives typography', () => {
       'quota-territory-management',
       'revenue-kpi',
       'revenue-operations-center',
+      'sales-enablement',
     ])
   })
 
