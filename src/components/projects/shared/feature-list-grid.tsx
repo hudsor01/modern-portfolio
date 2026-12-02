@@ -24,7 +24,7 @@ interface ImpactStat {
   variant?: 'primary' | 'secondary'
 }
 
-export interface FeatureListGridProps {
+interface FeatureListGridProps {
   /** "Feature grid" SectionCard. */
   featureTitle: string
   featureDescription: string

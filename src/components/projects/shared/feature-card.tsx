@@ -3,7 +3,7 @@
 import type { ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 
-export interface FeatureCardProps {
+interface FeatureCardProps {
   /** Card title */
   title: string
   /** Card content - typically a list */

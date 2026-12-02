@@ -7,7 +7,7 @@
 /**
  * Currency formatting options
  */
-export interface CurrencyFormatOptions extends Intl.NumberFormatOptions {
+interface CurrencyFormatOptions extends Intl.NumberFormatOptions {
   compact?: boolean
   showSymbol?: boolean
 }
@@ -15,7 +15,7 @@ export interface CurrencyFormatOptions extends Intl.NumberFormatOptions {
 /**
  * Percentage formatting options
  */
-export interface PercentageFormatOptions {
+interface PercentageFormatOptions {
   decimals?: number
   showSign?: boolean
   multiplier?: number // For cases where input is already in percentage (100 = 100%)
@@ -24,7 +24,7 @@ export interface PercentageFormatOptions {
 /**
  * Number formatting options
  */
-export interface NumberFormatOptions extends Intl.NumberFormatOptions {
+interface NumberFormatOptions extends Intl.NumberFormatOptions {
   compact?: boolean
   suffix?: string
 }
@@ -41,7 +41,7 @@ const DISPLAY_TIME_ZONE = 'America/Chicago'
 /** Calendar-date-only strings (YYYY-MM-DD) keep their day: formatted in UTC. */
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/
 
-export interface DateFormatOptions extends Omit<Intl.DateTimeFormatOptions, 'timeZone'> {
+interface DateFormatOptions extends Omit<Intl.DateTimeFormatOptions, 'timeZone'> {
   relative?: boolean
   includeTime?: boolean
 }
@@ -49,7 +49,7 @@ export interface DateFormatOptions extends Omit<Intl.DateTimeFormatOptions, 'tim
 /**
  * Trend/Growth indicator options
  */
-export interface TrendFormatOptions {
+interface TrendFormatOptions {
   showArrow?: boolean
   showSign?: boolean
   format?: 'percentage' | 'number' | 'currency'
@@ -59,7 +59,7 @@ export interface TrendFormatOptions {
 /**
  * Time period formatting options
  */
-export interface TimePeriodFormatOptions {
+interface TimePeriodFormatOptions {
   format?: 'short' | 'long' | 'abbreviated'
   includeYear?: boolean
 }

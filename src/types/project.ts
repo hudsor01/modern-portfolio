@@ -31,7 +31,7 @@ function getProjectTechnologies(project: Project): string[] {
  * Normalized project type for display components
  * Includes additional computed properties for UI rendering
  */
-export type NormalizedProject = Project & {
+type NormalizedProject = Project & {
   liveUrl?: string
   githubUrl?: string
   technologies: string[]

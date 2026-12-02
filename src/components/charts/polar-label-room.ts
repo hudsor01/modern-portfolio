@@ -44,7 +44,7 @@ export const FULL_CIRCLE_FROM_TOP: PolarLayout = {
   outerRadius: 1,
 }
 
-export interface PolarLabelRoomOptions {
+interface PolarLabelRoomOptions {
   /** PolarAngleAxis tickSize: the anchor's distance past the outer ring. */
   tickSize: number
   /** Clear space between a label and the chart edge. */
@@ -56,7 +56,7 @@ export interface PolarLabelRoomOptions {
 }
 
 /** Margins (px) for the chart. */
-export interface PolarLabelRoom {
+interface PolarLabelRoom {
   top: number
   right: number
   bottom: number
@@ -77,7 +77,7 @@ export function spokeAngle(index: number, count: number, layout: PolarLayout): n
 }
 
 /** Where the radar sits in a `width` × `height` chart with margins `room`. */
-export interface PolarPlot {
+interface PolarPlot {
   cx: number
   cy: number
   innerRadius: number

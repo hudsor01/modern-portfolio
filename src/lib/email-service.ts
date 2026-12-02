@@ -297,7 +297,7 @@ export class EmailService {
 }
 
 // Export types
-export interface EmailServiceResult {
+interface EmailServiceResult {
   success: boolean
   error?: string
   retryAfter?: number

@@ -6,7 +6,7 @@
 // TYPE DEFINITIONS
 // ============================================================================
 
-export interface PaginationParams {
+interface PaginationParams {
   page: number
   limit: number
   skip: number

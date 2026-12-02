@@ -17,7 +17,7 @@ const CAP_EM = 0.71
 const EPS = 1e-6
 
 /** Which way a spoke label grows from its anchor. */
-export type PolarWordStack = 'up' | 'down' | 'centre'
+type PolarWordStack = 'up' | 'down' | 'centre'
 
 /**
  * `angle` is the spoke's Recharts tick coordinate: degrees counter-clockwise from 3 o'clock.
@@ -46,7 +46,7 @@ export function polarWordDy(lines: number, stack: PolarWordStack): string[] {
 }
 
 /** Font box of one line, in px: how far glyphs reach above and below the baseline. */
-export interface PolarFontBox {
+interface PolarFontBox {
   ascent: number
   descent: number
 }

@@ -2,7 +2,7 @@
 
 import { cn } from '@/lib/utils'
 
-export interface ResultCardProps {
+interface ResultCardProps {
   /** The main value to display */
   value: string
   /** Label describing the value */

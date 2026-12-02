@@ -21,21 +21,21 @@
 
 export type PillarId = 'process' | 'data' | 'technology' | 'alignment'
 
-export interface Pillar {
+interface Pillar {
   id: PillarId
   label: string
   /** One-line description of what the pillar measures. */
   blurb: string
 }
 
-export interface Question {
+interface Question {
   id: string
   pillar: PillarId
   /** A maturity statement the respondent rates 1 (not at all) → 5 (fully). */
   text: string
 }
 
-export interface Tier {
+interface Tier {
   level: number
   label: string
   /** Exclusive upper bound of the overall-score band; the top tier uses Infinity. */
@@ -43,7 +43,7 @@ export interface Tier {
   blurb: string
 }
 
-export interface MaturityResult {
+interface MaturityResult {
   /** True only when every question has a valid 1–5 answer. */
   valid: boolean
   answered: number

@@ -298,9 +298,9 @@ export function renderFormatters(code: string): string {
   return renderWithSpans(code).text
 }
 
-export type Unit = '%' | 'x' | ':1' | '$' | 'pts' | 'mo' | 'days' | 'hours' | 'plain'
+type Unit = '%' | 'x' | ':1' | '$' | 'pts' | 'mo' | 'days' | 'hours' | 'plain'
 
-export interface Figure {
+interface Figure {
   raw: string
   value: number
   scale: number
@@ -421,7 +421,7 @@ export function extractFigures(
   return figs
 }
 
-export interface CorpusInfo {
+interface CorpusInfo {
   raw: string
   numbers: Set<number>
   rendered: Rendered

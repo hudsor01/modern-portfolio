@@ -84,7 +84,7 @@ export const baseMetadata: Metadata = {
  * `/api/og` card; `ogType` switches the OpenGraph type (project case studies
  * use `'article'`); `keywords` and `additional` merge into the final object.
  */
-export interface PageMetadataOptions {
+interface PageMetadataOptions {
   /** OG card heading. Defaults to the page `title`. */
   ogTitle?: string
   /** OG card subheading (e.g. 'Revenue Operations Project'). */

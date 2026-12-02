@@ -70,7 +70,7 @@ const envSchema = z.object({
     ),
 })
 
-export type EnvConfig = z.infer<typeof envSchema>
+type EnvConfig = z.infer<typeof envSchema>
 
 /**
  * Validates environment variables at startup

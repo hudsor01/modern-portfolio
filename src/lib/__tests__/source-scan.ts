@@ -59,7 +59,7 @@ const EXPRESSION_KEYWORDS = new Set([
   'default',
 ])
 
-export interface Lexed {
+interface Lexed {
   /** The source with comments removed; strings, templates, regexes and JSX text kept. */
   code: string
   /** 1-based lines where a `'`/`"` string in code ran into a line break (lexer out of sync). */

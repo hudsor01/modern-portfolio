@@ -21,7 +21,7 @@ export const IMPROVEMENT_RE = /^\d+(\.\d+)?%$/
 export const METRIC_RE = new RegExp(`^[+-]?\\$?${NUMBER}(?:K|M)?(?:${UNIT})?\\+?$`)
 const MEASURE_RE = new RegExp(`^\\$?(${NUMBER})(K|M)?(${UNIT})?\\+?$`)
 
-export type UnitKey = '%' | 'x' | ':1' | '$' | 'mo' | 'days' | 'hours' | 'pts' | 'count'
+type UnitKey = '%' | 'x' | ':1' | '$' | 'mo' | 'days' | 'hours' | 'pts' | 'count'
 
 export interface PreviewResultRow {
   metric: string
@@ -46,7 +46,7 @@ export type PreviewRow =
     }
   | { kind: 'improvement'; metric: string; improvement: string; width: number }
 
-export interface PreviewMetric {
+interface PreviewMetric {
   label: string
   value: string
 }

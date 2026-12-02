@@ -27,7 +27,7 @@ import { lowercasePathRedirect } from './path-case'
  * the config redirect on Vercel) and `/Github?x=1` (answered here) must end at
  * the same URL.
  */
-export type RedirectHop =
+type RedirectHop =
   | { kind: 'internal'; pathname: string; search: string }
   | { kind: 'external'; href: string }
 

@@ -7,10 +7,6 @@ import { getRateLimiter } from '@/lib/rate-limiter/store'
 import { getClientIdentifier, getClientUserAgent } from './api-request'
 import type { RateLimitConfig } from '@/types/security'
 
-// Canonical RateLimitConfig lives in @/types/security; re-export so existing
-// `import { RateLimitConfig } from '@/lib/api-rate-limit'` callers keep working.
-export type { RateLimitConfig }
-
 // ============================================================================
 // RATE LIMIT PRESETS
 // ============================================================================

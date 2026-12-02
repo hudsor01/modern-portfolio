@@ -222,7 +222,7 @@ export async function backgroundAlpha(el: Locator): Promise<number> {
   return (await el.evaluate(inPageKit, req)) as KitResults['alpha']
 }
 
-export interface ForegroundContrast {
+interface ForegroundContrast {
   text: string
   ratio: number
   color: string
@@ -243,7 +243,7 @@ export async function foregroundContrasts(
   return (await locator.evaluateAll(inPageKit, req)) as KitResults['foreground']
 }
 
-export interface PaintSwatch {
+interface PaintSwatch {
   fill: [number, number, number, number]
   stroke: [number, number, number, number]
   /** OKLab [L, a, b] of the fill / stroke composited over the backdrop (null when unpainted). */

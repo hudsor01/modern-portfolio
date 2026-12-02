@@ -26,7 +26,7 @@ export interface CoverageInput {
   safetyMarginPct?: number
 }
 
-export interface CoverageResult {
+interface CoverageResult {
   valid: boolean
   /** Present only when `valid` is false. */
   error?: string
@@ -187,7 +187,7 @@ export function targetFieldError(raw: string): string | null {
   return Number(sanitizeAmount(raw)) > 0 ? null : TARGET_REQUIRED_MESSAGE
 }
 
-export type PercentField = 'win' | 'qualified' | 'safety'
+type PercentField = 'win' | 'qualified' | 'safety'
 
 /**
  * Why a percent field's value cannot be used, or null when it can. `badInput` is the

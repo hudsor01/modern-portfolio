@@ -14,7 +14,7 @@ import { logger } from '@/lib/logger'
  * Structural type for anything with `.get(name)` returning `string | null` —
  * matches both Web `Headers` and Next's `ReadonlyHeaders` (returned by `headers()`).
  */
-export type HeaderGetter = { get(name: string): string | null }
+type HeaderGetter = { get(name: string): string | null }
 
 /**
  * Extract client identifier from a Headers-like object for rate limiting.

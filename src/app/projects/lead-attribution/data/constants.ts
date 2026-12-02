@@ -1,7 +1,7 @@
 import { Globe, Mail, Share2, Users, DollarSign } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 
-export interface LeadConversionSource {
+interface LeadConversionSource {
   source: string
   conversions: number
   conversion_rate: number

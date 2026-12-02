@@ -21,7 +21,7 @@
 
 import { unsplashUrl } from '@/lib/unsplash'
 
-export interface BlogFeaturedImage {
+interface BlogFeaturedImage {
   readonly slug: string
   readonly photoId: string
   readonly alt: string

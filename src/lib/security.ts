@@ -11,7 +11,7 @@
  * consumer — so it was removed to keep one source of truth for the header policy.
  */
 
-export interface SecurityConfig {
+interface SecurityConfig {
   // Rate Limiting
   rateLimitWindowMs: number
   rateLimitMaxRequests: number
