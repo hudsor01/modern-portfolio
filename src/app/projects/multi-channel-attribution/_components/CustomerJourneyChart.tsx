@@ -3,7 +3,13 @@ import { memo } from 'react'
 
 import { LazyAreaChart as AreaChart } from '@/components/charts/lazy-charts'
 import { Area, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts'
-import { chartCssVars, tooltipProps } from '@/lib/charts'
+import {
+  axisStyles,
+  chartConfig,
+  chartCssVars,
+  horizontalGridProps,
+  tooltipProps,
+} from '@/lib/charts'
 
 // Customer journey funnel data
 const data = [
@@ -61,25 +67,10 @@ const CustomerJourneyChart = memo(function CustomerJourneyChart() {
   return (
     <div className="h-full w-full">
       <ResponsiveContainer width="100%" height="100%">
-        <AreaChart data={data} margin={{ top: 20, right: 30, left: 20, bottom: 20 }}>
-          <CartesianGrid strokeDasharray="3 3" stroke={chartCssVars.grid} vertical={false} />
-          <XAxis
-            dataKey="stage"
-            stroke={chartCssVars.axis}
-            fontSize={12}
-            tickLine={false}
-            axisLine={{ stroke: chartCssVars.axisLine }}
-            angle={-45}
-            textAnchor="end"
-            height={80}
-          />
-          <YAxis
-            stroke={chartCssVars.axis}
-            fontSize={12}
-            tickLine={false}
-            axisLine={{ stroke: chartCssVars.axisLine }}
-            tickFormatter={(value) => `${(value / 1000).toFixed(0)}K`}
-          />
+        <AreaChart data={data} margin={chartConfig.margins.medium}>
+          <CartesianGrid {...horizontalGridProps} />
+          <XAxis dataKey="stage" {...axisStyles} angle={-45} textAnchor="end" height={80} />
+          <YAxis {...axisStyles} tickFormatter={(value) => `${(value / 1000).toFixed(0)}K`} />
           <Tooltip
             {...tooltipProps}
             formatter={(value, name) => {

@@ -2,7 +2,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { chartCssVars, chartTints, segmentColors } from '@/lib/charts'
+import { axisStyles, chartCssVars, chartTints, segmentColors } from '@/lib/charts'
 import { contrast, oklchToSrgb, readGlobalsCss, srgbMix, tokenSpec, type RGB } from './color-math'
 import { jsxAttributes, openingTags, properties, rel, stripComments, walk } from './source-scan'
 
@@ -782,6 +782,51 @@ function markupSource(e: string, src: string, file: string, walk: Walk): string 
   return bodies.join('\n')
 }
 
+/** The expression of every top-level `{...expr}` spread in an opening tag, in order. */
+function tagSpreads(tag: string): string[] {
+  const out: string[] = []
+  let depth = 0
+  let quote: string | null = null
+  for (let i = 0; i < tag.length; i++) {
+    const ch = tag[i]!
+    if (quote) {
+      if (ch === '\\') i++
+      else if (ch === quote) quote = null
+      continue
+    }
+    if (ch === '"' || ch === "'" || ch === '`') quote = ch
+    else if (ch === '{') {
+      if (depth === 0 && tag.startsWith('{...', i)) {
+        const end = closingCurly(tag, i)
+        if (end >= tag.length) break
+        out.push(tag.slice(i + 4, end).trim())
+        i = end
+        continue
+      }
+      depth++
+    } else if (ch === '}') depth--
+  }
+  return out
+}
+
+/**
+ * Spreads on an axis can carry its stroke (the tick text fill), so each one must be
+ * readable: the shared `axisStyles` (its stroke is pinned to `chartCssVars.axis` below),
+ * a rest parameter of a wrapper typed without paints (`...props` in lazy-charts), or a
+ * conditional object literal (`(angle && { angle })`) naming no paint key.
+ */
+const AXIS_PAINT_KEY = /\b(?:stroke|fill|color|tick|style)\b/
+function axisSpreadProblems(tag: string, src: string): string[] {
+  return tagSpreads(tag).filter((e) => {
+    if (e === 'axisStyles') return false
+    if (/^[A-Za-z_$][\w$]*$/.test(e)) {
+      return !new RegExp(`\\.\\.\\.${e.replace(/\$/g, '\\$')}\\s*\\}\\s*[:)]`).test(src)
+    }
+    const literal = /^\(\s*[\w$.]+\s*&&\s*\{([^{}]*)\}\s*\)$/.exec(e)
+    return !literal || AXIS_PAINT_KEY.test(literal[1]!)
+  })
+}
+
 function textScan(raw: string, file = 'src/seeded.tsx'): string[] {
   const src = stripComments(raw)
   const out: string[] = []
@@ -838,6 +883,7 @@ function textScan(raw: string, file = 'src/seeded.tsx'): string[] {
         const stroke = jsxAttributes(tag).get('stroke')
         if (stroke !== undefined && stroke !== '{chartCssVars.axis}')
           hit(`axis-stroke(${stroke})`, raw)
+        for (const spread of axisSpreadProblems(tag, src)) hit(`axis-spread(${spread})`, raw)
       }
     }
   }
@@ -911,6 +957,11 @@ describe('series colours stay out of chart text positions', () => {
       '<Legend wrapperStyle={{ color: chartCssVars.text }} {...legendProps} />',
     ],
     ['axis-stroke', '<XAxis stroke={chartCssVars.revenue} />'],
+    ['axis-stroke', '<XAxis {...axisStyles} stroke={seriesColors.a} />'],
+    ['axis-spread', '<XAxis dataKey="m" {...seriesAxis} />'],
+    ['axis-spread', '<YAxis {...(wide && { stroke: seriesColors.a })} />'],
+    ['axis-spread', '<YAxis {...{ tick: { fill: seriesColors.a } }} />'],
+    ['axis-spread', '<XAxis {...props} />'],
     ['text-colour', "<YAxis label={{ value: 'x', fill: seriesColors.commissions }} />"],
     ['text-colour', '<text fill={chartCssVars.warning}>'],
     ['chart-tooltip-content', '<ChartTooltip />'],
@@ -1141,6 +1192,9 @@ describe('series colours stay out of chart text positions', () => {
     "import { ChartTooltipContent } from '@/components/ui/chart'\n<Tooltip content={<ChartTooltipContent />} />",
     "import { ChartTooltipContent } from '@/components/ui/chart'\n<ChartTooltip content={<ChartTooltipContent />} />",
     '<XAxis stroke={chartCssVars.axis} />',
+    '<XAxis dataKey="m" {...axisStyles} angle={-45} />',
+    '<YAxis {...axisStyles} tickFormatter={pct} {...(width && { width })} />',
+    'function A({ dataKey, ...props }: P) { return <XAxis dataKey={dataKey} {...props} /> }',
     "<YAxis label={{ value: 'x', fill: chartCssVars.text }} />",
     '<text fill={chartCssVars.text}>',
     '<Pie label={neutralPieLabel((p) => p.name)} />',
@@ -1196,6 +1250,13 @@ describe('series colours stay out of chart text positions', () => {
     'const Base = () => <span>x</span>\nconst A1 = Base\nconst A2 = A1\nconst A3 = A2\nconst A4 = A3\n<Tooltip content={A4} />',
   ])('passes %s', (clean) => {
     expect(textScan(clean)).toEqual([])
+  })
+
+  // An axis spreading axisStyles has no stroke attribute to read: the spread's stroke is
+  // the one checked, so it is pinned here (and nothing in it paints the tick text).
+  it('axisStyles strokes the axis with the axis text token', () => {
+    expect(axisStyles.stroke).toBe(chartCssVars.axis)
+    expect(Object.keys(axisStyles).sort()).toEqual(['axisLine', 'fontSize', 'stroke', 'tickLine'])
   })
 
   it('names what it could not resolve', () => {

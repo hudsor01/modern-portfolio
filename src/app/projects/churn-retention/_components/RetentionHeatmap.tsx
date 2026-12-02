@@ -3,7 +3,13 @@ import { memo } from 'react'
 import { useState, useEffect } from 'react'
 import { LazyBarChart as BarChart } from '@/components/charts/lazy-charts'
 import { Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Legend, CartesianGrid } from 'recharts'
-import { chartCssVars, legendProps, tooltipProps } from '@/lib/charts'
+import {
+  axisStyles,
+  chartCssVars,
+  horizontalGridProps,
+  legendProps,
+  tooltipProps,
+} from '@/lib/charts'
 
 type ChurnDatum = {
   month: string
@@ -43,19 +49,10 @@ const RetentionHeatmap = memo(function RetentionHeatmap({ data }: RetentionHeatm
     <div className="h-full w-full">
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={chartData} margin={{ top: 10, right: 30, left: 0, bottom: 0 }}>
-          <CartesianGrid strokeDasharray="3 3" stroke={chartCssVars.grid} vertical={false} />
-          <XAxis
-            dataKey="month"
-            stroke={chartCssVars.axis}
-            fontSize={12}
-            tickLine={false}
-            axisLine={{ stroke: chartCssVars.axisLine }}
-          />
+          <CartesianGrid {...horizontalGridProps} />
+          <XAxis dataKey="month" {...axisStyles} />
           <YAxis
-            stroke={chartCssVars.axis}
-            fontSize={12}
-            tickLine={false}
-            axisLine={{ stroke: chartCssVars.axisLine }}
+            {...axisStyles}
             domain={[0, 100]}
             ticks={[0, 25, 50, 75, 100]}
             tickFormatter={(value) => `${value}%`}

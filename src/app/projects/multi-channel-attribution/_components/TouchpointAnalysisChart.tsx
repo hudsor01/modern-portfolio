@@ -3,7 +3,15 @@ import { memo } from 'react'
 
 import { LazyLineChart as LineChart } from '@/components/charts/lazy-charts'
 import { Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Legend } from 'recharts'
-import { chartCssVars, chartTints, legendProps, tooltipProps } from '@/lib/charts'
+import {
+  axisStyles,
+  chartConfig,
+  chartCssVars,
+  chartTints,
+  horizontalGridProps,
+  legendProps,
+  tooltipProps,
+} from '@/lib/charts'
 
 // Touchpoint sequence analysis data
 const data = [
@@ -74,26 +82,10 @@ const TouchpointAnalysisChart = memo(function TouchpointAnalysisChart() {
   return (
     <div className="h-full w-full">
       <ResponsiveContainer width="100%" height="100%">
-        <LineChart data={data} margin={{ top: 20, right: 30, left: 20, bottom: 20 }}>
-          <CartesianGrid strokeDasharray="3 3" stroke={chartCssVars.grid} vertical={false} />
-          <XAxis
-            dataKey="position"
-            stroke={chartCssVars.axis}
-            fontSize={12}
-            tickLine={false}
-            axisLine={{ stroke: chartCssVars.axisLine }}
-            angle={-45}
-            textAnchor="end"
-            height={80}
-          />
-          <YAxis
-            stroke={chartCssVars.axis}
-            fontSize={12}
-            tickLine={false}
-            axisLine={{ stroke: chartCssVars.axisLine }}
-            tickFormatter={(value) => `${value}%`}
-            domain={[0, 40]}
-          />
+        <LineChart data={data} margin={chartConfig.margins.medium}>
+          <CartesianGrid {...horizontalGridProps} />
+          <XAxis dataKey="position" {...axisStyles} angle={-45} textAnchor="end" height={80} />
+          <YAxis {...axisStyles} tickFormatter={(value) => `${value}%`} domain={[0, 40]} />
           <Tooltip
             {...tooltipProps}
             formatter={(value, name, item) => {

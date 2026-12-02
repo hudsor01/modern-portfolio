@@ -13,7 +13,14 @@ import {
   Legend,
   Area,
 } from 'recharts'
-import { chartCssVars, legendProps, tooltipProps } from '@/lib/charts'
+import {
+  axisStyles,
+  chartConfig,
+  chartCssVars,
+  horizontalGridProps,
+  legendProps,
+  tooltipProps,
+} from '@/lib/charts'
 import { clvTrendData } from '../data/constants'
 
 type CLVTrendPoint = (typeof clvTrendData)[number]
@@ -31,25 +38,10 @@ const CLVTrendChart = memo(function CLVTrendChart() {
   return (
     <div className="h-full w-full">
       <ResponsiveContainer width="100%" height="100%">
-        <ComposedChart data={clvTrendData} margin={{ top: 20, right: 30, left: 20, bottom: 20 }}>
-          <CartesianGrid strokeDasharray="3 3" stroke={chartCssVars.grid} vertical={false} />
-          <XAxis
-            dataKey="month"
-            stroke={chartCssVars.axis}
-            fontSize={12}
-            tickLine={false}
-            axisLine={{ stroke: chartCssVars.axisLine }}
-            angle={-45}
-            textAnchor="end"
-            height={80}
-          />
-          <YAxis
-            stroke={chartCssVars.axis}
-            fontSize={12}
-            tickLine={false}
-            axisLine={{ stroke: chartCssVars.axisLine }}
-            tickFormatter={(value) => formatCompactCurrency(Number(value))}
-          />
+        <ComposedChart data={clvTrendData} margin={chartConfig.margins.medium}>
+          <CartesianGrid {...horizontalGridProps} />
+          <XAxis dataKey="month" {...axisStyles} angle={-45} textAnchor="end" height={80} />
+          <YAxis {...axisStyles} tickFormatter={(value) => formatCompactCurrency(Number(value))} />
           <Tooltip
             {...tooltipProps}
             formatter={(value, name, item) => {

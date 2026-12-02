@@ -12,7 +12,13 @@ import {
   Legend,
   Area,
 } from 'recharts'
-import { chartCssVars, legendProps, tooltipProps } from '@/lib/charts'
+import {
+  axisStyles,
+  chartCssVars,
+  horizontalGridProps,
+  legendProps,
+  tooltipProps,
+} from '@/lib/charts'
 
 type ChurnDatum = {
   month: string
@@ -56,19 +62,10 @@ const ChurnLineChart = memo(function ChurnLineChart({ data }: ChurnLineChartProp
               <stop offset="95%" stopColor={chartCssVars.destructive} stopOpacity={0} />
             </linearGradient>
           </defs>
-          <CartesianGrid strokeDasharray="3 3" stroke={chartCssVars.grid} vertical={false} />
-          <XAxis
-            dataKey="month"
-            stroke={chartCssVars.axis}
-            fontSize={12}
-            tickLine={false}
-            axisLine={{ stroke: chartCssVars.axisLine }}
-          />
+          <CartesianGrid {...horizontalGridProps} />
+          <XAxis dataKey="month" {...axisStyles} />
           <YAxis
-            stroke={chartCssVars.axis}
-            fontSize={12}
-            tickLine={false}
-            axisLine={{ stroke: chartCssVars.axisLine }}
+            {...axisStyles}
             domain={[0, 10]}
             ticks={[0, 2, 4, 6, 8, 10]}
             tickFormatter={(value) => `${value}%`}
