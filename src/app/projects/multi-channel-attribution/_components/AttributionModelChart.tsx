@@ -11,16 +11,7 @@ import {
   horizontalGridProps,
   tooltipProps,
 } from '@/lib/charts'
-
-// Attribution model comparison data
-const data = [
-  { model: 'First-Touch', accuracy: 68.2, conversions: 1456, roi: 340000 },
-  { model: 'Last-Touch', accuracy: 72.4, conversions: 1823, roi: 420000 },
-  { model: 'Linear', accuracy: 78.9, conversions: 2104, roi: 580000 },
-  { model: 'Time-Decay', accuracy: 84.6, conversions: 2456, roi: 720000 },
-  { model: 'Position-Based', accuracy: 87.3, conversions: 2698, roi: 840000 },
-  { model: 'Data-Driven (ML)', accuracy: 92.4, conversions: 2847, roi: 1200000 },
-]
+import { attributionModels } from '../data/constants'
 
 const seriesColors = {
   accuracy: chartCssVars.warning,
@@ -32,7 +23,7 @@ const AttributionModelChart = memo(function AttributionModelChart() {
   return (
     <div className="h-full w-full">
       <ResponsiveContainer width="100%" height="100%">
-        <BarChart data={data} margin={chartConfig.margins.medium}>
+        <BarChart data={attributionModels} margin={chartConfig.margins.medium}>
           <CartesianGrid {...horizontalGridProps} />
           <XAxis dataKey="model" {...axisStyles} angle={-45} textAnchor="end" height={100} />
           <YAxis

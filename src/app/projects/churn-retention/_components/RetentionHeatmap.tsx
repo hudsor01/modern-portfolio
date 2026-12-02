@@ -1,6 +1,6 @@
 'use client'
 import { memo } from 'react'
-import { useState, useEffect } from 'react'
+import { ChartMountSpinner, useMounted } from '@/components/charts/mount-spinner'
 import { LazyBarChart as BarChart } from '@/components/charts/lazy-charts'
 import { Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Legend, CartesianGrid } from 'recharts'
 import {
@@ -22,21 +22,10 @@ type RetentionHeatmapProps = {
 }
 
 const RetentionHeatmap = memo(function RetentionHeatmap({ data }: RetentionHeatmapProps) {
-  const [isMounted, setIsMounted] = useState(false)
-
-  useEffect(() => {
-    setIsMounted(true)
-  }, [])
+  const isMounted = useMounted()
 
   if (!isMounted) {
-    return (
-      <div className="flex h-full w-full items-center justify-center">
-        <div className="relative">
-          <div className="w-12 h-12 border-4 border-primary/20 rounded-full" />
-          <div className="absolute top-0 left-0 w-12 h-12 border-4 border-primary rounded-full animate-spin border-t-transparent" />
-        </div>
-      </div>
-    )
+    return <ChartMountSpinner />
   }
 
   const chartData = data.slice(-6).map((item) => ({

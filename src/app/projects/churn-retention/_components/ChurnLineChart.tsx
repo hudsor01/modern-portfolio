@@ -1,6 +1,6 @@
 'use client'
 import { memo } from 'react'
-import { useState, useEffect } from 'react'
+import { ChartMountSpinner, useMounted } from '@/components/charts/mount-spinner'
 import { LazyComposedChart as ComposedChart } from '@/components/charts/lazy-charts'
 import {
   Line,
@@ -30,21 +30,10 @@ type ChurnLineChartProps = {
 }
 
 const ChurnLineChart = memo(function ChurnLineChart({ data }: ChurnLineChartProps) {
-  const [isMounted, setIsMounted] = useState(false)
-
-  useEffect(() => {
-    setIsMounted(true)
-  }, [])
+  const isMounted = useMounted()
 
   if (!isMounted) {
-    return (
-      <div className="flex h-full w-full items-center justify-center">
-        <div className="relative">
-          <div className="w-12 h-12 border-4 border-primary/20 rounded-full" />
-          <div className="absolute top-0 left-0 w-12 h-12 border-4 border-primary rounded-full animate-spin border-t-transparent" />
-        </div>
-      </div>
-    )
+    return <ChartMountSpinner />
   }
 
   const chartData = data.map((item) => ({
