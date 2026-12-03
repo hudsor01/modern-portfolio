@@ -35,6 +35,24 @@ function pgResult<T>(rows: T[]) {
 const TRGM_PRESENT = pgResult([{ '?column?': 1 }])
 const TRGM_ABSENT = pgResult([])
 
+// `count` descending-rank full-text hits.
+function fullTextRows(count: number) {
+  return Array.from({ length: count }, (_, i) => ({
+    id: String(i),
+    title: `t${i}`,
+    slug: `s${i}`,
+    excerpt: null,
+    rank: 1 - i / 10,
+    matchType: 'exact' as const,
+  }))
+}
+
+// Queues one object-shaped full-text result with `rows`, then searches.
+async function searchFullTextRows(rows: ReturnType<typeof fullTextRows>) {
+  executeMock.mockResolvedValueOnce(pgResult(rows))
+  return searchBlogPosts('react')
+}
+
 beforeEach(() => {
   executeMock.mockReset()
   __resetPgTrgmCache()
@@ -58,16 +76,7 @@ describe('searchBlogPosts', () => {
   })
 
   it('returns full-text rows when threshold met', async () => {
-    const rows = Array.from({ length: 10 }, (_, i) => ({
-      id: String(i),
-      title: `t${i}`,
-      slug: `s${i}`,
-      excerpt: null,
-      rank: 1 - i / 10,
-      matchType: 'exact' as const,
-    }))
-    executeMock.mockResolvedValueOnce(pgResult(rows))
-    const result = await searchBlogPosts('react')
+    const result = await searchFullTextRows(fullTextRows(10))
     expect(result).toHaveLength(10)
     expect(executeMock).toHaveBeenCalledTimes(1) // skipped fuzzy
   })
@@ -144,17 +153,7 @@ describe('searchBlogPosts', () => {
   // The `as unknown as` casts hid all of it from tsc, and the old array-shaped
   // mocks hid it from the suite.
   it('reads rows from the driver result OBJECT, not a bare array', async () => {
-    const rows = Array.from({ length: 10 }, (_, i) => ({
-      id: String(i),
-      title: `t${i}`,
-      slug: `s${i}`,
-      excerpt: null,
-      rank: 1 - i / 10,
-      matchType: 'exact' as const,
-    }))
-    executeMock.mockResolvedValueOnce(pgResult(rows))
-
-    const result = await searchBlogPosts('react')
+    const result = await searchFullTextRows(fullTextRows(10))
 
     // Pre-fix this was [] and the fuzzy path ran anyway (2 extra queries).
     expect(result).toHaveLength(10)
@@ -162,14 +161,7 @@ describe('searchBlogPosts', () => {
   })
 
   it('still accepts a bare array, so a driver swap cannot reintroduce the bug', async () => {
-    const rows = Array.from({ length: 10 }, (_, i) => ({
-      id: String(i),
-      title: `t${i}`,
-      slug: `s${i}`,
-      excerpt: null,
-      rank: 1 - i / 10,
-      matchType: 'exact' as const,
-    }))
+    const rows = fullTextRows(10)
     executeMock.mockResolvedValueOnce(rows)
 
     expect(await searchBlogPosts('react')).toHaveLength(10)
