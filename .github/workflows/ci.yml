@@ -143,11 +143,12 @@ jobs:
       - name: Vitest (TZ matrix)
         run: bun run test:tz
 
-  # fallow, pinned. Duplicated code (default thresholds and ignores: src/ plus
-  # non-spec e2e/ files; specs and tests are skipped) and unused code (exports,
-  # types, files, dependencies) must both be zero. v1.6 cleared 81 clone groups
-  # and 51 unused type exports; an exception goes in .fallowrc.json
-  # (`duplicates.ignoredClones`) with a reason, never by loosening this step.
+  # fallow, pinned. Duplicated code (src/, e2e/ and scripts/, tests and specs
+  # included: .fallowrc.json sets `duplicates.ignoreDefaults: false`, so only
+  # generated output is ignored) and unused code (exports, types, files,
+  # dependencies) must both be zero. v1.6 cleared 81 clone groups and 51 unused
+  # type exports; an exception goes in .fallowrc.json (`duplicates.ignoredClones`)
+  # with a reason and owner approval, never by loosening this step.
   # Installs first so dependency findings read the same tree as local runs.
   fallow:
     runs-on: ubuntu-latest
