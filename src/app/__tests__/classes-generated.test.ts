@@ -507,7 +507,7 @@ describe('every class token generates CSS', () => {
     })
 
     it('the src stylesheet classes are still read', () => {
-      for (const cls of ['blog-content', 'hover-lift', 'look-h2', 'typography-lead']) {
+      for (const cls of ['blog-content', 'hover-lift', 'look-h2', 'typography-small']) {
         expect(PLAIN_CLASSES.has(cls), cls).toBe(true)
       }
     })

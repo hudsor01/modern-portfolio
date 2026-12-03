@@ -59,6 +59,18 @@ function focusShadowOffenders(list: Rules): string[] {
     .map((r) => r.selector)
 }
 
+/** D-02: class names declared as an `@utility` and also written as a plain class rule selector. */
+function utilityTwins(source: string): string[] {
+  const text = stripCssComments(source)
+  const utilities = new Set([...text.matchAll(/@utility\s+([\w-]+)/g)].map((m) => m[1] ?? ''))
+  const plain = new Set(
+    parse(text).flatMap((r) =>
+      [...r.selector.matchAll(/\.(-?[A-Za-z_][\w-]*)/g)].map((m) => m[1] ?? '')
+    )
+  )
+  return [...utilities].filter((name) => plain.has(name))
+}
+
 /** The two carve-outs that may drop the outline under :focus-visible (D-F1). */
 const OUTLINE_CARVE_OUTS = [
   '[data-focus-target]:focus-visible',
@@ -378,10 +390,21 @@ describe('globals.css cascade', () => {
           (r) => r.parents.includes('@layer base') && selectorList(r).includes(`h${n}`)
         )
         expect(withElement).toHaveLength(1)
-        expect(selectorList(withElement[0])).toEqual([`h${n}`, `.look-h${n}`])
+        expect(withElement.map(selectorList)).toEqual([[`h${n}`, `.look-h${n}`]])
         const withLook = rules.filter((r) => new RegExp(`\\.look-h${n}(?![\\w-])`).test(r.selector))
         expect(withLook).toEqual(withElement)
       })
     }
+  })
+
+  it('D-02: no class is defined both as a plain class rule and as an @utility', () => {
+    expect(utilityTwins(readFileSync(join(process.cwd(), 'src/app/globals.css'), 'utf8'))).toEqual(
+      []
+    )
+  })
+
+  it('D-02 seeded negatives: a plain/@utility twin is reported, distinct names are not', () => {
+    expect(utilityTwins('.x { color: red } @utility x { color: red }')).toEqual(['x'])
+    expect(utilityTwins('.x{color:red} @utility y{color:red}')).toEqual([])
   })
 })

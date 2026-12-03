@@ -681,51 +681,9 @@ input, textarea, select {
   }
 }
 
-/* Paragraph utility */
-.typography-p {
-  line-height: var(--line-height-relaxed);
-}
-
-.typography-p:not(:first-child) {
-  margin-top: 1.5rem;
-}
-
-/* Blockquote utility */
-.typography-blockquote {
-  margin-top: 1.5rem;
-  border-left: 2px solid var(--color-border);
-  padding-left: 1.5rem;
-  font-style: italic;
-}
-
-/* List utilities */
-.typography-list {
-  margin-block: 1.5rem;
-  margin-left: 1.5rem;
-  list-style-type: disc;
-}
-
-.typography-list > li {
-  margin-top: 0.5rem;
-}
-
-/* Inline code utility */
-.typography-code {
-  position: relative;
-  border-radius: var(--radius-md);
-  background-color: var(--color-muted);
-  padding: 0.2rem 0.3rem;
-  font-family: var(--font-roboto-mono), 'Fira Code', Consolas, monospace;
-  font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-semibold);
-}
-
-/* Lead text - larger intro paragraph */
-.typography-lead {
-  font-size: var(--font-size-xl);
-  color: var(--color-muted-foreground);
-}
-
+/* Deliberately plain unlayered classes with no @utility twin: they beat utilities on
+   the same element, and the twin guard in globals-cascade.test.ts forbids a second
+   definition of any of them. */
 /* Large text */
 .typography-large {
   font-size: var(--font-size-lg);
@@ -741,74 +699,6 @@ input, textarea, select {
 
 /* Muted text */
 .typography-muted {
-  font-size: var(--font-size-sm);
-  color: var(--color-muted-foreground);
-}
-
-/* Table typography */
-.typography-table {
-  width: 100%;
-}
-
-.typography-table tr {
-  margin: 0;
-  border-top: 1px solid var(--color-border);
-  padding: 0;
-}
-
-.typography-table tr:nth-child(even) {
-  background-color: var(--color-muted);
-}
-
-.typography-table th,
-.typography-table td {
-  border: 1px solid var(--color-border);
-  padding: 0.5rem 1rem;
-  text-align: left;
-}
-
-.typography-table th[align="center"],
-.typography-table td[align="center"] {
-  text-align: center;
-}
-
-.typography-table th[align="right"],
-.typography-table td[align="right"] {
-  text-align: right;
-}
-
-.typography-table th {
-  font-weight: var(--font-weight-bold);
-}
-
-@utility typography-p {
-  line-height: var(--line-height-relaxed);
-}
-
-@utility typography-blockquote {
-  margin-top: 1.5rem;
-  border-left: 2px solid var(--color-border);
-  padding-left: 1.5rem;
-  font-style: italic;
-}
-
-@utility typography-lead {
-  font-size: var(--font-size-xl);
-  color: var(--color-muted-foreground);
-}
-
-@utility typography-large {
-  font-size: var(--font-size-lg);
-  font-weight: var(--font-weight-semibold);
-}
-
-@utility typography-small {
-  font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-medium);
-  line-height: var(--line-height-none);
-}
-
-@utility typography-muted {
   font-size: var(--font-size-sm);
   color: var(--color-muted-foreground);
 }
