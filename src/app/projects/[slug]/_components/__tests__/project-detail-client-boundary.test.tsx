@@ -1,6 +1,10 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, cleanup } from '@testing-library/react'
+import {
+  expectBeforeAfterLegend,
+  expectSinglePreviewImage,
+} from '@/lib/__tests__/_shared/project-preview-assert'
 import type { Project } from '@/types/project'
 
 vi.mock('@/components/layout/navbar', () => ({ Navbar: () => null }))
@@ -31,14 +35,8 @@ describe('ProjectDetailClientBoundary', () => {
     const { container } = render(
       <ProjectDetailClientBoundary slug="foo" initialProject={project} />
     )
-    const imgs = container.querySelectorAll('[role="img"]')
-    expect(imgs.length).toBe(1)
-    expect(imgs[0]?.getAttribute('aria-label')).toMatch(/^Results chart\./)
-    expect(container.querySelector('img')).toBeNull()
-    const legend = container.querySelector('[data-slot="preview-legend"]')
-    expect(legend?.getAttribute('aria-hidden')).toBe('true')
-    expect(legend?.textContent).toContain('Before')
-    expect(legend?.textContent).toContain('After')
+    expectSinglePreviewImage(container, /^Results chart\./)
+    expectBeforeAfterLegend(container)
   })
 
   it('labels the descriptor Context, not Client', () => {
