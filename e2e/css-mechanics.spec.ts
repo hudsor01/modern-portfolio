@@ -66,11 +66,7 @@ async function probe(
 
 test.describe('css mechanics', () => {
   test.beforeEach(async ({ page }) => {
-    await page.route('**/*', (route) =>
-      route.request().method() === 'GET' || route.request().method() === 'HEAD'
-        ? route.continue()
-        : route.abort()
-    )
+    await getOnly(page)
   })
 
   test('rem and px breakpoints agree', async ({ page }) => {

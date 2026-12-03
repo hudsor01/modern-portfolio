@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, type Page, test } from '@playwright/test'
-import { settleTransitions } from './_helpers/settle'
+import { getOnly, settleTransitions } from './_helpers/settle'
 
 /**
  * Mobile menu dismissal (review WR-06): Escape closes it and puts focus back on
@@ -14,11 +14,7 @@ const TAGS = ['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa', 'best-practice']
 
 test.describe('mobile menu', () => {
   test.beforeEach(async ({ page }) => {
-    await page.route('**/*', (route) =>
-      route.request().method() === 'GET' || route.request().method() === 'HEAD'
-        ? route.continue()
-        : route.abort(),
-    )
+    await getOnly(page)
     await page.setViewportSize({ width: 390, height: 844 })
     await page.goto('/about')
     await page.waitForLoadState('networkidle')

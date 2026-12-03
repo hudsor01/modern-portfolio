@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { expect, type Page, test } from '@playwright/test'
+import { getOnly } from './_helpers/settle'
 
 /**
  * F-20 / WR-01: locking page scroll must not shift the layout. Playwright
@@ -59,11 +60,7 @@ test.skip(
 )
 
 test.beforeEach(async ({ page }) => {
-  await page.route('**/*', (route) =>
-    route.request().method() === 'GET' || route.request().method() === 'HEAD'
-      ? route.continue()
-      : route.abort(),
-  )
+  await getOnly(page)
 })
 
 /**
