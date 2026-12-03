@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { firstPostHref } from './_helpers/a11y-scan'
+import { firstPostHref } from './_helpers/blog'
 import { databaseAvailable, NEEDS_DATABASE } from './_helpers/database'
 import { getOnly, settlePage } from './_helpers/settle'
 
