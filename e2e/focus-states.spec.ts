@@ -2,6 +2,8 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 import { paginationLinkClass, type PaginationLinkKind } from '../src/lib/blog-pagination'
 import { databaseAvailable, NEEDS_DATABASE } from './_helpers/database'
 import { getOnly, settleTransitions } from './_helpers/settle'
+import { resolveColor } from './_helpers/style-probes'
+import { tabTo } from './_helpers/tab-to'
 
 /**
  * STATE-01 keyboard focus: one indicator per control type. Every target gets the single
@@ -213,18 +215,6 @@ interface Outline {
   boxShadow: string
 }
 
-/** The resolved colour of a CSS expression, read through a throwaway probe element. */
-async function resolveColor(page: Page, expression: string): Promise<string> {
-  return page.evaluate((value) => {
-    const probe = document.createElement('i')
-    probe.style.color = value
-    document.body.append(probe)
-    const resolved = getComputedStyle(probe).color
-    probe.remove()
-    return resolved
-  }, expression)
-}
-
 /** `focused` is the element holding focus when it is not the outlined one (the scorecard label). */
 async function readOutline(target: Locator, focused: Locator = target): Promise<Outline> {
   const fv = await focused.evaluate((el) => el.matches(':focus-visible'))
@@ -239,15 +229,6 @@ async function readOutline(target: Locator, focused: Locator = target): Promise<
       boxShadow: s.boxShadow,
     }
   }, fv)
-}
-
-/** Tab until `isTarget` holds for the active element; bounded so a missing stop fails loudly. */
-async function tabTo(page: Page, isTarget: () => Promise<boolean>, limit = 150): Promise<void> {
-  for (let presses = 0; presses < limit; presses += 1) {
-    if (await isTarget()) return
-    await page.keyboard.press('Tab')
-  }
-  expect(await isTarget(), `focus reached the target within ${limit} Tab presses`).toBe(true)
 }
 
 /**
@@ -265,7 +246,7 @@ async function focusByKeyboard(
     await focusable.focus()
     return
   }
-  await tabTo(page, () => focusable.evaluate((el) => el === document.activeElement))
+  await tabTo(page, () => focusable.evaluate((el) => el === document.activeElement), 150)
 }
 
 /**

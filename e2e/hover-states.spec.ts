@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { databaseAvailable, NEEDS_DATABASE } from './_helpers/database'
 import { getOnly, settleTransitions } from './_helpers/settle'
+import { resolveColor } from './_helpers/style-probes'
 
 /**
  * STATE-01 hover: one hover per role (CONTROL_HOVER, FIELD_STATE in
@@ -25,18 +26,6 @@ const mix = (token: string, percent: number) =>
 
 function skipMobile(projectName: string): void {
   test.skip(projectName === 'mobile-chrome', '(hover: hover) is false on the touch device')
-}
-
-/** The resolved colour of a CSS expression, read through a throwaway probe element. */
-async function resolveColor(page: Page, expression: string): Promise<string> {
-  return page.evaluate((value) => {
-    const probe = document.createElement('i')
-    probe.style.color = value
-    document.body.append(probe)
-    const resolved = getComputedStyle(probe).color
-    probe.remove()
-    return resolved
-  }, expression)
 }
 
 async function snapshot(target: Locator): Promise<Snapshot> {
