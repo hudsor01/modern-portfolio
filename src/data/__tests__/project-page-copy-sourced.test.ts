@@ -3,6 +3,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { showcaseProjects } from '../projects'
+import { balanced, collectLiteralCopy } from './body-copy'
 import { projectSlugDirs, renderFormatters, unsourced, words } from './sourcing'
 
 const PROJECTS_DIR = join(process.cwd(), 'src/app/projects')
@@ -41,23 +42,6 @@ function pageDescription(pageSrc: string): string {
   const block = genMetaBlock(pageSrc)
   const at = block.indexOf('description:')
   return at === -1 ? '' : readLiterals(block, at + 'description:'.length)
-}
-
-function balanced(src: string, open: number, o: string, c: string): string {
-  let depth = 0
-  let quote: string | null = null
-  for (let i = open; i < src.length; i++) {
-    const ch = src[i] as string
-    if (quote) {
-      if (ch === '\\') i++
-      else if (ch === quote) quote = null
-      continue
-    }
-    if (ch === "'" || ch === '"' || ch === '`') quote = ch
-    else if (ch === o) depth++
-    else if (ch === c && --depth === 0) return src.slice(open, i + 1)
-  }
-  return src.slice(open)
 }
 
 function jsonLdDescription(src: string): string {
@@ -155,36 +139,7 @@ function loadPageCopy(slug: string): PageCopy {
  */
 function copyText(code: string): string {
   const src = code.replace(/(^|\s)\/\/[^\n]*/g, '$1').replace(/\/\*[\s\S]*?\*\//g, '')
-  const pieces: string[] = []
-  let i = 0
-  while (i < src.length) {
-    const ch = src[i] as string
-    const fm = /^format(?:Percentage|Trend|Number|Currency)\(/.exec(src.slice(i, i + 20))
-    if (fm) {
-      const call = balanced(src, i + fm[0].length - 1, '(', ')')
-      const full = src.slice(i, i + fm[0].length - 1) + call
-      const rendered = renderFormatters(full)
-      if (rendered !== full) pieces.push(rendered)
-      i += full.length
-    } else if (ch === "'" || ch === '"' || ch === '`') {
-      let j = i + 1
-      let lit = ''
-      while (j < src.length && src[j] !== ch) {
-        if (ch === '`' && src[j] === '$' && src[j + 1] === '{') {
-          const inner = balanced(src, j + 1, '{', '}')
-          lit += copyText(inner.slice(1, -1))
-          j += inner.length + 1
-          continue
-        }
-        if (src[j] === '\\') j++
-        lit += src[j]
-        j++
-      }
-      pieces.push(lit)
-      i = j + 1
-    } else i++
-  }
-  return pieces.join(' | ')
+  return collectLiteralCopy(src, copyText, (lit) => lit).join(' | ')
 }
 
 function checkRegion(slug: string, where: string, text: string, isCode = false) {
