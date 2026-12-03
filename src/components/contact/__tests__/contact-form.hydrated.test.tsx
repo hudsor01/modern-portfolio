@@ -7,30 +7,29 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, fireEvent, act, waitFor } from '@testing-library/react'
 
-vi.mock('@/lib/logger', () => ({
-  logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn(), fatal: vi.fn() },
-}))
+vi.mock('@/lib/logger', async () =>
+  (await import('@/lib/__tests__/_api-fixtures')).silentLoggerModule()
+)
 
-const { submitMock, submitActionMock, useActionStateMock, actual } = vi.hoisted(() => ({
-  submitMock: vi.fn(),
-  submitActionMock: vi.fn(),
-  useActionStateMock: vi.fn(),
-  actual: { useActionState: undefined as unknown as typeof import('react').useActionState },
-}))
-vi.mock('@/app/contact/actions', () => ({
-  submitContactForm: submitMock,
-  submitContactFormAction: submitActionMock,
-}))
+const mocks = await vi.hoisted(async () =>
+  (await import('@/lib/__tests__/_shared/contact-form-harness')).createContactFormMocks()
+)
+const { submitMock, submitActionMock, useActionStateMock } = mocks
+vi.mock('@/app/contact/actions', async () =>
+  (await import('@/lib/__tests__/_shared/contact-form-harness')).contactActionsModule(mocks)
+)
 vi.mock('@vercel/analytics', () => ({ track: vi.fn() }))
-vi.mock('react', async (importOriginal) => {
-  const original = await importOriginal<typeof import('react')>()
-  actual.useActionState = original.useActionState
-  return { ...original, useActionState: useActionStateMock }
-})
+vi.mock('react', async (importOriginal) =>
+  (await import('@/lib/__tests__/_shared/contact-form-harness')).reactWithActionStateMock(
+    await importOriginal<typeof import('react')>(),
+    mocks
+  )
+)
 
 import { ContactForm } from '../contact-form'
 import { useContactForm } from '@/hooks/use-contact-form'
 import type { ContactActionState } from '@/types/forms'
+import { passThroughActionState } from '@/lib/__tests__/_shared/contact-form-harness'
 
 function Harness() {
   const form = useContactForm()
@@ -70,6 +69,12 @@ async function fillValid(container: HTMLElement) {
   })
 }
 
+async function renderFilled() {
+  const { container } = render(<Harness />)
+  await fillValid(container)
+  return container
+}
+
 async function submit(container: HTMLElement) {
   await act(async () => {
     fireEvent.submit(container.querySelector('form')!)
@@ -80,8 +85,7 @@ beforeEach(() => {
   submitMock.mockReset()
   submitActionMock.mockReset()
   useActionStateMock.mockReset()
-  useActionStateMock.mockImplementation(((...args: Parameters<typeof actual.useActionState>) =>
-    actual.useActionState(...args)) as never)
+  passThroughActionState(mocks)
 })
 
 describe('ContactForm with the real hook', () => {
@@ -116,8 +120,7 @@ describe('ContactForm with the real hook', () => {
 
   it('submits a honeypot set straight on the DOM, without input events (WR-02)', async () => {
     submitMock.mockResolvedValue({ success: true })
-    const { container } = render(<Harness />)
-    await fillValid(container)
+    const container = await renderFilled()
     const trap = container.querySelector('input[name="honeypot"]') as HTMLInputElement
     // The puppeteer/$eval pattern: no React onChange fires.
     trap.value = 'http://spam.example'
@@ -128,8 +131,7 @@ describe('ContactForm with the real hook', () => {
 
   it('submits an empty honeypot for a human', async () => {
     submitMock.mockResolvedValue({ success: true })
-    const { container } = render(<Harness />)
-    await fillValid(container)
+    const container = await renderFilled()
     await submit(container)
     await waitFor(() => expect(submitMock).toHaveBeenCalledTimes(1))
     expect(submitMock.mock.calls[0]?.[0]).toMatchObject({ honeypot: '', name: 'Jane Doe' })
@@ -138,8 +140,7 @@ describe('ContactForm with the real hook', () => {
   })
 
   it('blocks an emoji-only name the native minLength lets through, with no request (WR-06)', async () => {
-    const { container } = render(<Harness />)
-    await fillValid(container)
+    const container = await renderFilled()
     await act(async () => {
       fireEvent.change(field(container, 'name'), { target: { value: '😀' } })
     })
@@ -162,8 +163,7 @@ describe('ContactForm with the real hook', () => {
           resolveSubmit = resolve
         })
     )
-    const { container } = render(<Harness />)
-    await fillValid(container)
+    const container = await renderFilled()
     const formEl = container.querySelector('form')!
     // Double click / programmatic requestSubmit: both events land before React
     // re-renders the button as disabled.
@@ -184,8 +184,7 @@ describe('ContactForm with the real hook', () => {
 
   it('submits again once the previous submission has settled', async () => {
     submitMock.mockResolvedValue({ success: false, error: 'rate limited' })
-    const { container } = render(<Harness />)
-    await fillValid(container)
+    const container = await renderFilled()
     await submit(container)
     await waitFor(() => expect(submitMock).toHaveBeenCalledTimes(1))
     await waitFor(() => expect(container.textContent).toContain('rate limited'))

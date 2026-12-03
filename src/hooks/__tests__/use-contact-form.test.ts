@@ -2,37 +2,30 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { renderHook, act } from '@testing-library/react'
 
-vi.mock('@/lib/logger', () => ({
-  logger: {
-    debug: vi.fn(),
-    info: vi.fn(),
-    warn: vi.fn(),
-    error: vi.fn(),
-    fatal: vi.fn(),
-  },
-}))
+vi.mock('@/lib/logger', async () =>
+  (await import('@/lib/__tests__/_api-fixtures')).silentLoggerModule()
+)
 
-const { submitMock, submitActionMock, trackMock, useActionStateMock, actual } = vi.hoisted(() => ({
-  submitMock: vi.fn(),
-  submitActionMock: vi.fn(),
+const mocks = await vi.hoisted(async () => ({
+  ...(await import('@/lib/__tests__/_shared/contact-form-harness')).createContactFormMocks(),
   trackMock: vi.fn(),
-  useActionStateMock: vi.fn(),
-  actual: { useActionState: undefined as unknown as typeof import('react').useActionState },
 }))
-vi.mock('@/app/contact/actions', () => ({
-  submitContactForm: submitMock,
-  submitContactFormAction: submitActionMock,
-}))
-vi.mock('@vercel/analytics', () => ({ track: trackMock }))
-vi.mock('react', async (importOriginal) => {
-  const original = await importOriginal<typeof import('react')>()
-  actual.useActionState = original.useActionState
-  return { ...original, useActionState: useActionStateMock }
-})
+const { submitMock, submitActionMock, trackMock, useActionStateMock } = mocks
+vi.mock('@/app/contact/actions', async () =>
+  (await import('@/lib/__tests__/_shared/contact-form-harness')).contactActionsModule(mocks)
+)
+vi.mock('@vercel/analytics', () => ({ track: mocks.trackMock }))
+vi.mock('react', async (importOriginal) =>
+  (await import('@/lib/__tests__/_shared/contact-form-harness')).reactWithActionStateMock(
+    await importOriginal<typeof import('react')>(),
+    mocks
+  )
+)
 
 import type { SubmitEvent } from 'react'
 import { useContactForm } from '@/hooks/use-contact-form'
 import type { ContactActionState } from '@/types/forms'
+import { passThroughActionState } from '@/lib/__tests__/_shared/contact-form-harness'
 
 const dispatchMock = vi.fn()
 
@@ -48,12 +41,35 @@ function submitEvent(honeypot = '') {
   return { event, preventDefault }
 }
 
-function fillValid(result: { current: ReturnType<typeof useContactForm> }) {
+function fillValid(
+  result: { current: ReturnType<typeof useContactForm> },
+  extra: { phone?: string } = {}
+) {
   act(() => {
     for (const [key, value] of Object.entries(validData)) {
       result.current.form.setFieldValue(key as keyof typeof validData, value)
     }
+    if (extra.phone !== undefined) {
+      result.current.form.setFieldValue('phone', extra.phone)
+    }
   })
+}
+
+/** Renders the hook, fills the three required fields (plus `extra`) and submits it hydrated. */
+async function fillAndSubmit(honeypot = '', extra: { phone?: string } = {}) {
+  const { result } = renderHook(() => useContactForm())
+  fillValid(result, extra)
+  await act(async () => {
+    await result.current.handleSubmit(submitEvent(honeypot).event)
+  })
+  return result
+}
+
+/** The state a form shows with no progressive error and nothing submitted yet. */
+function expectIdleWithoutServerState(result: { current: ReturnType<typeof useContactForm> }) {
+  expect(result.current.submitStatus).toBe('idle')
+  expect(result.current.error).toBeNull()
+  expect(result.current.serverFieldErrors).toEqual({})
 }
 
 function driveActionState(state: ContactActionState, pending = false) {
@@ -83,8 +99,7 @@ beforeEach(() => {
   trackMock.mockReset()
   dispatchMock.mockReset()
   useActionStateMock.mockReset()
-  useActionStateMock.mockImplementation(((...args: Parameters<typeof actual.useActionState>) =>
-    actual.useActionState(...args)) as never)
+  passThroughActionState(mocks)
 })
 
 describe('useContactForm', () => {
@@ -125,15 +140,7 @@ describe('useContactForm', () => {
 
   it('handleSubmit calls action with valid data and no consent step', async () => {
     submitMock.mockResolvedValue({ success: true })
-    const { result } = renderHook(() => useContactForm())
-    act(() => {
-      for (const [key, value] of Object.entries(validData)) {
-        result.current.form.setFieldValue(key as keyof typeof validData, value)
-      }
-    })
-    await act(async () => {
-      await result.current.handleSubmit(submitEvent().event)
-    })
+    const result = await fillAndSubmit()
     expect(submitMock).toHaveBeenCalledTimes(1)
     expect(result.current.submitStatus).toBe('success')
     // Conversion event, with no form content.
@@ -143,15 +150,7 @@ describe('useContactForm', () => {
 
   it('handleSubmit sets error state on action failure', async () => {
     submitMock.mockResolvedValue({ success: false, error: 'rate limited' })
-    const { result } = renderHook(() => useContactForm())
-    act(() => {
-      for (const [key, value] of Object.entries(validData)) {
-        result.current.form.setFieldValue(key as keyof typeof validData, value)
-      }
-    })
-    await act(async () => {
-      await result.current.handleSubmit(submitEvent().event)
-    })
+    const result = await fillAndSubmit()
     expect(result.current.submitStatus).toBe('error')
     expect(result.current.error?.message).toBe('rate limited')
     expect(trackMock).not.toHaveBeenCalled()
@@ -159,15 +158,7 @@ describe('useContactForm', () => {
 
   it('handleSubmit catches thrown errors', async () => {
     submitMock.mockRejectedValue(new Error('network down'))
-    const { result } = renderHook(() => useContactForm())
-    act(() => {
-      for (const [key, value] of Object.entries(validData)) {
-        result.current.form.setFieldValue(key as keyof typeof validData, value)
-      }
-    })
-    await act(async () => {
-      await result.current.handleSubmit(submitEvent().event)
-    })
+    const result = await fillAndSubmit()
     expect(result.current.submitStatus).toBe('error')
     expect(result.current.error).toBeInstanceOf(Error)
   })
@@ -185,22 +176,14 @@ describe('useContactForm', () => {
 
   it('handleSubmit sends a honeypot set straight on the DOM (WR-02)', async () => {
     submitMock.mockResolvedValue({ success: true })
-    const { result } = renderHook(() => useContactForm())
-    fillValid(result)
-    await act(async () => {
-      await result.current.handleSubmit(submitEvent('http://spam.example').event)
-    })
+    await fillAndSubmit('http://spam.example')
     expect(submitMock).toHaveBeenCalledTimes(1)
     expect(submitMock.mock.calls[0]?.[0]).toMatchObject({ honeypot: 'http://spam.example' })
   })
 
   it('handleSubmit leaves an empty honeypot alone', async () => {
     submitMock.mockResolvedValue({ success: true })
-    const { result } = renderHook(() => useContactForm())
-    fillValid(result)
-    await act(async () => {
-      await result.current.handleSubmit(submitEvent().event)
-    })
+    await fillAndSubmit()
     expect(submitMock.mock.calls[0]?.[0]).toMatchObject({ honeypot: '', name: 'Jane Doe' })
   })
 
@@ -269,9 +252,7 @@ describe('useContactForm', () => {
 
     it('real useActionState: idle, no server field errors', () => {
       const { result } = renderHook(() => useContactForm())
-      expect(result.current.submitStatus).toBe('idle')
-      expect(result.current.error).toBeNull()
-      expect(result.current.serverFieldErrors).toEqual({})
+      expectIdleWithoutServerState(result)
       expect(result.current.fromAction).toBe(false)
     })
 
@@ -284,16 +265,7 @@ describe('useContactForm', () => {
     it('a hydrated submit after a progressive result clears fromAction', async () => {
       driveActionState(errorState)
       submitMock.mockResolvedValue({ success: false, error: 'rate limited' })
-      const { result } = renderHook(() => useContactForm())
-      act(() => {
-        for (const [key, value] of Object.entries(validData)) {
-          result.current.form.setFieldValue(key as keyof typeof validData, value)
-        }
-        result.current.form.setFieldValue('phone', '')
-      })
-      await act(async () => {
-        await result.current.handleSubmit(submitEvent().event)
-      })
+      const result = await fillAndSubmit('', { phone: '' })
       expect(result.current.submitStatus).toBe('error')
       expect(result.current.fromAction).toBe(false)
     })
@@ -324,16 +296,7 @@ describe('useContactForm', () => {
     it('hydrated success after a progressive error leaves fields empty and dismisses the error', async () => {
       driveActionState(errorState)
       submitMock.mockResolvedValue({ success: true })
-      const { result } = renderHook(() => useContactForm())
-      act(() => {
-        for (const [key, value] of Object.entries(validData)) {
-          result.current.form.setFieldValue(key as keyof typeof validData, value)
-        }
-        result.current.form.setFieldValue('phone', '')
-      })
-      await act(async () => {
-        await result.current.handleSubmit(submitEvent().event)
-      })
+      const result = await fillAndSubmit('', { phone: '' })
       expect(result.current.submitStatus).toBe('success')
       expect(result.current.error).toBeNull()
       expect(result.current.serverFieldErrors).toEqual({})
@@ -348,9 +311,7 @@ describe('useContactForm', () => {
       act(() => {
         result.current.resetForm()
       })
-      expect(result.current.submitStatus).toBe('idle')
-      expect(result.current.error).toBeNull()
-      expect(result.current.serverFieldErrors).toEqual({})
+      expectIdleWithoutServerState(result)
       expect(result.current.formData.name).toBe('')
       expect(result.current.formData.phone).toBe('')
     })
