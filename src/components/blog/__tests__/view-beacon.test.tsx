@@ -8,21 +8,24 @@ afterEach(() => {
   Object.defineProperty(navigator, 'webdriver', { value: false, configurable: true })
 })
 
+/** Mounts the beacon for `lead-scoring` in a browser with the given `navigator.webdriver`. */
+function mountBeacon(webdriver: boolean) {
+  Object.defineProperty(navigator, 'webdriver', { value: webdriver, configurable: true })
+  const beacon = vi.fn(() => true)
+  Object.defineProperty(navigator, 'sendBeacon', { value: beacon, configurable: true })
+  render(<ViewBeacon slug="lead-scoring" />)
+  return beacon
+}
+
 describe('ViewBeacon', () => {
   it('sends one beacon for the post', () => {
-    Object.defineProperty(navigator, 'webdriver', { value: false, configurable: true })
-    const beacon = vi.fn(() => true)
-    Object.defineProperty(navigator, 'sendBeacon', { value: beacon, configurable: true })
-    render(<ViewBeacon slug="lead-scoring" />)
+    const beacon = mountBeacon(false)
     expect(beacon).toHaveBeenCalledTimes(1)
     expect(beacon).toHaveBeenCalledWith('/api/blog/lead-scoring/view')
   })
 
   it('never counts automated browsers (e2e runs)', () => {
-    Object.defineProperty(navigator, 'webdriver', { value: true, configurable: true })
-    const beacon = vi.fn(() => true)
-    Object.defineProperty(navigator, 'sendBeacon', { value: beacon, configurable: true })
-    render(<ViewBeacon slug="lead-scoring" />)
+    const beacon = mountBeacon(true)
     expect(beacon).not.toHaveBeenCalled()
   })
 })
