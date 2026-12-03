@@ -171,7 +171,23 @@ const mocks = vi.hoisted(() => {
       },
       apply: () => chain(rows),
     })
-  return { post, chain }
+  // The db module both '@/lib/db' and '@/db' resolve to: every query yields the one mock post.
+  const dbModule = () => ({
+    db: {
+      select: () => chain([post]),
+      execute: async () => ({ rows: [] }),
+      query: new Proxy(
+        {},
+        {
+          get: () => ({
+            findFirst: async () => post,
+            findMany: async () => [post],
+          }),
+        }
+      ),
+    },
+  })
+  return { post, chain, dbModule }
 })
 
 vi.mock('server-only', () => ({}))
@@ -203,36 +219,8 @@ vi.mock('@/lib/logger', () => {
   const l = { debug() {}, info() {}, warn() {}, error() {}, fatal() {} }
   return { logger: l, createContextLogger: () => l }
 })
-vi.mock('@/lib/db', () => ({
-  db: {
-    select: () => mocks.chain([mocks.post]),
-    execute: async () => ({ rows: [] }),
-    query: new Proxy(
-      {},
-      {
-        get: () => ({
-          findFirst: async () => mocks.post,
-          findMany: async () => [mocks.post],
-        }),
-      }
-    ),
-  },
-}))
-vi.mock('@/db', () => ({
-  db: {
-    select: () => mocks.chain([mocks.post]),
-    execute: async () => ({ rows: [] }),
-    query: new Proxy(
-      {},
-      {
-        get: () => ({
-          findFirst: async () => mocks.post,
-          findMany: async () => [mocks.post],
-        }),
-      }
-    ),
-  },
-}))
+vi.mock('@/lib/db', () => mocks.dbModule())
+vi.mock('@/db', () => mocks.dbModule())
 
 interface RouteModule {
   metadata?: Metadata
