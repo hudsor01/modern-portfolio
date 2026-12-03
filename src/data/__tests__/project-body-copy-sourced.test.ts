@@ -1,29 +1,22 @@
 // @vitest-environment node
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
-import { join } from 'node:path'
+import { existsSync, readFileSync } from 'node:fs'
+import { basename, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { bodyCopy } from './body-copy'
 import { showcaseProjects } from '../projects'
+import { filesUnder } from '@/lib/__tests__/source-scan'
 import { projectSlugDirs, unsourced, words } from './sourcing'
 
 const PROJECTS_DIR = join(process.cwd(), 'src/app/projects')
 
 // ---------------------------------------------------------------- extraction
 
-function tsxFiles(dir: string): string[] {
-  const out: string[] = []
-  if (!existsSync(dir)) return out
-  for (const name of readdirSync(dir)) {
-    if (name === '__tests__') continue
-    const full = join(dir, name)
-    if (statSync(full).isDirectory()) out.push(...tsxFiles(full))
-    else if (/\.tsx$/.test(name) && name !== 'NarrativeSections.tsx') out.push(full)
-  }
-  return out.sort()
-}
-
 function bodyFiles(slug: string): string[] {
-  return tsxFiles(join(PROJECTS_DIR, slug, '_components'))
+  const dir = join(PROJECTS_DIR, slug, '_components')
+  if (!existsSync(dir)) return []
+  return filesUnder(dir, /\.tsx$/, (name) => name === '__tests__')
+    .filter((f) => basename(f) !== 'NarrativeSections.tsx')
+    .sort()
 }
 
 /**
