@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import type { ReactNode } from 'react'
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, cleanup } from '@testing-library/react'
+import { describe, it, expect, vi } from 'vitest'
+import { render } from '@testing-library/react'
+import { registerDomCleanup } from '@/lib/__tests__/_shared/dom-cleanup'
 
 // ResponsiveContainer measures its parent, which jsdom reports as 0x0; pass children through.
 vi.mock('recharts', async (importOriginal) => ({
@@ -25,11 +26,7 @@ const slots = (root: HTMLElement, slot: string) =>
   [...root.querySelectorAll(`[data-slot="${slot}"]`)].map((n) => (n.textContent ?? '').trim())
 
 describe('ChartTooltipContent slots (read by e2e/chart-colors.spec.ts)', () => {
-  beforeEach(() => cleanup())
-  afterEach(async () => {
-    cleanup()
-    await new Promise((resolve) => setTimeout(resolve, 0))
-  })
+  registerDomCleanup()
 
   it('marks each default row and its name and value', () => {
     const { container } = render(

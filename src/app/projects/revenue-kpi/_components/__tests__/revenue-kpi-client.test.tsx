@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, cleanup } from '@testing-library/react'
+import { describe, it, expect, vi } from 'vitest'
+import { render } from '@testing-library/react'
+import { registerDomCleanup } from '@/lib/__tests__/_shared/dom-cleanup'
 import { generateYearOverYearData } from '@/lib/data-service/generators/year-over-year'
 import { BASE_METRICS } from '@/lib/data-service/generators/base'
 
@@ -32,11 +33,7 @@ function renderClient() {
 }
 
 describe('RevenueKPIClient KPI cards', () => {
-  beforeEach(() => cleanup())
-  afterEach(async () => {
-    cleanup()
-    await new Promise((resolve) => setTimeout(resolve, 0))
-  })
+  registerDomCleanup()
 
   it('shows 432% on the Volume card, matching the narrative', () => {
     const c = renderClient()

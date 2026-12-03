@@ -1,16 +1,11 @@
 // @vitest-environment jsdom
-import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { render, cleanup } from '@testing-library/react'
+import { describe, it, expect } from 'vitest'
+import { render } from '@testing-library/react'
+import { registerDomCleanup } from '@/lib/__tests__/_shared/dom-cleanup'
 import { ChartContainer, ChartHeader } from '../chart-container'
 
 describe('ChartContainer heading', () => {
-  beforeEach(() => cleanup())
-
-  afterEach(async () => {
-    cleanup()
-    // Let queued React scheduler tasks drain before the environment is torn down.
-    await new Promise((resolve) => setTimeout(resolve, 0))
-  })
+  registerDomCleanup()
 
   it('renders an h3 chart-title by default', () => {
     const { container } = render(
