@@ -1,11 +1,17 @@
 // @vitest-environment node
-import { readdirSync, readFileSync, statSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { declarations, parse, stripCssComments } from '../../app/__tests__/css-rules'
+import {
+  cssFileOffenders,
+  declarations,
+  parse,
+  stripCssComments,
+} from '../../app/__tests__/css-rules'
 import {
   classRegions,
   classTokenList,
+  filesUnder,
   jsxAttributes,
   lex,
   openingTags,
@@ -81,17 +87,17 @@ const RAW_EXTENSIONS = /\.(ts|tsx|js|mjs|cjs|css|md|mdx|json)$/
 
 /** Every file under repo-relative roots, __tests__ included, node_modules skipped. */
 function files(roots: string[], extension: RegExp): string[] {
-  const out: string[] = []
-  const visit = (dir: string) => {
-    for (const name of readdirSync(dir)) {
-      if (name === 'node_modules') continue
-      const full = join(dir, name)
-      if (statSync(full).isDirectory()) visit(full)
-      else if (extension.test(name)) out.push(full)
-    }
-  }
-  for (const root of roots) visit(join(process.cwd(), root))
-  return out
+  return roots.flatMap((root) => filesUnder(root, extension, (name) => name === 'node_modules'))
+}
+
+/** `path: offender` for every offender `scan` reports in a src file that `accept` keeps. */
+function sourceOffenders(
+  scan: (source: string) => string[],
+  accept: (file: string) => boolean = () => true
+): string[] {
+  return walk('src')
+    .filter(accept)
+    .flatMap((file) => scan(readFileSync(file, 'utf8')).map((o) => `${rel(file)}: ${o}`))
 }
 
 /** G1: 1-based lines of the raw token or an arbitrary-property equivalent. */
@@ -468,10 +474,7 @@ describe('G2 inline styles', () => {
   })
 
   it('finds none in src', () => {
-    const offenders = walk('src').flatMap((file) =>
-      inlineStyleOffenders(readFileSync(file, 'utf8')).map((o) => `${rel(file)}: ${o}`)
-    )
-    expect(offenders).toEqual([])
+    expect(sourceOffenders(inlineStyleOffenders)).toEqual([])
   })
 })
 
@@ -488,10 +491,7 @@ describe('G3 CSS declarations', () => {
   })
 
   it('finds none in src CSS', () => {
-    const offenders = files(['src'], /\.css$/).flatMap((file) =>
-      cssOffenders(readFileSync(file, 'utf8')).map((o) => `${relative(process.cwd(), file)}: ${o}`)
-    )
-    expect(offenders).toEqual([])
+    expect(cssFileOffenders('src', cssOffenders)).toEqual([])
   })
 })
 
@@ -670,10 +670,7 @@ describe('G6 no --transition-* custom properties', () => {
   })
 
   it('finds none in src CSS', () => {
-    const offenders = files(['src'], /\.css$/).flatMap((file) =>
-      deadTokens(readFileSync(file, 'utf8')).map((p) => `${relative(process.cwd(), file)}: ${p}`)
-    )
-    expect(offenders).toEqual([])
+    expect(cssFileOffenders('src', deadTokens)).toEqual([])
   })
 })
 
@@ -754,11 +751,6 @@ describe('G7 no transition timing utility on an anchor', () => {
   })
 
   it('finds none in src', () => {
-    const offenders = walk('src')
-      .filter((file) => file.endsWith('.tsx'))
-      .flatMap((file) =>
-        anchorTimingUtilities(readFileSync(file, 'utf8')).map((o) => `${rel(file)}: ${o}`)
-      )
-    expect(offenders).toEqual([])
+    expect(sourceOffenders(anchorTimingUtilities, (file) => file.endsWith('.tsx'))).toEqual([])
   })
 })

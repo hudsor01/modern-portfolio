@@ -1,4 +1,4 @@
-import { readdirSync, statSync } from 'node:fs'
+import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative } from 'node:path'
 
 /**
@@ -8,27 +8,46 @@ import { join, relative } from 'node:path'
 
 const SKIP_DIRS = new Set(['__tests__', 'node_modules'])
 
-/** Absolute paths of .ts/.tsx files under a repo-relative file or directory. */
-export function walk(root: string): string[] {
-  const abs = join(process.cwd(), root)
-  if (!statSync(abs).isDirectory()) return [abs]
+/**
+ * Absolute paths of the files under repo-relative directory `root` whose name matches
+ * `pattern`, depth first. A directory is not entered when `skip(name, fullPath)` is true.
+ */
+export function filesUnder(
+  root: string,
+  pattern: RegExp,
+  skip: (name: string, full: string) => boolean = () => false
+): string[] {
   const out: string[] = []
   const visit = (dir: string) => {
     for (const name of readdirSync(dir)) {
       const full = join(dir, name)
       if (statSync(full).isDirectory()) {
-        if (!SKIP_DIRS.has(name)) visit(full)
-      } else if (/\.(ts|tsx)$/.test(name)) {
+        if (!skip(name, full)) visit(full)
+      } else if (pattern.test(name)) {
         out.push(full)
       }
     }
   }
-  visit(abs)
+  visit(join(process.cwd(), root))
   return out
+}
+
+/** Absolute paths of .ts/.tsx files under a repo-relative file or directory. */
+export function walk(root: string): string[] {
+  const abs = join(process.cwd(), root)
+  if (!statSync(abs).isDirectory()) return [abs]
+  return filesUnder(root, /\.(ts|tsx)$/, (name) => SKIP_DIRS.has(name))
 }
 
 export function rel(file: string): string {
   return relative(process.cwd(), file)
+}
+
+/** Every production .ts/.tsx file under src as `{ path, source }` (tests and `__tests__` excluded). */
+export function scannedSources(): Array<{ path: string; source: string }> {
+  return walk('src')
+    .map((f) => ({ path: rel(f), source: readFileSync(f, 'utf8') }))
+    .filter((s) => !/(?:__tests__\/|\.test\.tsx?$)/.test(s.path))
 }
 
 /** True for the three characters that open a JS string or template literal. */

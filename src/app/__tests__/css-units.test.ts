@@ -1,9 +1,9 @@
 // @vitest-environment node
-import { readdirSync, readFileSync, statSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { lex, rel, walk } from '../../lib/__tests__/source-scan'
-import { declarations, parse, stripCssComments } from './css-rules'
+import { cssFiles, cssFileOffenders, declarations, parse, stripCssComments } from './css-rules'
 
 /**
  * MECH-02: custom CSS runs on Tailwind's breakpoints and exact rem units.
@@ -20,19 +20,6 @@ const ABSOLUTE = /(?<![\w.])-?\d+(?:\.\d+)?(?:pt|pc|in|cm|mm|Q)\b/
 const PX_PROPERTIES =
   /^(?:border(?:-(?:top|right|bottom|left))?|border(?:-(?:top|right|bottom|left))?-width|outline|outline-width|outline-offset|text-decoration-thickness|box-shadow|--shadow-[\w-]+|--radius-full|--removed-body-scroll-bar-size)$/
 const EXACT_CALC = /calc\(\s*-?\d+(?:\.\d+)?rem\s*\/\s*14\s*\)/
-
-function cssFiles(root: string): string[] {
-  const out: string[] = []
-  const visit = (dir: string) => {
-    for (const name of readdirSync(dir)) {
-      const full = join(dir, name)
-      if (statSync(full).isDirectory()) visit(full)
-      else if (name.endsWith('.css')) out.push(full)
-    }
-  }
-  visit(join(process.cwd(), root))
-  return out
-}
 
 /** U1: every @media prelude that carries a length. */
 function mediaLengthOffenders(source: string): string[] {
@@ -108,12 +95,7 @@ describe('MECH-02 U1: no length in a media prelude', () => {
   })
 
   it('finds none in src CSS', () => {
-    const offenders = cssFiles('src').flatMap((file) =>
-      mediaLengthOffenders(readFileSync(file, 'utf8')).map(
-        (o) => `${relative(process.cwd(), file)}: ${o}`
-      )
-    )
-    expect(offenders).toEqual([])
+    expect(cssFileOffenders('src', mediaLengthOffenders)).toEqual([])
   })
 })
 
@@ -134,10 +116,7 @@ describe('MECH-02 U2: px only on the allow-list', () => {
   })
 
   it('finds none outside the allow-list in src CSS', () => {
-    const offenders = cssFiles('src').flatMap((file) =>
-      unitOffenders(readFileSync(file, 'utf8')).map((o) => `${relative(process.cwd(), file)}: ${o}`)
-    )
-    expect(offenders).toEqual([])
+    expect(cssFileOffenders('src', unitOffenders)).toEqual([])
   })
 })
 
@@ -152,12 +131,7 @@ describe('MECH-02 U3: exact calc only in a custom property', () => {
   })
 
   it('finds none in src CSS', () => {
-    const offenders = cssFiles('src').flatMap((file) =>
-      roundedCalcOffenders(readFileSync(file, 'utf8')).map(
-        (o) => `${relative(process.cwd(), file)}: ${o}`
-      )
-    )
-    expect(offenders).toEqual([])
+    expect(cssFileOffenders('src', roundedCalcOffenders)).toEqual([])
   })
 })
 

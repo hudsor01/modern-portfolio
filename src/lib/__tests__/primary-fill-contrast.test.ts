@@ -6,10 +6,9 @@ import {
   classRegions,
   classTokenList,
   literalsOf,
-  rel,
+  scannedSources,
   splitVariants,
   stripComments,
-  walk,
 } from './source-scan'
 
 /**
@@ -107,17 +106,12 @@ function problems(path: string, source: string): string[] {
   return [...out]
 }
 
-const scanned = () =>
-  walk('src')
-    .map((f) => ({ path: rel(f), source: readFileSync(f, 'utf8') }))
-    .filter((s) => !/(?:__tests__\/|\.test\.tsx?$)/.test(s.path))
-
 const WHY = `a bg-primary fill needs text-primary-foreground and a bg-destructive fill text-white (or another colour at >= ${MIN}:1 on the fill at rest and on hover)`
 
 describe('primary fill foreground contrast', () => {
   it(`every bg-primary / bg-destructive unit carries a text colour at >= ${MIN}:1 at rest and on hover`, () => {
     expect(
-      scanned().flatMap((s) => problems(s.path, s.source)),
+      scannedSources().flatMap((s) => problems(s.path, s.source)),
       WHY
     ).toEqual([])
   })

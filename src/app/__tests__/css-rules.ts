@@ -4,6 +4,30 @@
  * Tailwind compiles, so `@theme`, `@utility` and `@layer` blocks stay visible.
  * Not collected by vitest (no `.test.` in the name).
  */
+import { readFileSync } from 'node:fs'
+import { dirname, join, relative, resolve } from 'node:path'
+import { filesUnder } from '../../lib/__tests__/source-scan'
+
+/** Absolute paths of the .css files under repo-relative directory `root`. */
+export function cssFiles(root: string): string[] {
+  return filesUnder(root, /\.css$/)
+}
+
+/** `path: offender` for every offender `scan` reports in a .css file under `root`. */
+export function cssFileOffenders(root: string, scan: (css: string) => string[]): string[] {
+  return cssFiles(root).flatMap((file) =>
+    scan(readFileSync(file, 'utf8')).map((o) => `${relative(process.cwd(), file)}: ${o}`)
+  )
+}
+
+/** The `loadStylesheet` hook Tailwind's compiler and design system need to resolve `@import`s from `root`. */
+export function tailwindStylesheetLoader(root: string) {
+  return async (id: string, from: string) => {
+    const path =
+      id === 'tailwindcss' ? join(root, 'node_modules/tailwindcss/index.css') : resolve(from, id)
+    return { path, base: dirname(path), content: readFileSync(path, 'utf8') }
+  }
+}
 
 interface Rule {
   selector: string
@@ -35,18 +59,12 @@ export function parse(source: string): Rule[] {
         i = semi + 1
         continue
       }
-      let depth = 1
-      let j = open + 1
-      while (j < text.length && depth > 0) {
-        if (text[j] === '{') depth++
-        else if (text[j] === '}') depth--
-        j++
-      }
+      const close = closeOf(text, open)
       const head = text.slice(i, open).trim()
-      const body = text.slice(open + 1, j - 1)
+      const body = text.slice(open + 1, close)
       if (head.startsWith('@')) walk(body, [...parents, head])
       else rules.push({ selector: head, body, parents })
-      i = j
+      i = close + 1
     }
   }
   walk(source, [])

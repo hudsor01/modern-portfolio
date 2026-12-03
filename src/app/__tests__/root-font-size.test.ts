@@ -1,8 +1,8 @@
 // @vitest-environment node
-import { readdirSync, readFileSync, statSync } from 'node:fs'
-import { join, relative } from 'node:path'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { declarations, parse, stripCssComments } from './css-rules'
+import { cssFiles, cssFileOffenders, declarations, parse, stripCssComments } from './css-rules'
 
 /**
  * MECH-03: the 14px root. R1 the html rule sets font-size exactly once, to
@@ -12,19 +12,6 @@ import { declarations, parse, stripCssComments } from './css-rules'
  */
 
 const EXPECTED_VALUE = 'var(--font-size-base, 0.875rem)'
-
-function cssFiles(root: string): string[] {
-  const out: string[] = []
-  const visit = (dir: string) => {
-    for (const name of readdirSync(dir)) {
-      const full = join(dir, name)
-      if (statSync(full).isDirectory()) visit(full)
-      else if (name.endsWith('.css')) out.push(full)
-    }
-  }
-  visit(join(process.cwd(), root))
-  return out
-}
 
 /** R1: the font-size declarations of the html rule(s) directly inside @layer base. */
 function baseHtmlFontSizes(source: string): string[] {
@@ -126,12 +113,7 @@ describe('MECH-03 R3: nothing else sets font-size on html or :root', () => {
   })
 
   it('finds none in src CSS', () => {
-    const offenders = cssFiles('src').flatMap((file) =>
-      strayRootFontSizes(readFileSync(file, 'utf8')).map(
-        (o) => `${relative(process.cwd(), file)}: ${o}`
-      )
-    )
-    expect(offenders).toEqual([])
+    expect(cssFileOffenders('src', strayRootFontSizes)).toEqual([])
   })
 })
 
