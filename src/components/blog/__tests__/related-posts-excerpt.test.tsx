@@ -5,10 +5,12 @@ import { renderToStaticMarkup } from 'react-dom/server'
 
 const mocks = vi.hoisted(() => ({ findMany: vi.fn() }))
 
-vi.mock('@/lib/db', () => ({ db: { query: { blogPosts: { findMany: mocks.findMany } } } }))
-vi.mock('@/lib/logger', () => ({
-  createContextLogger: () => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() }),
-}))
+vi.mock('@/lib/db', async () =>
+  (await import('@/lib/__tests__/_shared/api-mocks')).blogPostsFindManyModule(mocks.findMany)
+)
+vi.mock('@/lib/logger', async () =>
+  (await import('@/lib/__tests__/_shared/api-mocks')).contextLoggerModule()
+)
 
 import { RelatedPosts } from '../related-posts'
 

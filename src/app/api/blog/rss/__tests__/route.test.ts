@@ -1,32 +1,22 @@
 // @vitest-environment node
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { NextRequest } from 'next/server'
-import { PgDialect } from 'drizzle-orm/pg-core'
 
 const dbMocks = vi.hoisted(() => ({
   findMany: vi.fn(),
 }))
 
-vi.mock('@/lib/db', () => ({
-  db: {
-    query: {
-      blogPosts: { findMany: dbMocks.findMany },
-    },
-  },
-}))
+vi.mock('@/lib/db', async () =>
+  (await import('@/lib/__tests__/_shared/api-mocks')).blogPostsFindManyModule(dbMocks.findMany)
+)
 
-vi.mock('@/lib/logger', () => ({
-  createContextLogger: () => ({
-    info: vi.fn(),
-    warn: vi.fn(),
-    error: vi.fn(),
-    debug: vi.fn(),
-  }),
-  logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
-}))
+vi.mock('@/lib/logger', async () =>
+  (await import('@/lib/__tests__/_shared/api-mocks')).contextLoggerModule()
+)
 
 import { GET } from '@/app/api/blog/rss/route'
 import { resolvePostLede } from '@/lib/blog-excerpt'
+import { expectSanitized500, expectWhereSql } from '@/lib/__tests__/_shared/api-route'
 
 const fakePosts = [
   {
@@ -244,17 +234,16 @@ describe('GET /api/blog/rss', () => {
   // appearing in it after /blog and the sitemap dropped them.
   it('lists only PUBLISHED, non-soft-deleted posts', async () => {
     await GET(req())
-    const { sql, params } = new PgDialect().sqlToQuery(dbMocks.findMany.mock.calls[0]?.[0]?.where)
-    expect(sql).toBe('("blog_posts"."status" = $1 and "blog_posts"."deletedAt" is null)')
-    expect(params).toEqual(['PUBLISHED'])
+    expectWhereSql(
+      dbMocks.findMany.mock.calls[0]?.[0]?.where,
+      '("blog_posts"."status" = $1 and "blog_posts"."deletedAt" is null)',
+      ['PUBLISHED']
+    )
   })
 
   it('returns 500 with sanitized error when db throws', async () => {
     dbMocks.findMany.mockRejectedValueOnce(new Error('SELECT fail at /var/lib'))
     const res = await GET(req())
-    expect(res.status).toBe(500)
-    const body = await res.json()
-    expect(body.success).toBe(false)
-    expect(JSON.stringify(body)).not.toContain('/var/lib')
+    await expectSanitized500(res, ['/var/lib'], true)
   })
 })

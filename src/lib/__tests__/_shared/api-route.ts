@@ -1,5 +1,6 @@
 import { expect } from 'vitest'
 import type { Mock } from 'vitest'
+import { PgDialect } from 'drizzle-orm/pg-core'
 
 // Assertion and value helpers shared by the blog, projects and seed API route tests. Every expected
 // value (status code, body, header, SQL text, bound params) is passed in by the calling test.
@@ -24,6 +25,15 @@ export async function expectSanitized500(res: Response, leaks: string[], success
   const body = await res.json()
   if (successFalse) expect(body.success).toBe(false)
   for (const leak of leaks) expect(JSON.stringify(body)).not.toContain(leak)
+}
+
+// A WHERE clause compiled with Drizzle's Postgres dialect, compared with literal SQL and params.
+export function expectWhereSql(where: unknown, expectedSql: string, expectedParams: unknown[]) {
+  const { sql, params } = new PgDialect().sqlToQuery(
+    where as Parameters<PgDialect['sqlToQuery']>[0]
+  )
+  expect(sql).toBe(expectedSql)
+  expect(params).toEqual(expectedParams)
 }
 
 // A stored `metaDescription` that was trimmed to at most 160 characters and equals `expected`.

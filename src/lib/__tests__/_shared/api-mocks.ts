@@ -1,4 +1,5 @@
 import { vi } from 'vitest'
+import type { Mock } from 'vitest'
 
 // Factory bodies for the `vi.mock(...)` calls every API route test repeats. The `vi.mock` call and
 // its path stay in each test file (hoisted per file); the file passes
@@ -39,4 +40,9 @@ export function thenableFrom(read: () => Promise<unknown>) {
     then: (...a: Parameters<Promise<unknown>['then']>) => read().then(...a),
     catch: (...a: Parameters<Promise<unknown>['catch']>) => read().catch(...a),
   }
+}
+
+// `@/lib/db` for routes and components that only read `db.query.blogPosts.findMany`.
+export function blogPostsFindManyModule(findMany: Mock) {
+  return { db: { query: { blogPosts: { findMany } } } }
 }
