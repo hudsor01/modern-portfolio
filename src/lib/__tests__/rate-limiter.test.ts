@@ -6,15 +6,7 @@ import { getClientIdentifier } from '@/lib/api-request'
 import { securityConfig } from '@/lib/security'
 import type { RateLimitConfig } from '@/types/security'
 
-vi.mock('@/lib/logger', () => ({
-  logger: {
-    debug: vi.fn(),
-    info: vi.fn(),
-    warn: vi.fn(),
-    error: vi.fn(),
-    fatal: vi.fn(),
-  },
-}))
+vi.mock('@/lib/logger', async () => (await import('./_api-fixtures')).silentLoggerModule())
 
 // Base config for most tests — no burst protection, no adaptive threshold
 const baseConfig: RateLimitConfig = {
@@ -35,9 +27,12 @@ const progressiveConfig = {
   blockDuration: 60 * 1000, // 1 minute base block
 } satisfies RateLimitConfig
 
-describe('RateLimiter — whitelist / blacklist', () => {
-  let limiter: RateLimiter
+// The limiter the current test runs against; assigned by useFakeTimerLimiter().
+let limiter: RateLimiter
 
+// Registers the shared per-describe hooks: fake timers and a fresh limiter before each
+// test, dispose and real timers after.
+function useFakeTimerLimiter() {
   beforeEach(() => {
     vi.useFakeTimers()
     limiter = new RateLimiter()
@@ -47,6 +42,10 @@ describe('RateLimiter — whitelist / blacklist', () => {
     limiter[Symbol.dispose]()
     vi.useRealTimers()
   })
+}
+
+describe('RateLimiter — whitelist / blacklist', () => {
+  useFakeTimerLimiter()
 
   it('returns allowed: true with reason "whitelisted" for whitelisted identifiers', () => {
     const config: RateLimitConfig = { ...baseConfig, whitelist: ['trusted-ip'] }
@@ -126,17 +125,7 @@ describe('RateLimiter — whitelist / blacklist', () => {
 })
 
 describe('RateLimiter — rate limiting', () => {
-  let limiter: RateLimiter
-
-  beforeEach(() => {
-    vi.useFakeTimers()
-    limiter = new RateLimiter()
-  })
-
-  afterEach(() => {
-    limiter[Symbol.dispose]()
-    vi.useRealTimers()
-  })
+  useFakeTimerLimiter()
 
   it('allows requests up to maxAttempts', () => {
     for (let i = 0; i < baseConfig.maxAttempts; i++) {
@@ -196,17 +185,7 @@ describe('RateLimiter — rate limiting', () => {
 })
 
 describe('RateLimiter — progressive penalties', () => {
-  let limiter: RateLimiter
-
-  beforeEach(() => {
-    vi.useFakeTimers()
-    limiter = new RateLimiter()
-  })
-
-  afterEach(() => {
-    limiter[Symbol.dispose]()
-    vi.useRealTimers()
-  })
+  useFakeTimerLimiter()
 
   it('returns blocked: true (progressivePenalty flag) when limit exceeded with progressive config', () => {
     for (let i = 0; i < progressiveConfig.maxAttempts; i++) {
@@ -265,17 +244,7 @@ describe('RateLimiter — progressive penalties', () => {
 })
 
 describe('RateLimiter — analytics and metrics', () => {
-  let limiter: RateLimiter
-
-  beforeEach(() => {
-    vi.useFakeTimers()
-    limiter = new RateLimiter()
-  })
-
-  afterEach(() => {
-    limiter[Symbol.dispose]()
-    vi.useRealTimers()
-  })
+  useFakeTimerLimiter()
 
   it('exportMetrics returns object with expected shape', () => {
     limiter.checkLimit('metric-client', baseConfig)
@@ -323,17 +292,7 @@ describe('RateLimiter — analytics and metrics', () => {
 })
 
 describe('RateLimiter — eviction and cleanup', () => {
-  let limiter: RateLimiter
-
-  beforeEach(() => {
-    vi.useFakeTimers()
-    limiter = new RateLimiter()
-  })
-
-  afterEach(() => {
-    limiter[Symbol.dispose]()
-    vi.useRealTimers()
-  })
+  useFakeTimerLimiter()
 
   it('evicts oldest entries when store size reaches MAX_STORE_SIZE', () => {
     const maxSize = securityConfig.rateLimitMaxStoreSize // distinct from per-client history cap
@@ -420,16 +379,7 @@ describe('getClientIdentifier', () => {
 })
 
 describe('rate-limit buckets are namespaced per config', () => {
-  let limiter: RateLimiter
-
-  beforeEach(() => {
-    vi.useFakeTimers()
-    limiter = new RateLimiter()
-  })
-  afterEach(() => {
-    limiter[Symbol.dispose]()
-    vi.useRealTimers()
-  })
+  useFakeTimerLimiter()
 
   const READ = { bucket: 'read', windowMs: 60_000, maxAttempts: 100 } satisfies RateLimitConfig
   const SENSITIVE = {
@@ -465,17 +415,7 @@ describe('rate-limit buckets are namespaced per config', () => {
 })
 
 describe('rate-limit bypass via User-Agent rotation', () => {
-  let limiter: RateLimiter
-
-  beforeEach(() => {
-    vi.useFakeTimers()
-    limiter = new RateLimiter()
-  })
-
-  afterEach(() => {
-    limiter[Symbol.dispose]()
-    vi.useRealTimers()
-  })
+  useFakeTimerLimiter()
 
   const config = {
     windowMs: 60_000,

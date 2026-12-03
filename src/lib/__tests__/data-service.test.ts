@@ -7,15 +7,7 @@ import { generateGrowthData } from '@/lib/data-service/generators/growth'
 import { generateTopPartnersData } from '@/lib/data-service/generators/top-partners'
 import { generateYearOverYearData } from '@/lib/data-service/generators/year-over-year'
 
-vi.mock('@/lib/logger', () => ({
-  logger: {
-    debug: vi.fn(),
-    info: vi.fn(),
-    warn: vi.fn(),
-    error: vi.fn(),
-    fatal: vi.fn(),
-  },
-}))
+vi.mock('@/lib/logger', async () => (await import('./_api-fixtures')).silentLoggerModule())
 
 // ============================================================================
 // ChurnAnalyticsData tests

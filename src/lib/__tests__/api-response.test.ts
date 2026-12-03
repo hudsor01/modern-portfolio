@@ -2,15 +2,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { z } from 'zod'
 
-vi.mock('@/lib/logger', () => ({
-  logger: {
-    debug: vi.fn(),
-    info: vi.fn(),
-    warn: vi.fn(),
-    error: vi.fn(),
-    fatal: vi.fn(),
-  },
-}))
+vi.mock('@/lib/logger', async () => (await import('./_api-fixtures')).silentLoggerModule())
 
 import { validationErrorResponse, logAndSanitizeError } from '@/lib/api-response'
 
