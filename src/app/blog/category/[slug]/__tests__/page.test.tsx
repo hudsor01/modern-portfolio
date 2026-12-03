@@ -5,22 +5,30 @@ import { buildOgCoverUrl, CATEGORY_CHIP_CLASSES } from '@/lib/blog-list'
 
 const mocks = vi.hoisted(() => ({ findFirst: vi.fn() }))
 
-vi.mock('@/lib/db', () => ({ db: { query: { categories: { findFirst: mocks.findFirst } } } }))
+vi.mock('@/lib/db', async () =>
+  (await import('@/lib/__tests__/_shared/blog-page-mocks')).dbQueryModule('categories', {
+    findFirst: mocks.findFirst,
+  })
+)
 vi.mock('next/headers', () => ({ headers: async () => new Headers() }))
-vi.mock('next/navigation', () => ({
-  notFound: () => {
-    throw new Error('NEXT_NOT_FOUND')
-  },
-}))
-vi.mock('@/lib/logger', () => ({
-  createContextLogger: () => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() }),
-}))
-vi.mock('@/components/layout/navbar', () => ({ Navbar: () => null }))
-vi.mock('@/components/blog/blog-featured-image', () => ({ BlogFeaturedImage: () => null }))
-vi.mock('@/components/seo/blog-json-ld', () => ({ BlogCategoryJsonLd: () => null }))
-vi.mock('@/components/seo/json-ld/breadcrumb-json-ld', () => ({
-  BreadcrumbListJsonLd: () => null,
-}))
+vi.mock('next/navigation', async () =>
+  (await import('@/lib/__tests__/_shared/blog-page-mocks')).notFoundModule()
+)
+vi.mock('@/lib/logger', async () =>
+  (await import('@/lib/__tests__/_shared/api-mocks')).contextLoggerModule()
+)
+vi.mock('@/components/layout/navbar', async () =>
+  (await import('@/lib/__tests__/_shared/blog-page-mocks')).nullComponents('Navbar')
+)
+vi.mock('@/components/blog/blog-featured-image', async () =>
+  (await import('@/lib/__tests__/_shared/blog-page-mocks')).nullComponents('BlogFeaturedImage')
+)
+vi.mock('@/components/seo/blog-json-ld', async () =>
+  (await import('@/lib/__tests__/_shared/blog-page-mocks')).nullComponents('BlogCategoryJsonLd')
+)
+vi.mock('@/components/seo/json-ld/breadcrumb-json-ld', async () =>
+  (await import('@/lib/__tests__/_shared/blog-page-mocks')).nullComponents('BreadcrumbListJsonLd')
+)
 
 import BlogCategoryPage from '../page'
 import { BlogFeaturedImage } from '@/components/blog/blog-featured-image'
