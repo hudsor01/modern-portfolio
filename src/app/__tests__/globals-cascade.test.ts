@@ -369,4 +369,19 @@ describe('globals.css cascade', () => {
     expect(lock?.body).toMatch(/margin-right:\s*0\s*!important/)
     expect(lock?.body).toMatch(/--removed-body-scroll-bar-size:\s*0px\s*!important/)
   })
+
+  describe('heading looks share the h2-h4 rules (D-01c)', () => {
+    const selectorList = (r: Rules[number]) => r.selector.split(',').map((x) => x.trim())
+    for (const n of [2, 3, 4]) {
+      it(`h${n} and .look-h${n} are one rule in @layer base, and no other rule selects .look-h${n}`, () => {
+        const withElement = rules.filter(
+          (r) => r.parents.includes('@layer base') && selectorList(r).includes(`h${n}`)
+        )
+        expect(withElement).toHaveLength(1)
+        expect(selectorList(withElement[0])).toEqual([`h${n}`, `.look-h${n}`])
+        const withLook = rules.filter((r) => new RegExp(`\\.look-h${n}(?![\\w-])`).test(r.selector))
+        expect(withLook).toEqual(withElement)
+      })
+    }
+  })
 })
