@@ -10,7 +10,7 @@ import type { useActionState as UseActionState } from 'react'
 //     (await import('@/lib/__tests__/_shared/contact-form-harness')).contactActionsModule(mocks))
 // This module imports nothing from src, so a mock factory can load it without a cycle.
 
-export type ContactFormMocks = ReturnType<typeof createContactFormMocks>
+type ContactFormMocks = ReturnType<typeof createContactFormMocks>
 
 export function createContactFormMocks() {
   return {
