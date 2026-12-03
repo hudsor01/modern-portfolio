@@ -11,6 +11,16 @@ import { databaseAvailable, NEEDS_DATABASE } from './_helpers/database'
 const HYDRATION_ERROR =
   /hydrat|Minified React error #(418|423|425)|did not match|server rendered HTML/i
 
+/** Starts collecting page errors and hydration-looking console errors on `page`. */
+function collectHydrationErrors(page: import('@playwright/test').Page): string[] {
+  const errors: string[] = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  page.on('console', (m) => {
+    if (m.type() === 'error' && HYDRATION_ERROR.test(m.text())) errors.push(m.text())
+  })
+  return errors
+}
+
 function decode(text: string): string {
   return text
     .replace(/&amp;/g, '&')
@@ -57,11 +67,7 @@ for (const tz of ['Pacific/Auckland', 'America/Chicago']) {
       test.skip(testInfo.project.name !== 'chromium', 'timezone matrix runs once, on chromium')
       test.skip(!(await databaseAvailable(page.request)), NEEDS_DATABASE)
 
-      const errors: string[] = []
-      page.on('pageerror', (e) => errors.push(e.message))
-      page.on('console', (m) => {
-        if (m.type() === 'error' && HYDRATION_ERROR.test(m.text())) errors.push(m.text())
-      })
+      const errors = collectHydrationErrors(page)
 
       await page.goto('/blog')
       await page.waitForLoadState('networkidle')
@@ -82,11 +88,7 @@ for (const tz of ['Pacific/Auckland', 'America/Chicago']) {
 
     test('/privacy has no hydration errors and date parity', async ({ page }, testInfo) => {
       test.skip(testInfo.project.name !== 'chromium', 'timezone matrix runs once, on chromium')
-      const errors: string[] = []
-      page.on('pageerror', (e) => errors.push(e.message))
-      page.on('console', (m) => {
-        if (m.type() === 'error' && HYDRATION_ERROR.test(m.text())) errors.push(m.text())
-      })
+      const errors = collectHydrationErrors(page)
       await checkParity(page, '/privacy', errors, true)
     })
   })

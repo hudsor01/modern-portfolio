@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import { getOnly } from './_helpers/settle'
 
 /**
@@ -25,6 +25,20 @@ async function answer(page: Page, pillarIndex: number, questionIndex: number, va
     .locator('label')
     .nth(value - 1)
     .click()
+}
+
+/** Answers all 16 questions with the top option ("Fully"). */
+async function answerEveryQuestionFully(page: Page) {
+  for (let q = 0; q < 4; q++) {
+    for (const pillar of [0, 1, 2, 3]) await answer(page, pillar, q, 5)
+  }
+}
+
+/** Expects the fully answered, Optimized result and returns its "Your next move" block. */
+async function optimizedMove(result: Locator): Promise<Locator> {
+  await expect(result).toContainText('16 of 16 answered')
+  await expect(result).toContainText('Optimized')
+  return result.getByText('Your next move').locator('xpath=..')
 }
 
 test.describe('revops maturity scorecard', () => {
@@ -82,12 +96,8 @@ test.describe('revops maturity scorecard', () => {
 
   test('an even profile names no lowest pillar', async ({ page }) => {
     const result = page.getByRole('region', { name: 'Your result' })
-    for (let q = 0; q < 4; q++) {
-      for (const pillar of [0, 1, 2, 3]) await answer(page, pillar, q, 5)
-    }
-    await expect(result).toContainText('16 of 16 answered')
-    await expect(result).toContainText('Optimized')
-    const move = result.getByText('Your next move').locator('xpath=..')
+    await answerEveryQuestionFully(page)
+    const move = await optimizedMove(result)
     await expect(move).toContainText('top of the scale')
     await expect(move).not.toContainText(/lowest|tied|document the process|clean the data/i)
     await expect(result.getByText('weakest', { exact: true })).toHaveCount(0)
@@ -97,13 +107,9 @@ test.describe('revops maturity scorecard', () => {
     page,
   }) => {
     const result = page.getByRole('region', { name: 'Your result' })
-    for (let q = 0; q < 4; q++) {
-      for (const pillar of [0, 1, 2, 3]) await answer(page, pillar, q, 5)
-    }
+    await answerEveryQuestionFully(page)
     await answer(page, 0, 0, 4)
-    await expect(result).toContainText('16 of 16 answered')
-    await expect(result).toContainText('Optimized')
-    const move = result.getByText('Your next move').locator('xpath=..')
+    const move = await optimizedMove(result)
     await expect(move).toContainText('no weak pillar to fix')
     await expect(move).not.toContainText(
       /lowest|tied|before you buy|document your sales stages|document the process/i

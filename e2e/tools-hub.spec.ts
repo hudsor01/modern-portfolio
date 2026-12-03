@@ -1,6 +1,6 @@
 import { existsSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { expect, test } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import { backgroundAlpha, borderContrast } from './_helpers/contrast'
 import { getOnly, settleTransitions } from './_helpers/settle'
 
@@ -21,6 +21,32 @@ const toolDirs = readdirSync(join(process.cwd(), 'src/app/tools'), { withFileTyp
   .filter((d) => d.isDirectory() && !d.name.startsWith('_'))
   .filter((d) => existsSync(join(process.cwd(), 'src/app/tools', d.name, 'page.tsx')))
   .map((d) => d.name)
+
+/** Each card's box plus the content width of the list that holds them. */
+async function measureCards(articles: Locator) {
+  return articles.evaluateAll((els) => {
+    const list = els[0]?.closest('ul') as HTMLElement
+    const cs = getComputedStyle(list)
+    const content =
+      list.clientWidth - Number.parseFloat(cs.paddingLeft) - Number.parseFloat(cs.paddingRight)
+    return {
+      contentWidth: content,
+      boxes: els.map((el) => {
+        const r = el.getBoundingClientRect()
+        return { top: r.top, left: r.left, right: r.right, width: r.width, height: r.height }
+      }),
+    }
+  })
+}
+
+/** Opens /tools at `width` x `height` and returns the tool cards (one per catalog tool). */
+async function openToolsHub(page: Page, width: number, height: number): Promise<Locator> {
+  await page.setViewportSize({ width, height })
+  await page.goto('/tools')
+  const articles = page.locator('main article')
+  await expect(articles).toHaveCount(TOOLS.length)
+  return articles
+}
 
 async function jsonLd(page: import('@playwright/test').Page): Promise<unknown[]> {
   const raw = await page.locator('script[type="application/ld+json"]').allTextContents()
@@ -65,24 +91,9 @@ test.describe('tools hub', () => {
   })
 
   test('one column at 390px, no horizontal scroll, tall buttons', async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 })
-    await page.goto('/tools')
-    const articles = page.locator('main article')
-    await expect(articles).toHaveCount(TOOLS.length)
+    const articles = await openToolsHub(page, 390, 844)
     // One column: every card fills the list's content box and shares the same left edge.
-    const { boxes, contentWidth } = await articles.evaluateAll((els) => {
-      const list = els[0]?.closest('ul') as HTMLElement
-      const cs = getComputedStyle(list)
-      const content =
-        list.clientWidth - Number.parseFloat(cs.paddingLeft) - Number.parseFloat(cs.paddingRight)
-      return {
-        contentWidth: content,
-        boxes: els.map((el) => {
-          const r = el.getBoundingClientRect()
-          return { left: r.left, width: r.width }
-        }),
-      }
-    })
+    const { boxes, contentWidth } = await measureCards(articles)
     for (const b of boxes) {
       expect(Math.abs(b.width - contentWidth)).toBeLessThanOrEqual(1)
       expect(Math.abs(b.left - (boxes[0]?.left ?? 0))).toBeLessThanOrEqual(1)
@@ -98,23 +109,8 @@ test.describe('tools hub', () => {
   })
 
   test('two equal-height columns at 768px', async ({ page }) => {
-    await page.setViewportSize({ width: 768, height: 900 })
-    await page.goto('/tools')
-    const articles = page.locator('main article')
-    await expect(articles).toHaveCount(TOOLS.length)
-    const { boxes, contentWidth } = await articles.evaluateAll((els) => {
-      const list = els[0]?.closest('ul') as HTMLElement
-      const cs = getComputedStyle(list)
-      const content =
-        list.clientWidth - Number.parseFloat(cs.paddingLeft) - Number.parseFloat(cs.paddingRight)
-      return {
-        contentWidth: content,
-        boxes: els.map((el) => {
-          const r = el.getBoundingClientRect()
-          return { top: r.top, left: r.left, right: r.right, width: r.width, height: r.height }
-        }),
-      }
-    })
+    const articles = await openToolsHub(page, 768, 900)
+    const { boxes, contentWidth } = await measureCards(articles)
     const [a, b] = boxes
     if (!a || !b) throw new Error('expected two cards')
     expect(Math.abs(a.top - b.top)).toBeLessThanOrEqual(1)

@@ -145,9 +145,7 @@ test.describe('/contact form without JavaScript', () => {
   test('submits a multipart POST to the server action and never a GET carrying PII', async ({
     page,
   }) => {
-    const state = await guardContactDocument(page)
-    await page.goto('/contact', { waitUntil: 'domcontentloaded' })
-    await submitAndExpectDocumentPost(page, state)
+    await postDocumentForm(page)
   })
 
   test('a successful submit 303s to /contact/sent and a reload never re-POSTs', async ({
@@ -155,26 +153,41 @@ test.describe('/contact form without JavaScript', () => {
     browserName,
   }) => {
     test.skip(browserName === 'webkit', WEBKIT_NO_FULFIL_REDIRECT)
-    const state = await guardContactDocument(page, { fulfilSuccess: true })
-    await page.goto('/contact', { waitUntil: 'domcontentloaded' })
-    await submitAndExpectRedirectToSent(page, state)
+    await submitSuccessfully(page)
   })
 })
+
+/** Guards /contact, loads it and expects the submit to be one multipart document POST. */
+async function postDocumentForm(page: Page): Promise<void> {
+  const state = await guardContactDocument(page)
+  await page.goto('/contact', { waitUntil: 'domcontentloaded' })
+  await submitAndExpectDocumentPost(page, state)
+}
+
+/** Guards /contact with a fulfilled success, loads it and expects the 303 to /contact/sent. */
+async function submitSuccessfully(page: Page): Promise<void> {
+  const state = await guardContactDocument(page, { fulfilSuccess: true })
+  await page.goto('/contact', { waitUntil: 'domcontentloaded' })
+  await submitAndExpectRedirectToSent(page, state)
+}
+
+/** Aborts every Next client script so the page never hydrates; other assets load. */
+async function blockClientScripts(page: Page): Promise<void> {
+  await page.route('**/_next/static/**', async (route) => {
+    if (route.request().resourceType() === 'script') {
+      await route.abort()
+      return
+    }
+    await route.continue()
+  })
+}
 
 test.describe('/contact form before hydration', () => {
   test('submits a multipart POST to the server action and never a GET carrying PII', async ({
     page,
   }) => {
-    await page.route('**/_next/static/**', async (route) => {
-      if (route.request().resourceType() === 'script') {
-        await route.abort()
-        return
-      }
-      await route.continue()
-    })
-    const state = await guardContactDocument(page)
-    await page.goto('/contact', { waitUntil: 'domcontentloaded' })
-    await submitAndExpectDocumentPost(page, state)
+    await blockClientScripts(page)
+    await postDocumentForm(page)
   })
 
   test('a successful submit 303s to /contact/sent and a reload never re-POSTs', async ({
@@ -182,15 +195,7 @@ test.describe('/contact form before hydration', () => {
     browserName,
   }) => {
     test.skip(browserName === 'webkit', WEBKIT_NO_FULFIL_REDIRECT)
-    await page.route('**/_next/static/**', async (route) => {
-      if (route.request().resourceType() === 'script') {
-        await route.abort()
-        return
-      }
-      await route.continue()
-    })
-    const state = await guardContactDocument(page, { fulfilSuccess: true })
-    await page.goto('/contact', { waitUntil: 'domcontentloaded' })
-    await submitAndExpectRedirectToSent(page, state)
+    await blockClientScripts(page)
+    await submitSuccessfully(page)
   })
 })
