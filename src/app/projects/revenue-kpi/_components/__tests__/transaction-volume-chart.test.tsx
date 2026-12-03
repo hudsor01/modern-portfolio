@@ -2,42 +2,14 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, cleanup } from '@testing-library/react'
 
-type Props = Record<string, unknown>
-type AxisTickFormatter = (value: number) => string
+vi.mock(
+  '@/components/charts/lazy-charts',
+  async () => (await import('./_helpers')).titledLazyCharts
+)
 
-const captured = vi.hoisted(() => ({
-  axes: [] as Props[],
-  lines: [] as Props[],
-  tooltips: [] as Props[],
-}))
+vi.mock('recharts', async () => (await import('./_helpers')).lineModule)
 
-vi.mock('@/components/charts/lazy-charts', () => ({
-  LazyLineChart: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-  ChartWrapper: ({ title, children }: { title: string; children: React.ReactNode }) => (
-    <div>
-      <h3>{title}</h3>
-      {children}
-    </div>
-  ),
-  ChartGrid: () => null,
-  ChartXAxis: () => null,
-  ChartYAxis: (props: Props) => {
-    captured.axes.push(props)
-    return null
-  },
-  StandardTooltip: (props: Props) => {
-    captured.tooltips.push(props)
-    return null
-  },
-}))
-
-vi.mock('recharts', () => ({
-  Line: (props: Props) => {
-    captured.lines.push(props)
-    return null
-  },
-}))
-
+import { type AxisTickFormatter, captured, type Props, resetCaptured } from './_helpers'
 import TransactionVolumeChart, { transactionTooltipFormatter } from '../TransactionVolumeChart'
 
 const data = [
@@ -53,9 +25,7 @@ const data = [
 describe('TransactionVolumeChart', () => {
   beforeEach(() => {
     cleanup()
-    captured.axes.length = 0
-    captured.lines.length = 0
-    captured.tooltips.length = 0
+    resetCaptured()
   })
 
   it('renders the title and a transactions line', () => {

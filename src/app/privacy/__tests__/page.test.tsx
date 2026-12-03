@@ -5,16 +5,9 @@ import { renderToStaticMarkup } from 'react-dom/server'
 vi.mock('@/components/layout/navbar', () => ({ Navbar: () => null }))
 vi.mock('@/components/seo/json-ld/breadcrumb-json-ld', () => ({ BreadcrumbListJsonLd: () => null }))
 
+import { decodeEntities as decode } from '@/lib/__tests__/_shared/page-render'
 import PrivacyPage, { metadata } from '../page'
 import { PRIVACY_POLICY_LAST_UPDATED } from '../policy-date'
-
-function decode(s: string): string {
-  return s
-    .replace(/&#x27;/g, "'")
-    .replace(/&quot;/g, '"')
-    .replace(/&amp;/g, '&')
-    .replace(/<[^>]+>/g, '')
-}
 
 const html = renderToStaticMarkup(<PrivacyPage />)
 const text = decode(html.replace(/<\/(p|li|h2)>/g, ' '))

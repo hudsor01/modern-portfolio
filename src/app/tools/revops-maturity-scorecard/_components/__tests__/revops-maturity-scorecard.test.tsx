@@ -89,6 +89,17 @@ const answerPillar = (container: HTMLElement, index: number, name: string) => {
   for (const r of within(fieldset).getAllByRole('radio', { name })) fireEvent.click(r)
 }
 
+/** Renders the scorecard with tech at 5 and the first pillar at 2; returns the container and the advice live region. */
+function renderOverbuyAdvice() {
+  const { container } = render(<RevOpsMaturityScorecard />)
+  answerAll('5 Fully')
+  answerPillar(container, 0, '2 Rarely')
+  const advice = screen
+    .getByRole('region', { name: 'Your result' })
+    .querySelectorAll('[aria-live]')[1] as HTMLElement
+  return { container, advice }
+}
+
 const PROMPT = 'Answer at least one question in each area to see your level.'
 
 describe('RevOpsMaturityScorecard answering', () => {
@@ -233,23 +244,13 @@ describe('RevOpsMaturityScorecard answering', () => {
   })
 
   it('announces the overbuy warning and names the weaker foundation pillar', () => {
-    const { container } = render(<RevOpsMaturityScorecard />)
-    answerAll('5 Fully')
-    answerPillar(container, 0, '2 Rarely')
-    const advice = screen
-      .getByRole('region', { name: 'Your result' })
-      .querySelectorAll('[aria-live]')[1]
+    const { advice } = renderOverbuyAdvice()
     expect(advice?.textContent).toContain('Watch out:')
     expect(advice?.textContent).toContain('at least a full level ahead of your process maturity')
   })
 
   it('leaves the advice region untouched when a click does not change the advice', () => {
-    const { container } = render(<RevOpsMaturityScorecard />)
-    answerAll('5 Fully')
-    answerPillar(container, 0, '2 Rarely')
-    const advice = screen
-      .getByRole('region', { name: 'Your result' })
-      .querySelectorAll('[aria-live]')[1] as HTMLElement
+    const { container, advice } = renderOverbuyAdvice()
     const before = advice.innerHTML
     const mutations: MutationRecord[] = []
     const observer = new MutationObserver((records) => mutations.push(...records))

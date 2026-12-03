@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { render } from '@testing-library/react'
 import { PredictionTooltipContent } from '../CLVPredictionChart'
 import { chartCssVars } from '@/lib/charts'
+import { expectTooltipItemColor } from '@/lib/__tests__/_shared/chart-tooltip'
 
 const point = { predicted: 2300, actual: 2280, segment: 'Champions', accuracy: 99.1 }
 
@@ -18,9 +19,7 @@ describe('CLVPredictionChart tooltip', () => {
       (li) => li.textContent
     )
     expect(rows).toEqual(['Predicted CLV : $2.3K', 'Actual CLV : $2.3K', 'Accuracy : 99.1%'])
-    for (const item of container.querySelectorAll<HTMLElement>('.recharts-tooltip-item')) {
-      expect(item.style.color).toBe(chartCssVars.textStrong)
-    }
+    expectTooltipItemColor(container, chartCssVars.textStrong)
   })
 
   it('renders nothing when inactive', () => {

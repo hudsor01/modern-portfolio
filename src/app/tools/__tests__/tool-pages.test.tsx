@@ -4,18 +4,11 @@ import { renderToStaticMarkup } from 'react-dom/server'
 
 vi.mock('@/components/layout/navbar', () => ({ Navbar: () => null }))
 
+import { breadcrumbListJsonLd, decodeEntities as decode } from '@/lib/__tests__/_shared/page-render'
 import CalculatorPage from '../pipeline-coverage-calculator/page'
 import ScorecardPage from '../revops-maturity-scorecard/page'
 import { getTool, toolTrail, trailJsonLdItems } from '@/data/tools'
 import { SITE_ORIGIN } from '@/lib/absolute-url'
-
-function decode(s: string): string {
-  return s
-    .replace(/&#x27;/g, "'")
-    .replace(/&quot;/g, '"')
-    .replace(/&amp;/g, '&')
-    .replace(/<[^>]+>/g, '')
-}
 
 describe.each([
   ['pipeline-coverage-calculator', CalculatorPage],
@@ -38,10 +31,7 @@ describe.each([
   })
 
   it('JSON-LD equals the visible trail', () => {
-    const scripts = [...html.matchAll(/<script type="application\/ld\+json"[^>]*>(.*?)<\/script>/g)]
-    const parsed = scripts
-      .map((m) => JSON.parse(m[1] ?? '{}'))
-      .find((j) => j['@type'] === 'BreadcrumbList')
+    const parsed = breadcrumbListJsonLd(html)
     const list = parsed.itemListElement as Array<{ name: string; item: string }>
     expect(list).toHaveLength(3)
     expect(list.map((i) => i.name)).toEqual(visible)
