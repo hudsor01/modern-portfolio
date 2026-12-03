@@ -18,12 +18,16 @@ import {
 } from './color-math'
 import {
   closing,
+  declarationInitializers,
+  isQuote,
   jsxAttributes,
   openingTags,
   parts,
   properties,
   rel,
+  stringEnd,
   stripComments,
+  ternaryTracker,
   walk,
 } from './source-scan'
 
@@ -127,17 +131,11 @@ const CONTINUES_BEFORE = new Set([...'?:.&|+-*/%<>=,)]}'])
 function branchLiterals(src: string, start: number): string[] {
   const out: string[] = []
   let depth = 0
-  let quote: string | null = null
   let last = ''
   for (let i = start; i < src.length; i++) {
     const ch = src[i]!
-    if (quote) {
-      if (ch === '\\') i++
-      else if (ch === quote) quote = null
-      continue
-    }
-    if (ch === '"' || ch === "'" || ch === '`') {
-      quote = ch
+    if (isQuote(ch)) {
+      i = stringEnd(src, i)
       last = ch
       continue
     }
@@ -172,15 +170,13 @@ function branchLiterals(src: string, start: number): string[] {
  */
 function constLiterals(src: string): Map<string, string> {
   const out = new Map<string, string>()
-  const decl = /\bconst\s+([\w$]+)\s*(?::[^=]+)?=(?!=)\s*/g
-  for (let m = decl.exec(src); m; m = decl.exec(src)) {
-    const start = m.index + m[0].length
+  for (const { name, start } of declarationInitializers(src, 'const')) {
     if (src[start] === '[' || src[start] === '{') {
-      out.set(m[1]!, src.slice(start, closing(src, start) + 1))
+      out.set(name, src.slice(start, closing(src, start) + 1))
       continue
     }
     for (const [i, literal] of branchLiterals(src, start).entries()) {
-      out.set(i === 0 ? m[1]! : `${m[1]}#${i + 1}`, literal)
+      out.set(i === 0 ? name : `${name}#${i + 1}`, literal)
     }
   }
   return out
@@ -244,26 +240,15 @@ function lookupOf(src: string, literals: ReadonlyMap<string, string>): Lookup {
  */
 function ternary(expr: string): [string, string] | null {
   let depth = 0
-  let quote: string | null = null
-  let question = -1
-  let nested = 0
+  const track = ternaryTracker(expr)
   for (let i = 0; i < expr.length; i++) {
     const ch = expr[i]!
-    if (quote) {
-      if (ch === '\\') i++
-      else if (ch === quote) quote = null
-      continue
-    }
-    if (ch === '"' || ch === "'" || ch === '`') quote = ch
+    if (isQuote(ch)) i = stringEnd(expr, i)
     else if ('([{'.includes(ch)) depth++
     else if (')]}'.includes(ch)) depth--
-    else if (depth === 0 && ch === '?') {
-      if (expr[i + 1] === '.' || expr[i + 1] === '?' || expr[i - 1] === '?') continue
-      if (question === -1) question = i
-      else nested++
-    } else if (depth === 0 && ch === ':' && question !== -1) {
-      if (nested > 0) nested--
-      else return [expr.slice(question + 1, i).trim(), expr.slice(i + 1).trim()]
+    else if (depth === 0 && (ch === '?' || ch === ':')) {
+      const branches = track(i)
+      if (branches) return branches
     }
   }
   return null
