@@ -3,8 +3,8 @@ name: CI
 on:
   pull_request:
     branches: [main]
-  # Manual runs only. `pull_request: main` already runs CI on every PR (advisory:
-  # main is unprotected, so a red run flags a merge but doesn't block it).
+  # Manual runs only. `pull_request: main` already runs CI on every PR, and the
+  # `ci-ok` job below is the check main's ruleset requires.
   # Triggering on `push: main` would duplicate every merge's CI.
   workflow_dispatch:
 
@@ -424,3 +424,21 @@ jobs:
           name: playwright-report
           path: playwright-report/
           retention-days: 30
+
+  # The one check the `protection` ruleset requires on main. `e2e-report` runs
+  # whenever e2e ran and `merge-reports` exits 0 even when shards fail, so it
+  # cannot be the gate. GitHub counts a skipped required job as passing, so this
+  # job runs `always()` and requires `success` from every job, `e2e` included (a
+  # failed shard fails the matrix result). Skipped, failure and cancelled all fail.
+  ci-ok:
+    if: ${{ always() }}
+    needs: [audit, secrets, quality, test, fallow, build, e2e, e2e-report]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every CI job succeeded
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          echo "$NEEDS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          echo "$NEEDS" | jq -e 'all(.[]; .result == "success")' > /dev/null
