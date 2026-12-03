@@ -22,9 +22,12 @@ afterEach(() => {
   vi.unstubAllEnvs()
 })
 
-describe('logger development routing (ConsoleTransport)', () => {
-  let consoleSpy: ReturnType<typeof vi.spyOn>
+// The console.log spy of the current test; assigned by useDevelopmentConsoleSpy().
+let consoleSpy: ReturnType<typeof vi.spyOn>
 
+// Registers the shared per-describe hooks: spy on console.log, stub a development environment
+// and reset modules before each test; restore the spy after.
+function useDevelopmentConsoleSpy() {
   beforeEach(() => {
     consoleSpy = vi.spyOn(console, 'log').mockImplementation(() => {})
     vi.stubEnv('NODE_ENV', 'development')
@@ -34,6 +37,10 @@ describe('logger development routing (ConsoleTransport)', () => {
   afterEach(() => {
     consoleSpy.mockRestore()
   })
+}
+
+describe('logger development routing (ConsoleTransport)', () => {
+  useDevelopmentConsoleSpy()
 
   it('writes info to console in development', async () => {
     const { logger } = await import('@/lib/logger')
@@ -127,17 +134,7 @@ describe('build-phase short-circuit', () => {
 })
 
 describe('createContextLogger', () => {
-  let consoleSpy: ReturnType<typeof vi.spyOn>
-
-  beforeEach(() => {
-    consoleSpy = vi.spyOn(console, 'log').mockImplementation(() => {})
-    vi.stubEnv('NODE_ENV', 'development')
-    vi.stubEnv('NEXT_PHASE', '')
-    vi.resetModules()
-  })
-  afterEach(() => {
-    consoleSpy.mockRestore()
-  })
+  useDevelopmentConsoleSpy()
 
   it('binds the context name into the log entry context', async () => {
     const { createContextLogger } = await import('@/lib/logger')
