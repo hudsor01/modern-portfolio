@@ -1,9 +1,12 @@
 import { expect } from 'vitest'
 
-// Every row of a rendered Recharts tooltip carries the given text colour. The colour (a token from
-// `chartCssVars`) is the caller's oracle.
+// The rendered Recharts tooltip has at least one row, and every row carries the given text colour.
+// The colour (a token from `chartCssVars`) is the caller's oracle. Zero rows fails, so a tooltip that
+// renders nothing can never pass vacuously.
 export function expectTooltipItemColor(container: HTMLElement, color: string) {
-  for (const item of container.querySelectorAll<HTMLElement>('.recharts-tooltip-item')) {
+  const items = container.querySelectorAll<HTMLElement>('.recharts-tooltip-item')
+  expect(items.length).toBeGreaterThan(0)
+  for (const item of items) {
     expect(item.style.color).toBe(color)
   }
 }
