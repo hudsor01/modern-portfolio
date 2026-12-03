@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { postCards } from './_helpers/blog'
+import { firstPostHref } from './_helpers/a11y-scan'
 import { databaseAvailable, NEEDS_DATABASE } from './_helpers/database'
 import { settlePage } from './_helpers/settle'
 import { PROJECT_COUNT } from './_helpers/project-slugs'
@@ -61,10 +61,7 @@ for (const path of PAGES) {
         let target = path
         if (path === BLOG_POST) {
           test.skip(!(await databaseAvailable(page.request)), NEEDS_DATABASE)
-          await page.goto('/blog')
-          await page.waitForLoadState('networkidle')
-          target = (await postCards(page).first().getAttribute('href')) ?? ''
-          expect(target).toMatch(/^\/blog\/[^/]+$/)
+          target = await firstPostHref(page, 'networkidle')
         }
 
         await page.goto(target)

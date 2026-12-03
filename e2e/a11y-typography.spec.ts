@@ -2,6 +2,7 @@ import { expect, type Page, test } from '@playwright/test'
 import { firstPostHref } from './_helpers/a11y-scan'
 import { databaseAvailable, NEEDS_DATABASE } from './_helpers/database'
 import { getOnly, settlePage } from './_helpers/settle'
+import { sitemapPaths } from './_helpers/sitemap'
 
 /**
  * A11Y-02: no rendered text below 12px on the 14 audited pages; Featured badge
@@ -66,10 +67,7 @@ async function colourChannels(page: Page, css: string, channels: 3 | 4): Promise
 
 /** A populated category page: the sitemap lists only categories with a published post. */
 async function firstCategory(page: Page): Promise<string> {
-  const sitemap = await (await page.request.get('/sitemap.xml')).text()
-  const path = [...sitemap.matchAll(/<loc>(.*?)<\/loc>/g)]
-    .map((m) => new URL(m[1] ?? '').pathname)
-    .find((p) => p.startsWith('/blog/category/'))
+  const path = (await sitemapPaths(page.request)).find((p) => p.startsWith('/blog/category/'))
   expect(path, 'DB is up but the sitemap lists no blog category').toBeTruthy()
   return path as string
 }
