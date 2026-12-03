@@ -1,6 +1,11 @@
 import { test, expect } from '@playwright/test'
-import { postCards } from './_helpers/blog'
+import { blogIndexLinkHref, postCards } from './_helpers/blog'
+import { expectNoscriptFallback } from './_helpers/contact-page'
 import { databaseAvailable, NEEDS_DATABASE } from './_helpers/database'
+import {
+  expectNoTimeframePills,
+  expectProvenResultsCounted,
+} from './_helpers/page-checks'
 
 /**
  * Audit Regression Tests — Canonical Survival Check
@@ -34,17 +39,7 @@ import { databaseAvailable, NEEDS_DATABASE } from './_helpers/database'
 
 test.describe('Audit regressions', () => {
   test('#1 /projects/revenue-kpi shows no timeframe pills', async ({ page }) => {
-    await page.goto('/projects/revenue-kpi', { timeout: 60000 })
-    await page.waitForLoadState('networkidle')
-
-    await expect(page.locator('[data-testid="timeframe-selector"]')).toHaveCount(0)
-
-    const main = page.locator('main')
-    for (const label of ['2020', '2022', '2024', 'All']) {
-      await expect(
-        main.getByRole('button', { name: new RegExp(`^${label}$`) })
-      ).toHaveCount(0)
-    }
+    await expectNoTimeframePills(page, '/projects/revenue-kpi', ['2020', '2022', '2024', 'All'])
   })
 
   test('#2 /about resume CTA reads "View Resume" (not "Download Resume")', async ({ page }) => {
@@ -66,26 +61,9 @@ test.describe('Audit regressions', () => {
     await page.goto('/')
     await page.waitForLoadState('networkidle')
 
-    const provenResultsHeading = page.getByRole('heading', { name: /proven results/i })
-    await expect(provenResultsHeading).toBeVisible()
-
-    // See the matching note in e2e/homepage.spec.ts: NumberTicker re-counts
-    // client-side only once in view, and `waitForFunction` does not auto-scroll.
-    await provenResultsHeading.scrollIntoViewIfNeeded()
-
-    await page.waitForFunction(
-      () => {
-        const counters = document.querySelectorAll('.tabular-nums')
-        if (counters.length < 4) return false
-        for (const el of Array.from(counters).slice(0, 4)) {
-          const text = (el.textContent ?? '').trim()
-          const digits = text.replace(/\D/g, '')
-          if (!digits || /^0+$/.test(digits)) return false
-        }
-        return true
-      },
-      { timeout: 5000 }
-    )
+    // NumberTicker re-counts client-side only once in view; the helper scrolls
+    // the heading in first (see e2e/homepage.spec.ts).
+    await expectProvenResultsCounted(page)
   })
 
   test('#4 GET /api/generate-resume-pdf returns 404 (route deleted)', async ({ page }) => {
@@ -99,22 +77,7 @@ test.describe('Audit regressions', () => {
   test('#5 /contact noscript fallback visible when JavaScript is disabled', async ({
     browser,
   }) => {
-    const context = await browser.newContext({ javaScriptEnabled: false })
-    const page = await context.newPage()
-    try {
-      await page.goto('/contact')
-      await page.waitForLoadState('domcontentloaded')
-
-      await expect(
-        page.getByText(/prefer email\? write to/i)
-      ).toBeVisible()
-
-      await expect(
-        page.locator('a[href="mailto:hudsor01@icloud.com"]').first()
-      ).toBeVisible()
-    } finally {
-      await context.close()
-    }
+    await expectNoscriptFallback(browser, /prefer email\? write to/i, 'mailto:hudsor01@icloud.com')
   })
 
   // ──────────────────────────────────────────────────────────────────
@@ -179,11 +142,8 @@ test.describe('Audit regressions', () => {
     // The audit found a duplicate <h1> on a blog post because the body
     // content shipped a literal <h1> matching the page title. The render
     // path now demotes any in-body <h1> to <h2>.
-    await page.goto('/blog')
-    await page.waitForLoadState('networkidle')
-
     // Visit the first published post link to verify the article template.
-    const href = (await postCards(page).first().getAttribute('href')) ?? ''
+    const href = (await blogIndexLinkHref(page, postCards(page))) ?? ''
     expect(href).toMatch(/^\/blog\/[^/]+$/)
 
     await page.goto(href)

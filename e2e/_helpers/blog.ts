@@ -14,3 +14,15 @@ export function postCards(page: Page): Locator {
     .locator('main a[href^="/blog/"]')
     .filter({ has: page.getByRole('heading', { level: 2 }) })
 }
+
+/**
+ * Loads the blog index, waits for it to settle and returns the `href` of the
+ * first element `link` matches (null when none has one). The caller supplies
+ * the locator, so each spec keeps its own idea of "a post link" and its own
+ * assertion on the href.
+ */
+export async function blogIndexLinkHref(page: Page, link: Locator): Promise<string | null> {
+  await page.goto('/blog')
+  await page.waitForLoadState('networkidle')
+  return link.first().getAttribute('href')
+}

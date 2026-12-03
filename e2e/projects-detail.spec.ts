@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { expectNoTimeframePills } from './_helpers/page-checks'
 import { PROJECT_SLUGS_ON_DISK } from './_helpers/project-slugs'
 import {
   acceptableRevenueTrendTitles,
@@ -81,22 +82,12 @@ test.describe('Project detail pages — basic load + nav', () => {
 
 test.describe('Project detail pages — regression assertions', () => {
   test('/projects/revenue-kpi has NO timeframe pills (regression #1)', async ({ page }) => {
-    await page.goto('/projects/revenue-kpi', { timeout: 60000 })
-    await page.waitForLoadState('networkidle')
-
     // ProjectPageLayout exposes the timeframe selector as
     // data-testid="timeframe-selector"; the audit removed it from
     // revenue-kpi by passing showTimeframes=false (default).
-    await expect(page.locator('[data-testid="timeframe-selector"]')).toHaveCount(0)
-
-    // Belt-and-braces: assert no buttons match the historical pill labels
+    // Belt-and-braces: also assert no buttons match the historical pill labels
     // ("2020", "2022", "2024", "All") inside the page header region.
-    const main = page.locator('main')
-    for (const label of ['2020', '2022', '2024', 'All']) {
-      await expect(
-        main.getByRole('button', { name: new RegExp(`^${label}$`) })
-      ).toHaveCount(0)
-    }
+    await expectNoTimeframePills(page, '/projects/revenue-kpi', ['2020', '2022', '2024', 'All'])
   })
 
   test('/projects/revenue-kpi charts: derived title, dual axis, compact ticks (BUG-03)', async ({

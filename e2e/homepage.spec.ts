@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { expectHeadlineStats, expectProvenResultsCounted } from './_helpers/page-checks'
 
 /**
  * Homepage E2E Tests
@@ -75,33 +76,13 @@ test.describe('/ homepage', () => {
     // being stuck at 0 on the homepage. Each NumberTicker animates from 0
     // to its final value; we wait for the rendered text to no longer be
     // "0" / "$0M+" / "0%" / "0+" for any of the four.
-    const provenResultsHeading = page.getByRole('heading', { name: /proven results/i })
-    await expect(provenResultsHeading).toBeVisible()
-
     // The counters render their final values in the server HTML (asserted
-    // below) and only re-count client-side once scrolled into view. Scroll
-    // them in so this checks the post-animation state on every viewport:
-    // `waitForFunction` polls in-page and does NOT auto-scroll.
-    await provenResultsHeading.scrollIntoViewIfNeeded()
-
-    // Grid container directly follows the section header; capture its
-    // 4 large counter values via the `tabular-nums` class signature used
-    // in HomePageContent.tsx.
-    await page.waitForFunction(
-      () => {
-        const counters = document.querySelectorAll('.tabular-nums')
-        if (counters.length < 4) return false
-        // Each counter renders prefix + number + suffix as concatenated
-        // text. Strip non-digits and check at least one digit is non-zero.
-        for (const el of Array.from(counters).slice(0, 4)) {
-          const text = (el.textContent ?? '').trim()
-          const digits = text.replace(/\D/g, '')
-          if (!digits || /^0+$/.test(digits)) return false
-        }
-        return true
-      },
-      { timeout: 5000 }
-    )
+    // below) and only re-count client-side once scrolled into view; the helper
+    // scrolls them in so this checks the post-animation state on every
+    // viewport. Each counter renders prefix + number + suffix as concatenated
+    // text, matched by the `tabular-nums` class signature used in
+    // HomePageContent.tsx.
+    await expectProvenResultsCounted(page)
   })
 
   test('server HTML carries the final Proven Results values, not zeros', async ({ page }) => {
@@ -130,16 +111,12 @@ test.describe('/ homepage', () => {
 
     test('each headline stat renders once with its canonical label', async ({ page }) => {
       await page.setViewportSize({ width: 1440, height: 900 })
-      const labels: Record<string, string> = {
+      await expectHeadlineStats(page, {
         revenue: 'Revenue Impact',
         'transaction-growth': 'Transaction Growth',
         'network-growth': 'Network Growth',
         years: 'Years Experience',
-      }
-      for (const [key, label] of Object.entries(labels)) {
-        await expect(page.locator(`[data-stat="${key}"]`)).toHaveCount(1)
-        await expect(page.locator(`[data-stat-label="${key}"]`)).toHaveText(label)
-      }
+      })
       await expect(
         page.getByText('On track year-over-year, per the Revenue KPI case study')
       ).toHaveCount(1)

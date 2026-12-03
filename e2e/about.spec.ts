@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { expectHeadlineStats } from './_helpers/page-checks'
 
 /**
  * About Page E2E Tests
@@ -86,16 +87,12 @@ test.describe('/about page', () => {
   }, testInfo) => {
     test.skip(testInfo.project.name !== 'chromium', 'checked once, on chromium')
     await page.setViewportSize({ width: 1440, height: 900 })
-    const labels: Record<string, string> = {
+    await expectHeadlineStats(page, {
       revenue: 'Revenue Impact',
       'transaction-growth': 'Transaction Growth',
       'network-growth': 'Network Growth',
       years: 'Years Experience',
-    }
-    for (const [key, label] of Object.entries(labels)) {
-      await expect(page.locator(`[data-stat="${key}"]`)).toHaveCount(1)
-      await expect(page.locator(`[data-stat-label="${key}"]`)).toHaveText(label)
-    }
+    })
     await expect(page.getByText('Projects Delivered')).toHaveCount(0)
   })
 })

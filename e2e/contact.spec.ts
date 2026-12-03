@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { expectNoscriptFallback } from './_helpers/contact-page'
 import { getOnly } from './_helpers/settle'
 
 /**
@@ -61,26 +62,9 @@ test.describe('/contact page (no JavaScript)', () => {
   // fresh browser context with `javaScriptEnabled: false` so React never
   // hydrates and the <noscript> content renders into the visible tree.
   test('noscript fallback is visible when JavaScript is disabled', async ({ browser }) => {
-    const context = await browser.newContext({ javaScriptEnabled: false })
-    const page = await context.newPage()
-    try {
-      await page.goto('/contact')
-      // No networkidle — without JS, fewer requests fire and the page
-      // settles immediately. `domcontentloaded` is sufficient.
-      await page.waitForLoadState('domcontentloaded')
-
-      // The <noscript> contents become real DOM when JS is disabled,
-      // so we can assert visibility on the fallback message.
-      await expect(
-        page.getByText(/prefer email\? write to/i)
-      ).toBeVisible()
-
-      // And the mailto link inside the fallback should be reachable.
-      const mailto = page.locator('a[href="mailto:hudsor01@icloud.com"]').first()
-      await expect(mailto).toBeVisible()
-    } finally {
-      await context.close()
-    }
+    // The <noscript> contents become real DOM when JS is disabled, so the
+    // fallback message is visible and its mailto link is reachable.
+    await expectNoscriptFallback(browser, /prefer email\? write to/i, 'mailto:hudsor01@icloud.com')
   })
 })
 
