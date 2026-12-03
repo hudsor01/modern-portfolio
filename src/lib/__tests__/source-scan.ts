@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs'
-import { join, relative } from 'node:path'
+import { isAbsolute, join, relative } from 'node:path'
 
 /**
  * Shared source-scan primitives for the hex / colour-function guards.
@@ -9,7 +9,7 @@ import { join, relative } from 'node:path'
 const SKIP_DIRS = new Set(['__tests__', 'node_modules'])
 
 /**
- * Absolute paths of the files under repo-relative directory `root` whose name matches
+ * Absolute paths of the files under directory `root` (repo-relative or absolute) whose name matches
  * `pattern`, depth first. A directory is not entered when `skip(name, fullPath)` is true.
  */
 export function filesUnder(
@@ -28,7 +28,7 @@ export function filesUnder(
       }
     }
   }
-  visit(join(process.cwd(), root))
+  visit(isAbsolute(root) ? root : join(process.cwd(), root))
   return out
 }
 
@@ -53,6 +53,19 @@ export function scannedSources(): Array<{ path: string; source: string }> {
 /** True for the three characters that open a JS string or template literal. */
 export function isQuote(ch: string): boolean {
   return ch === '"' || ch === "'" || ch === '`'
+}
+
+/** Index just past the `>` that ends the JSX tag whose text begins at `from` (braces and strings skipped), or `src.length`. */
+export function jsxTagEnd(src: string, from: number): number {
+  let depth = 0
+  for (let i = from; i < src.length; i++) {
+    const ch = src[i]!
+    if (isQuote(ch)) i = stringEnd(src, i)
+    else if (ch === '{') depth++
+    else if (ch === '}') depth--
+    else if (ch === '>' && depth === 0) return i + 1
+  }
+  return src.length
 }
 
 /**
@@ -888,17 +901,9 @@ export function openingTags(src: string, tag: string): string[] {
   const out: string[] = []
   const open = new RegExp(`<${tag}(?=[\\s/>])`, 'g')
   for (let m = open.exec(src); m; m = open.exec(src)) {
-    let i = m.index + m[0].length
-    let depth = 0
-    for (; i < src.length; i++) {
-      const ch = src[i]!
-      if (isQuote(ch)) i = stringEnd(src, i)
-      else if (ch === '{') depth++
-      else if (ch === '}') depth--
-      else if (ch === '>' && depth === 0) break
-    }
-    out.push(src.slice(m.index, i + 1))
-    open.lastIndex = i
+    const end = jsxTagEnd(src, m.index + m[0].length)
+    out.push(src.slice(m.index, end))
+    open.lastIndex = end
   }
   return out
 }

@@ -9,6 +9,7 @@ import {
   closing,
   isQuote,
   jsxAttributes,
+  jsxTagEnd,
   openingTags,
   properties,
   rel,
@@ -472,19 +473,6 @@ function boundNames(code: string): Set<string> {
 /** An empty tooltip: `null`, `undefined`, `false` or nothing renders no markup at all. */
 const EMPTY_CONTENT = /^(?:null|undefined|false|)$/
 
-/** Index just past the `>` that ends the JSX tag opening at `start` (braces and strings skipped). */
-function tagEnd(expr: string, start: number): number {
-  let depth = 0
-  for (let i = start + 1; i < expr.length; i++) {
-    const ch = expr[i]!
-    if (isQuote(ch)) i = stringEnd(expr, i)
-    else if (ch === '{') depth++
-    else if (ch === '}') depth--
-    else if (ch === '>' && depth === 0) return i + 1
-  }
-  return expr.length
-}
-
 /**
  * One step of a scan that skips JSX whole: the index to continue from when `expr[i]` opens
  * or closes a JSX tag, or lies inside an element (a `{…}` child is skipped to its end),
@@ -492,7 +480,7 @@ function tagEnd(expr: string, start: number): number {
  */
 function skipJsx(expr: string, i: number, jsx: { depth: number }): number | null {
   if (expr[i] === '<' && /[A-Za-z/>]/.test(expr[i + 1] ?? '')) {
-    const end = tagEnd(expr, i)
+    const end = jsxTagEnd(expr, i)
     if (expr[i + 1] === '/') jsx.depth--
     else if (expr[end - 2] !== '/') jsx.depth++
     return end - 1
