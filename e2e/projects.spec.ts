@@ -1,7 +1,29 @@
-import { test, expect } from '@playwright/test'
-import AxeBuilder from '@axe-core/playwright'
+import { test, expect, type Locator, type Page } from '@playwright/test'
+import { expectNoAxeViolations } from './_helpers/axe'
 import { settleTransitions } from './_helpers/settle'
 import { PROJECT_COUNT, PROJECT_SLUGS_ON_DISK } from './_helpers/project-slugs'
+
+/** The listed project cards (more than one) and how many there are. */
+async function listedProjectCards(page: Page): Promise<{ cards: Locator; initialCount: number }> {
+  const cards = page.locator('main article')
+  await expect(cards.first()).toBeVisible()
+  const initialCount = await cards.count()
+  expect(initialCount).toBeGreaterThan(1)
+  return { cards, initialCount }
+}
+
+/** After a filter: some cards remain, but fewer than `initialCount`. */
+async function expectNarrowedGrid(cards: Locator, initialCount: number): Promise<void> {
+  await expect.poll(async () => cards.count()).toBeLessThan(initialCount)
+  expect(await cards.count()).toBeGreaterThan(0)
+}
+
+/** Loads /projects and returns the first link into a project page. */
+async function firstProjectLink(page: Page): Promise<Locator> {
+  await page.goto('/projects')
+  await page.waitForLoadState('networkidle')
+  return page.locator('a[href*="/projects/"]').first()
+}
 
 /**
  * Projects Browsing E2E Tests
@@ -60,24 +82,17 @@ test.describe('Projects Listing Page', () => {
     const searchInput = page.getByRole('textbox', { name: 'Search projects' })
     await expect(searchInput).toBeVisible()
 
-    const cards = page.locator('main article')
-    await expect(cards.first()).toBeVisible()
-    const initialCount = await cards.count()
-    expect(initialCount).toBeGreaterThan(1)
+    const { cards, initialCount } = await listedProjectCards(page)
 
     await searchInput.fill('revenue')
     await expect(page).toHaveURL(/search=revenue/)
 
     // Filtering must actually narrow the grid: some matches, but fewer than all.
-    await expect.poll(async () => cards.count()).toBeLessThan(initialCount)
-    expect(await cards.count()).toBeGreaterThan(0)
+    await expectNarrowedGrid(cards, initialCount)
   })
 
   test('category filter works', async ({ page }) => {
-    const cards = page.locator('main article')
-    await expect(cards.first()).toBeVisible()
-    const initialCount = await cards.count()
-    expect(initialCount).toBeGreaterThan(1)
+    const { cards, initialCount } = await listedProjectCards(page)
 
     const categoryTrigger = page.getByRole('combobox', { name: 'Filter by category' })
     await expect(categoryTrigger).toBeVisible()
@@ -93,8 +108,7 @@ test.describe('Projects Listing Page', () => {
     await expect(page).toHaveURL(/[?&]category=/)
 
     // The category narrows the grid to a non-empty subset of the full set.
-    await expect.poll(async () => cards.count()).toBeLessThan(initialCount)
-    expect(await cards.count()).toBeGreaterThan(0)
+    await expectNarrowedGrid(cards, initialCount)
   })
 
   test('shows "no projects" message when search has no results', async ({ page }) => {
@@ -128,26 +142,14 @@ test.describe('Projects Listing Page', () => {
       })
       await Promise.all(finite.map((a) => a.finished.catch(() => undefined)))
     })
-    const results = await new AxeBuilder({ page })
-      .withTags(['wcag2a', 'wcag2aa', 'wcag21aa'])
-      .exclude('.blur-3xl')
-      .analyze()
-
-    if (results.violations.length > 0) {
-      console.log('Accessibility violations:', JSON.stringify(results.violations, null, 2))
-    }
-
-    expect(results.violations).toHaveLength(0)
+    await expectNoAxeViolations(page, ['.blur-3xl'])
   })
 })
 
 test.describe('Project Detail Pages', () => {
   test('can navigate from listing to project detail', async ({ page }) => {
-    await page.goto('/projects')
-    await page.waitForLoadState('networkidle')
-
     // Find and click the first project card/link
-    const projectLink = page.locator('a[href*="/projects/"]').first()
+    const projectLink = await firstProjectLink(page)
 
     if (await projectLink.isVisible()) {
       const href = await projectLink.getAttribute('href')
@@ -218,18 +220,8 @@ test.describe('Project Detail Pages', () => {
     // computed colors, so sampling mid-fade reports text at ~1:1 contrast.
     await settleTransitions(page)
 
-    const results = await new AxeBuilder({ page })
-      .withTags(['wcag2a', 'wcag2aa', 'wcag21aa'])
-      .exclude('.blur-3xl')
-      .exclude('canvas') // Charts may have a11y issues
-      .exclude('[class*="recharts"]') // Chart library elements
-      .analyze()
-
-    if (results.violations.length > 0) {
-      console.log('Accessibility violations:', JSON.stringify(results.violations, null, 2))
-    }
-
-    expect(results.violations).toHaveLength(0)
+    // Excludes: canvas (charts may have a11y issues) and recharts elements.
+    await expectNoAxeViolations(page, ['.blur-3xl', 'canvas', '[class*="recharts"]'])
   })
 })
 
@@ -253,11 +245,8 @@ test.describe('Projects Mobile Experience', () => {
   })
 
   test('project cards are tappable on mobile', async ({ page }) => {
-    await page.goto('/projects')
-    await page.waitForLoadState('networkidle')
-
     // Find a project link
-    const projectLink = page.locator('a[href*="/projects/"]').first()
+    const projectLink = await firstProjectLink(page)
 
     if (await projectLink.isVisible()) {
       // Tap the project

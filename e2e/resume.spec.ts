@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test'
-import AxeBuilder from '@axe-core/playwright'
+import { expectNoAxeViolations } from './_helpers/axe'
+import { expectDownloadOrFallback } from './_helpers/downloads'
 
 /**
  * Resume Page E2E Tests
@@ -101,27 +102,18 @@ test.describe('Resume Page', () => {
   })
 
   test('download button triggers file download', async ({ page }) => {
-    // Set up download listener
-    const downloadPromise = page.waitForEvent('download', { timeout: 10000 }).catch(() => null)
-
-    // Click download button
     const downloadButton = page.getByRole('button', { name: /download/i })
-    await downloadButton.click()
-
-    // Wait for download to start (or timeout gracefully)
-    const download = await downloadPromise
-
-    if (download) {
-      // Verify the download filename
-      const filename = download.suggestedFilename()
-      expect(filename).toMatch(/resume|Richard.*Hudson/i)
-      expect(filename).toMatch(/\.pdf$/i)
-    } else {
-      // In some environments, direct downloads may not trigger the event
-      // Check that toast notification appeared
-      const toast = page.getByText(/resume|download/i)
-      await expect(toast).toBeVisible({ timeout: 5000 })
-    }
+    await expectDownloadOrFallback(
+      page,
+      downloadButton,
+      [/resume|Richard.*Hudson/i, /\.pdf$/i],
+      async () => {
+        // In some environments, direct downloads may not trigger the event
+        // Check that toast notification appeared
+        const toast = page.getByText(/resume|download/i)
+        await expect(toast).toBeVisible({ timeout: 5000 })
+      }
+    )
   })
 
   test('resume sections are scrollable', async ({ page }) => {
@@ -188,18 +180,8 @@ test.describe('Resume Page', () => {
   })
 
   test('passes accessibility audit', async ({ page }) => {
-    const results = await new AxeBuilder({ page })
-      .withTags(['wcag2a', 'wcag2aa', 'wcag21aa'])
-      .exclude('.blur-3xl') // Exclude decorative elements
-      .exclude('object[type="application/pdf"]') // PDF viewer object may have issues
-      .analyze()
-
-    // Log violations for debugging
-    if (results.violations.length > 0) {
-      console.log('Accessibility violations:', JSON.stringify(results.violations, null, 2))
-    }
-
-    expect(results.violations).toHaveLength(0)
+    // Excludes: decorative elements, and the PDF viewer object (may have issues).
+    await expectNoAxeViolations(page, ['.blur-3xl', 'object[type="application/pdf"]'])
   })
 
   test('is responsive on mobile viewport', async ({ page }) => {

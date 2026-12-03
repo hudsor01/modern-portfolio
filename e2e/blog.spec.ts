@@ -1,23 +1,35 @@
-import { test, expect, type Page } from '@playwright/test'
-import AxeBuilder from '@axe-core/playwright'
+import { test, expect, type Locator, type Page } from '@playwright/test'
+import { expectNoAxeViolations } from './_helpers/axe'
 import { postCards } from './_helpers/blog'
 import { databaseAvailable, NEEDS_DATABASE } from './_helpers/database'
 
 const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
-/** Opens the first post card on /blog and returns its href. Needs a database. */
-async function openFirstPost(page: Page): Promise<string> {
+/** Loads /blog and returns its first post card with that card's href. Needs a database. */
+async function firstPostCard(page: Page): Promise<{ card: Locator; href: string }> {
   await page.goto('/blog')
   await page.waitForLoadState('networkidle')
 
   const card = postCards(page).first()
   const href = (await card.getAttribute('href')) ?? ''
+  return { card, href }
+}
+
+/** Opens the first post card on /blog and returns its href. Needs a database. */
+async function openFirstPost(page: Page): Promise<string> {
+  const { card, href } = await firstPostCard(page)
   expect(href).toMatch(/^\/blog\/[^/]+$/)
 
   await card.click()
   await page.waitForLoadState('networkidle')
   await expect(page).toHaveURL(new RegExp(`${escapeRegExp(href)}$`))
   return href
+}
+
+/** Rendered cover keys: at least one, and no two cards share a cover. */
+function expectDistinctCovers(keys: string[]): void {
+  expect(keys.length).toBeGreaterThan(0)
+  expect(new Set(keys).size, keys.join('\n')).toBe(keys.length)
 }
 
 /**
@@ -90,16 +102,7 @@ test.describe('Blog Listing Page', () => {
   })
 
   test('passes accessibility audit', async ({ page }) => {
-    const results = await new AxeBuilder({ page })
-      .withTags(['wcag2a', 'wcag2aa', 'wcag21aa'])
-      .exclude('.blur-3xl')
-      .analyze()
-
-    if (results.violations.length > 0) {
-      console.log('Accessibility violations:', JSON.stringify(results.violations, null, 2))
-    }
-
-    expect(results.violations).toHaveLength(0)
+    await expectNoAxeViolations(page, ['.blur-3xl'])
   })
 })
 
@@ -351,16 +354,7 @@ test.describe('Blog Post Reading', () => {
       .locator('.blog-content')
       .evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)).then(() => undefined))
 
-    const results = await new AxeBuilder({ page })
-      .withTags(['wcag2a', 'wcag2aa', 'wcag21aa'])
-      .exclude('.blur-3xl')
-      .analyze()
-
-    if (results.violations.length > 0) {
-      console.log('Accessibility violations:', JSON.stringify(results.violations, null, 2))
-    }
-
-    expect(results.violations).toHaveLength(0)
+    await expectNoAxeViolations(page, ['.blur-3xl'])
   })
 })
 
@@ -377,11 +371,7 @@ test.describe('Blog Mobile Experience', () => {
 
   test('blog posts are tappable on mobile', async ({ page }) => {
     test.skip(!(await databaseAvailable(page.request)), NEEDS_DATABASE)
-    await page.goto('/blog')
-    await page.waitForLoadState('networkidle')
-
-    const card = postCards(page).first()
-    const href = (await card.getAttribute('href')) ?? ''
+    const { card, href } = await firstPostCard(page)
     await card.tap()
     await page.waitForLoadState('networkidle')
     await expect(page).toHaveURL(new RegExp(`${escapeRegExp(href)}$`))
@@ -391,11 +381,7 @@ test.describe('Blog Mobile Experience', () => {
 test.describe('Blog Keyboard Navigation', () => {
   test('can activate blog post link with keyboard', async ({ page }) => {
     test.skip(!(await databaseAvailable(page.request)), NEEDS_DATABASE)
-    await page.goto('/blog')
-    await page.waitForLoadState('networkidle')
-
-    const card = postCards(page).first()
-    const href = (await card.getAttribute('href')) ?? ''
+    const { card, href } = await firstPostCard(page)
     await card.focus()
     await expect(card).toBeFocused()
 
@@ -466,9 +452,7 @@ test.describe('Blog list cards (UI-07)', () => {
         expect(((await chip.textContent()) ?? '').trim().length).toBeGreaterThan(0)
         await expect(card.locator('h2')).toHaveClass(/line-clamp-3/)
       }
-      const keys = await page.locator('main a[href^="/blog/"] img').evaluateAll(coverKeys)
-      expect(keys.length).toBeGreaterThan(0)
-      expect(new Set(keys).size, keys.join('\n')).toBe(keys.length)
+      expectDistinctCovers(await page.locator('main a[href^="/blog/"] img').evaluateAll(coverKeys))
       // No card excerpt may open with the author-bio boilerplate.
       await expect(cards.filter({ hasText: /Texas Army National Guard/ })).toHaveCount(0)
     }
@@ -492,9 +476,7 @@ test.describe('Blog list cards (UI-07)', () => {
     for (let i = 0; i < count; i++) {
       await expect(cards.nth(i).locator('span.uppercase.text-primary')).toHaveCount(1)
     }
-    const keys = await cards.locator('img').evaluateAll(coverKeys)
-    expect(keys.length).toBeGreaterThan(0)
-    expect(new Set(keys).size, keys.join('\n')).toBe(keys.length)
+    expectDistinctCovers(await cards.locator('img').evaluateAll(coverKeys))
     await expect(cards.filter({ hasText: /Texas Army National Guard/ })).toHaveCount(0)
   })
 
