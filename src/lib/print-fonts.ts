@@ -23,7 +23,7 @@ export const PRINT_FONT_POSTSCRIPT_NAMES = [
 
 const IDLE_TIMEOUT_MS = 2000
 
-export type PrintFontWindow = Pick<Window, 'addEventListener' | 'setTimeout'> & {
+type PrintFontWindow = Pick<Window, 'addEventListener' | 'setTimeout'> & {
   document: Pick<Document, 'readyState' | 'fonts'>
   requestIdleCallback?: Window['requestIdleCallback']
 }

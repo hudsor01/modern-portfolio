@@ -1,9 +1,6 @@
-import { SECTION_RHYTHM } from '@/lib/section-rhythm'
-import { cn } from '@/lib/utils'
-import { Navbar } from '@/components/layout/navbar'
 import { BreadcrumbListJsonLd } from '@/components/seo/json-ld/breadcrumb-json-ld'
-import { ToolBreadcrumb } from '@/components/tools/tool-breadcrumb'
 import { ToolCard } from '@/components/tools/tool-card'
+import { ToolPageHeader, ToolPageShell } from '@/components/tools/tool-page-shell'
 import { generateMetadata as genMeta } from '@/app/shared-metadata'
 import { TOOLS_HUB_PATH, tools, toolTrail, trailJsonLdItems } from '@/data/tools'
 
@@ -29,31 +26,26 @@ export default function ToolsPage() {
     <>
       <BreadcrumbListJsonLd items={trailJsonLdItems(TRAIL)} />
 
-      <div className="min-h-screen bg-background">
-        <Navbar />
-        <main
-          id="main-content"
-          tabIndex={-1}
-          className={cn('max-w-5xl mx-auto px-6 lg:px-8', SECTION_RHYTHM.top)}
-          data-rhythm="top"
-        >
-          <header className="mb-10 max-w-3xl">
-            <ToolBreadcrumb trail={TRAIL} />
-            <h1 className="mb-4">Free RevOps Tools</h1>
+      <ToolPageShell>
+        <ToolPageHeader
+          trail={TRAIL}
+          className="mb-10 max-w-3xl"
+          heading={<h1 className="mb-4">Free RevOps Tools</h1>}
+          intro={
             <p>
               Two free revenue operations tools. Each runs in your browser and asks for no email.
             </p>
-          </header>
+          }
+        />
 
-          <ul className="grid gap-6 md:grid-cols-2">
-            {tools.map((tool) => (
-              <li key={tool.slug}>
-                <ToolCard tool={tool} />
-              </li>
-            ))}
-          </ul>
-        </main>
-      </div>
+        <ul className="grid gap-6 md:grid-cols-2">
+          {tools.map((tool) => (
+            <li key={tool.slug}>
+              <ToolCard tool={tool} />
+            </li>
+          ))}
+        </ul>
+      </ToolPageShell>
     </>
   )
 }

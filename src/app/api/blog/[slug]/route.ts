@@ -36,6 +36,14 @@ function fitForUpdate(sent: string | null | undefined, max: number): string | nu
   return unlessEmptied(sent, fitStoredText(sent, max))
 }
 
+/** 400 for an empty [slug] param, null when present. */
+function requireSlugOrRespond(slug: string): NextResponse | null {
+  if (!slug) {
+    return NextResponse.json(createErrorResponse('Slug parameter is required'), { status: 400 })
+  }
+  return null
+}
+
 const POST_WITH_RELATIONS = {
   columns: BLOG_POST_COLUMNS,
   with: {
@@ -49,9 +57,8 @@ export async function GET(request: NextRequest, context: { params: Promise<{ slu
   try {
     const { slug } = await context.params
 
-    if (!slug) {
-      return NextResponse.json(createErrorResponse('Slug parameter is required'), { status: 400 })
-    }
+    const missingSlug = requireSlugOrRespond(slug)
+    if (missingSlug) return missingSlug
 
     const post = await db.query.blogPosts.findFirst({
       where: eq(blogPosts.slug, slug),
@@ -126,9 +133,8 @@ export async function PUT(request: NextRequest, context: { params: Promise<{ slu
     const { slug } = await context.params
     const rawBody = await request.json()
 
-    if (!slug) {
-      return NextResponse.json(createErrorResponse('Slug parameter is required'), { status: 400 })
-    }
+    const missingSlug = requireSlugOrRespond(slug)
+    if (missingSlug) return missingSlug
 
     // Validate with updateBlogPostSchema (partial of the base shape, no
     // defaults). Enforces the featuredImage host allowlist + path-traversal
@@ -326,9 +332,8 @@ export async function DELETE(request: NextRequest, context: { params: Promise<{ 
   try {
     const { slug } = await context.params
 
-    if (!slug) {
-      return NextResponse.json(createErrorResponse('Slug parameter is required'), { status: 400 })
-    }
+    const missingSlug = requireSlugOrRespond(slug)
+    if (missingSlug) return missingSlug
 
     const post = await db.query.blogPosts.findFirst({
       where: eq(blogPosts.slug, slug),

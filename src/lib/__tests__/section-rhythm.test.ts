@@ -19,6 +19,7 @@ import {
  * src/lib/section-rhythm.ts (owner decisions 2026-11-28).
  *
  *  T1 site table   each pinned file uses each constant, with its data-rhythm hook, N times
+ *  T1b shells      each route behind a shared shell renders that shell exactly once
  *  T2 raw rhythm   no section-scale vertical padding outside the constant (allowlisted
  *                  inner-spacing sites aside, each pinned to its element, exact class
  *                  string and count), no hand-rolled responsive pair on a section/main,
@@ -61,15 +62,30 @@ const SITES: Site[] = [
   },
   { file: 'src/app/resume/_components/resume-page-content.tsx', kind: 'top', count: 1 },
   { file: 'src/app/resume/view/resume-view-client.tsx', kind: 'top', count: 1 },
-  { file: 'src/app/tools/page.tsx', kind: 'top', count: 1 },
-  { file: 'src/app/tools/pipeline-coverage-calculator/page.tsx', kind: 'top', count: 1 },
-  { file: 'src/app/tools/revops-maturity-scorecard/page.tsx', kind: 'top', count: 1 },
+  { file: 'src/components/tools/tool-page-shell.tsx', kind: 'top', count: 1 },
   { file: 'src/app/privacy/page.tsx', kind: 'top', count: 1 },
   { file: 'src/app/contact/sent/page.tsx', kind: 'top', count: 1 },
-  { file: 'src/app/not-found.tsx', kind: 'top', count: 1 },
-  { file: 'src/app/projects/[slug]/not-found.tsx', kind: 'top', count: 1 },
-  { file: 'src/app/blog/[slug]/not-found.tsx', kind: 'top', count: 1 },
-  { file: 'src/app/blog/category/[slug]/not-found.tsx', kind: 'top', count: 1 },
+  { file: 'src/components/error/not-found-shell.tsx', kind: 'top', count: 1 },
+]
+
+/**
+ * Route files whose top site lives in a shared shell (a SITES row above). T6 only proves a
+ * route imports a module holding a top site, which another export of the same module
+ * (ToolPageHeader beside ToolPageShell) would satisfy; T1b pins each route to rendering its
+ * shell exactly once, and every route that imports a shell to a row here.
+ */
+const SHELLS: Record<string, string> = {
+  ToolPageShell: 'src/components/tools/tool-page-shell.tsx',
+  NotFoundShell: 'src/components/error/not-found-shell.tsx',
+}
+const SHELL_ROUTES: Array<{ file: string; shell: keyof typeof SHELLS }> = [
+  { file: 'src/app/tools/page.tsx', shell: 'ToolPageShell' },
+  { file: 'src/app/tools/pipeline-coverage-calculator/page.tsx', shell: 'ToolPageShell' },
+  { file: 'src/app/tools/revops-maturity-scorecard/page.tsx', shell: 'ToolPageShell' },
+  { file: 'src/app/not-found.tsx', shell: 'NotFoundShell' },
+  { file: 'src/app/projects/[slug]/not-found.tsx', shell: 'NotFoundShell' },
+  { file: 'src/app/blog/[slug]/not-found.tsx', shell: 'NotFoundShell' },
+  { file: 'src/app/blog/category/[slug]/not-found.tsx', shell: 'NotFoundShell' },
 ]
 
 /**
@@ -369,13 +385,34 @@ describe('section rhythm (SCALE-04)', () => {
     expect(css.match(/@utility[^{]*(section|rhythm)/g) ?? []).toEqual([])
   })
 
-  it('T1: the site table matches the source (31 sites, 21 files)', () => {
-    expect(SITES.reduce((n, s) => n + s.count, 0)).toBe(31)
-    expect(new Set(SITES.map((s) => s.file)).size).toBe(21)
+  it('T1: the site table matches the source (26 sites, 16 files)', () => {
+    expect(SITES.reduce((n, s) => n + s.count, 0)).toBe(26)
+    expect(new Set(SITES.map((s) => s.file)).size).toBe(16)
     const problems = SITES.flatMap((s) =>
       siteMismatch(s.file, readFileSync(join(process.cwd(), s.file), 'utf8'), s)
     )
     expect(problems, HOW).toEqual([])
+  })
+
+  it('T1b: every shell-backed route renders its shell exactly once', () => {
+    expect(SHELL_ROUTES).toHaveLength(7)
+    const read = (p: string) => readFileSync(join(process.cwd(), p), 'utf8')
+    for (const shell of Object.values(SHELLS)) expect(SITES.map((s) => s.file)).toContain(shell)
+    const problems = SHELL_ROUTES.flatMap(({ file, shell }) => {
+      const src = stripComments(read(file))
+      const out: string[] = []
+      if (!importsOf(file, src).includes(SHELLS[shell]!))
+        out.push(`${file}: does not import ${SHELLS[shell]}`)
+      const n = openingTags(src, shell).length
+      if (n !== 1) out.push(`${file}: <${shell}> x${n}, want 1`)
+      return out
+    })
+    expect(problems, HOW).toEqual([])
+    const shellFiles = new Set(Object.values(SHELLS))
+    const importers = routeFiles().filter((r) =>
+      importsOf(r, read(r)).some((p) => shellFiles.has(p))
+    )
+    expect(importers.sort()).toEqual(SHELL_ROUTES.map((r) => r.file).sort())
   })
 
   it('T2: no raw rhythm token outside section-rhythm.ts', () => {

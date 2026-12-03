@@ -140,30 +140,23 @@ if (CHART_PAGES.length < 10) {
   throw new Error(`chart page discovery found ${CHART_PAGES.length} slugs, expected at least 10`)
 }
 
+const CHARTS_SOURCE = readFileSync(join(process.cwd(), 'src/lib/charts.ts'), 'utf8')
+
+/** Each distinct first capture of `re` in `src`, in first-seen order. */
+function uniqueMatches(src: string, re: RegExp): string[] {
+  return [...new Set([...src.matchAll(re)].map((m) => m[1] as string))]
+}
+
 /** Unique `--color-*` custom properties referenced by src/lib/charts.ts. */
-export const CHART_TOKEN_VARS: string[] = [
-  ...new Set(
-    [
-      ...readFileSync(join(process.cwd(), 'src/lib/charts.ts'), 'utf8').matchAll(
-        /var\((--color-[a-z0-9-]+)\)/g,
-      ),
-    ].map((m) => m[1] as string),
-  ),
-]
+export const CHART_TOKEN_VARS: string[] = uniqueMatches(CHARTS_SOURCE, /var\((--color-[a-z0-9-]+)\)/g)
 
 /** The chartTints values in src/lib/charts.ts (token mixes with the card), as written. */
-export const CHART_TINTS: string[] = [
-  ...new Set(
-    [
-      ...readFileSync(join(process.cwd(), 'src/lib/charts.ts'), 'utf8').matchAll(
-        /'(color-mix\(in srgb, var\(--color-[a-z0-9-]+\) \d+%, var\(--color-card\)\))'/g,
-      ),
-    ].map((m) => m[1] as string),
-  ),
-]
+export const CHART_TINTS: string[] = uniqueMatches(
+  CHARTS_SOURCE,
+  /'(color-mix\(in srgb, var\(--color-[a-z0-9-]+\) \d+%, var\(--color-card\)\))'/g,
+)
 {
-  const charts = readFileSync(join(process.cwd(), 'src/lib/charts.ts'), 'utf8')
-  const block = /export const chartTints = \{([^}]*)\}/.exec(charts)?.[1] ?? ''
+  const block = /export const chartTints = \{([^}]*)\}/.exec(CHARTS_SOURCE)?.[1] ?? ''
   const entries = block.split('\n').filter((line) => /^\s*\w+:/.test(line)).length
   if (entries === 0 || entries !== CHART_TINTS.length) {
     throw new Error('chartTints changed shape: update CHART_TINTS in e2e/_helpers/chart-pages.ts')

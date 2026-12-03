@@ -6,6 +6,7 @@ import { ChartSkeleton } from '@/components/charts/chart-skeleton'
 import { channelPerformance } from '../data/constants'
 import { formatCurrency, formatPercent } from '../utils'
 import { ChartContainer, ChartHeader } from '@/components/ui/chart-container'
+import { DataTable } from '@/components/projects/shared/data-table'
 
 const TouchpointAnalysisChart = dynamic(() => import('./TouchpointAnalysisChart'), {
   loading: () => <ChartSkeleton height="md" />,
@@ -35,46 +36,42 @@ export function ChannelsTab() {
           className="mb-4"
         />
 
-        <div className="overflow-x-auto">
-          <table className="w-full">
-            <thead>
-              <tr>
-                <th className="text-left py-3 px-4 font-semibold">Channel</th>
-                <th className="text-left py-3 px-4 font-semibold">Touchpoints</th>
-                <th className="text-left py-3 px-4 font-semibold">Conversions</th>
-                <th className="text-left py-3 px-4 font-semibold">Cost</th>
-                <th className="text-left py-3 px-4 font-semibold">Revenue</th>
-                <th className="text-left py-3 px-4 font-semibold">ROI</th>
-                <th className="text-left py-3 px-4 font-semibold">Attribution %</th>
-              </tr>
-            </thead>
-            <tbody>
-              {channelPerformance.map((channel, index) => (
-                <tr key={index}>
-                  <td className="py-4 px-4 font-medium">{channel.channel}</td>
-                  <td className="py-4 px-4">{channel.touchpoints.toLocaleString()}</td>
-                  <td className="py-4 px-4">{channel.conversions.toLocaleString()}</td>
-                  <td className="py-4 px-4">{formatCurrency(channel.cost)}</td>
-                  <td className="py-4 px-4">{formatCurrency(channel.revenue)}</td>
-                  <td className="py-4 px-4">
-                    <span
-                      className={`px-2 py-1 rounded-full text-xs font-medium ${
-                        channel.roi >= 20
-                          ? 'bg-success/20 text-success'
-                          : channel.roi >= 10
-                            ? 'bg-warning/20 text-warning-text'
-                            : 'bg-destructive/20 text-destructive'
-                      }`}
-                    >
-                      {channel.roi === 999 ? '∞' : `${channel.roi.toFixed(1)}x`}
-                    </span>
-                  </td>
-                  <td className="py-4 px-4">{formatPercent(channel.attribution)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <DataTable
+          headers={[
+            'Channel',
+            'Touchpoints',
+            'Conversions',
+            'Cost',
+            'Revenue',
+            'ROI',
+            'Attribution %',
+          ]}
+          rows={channelPerformance}
+        >
+          {(channel) => (
+            <>
+              <td className="py-4 px-4 font-medium">{channel.channel}</td>
+              <td className="py-4 px-4">{channel.touchpoints.toLocaleString()}</td>
+              <td className="py-4 px-4">{channel.conversions.toLocaleString()}</td>
+              <td className="py-4 px-4">{formatCurrency(channel.cost)}</td>
+              <td className="py-4 px-4">{formatCurrency(channel.revenue)}</td>
+              <td className="py-4 px-4">
+                <span
+                  className={`px-2 py-1 rounded-full text-xs font-medium ${
+                    channel.roi >= 20
+                      ? 'bg-success/20 text-success'
+                      : channel.roi >= 10
+                        ? 'bg-warning/20 text-warning-text'
+                        : 'bg-destructive/20 text-destructive'
+                  }`}
+                >
+                  {channel.roi === 999 ? '∞' : `${channel.roi.toFixed(1)}x`}
+                </span>
+              </td>
+              <td className="py-4 px-4">{formatPercent(channel.attribution)}</td>
+            </>
+          )}
+        </DataTable>
       </div>
     </div>
   )

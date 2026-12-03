@@ -92,6 +92,7 @@ describe('GET /api/cron/publish-scheduled', () => {
   it('rejects a wrong token', async () => {
     const response = await GET(req(`Bearer ${'y'.repeat(48)}`))
     expect(response.status).toBe(401)
+    expect(response.headers.get('cache-control')).toBe('no-store')
     expect(returningMock).not.toHaveBeenCalled()
   })
 

@@ -4,7 +4,14 @@ import { formatCompactCurrency } from '@/lib/data-formatters'
 
 import { LazyBarChart as BarChart } from '@/components/charts/lazy-charts'
 import { Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts'
-import { chartCssVars, tooltipProps } from '@/lib/charts'
+import {
+  axisStyles,
+  chartConfig,
+  chartCssVars,
+  horizontalGridProps,
+  tooltipProps,
+} from '@/lib/charts'
+import { seriesTooltipFormatter } from '@/components/charts/series-tooltip'
 
 // Commission structure data by tier
 const data = [
@@ -47,50 +54,35 @@ const seriesColors = {
   commissionRate: chartCssVars.primary,
 }
 
+const formatTooltip = seriesTooltipFormatter({
+  totalEarnings: [formatCompactCurrency, 'Total Earnings'],
+  avgEarnings: [formatCompactCurrency, 'Avg Earnings'],
+  commissionRate: [(value) => `${value}%`, 'Commission Rate'],
+  performanceBonus: [(value) => `${value}%`, 'Performance Bonus'],
+  partners: [(value) => value, 'Partner Count'],
+})
+
 const CommissionStructureChart = memo(function CommissionStructureChart() {
   return (
     <div className="h-full w-full">
       <ResponsiveContainer width="100%" height="100%">
-        <BarChart data={data} margin={{ top: 20, right: 30, left: 20, bottom: 20 }}>
-          <CartesianGrid strokeDasharray="3 3" stroke={chartCssVars.grid} vertical={false} />
-          <XAxis
-            dataKey="tier"
-            stroke={chartCssVars.axis}
-            fontSize={12}
-            tickLine={false}
-            axisLine={{ stroke: chartCssVars.axisLine }}
-          />
+        <BarChart data={data} margin={chartConfig.margins.medium}>
+          <CartesianGrid {...horizontalGridProps} />
+          <XAxis dataKey="tier" {...axisStyles} />
           <YAxis
             yAxisId="earnings"
-            stroke={chartCssVars.axis}
-            fontSize={12}
-            tickLine={false}
-            axisLine={{ stroke: chartCssVars.axisLine }}
+            {...axisStyles}
             tickFormatter={(value) => formatCompactCurrency(Number(value))}
           />
           <YAxis
             yAxisId="rate"
             orientation="right"
-            stroke={chartCssVars.axis}
-            fontSize={12}
-            tickLine={false}
-            axisLine={{ stroke: chartCssVars.axisLine }}
+            {...axisStyles}
             tickFormatter={(value) => `${value}%`}
           />
           <Tooltip
             {...tooltipProps}
-            formatter={(value, name) => {
-              const safeValue = Number(value ?? 0)
-              const safeName = String(name ?? '')
-              if (safeName === 'totalEarnings')
-                return [formatCompactCurrency(safeValue), 'Total Earnings']
-              if (safeName === 'avgEarnings')
-                return [formatCompactCurrency(safeValue), 'Avg Earnings']
-              if (safeName === 'commissionRate') return [`${safeValue}%`, 'Commission Rate']
-              if (safeName === 'performanceBonus') return [`${safeValue}%`, 'Performance Bonus']
-              if (safeName === 'partners') return [safeValue, 'Partner Count']
-              return [safeValue, safeName]
-            }}
+            formatter={formatTooltip}
             labelFormatter={(label) => `${label} Partners`}
           />
           <Bar

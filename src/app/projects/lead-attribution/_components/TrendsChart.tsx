@@ -11,7 +11,7 @@ import {
   ResponsiveContainer,
   Area,
 } from 'recharts'
-import { chartCssVars, legendProps, tooltipProps } from '@/lib/charts'
+import { chartCssVars, horizontalGridProps, legendProps, tooltipProps } from '@/lib/charts'
 
 type TrendDatum = {
   month: string
@@ -39,7 +39,7 @@ export function TrendsChart({ data }: TrendsChartProps) {
               <stop offset="95%" stopColor={chartCssVars.success} stopOpacity={0} />
             </linearGradient>
           </defs>
-          <CartesianGrid strokeDasharray="3 3" stroke={chartCssVars.grid} vertical={false} />
+          <CartesianGrid {...horizontalGridProps} />
           <XAxis dataKey="month" stroke={chartCssVars.axis} fontSize={12} />
           <YAxis stroke={chartCssVars.axis} fontSize={12} />
           <Tooltip {...tooltipProps} />

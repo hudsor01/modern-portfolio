@@ -1,6 +1,6 @@
 'use client'
 import { memo } from 'react'
-import { useState, useEffect } from 'react'
+import { ChartMountSpinner, useMounted } from '@/components/charts/mount-spinner'
 import { LazyComposedChart as ComposedChart } from '@/components/charts/lazy-charts'
 import {
   Line,
@@ -12,7 +12,13 @@ import {
   Legend,
   Area,
 } from 'recharts'
-import { chartCssVars, legendProps, tooltipProps } from '@/lib/charts'
+import {
+  axisStyles,
+  chartCssVars,
+  horizontalGridProps,
+  legendProps,
+  tooltipProps,
+} from '@/lib/charts'
 
 type ChurnDatum = {
   month: string
@@ -24,21 +30,10 @@ type ChurnLineChartProps = {
 }
 
 const ChurnLineChart = memo(function ChurnLineChart({ data }: ChurnLineChartProps) {
-  const [isMounted, setIsMounted] = useState(false)
-
-  useEffect(() => {
-    setIsMounted(true)
-  }, [])
+  const isMounted = useMounted()
 
   if (!isMounted) {
-    return (
-      <div className="flex h-full w-full items-center justify-center">
-        <div className="relative">
-          <div className="w-12 h-12 border-4 border-primary/20 rounded-full" />
-          <div className="absolute top-0 left-0 w-12 h-12 border-4 border-primary rounded-full animate-spin border-t-transparent" />
-        </div>
-      </div>
-    )
+    return <ChartMountSpinner />
   }
 
   const chartData = data.map((item) => ({
@@ -56,19 +51,10 @@ const ChurnLineChart = memo(function ChurnLineChart({ data }: ChurnLineChartProp
               <stop offset="95%" stopColor={chartCssVars.destructive} stopOpacity={0} />
             </linearGradient>
           </defs>
-          <CartesianGrid strokeDasharray="3 3" stroke={chartCssVars.grid} vertical={false} />
-          <XAxis
-            dataKey="month"
-            stroke={chartCssVars.axis}
-            fontSize={12}
-            tickLine={false}
-            axisLine={{ stroke: chartCssVars.axisLine }}
-          />
+          <CartesianGrid {...horizontalGridProps} />
+          <XAxis dataKey="month" {...axisStyles} />
           <YAxis
-            stroke={chartCssVars.axis}
-            fontSize={12}
-            tickLine={false}
-            axisLine={{ stroke: chartCssVars.axisLine }}
+            {...axisStyles}
             domain={[0, 10]}
             ticks={[0, 2, 4, 6, 8, 10]}
             tickFormatter={(value) => `${value}%`}

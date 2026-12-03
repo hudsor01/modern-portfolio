@@ -13,10 +13,12 @@ import {
   sql,
   type SQL,
 } from 'drizzle-orm'
-import type { ZodError } from 'zod'
+import { NextResponse } from 'next/server'
+import type { ZodError, ZodType } from 'zod'
 import { db } from '@/lib/db'
 import { blogPosts, postTags, type BlogPost } from '@/db/schema'
 import type { BlogPostWithRelations } from '@/types/blog'
+import { generateSlug } from './slug'
 import type {
   BlogPostFilters,
   BlogPostSort,
@@ -33,7 +35,7 @@ export type { BlogPostWithRelations }
 // generateSlug lives in the dependency-free @/lib/slug so it can also be used
 // from Node CLI scripts (which can't import this module — it pulls in the
 // `server-only`-gated db client). Re-exported here for existing callers.
-export { generateSlug } from './slug'
+export { generateSlug }
 
 export function createErrorResponse(message: string): ApiResponse<never> {
   return {
@@ -53,6 +55,23 @@ export function invalidBodyMessage(error: ZodError): string {
     issue.path.length > 0 ? `${issue.path.join('.')}: ${issue.message}` : issue.message
   )
   return details.length > 0 ? `Invalid request body: ${details.join('; ')}` : 'Invalid request body'
+}
+
+/**
+ * The schema step shared by the POST /api/blog/categories and /api/blog/tags
+ * handlers: a 400 for a rejected body, else the parsed body and its slug.
+ * Rate-limit, admin and CSRF checks stay in each route, in that order, and the
+ * route reads the JSON itself so a malformed body still reaches its catch.
+ */
+export function parseTaxonomyBody<T extends { name: string }>(
+  schema: ZodType<T>,
+  raw: unknown
+): { body: T; slug: string } | NextResponse {
+  const parsed = schema.safeParse(raw)
+  if (!parsed.success) {
+    return NextResponse.json(createErrorResponse('Invalid request body'), { status: 400 })
+  }
+  return { body: parsed.data, slug: generateSlug(parsed.data.name) }
 }
 
 export function transformToCategoryData(category: {

@@ -64,7 +64,7 @@ export interface SubmitContactFormResult {
 }
 
 /** A progressive success redirects to /contact/sent, so the state is never 'success'. */
-export type ContactActionStatus = 'idle' | 'error'
+type ContactActionStatus = 'idle' | 'error'
 
 /**
  * `useActionState` state of the progressive contact form. It is serialised into

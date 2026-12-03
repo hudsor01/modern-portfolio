@@ -125,6 +125,17 @@ describe('GET /api/blog/[slug]', () => {
     dbMocks.insertVoid.mockResolvedValue(undefined)
   })
 
+  it('returns 400 for an empty slug without querying the db', async () => {
+    const res = await GET(reqGet(''), ctx(''))
+    expect(res.status).toBe(400)
+    await expect(res.json()).resolves.toMatchObject({
+      success: false,
+      error: 'Slug parameter is required',
+    })
+    expect(dbMocks.findFirst).not.toHaveBeenCalled()
+    expect(dbMocks.update).not.toHaveBeenCalled()
+  })
+
   it('returns 404 when slug not found', async () => {
     dbMocks.findFirst.mockResolvedValueOnce(undefined)
     const res = await GET(reqGet('missing'), ctx('missing'))
@@ -175,6 +186,25 @@ describe('PUT /api/blog/[slug]', () => {
     vi.clearAllMocks()
     vi.mocked(isAdminRequest).mockReturnValue(true)
     vi.mocked(validateCSRFOrRespond).mockResolvedValue(null)
+  })
+
+  it('returns 400 for an empty slug after the admin and CSRF checks, without querying the db', async () => {
+    const res = await PUT(reqPut('', { title: 'New title' }), ctx(''))
+    expect(res.status).toBe(400)
+    await expect(res.json()).resolves.toMatchObject({
+      success: false,
+      error: 'Slug parameter is required',
+    })
+    expect(vi.mocked(validateCSRFOrRespond)).toHaveBeenCalledTimes(1)
+    expect(dbMocks.findFirst).not.toHaveBeenCalled()
+    expect(dbMocks.updateSet).not.toHaveBeenCalled()
+  })
+
+  it('answers 401, not 400, for an empty slug without the admin token', async () => {
+    vi.mocked(isAdminRequest).mockReturnValueOnce(false)
+    const res = await PUT(reqPut('', { title: 'New title' }), ctx(''))
+    expect(res.status).toBe(401)
+    expect(vi.mocked(validateCSRFOrRespond)).not.toHaveBeenCalled()
   })
 
   it('returns 401 when admin token missing', async () => {
@@ -465,6 +495,25 @@ describe('DELETE /api/blog/[slug]', () => {
     vi.clearAllMocks()
     vi.mocked(isAdminRequest).mockReturnValue(true)
     vi.mocked(validateCSRFOrRespond).mockResolvedValue(null)
+  })
+
+  it('returns 400 for an empty slug after the admin and CSRF checks, without touching the db', async () => {
+    const res = await DELETE(reqDelete(''), ctx(''))
+    expect(res.status).toBe(400)
+    await expect(res.json()).resolves.toMatchObject({
+      success: false,
+      error: 'Slug parameter is required',
+    })
+    expect(vi.mocked(validateCSRFOrRespond)).toHaveBeenCalledTimes(1)
+    expect(dbMocks.findFirst).not.toHaveBeenCalled()
+    expect(dbMocks.delete).not.toHaveBeenCalled()
+  })
+
+  it('answers 401, not 400, for an empty slug without the admin token', async () => {
+    vi.mocked(isAdminRequest).mockReturnValueOnce(false)
+    const res = await DELETE(reqDelete(''), ctx(''))
+    expect(res.status).toBe(401)
+    expect(vi.mocked(validateCSRFOrRespond)).not.toHaveBeenCalled()
   })
 
   it('returns 401 when admin token missing', async () => {

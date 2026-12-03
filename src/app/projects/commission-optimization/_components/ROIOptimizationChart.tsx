@@ -4,7 +4,15 @@ import { formatCompactCurrency } from '@/lib/data-formatters'
 
 import { LazyLineChart as LineChart } from '@/components/charts/lazy-charts'
 import { Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Legend } from 'recharts'
-import { chartCssVars, legendProps, tooltipProps } from '@/lib/charts'
+import {
+  axisStyles,
+  chartConfig,
+  chartCssVars,
+  horizontalGridProps,
+  legendProps,
+  tooltipProps,
+} from '@/lib/charts'
+import { seriesTooltipFormatter } from '@/components/charts/series-tooltip'
 
 // ROI optimization data showing commission investment efficiency
 const data = [
@@ -52,53 +60,37 @@ const seriesColors = {
   topTierROI: chartCssVars.warning,
 }
 
+const formatTooltip = seriesTooltipFormatter({
+  commissionInvestment: [formatCompactCurrency, 'Commission Investment'],
+  revenueGenerated: [formatCompactCurrency, 'Revenue Generated'],
+  roi: [(value) => `${value}x`, 'Overall ROI'],
+  avgROI: [(value) => `${value}x`, 'Average ROI'],
+  topTierROI: [(value) => `${value}x`, 'Top Tier ROI'],
+  partnerCount: [(value) => value, 'Partner Count'],
+})
+
 const ROIOptimizationChart = memo(function ROIOptimizationChart() {
   return (
     <div className="h-full w-full">
       <ResponsiveContainer width="100%" height="100%">
-        <LineChart data={data} margin={{ top: 20, right: 30, left: 20, bottom: 20 }}>
-          <CartesianGrid strokeDasharray="3 3" stroke={chartCssVars.grid} vertical={false} />
-          <XAxis
-            dataKey="quarter"
-            stroke={chartCssVars.axis}
-            fontSize={12}
-            tickLine={false}
-            axisLine={{ stroke: chartCssVars.axisLine }}
-          />
+        <LineChart data={data} margin={chartConfig.margins.medium}>
+          <CartesianGrid {...horizontalGridProps} />
+          <XAxis dataKey="quarter" {...axisStyles} />
           <YAxis
             yAxisId="roi"
-            stroke={chartCssVars.axis}
-            fontSize={12}
-            tickLine={false}
-            axisLine={{ stroke: chartCssVars.axisLine }}
+            {...axisStyles}
             tickFormatter={(value) => `${value}x`}
             domain={[0, 'dataMax + 1']}
           />
           <YAxis
             yAxisId="investment"
             orientation="right"
-            stroke={chartCssVars.axis}
-            fontSize={12}
-            tickLine={false}
-            axisLine={{ stroke: chartCssVars.axisLine }}
+            {...axisStyles}
             tickFormatter={(value) => formatCompactCurrency(Number(value))}
           />
           <Tooltip
             {...tooltipProps}
-            formatter={(value, name, item) => {
-              const safeValue = Number(value ?? 0)
-              const safeName = String(name ?? '')
-              const key = String(item?.dataKey ?? '')
-              if (key === 'commissionInvestment')
-                return [formatCompactCurrency(safeValue), 'Commission Investment']
-              if (key === 'revenueGenerated')
-                return [formatCompactCurrency(safeValue), 'Revenue Generated']
-              if (key === 'roi') return [`${safeValue}x`, 'Overall ROI']
-              if (key === 'avgROI') return [`${safeValue}x`, 'Average ROI']
-              if (key === 'topTierROI') return [`${safeValue}x`, 'Top Tier ROI']
-              if (key === 'partnerCount') return [safeValue, 'Partner Count']
-              return [safeValue, safeName]
-            }}
+            formatter={formatTooltip}
             labelFormatter={(label) => `${label} Performance`}
           />
           <Legend

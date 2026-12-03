@@ -1,12 +1,13 @@
 /**
  * Unified Validation Schemas
  * Centralized validation logic to eliminate duplication across the application.
- * Enum schemas derive from the Drizzle pgEnums (src/db/schema.ts), which are the
- * single source of truth for PostStatus / ContentType values.
+ * Enum schemas use the value tuples in src/db/enums.ts, the dependency-free single
+ * source also passed to the Drizzle pgEnums, so this module (imported by client code)
+ * never pulls in Drizzle.
  */
 
 import { z } from 'zod'
-import { postStatus, contentType } from '@/db/schema'
+import { CONTENT_TYPE_VALUES, POST_STATUS_VALUES } from '@/db/enums'
 import { fitKeywords } from '@/lib/blog-excerpt'
 import { FEATURED_IMAGE_ALLOWED_HOSTS } from './featured-image-hosts'
 
@@ -268,11 +269,11 @@ export const datetimeSchema = z
   .or(z.date())
 
 // =======================
-// ENUM SCHEMAS (derived from the Drizzle pgEnums — single source of truth)
+// ENUM SCHEMAS (value tuples from src/db/enums.ts — single source of truth, shared with the pgEnums)
 // =======================
 
-export const PostStatusSchema = z.enum(postStatus.enumValues)
-export const ContentTypeSchema = z.enum(contentType.enumValues)
+export const PostStatusSchema = z.enum(POST_STATUS_VALUES)
+export const ContentTypeSchema = z.enum(CONTENT_TYPE_VALUES)
 
 // =======================
 // CONTACT FORM SCHEMA

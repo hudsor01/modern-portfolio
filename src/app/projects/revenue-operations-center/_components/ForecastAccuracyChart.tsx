@@ -13,7 +13,15 @@ import {
   Legend,
   Area,
 } from 'recharts'
-import { chartCssVars, legendProps, tooltipProps } from '@/lib/charts'
+import {
+  axisStyles,
+  chartConfig,
+  chartCssVars,
+  horizontalGridProps,
+  legendProps,
+  tooltipProps,
+} from '@/lib/charts'
+import { seriesTooltipFormatter } from '@/components/charts/series-tooltip'
 
 // Forecast accuracy data with confidence intervals
 const data = [
@@ -126,61 +134,41 @@ const seriesColors = {
   accuracy: chartCssVars.warning,
 }
 
+const formatTooltip = seriesTooltipFormatter(
+  {
+    forecast: [formatCompactCurrency, 'Forecast'],
+    actual: [formatCompactCurrency, 'Actual Revenue'],
+    accuracy: [(value) => `${value}%`, 'Accuracy'],
+  },
+  // A range Area's value is the [low, high] pair.
+  {
+    dataKey: confidenceRange,
+    format: formatCompactCurrency,
+    label: 'Confidence Interval',
+    missing: 'N/A',
+  }
+)
+
 const ForecastAccuracyChart = memo(function ForecastAccuracyChart() {
   return (
     <div className="h-full w-full">
       <ResponsiveContainer width="100%" height="100%">
-        <ComposedChart data={data} margin={{ top: 20, right: 30, left: 20, bottom: 20 }}>
-          <CartesianGrid strokeDasharray="3 3" stroke={chartCssVars.grid} vertical={false} />
-          <XAxis
-            dataKey="month"
-            stroke={chartCssVars.axis}
-            fontSize={12}
-            tickLine={false}
-            axisLine={{ stroke: chartCssVars.axisLine }}
-            angle={-45}
-            textAnchor="end"
-            height={80}
-          />
+        <ComposedChart data={data} margin={chartConfig.margins.medium}>
+          <CartesianGrid {...horizontalGridProps} />
+          <XAxis dataKey="month" {...axisStyles} angle={-45} textAnchor="end" height={80} />
           <YAxis
             yAxisId="revenue"
-            stroke={chartCssVars.axis}
-            fontSize={12}
-            tickLine={false}
-            axisLine={{ stroke: chartCssVars.axisLine }}
+            {...axisStyles}
             tickFormatter={(value) => formatCompactCurrency(Number(value))}
           />
           <YAxis
             yAxisId="accuracy"
             orientation="right"
-            stroke={chartCssVars.axis}
-            fontSize={12}
-            tickLine={false}
-            axisLine={{ stroke: chartCssVars.axisLine }}
+            {...axisStyles}
             tickFormatter={(value) => `${value}%`}
             domain={[70, 100]}
           />
-          <Tooltip
-            {...tooltipProps}
-            formatter={(value, name, item) => {
-              const safeName = String(name ?? '')
-              const key = String(item?.dataKey ?? '')
-              if (key === 'forecast') return [formatCompactCurrency(Number(value)), 'Forecast']
-              if (key === 'actual') return [formatCompactCurrency(Number(value)), 'Actual Revenue']
-              if (key === 'accuracy') return [`${Number(value)}%`, 'Accuracy']
-              if (item?.dataKey === confidenceRange) {
-                // A range Area's value is the [low, high] pair.
-                const [low, high] = Array.isArray(value) ? value : []
-                return typeof low === 'number' && typeof high === 'number'
-                  ? [
-                      `${formatCompactCurrency(low)} – ${formatCompactCurrency(high)}`,
-                      'Confidence Interval',
-                    ]
-                  : ['N/A', 'Confidence Interval']
-              }
-              return [String(value), safeName]
-            }}
-          />
+          <Tooltip {...tooltipProps} formatter={formatTooltip} />
           <Legend {...legendProps} />
 
           {/* Confidence interval: one range Area from low to high, so nothing paints

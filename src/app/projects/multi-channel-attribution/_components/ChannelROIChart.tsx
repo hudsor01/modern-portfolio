@@ -14,7 +14,7 @@ import {
   DefaultTooltipContent,
   type TooltipPayloadEntry,
 } from 'recharts'
-import { chartCssVars, tooltipProps } from '@/lib/charts'
+import { axisStyles, chartConfig, chartCssVars, tooltipProps } from '@/lib/charts'
 
 // Channel performance data for scatter plot
 const data = [
@@ -122,15 +122,12 @@ const ChannelROIChart = memo(function ChannelROIChart() {
   return (
     <div className="h-full w-full">
       <ResponsiveContainer width="100%" height="100%">
-        <ScatterChart data={normalizedData} margin={{ top: 20, right: 30, left: 20, bottom: 20 }}>
+        <ScatterChart data={normalizedData} margin={chartConfig.margins.medium}>
           <CartesianGrid strokeDasharray="3 3" stroke={chartCssVars.grid} />
           <XAxis
             type="number"
             dataKey="attribution"
-            stroke={chartCssVars.axis}
-            fontSize={12}
-            tickLine={false}
-            axisLine={{ stroke: chartCssVars.axisLine }}
+            {...axisStyles}
             tickFormatter={(value) => `${value}%`}
             domain={[5, 30]}
             label={{
@@ -143,10 +140,7 @@ const ChannelROIChart = memo(function ChannelROIChart() {
           <YAxis
             type="number"
             dataKey="displayROI"
-            stroke={chartCssVars.axis}
-            fontSize={12}
-            tickLine={false}
-            axisLine={{ stroke: chartCssVars.axisLine }}
+            {...axisStyles}
             tickFormatter={(value) => (value === 50 ? '∞' : `${value}x`)}
             domain={[0, 50]}
             label={{

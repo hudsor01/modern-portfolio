@@ -13,7 +13,7 @@
  * A nonce in script-src causes browsers to ignore 'unsafe-inline', which
  * blocks those scripts and prevents hydration entirely.
  */
-export interface BuildCSPOptions {
+interface BuildCSPOptions {
   /** True when the running app is in development mode (NODE_ENV=development). */
   isDev?: boolean
   /**

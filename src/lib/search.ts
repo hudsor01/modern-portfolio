@@ -22,7 +22,7 @@ import { db } from '@/lib/db'
 import { logger } from '@/lib/logger'
 import { escapeRegExp } from '@/lib/utils'
 
-export interface SearchResult {
+interface SearchResult {
   id: string
   title: string
   slug: string

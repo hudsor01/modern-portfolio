@@ -11,7 +11,7 @@ export interface PartnerConversion {
   median_days_to_close: number
 }
 
-export interface ConversionRate {
+interface ConversionRate {
   month: string
   lead_to_qualified: number
   qualified_to_proposal: number

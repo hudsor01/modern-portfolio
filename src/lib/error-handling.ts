@@ -20,12 +20,12 @@ import { logger } from '@/lib/logger'
 /**
  * Error handling strategy types
  */
-export type ErrorStrategy = 'throw' | 'return-default' | 'return-error-response'
+type ErrorStrategy = 'throw' | 'return-default' | 'return-error-response'
 
 /**
  * Standard error context for logging
  */
-export interface ErrorContext {
+interface ErrorContext {
   operation: string
   component?: string
   userId?: string

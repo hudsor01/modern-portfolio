@@ -16,7 +16,7 @@ const PRESETS = {
   blog: 'w=1200&h=630&fit=crop&q=80',
 } as const
 
-export type UnsplashPreset = keyof typeof PRESETS
+type UnsplashPreset = keyof typeof PRESETS
 
 export function unsplashUrl(photoSlug: string, preset: UnsplashPreset = 'blog'): string {
   return `https://images.unsplash.com/photo-${photoSlug}?${PRESETS[preset]}`

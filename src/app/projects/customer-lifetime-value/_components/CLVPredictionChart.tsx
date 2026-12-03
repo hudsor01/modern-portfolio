@@ -14,7 +14,7 @@ import {
   DefaultTooltipContent,
   type TooltipPayloadEntry,
 } from 'recharts'
-import { chartCssVars, segmentColors, tooltipProps } from '@/lib/charts'
+import { axisStyles, chartConfig, chartCssVars, segmentColors, tooltipProps } from '@/lib/charts'
 import { clvPredictionData } from '../data/constants'
 
 const scatterSegmentColors = {
@@ -65,28 +65,19 @@ const CLVPredictionChart = memo(function CLVPredictionChart() {
   return (
     <div className="h-full w-full">
       <ResponsiveContainer width="100%" height="100%">
-        <ScatterChart
-          data={clvPredictionData}
-          margin={{ top: 20, right: 30, left: 20, bottom: 20 }}
-        >
+        <ScatterChart data={clvPredictionData} margin={chartConfig.margins.medium}>
           <CartesianGrid strokeDasharray="3 3" stroke={chartCssVars.grid} />
           <XAxis
             type="number"
             dataKey="predicted"
-            stroke={chartCssVars.axis}
-            fontSize={12}
-            tickLine={false}
-            axisLine={{ stroke: chartCssVars.axisLine }}
+            {...axisStyles}
             tickFormatter={(value) => formatCompactCurrency(Number(value))}
             domain={['dataMin - 100', 'dataMax + 100']}
           />
           <YAxis
             type="number"
             dataKey="actual"
-            stroke={chartCssVars.axis}
-            fontSize={12}
-            tickLine={false}
-            axisLine={{ stroke: chartCssVars.axisLine }}
+            {...axisStyles}
             tickFormatter={(value) => formatCompactCurrency(Number(value))}
             domain={['dataMin - 100', 'dataMax + 100']}
           />

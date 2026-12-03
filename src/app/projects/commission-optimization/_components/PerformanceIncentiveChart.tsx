@@ -3,7 +3,15 @@ import { memo } from 'react'
 
 import { LazyBarChart as BarChart } from '@/components/charts/lazy-charts'
 import { Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Legend } from 'recharts'
-import { chartCssVars, legendProps, tooltipProps } from '@/lib/charts'
+import {
+  axisStyles,
+  chartConfig,
+  chartCssVars,
+  horizontalGridProps,
+  legendProps,
+  tooltipProps,
+} from '@/lib/charts'
+import { seriesTooltipFormatter } from '@/components/charts/series-tooltip'
 import { formatCompactCurrency } from '@/lib/data-formatters'
 
 // Performance incentive program data
@@ -52,53 +60,36 @@ const seriesColors = {
   effectiveness: chartCssVars.warning,
 }
 
+const formatTooltip = seriesTooltipFormatter({
+  budget: [formatCompactCurrency, 'Budget'],
+  payout: [formatCompactCurrency, 'Payout'],
+  effectiveness: [(value) => `${value}%`, 'Effectiveness'],
+  avgBonus: [formatCompactCurrency, 'Avg Bonus'],
+  performanceLift: [(value) => `${value}%`, 'Performance Lift'],
+  participants: [(value) => value, 'Participants'],
+})
+
 const PerformanceIncentiveChart = memo(function PerformanceIncentiveChart() {
   return (
     <div className="h-full w-full">
       <ResponsiveContainer width="100%" height="100%">
-        <BarChart data={data} margin={{ top: 20, right: 30, left: 20, bottom: 20 }}>
-          <CartesianGrid strokeDasharray="3 3" stroke={chartCssVars.grid} vertical={false} />
-          <XAxis
-            dataKey="program"
-            stroke={chartCssVars.axis}
-            fontSize={12}
-            tickLine={false}
-            axisLine={{ stroke: chartCssVars.axisLine }}
-            angle={-45}
-            textAnchor="end"
-            height={80}
-          />
+        <BarChart data={data} margin={chartConfig.margins.medium}>
+          <CartesianGrid {...horizontalGridProps} />
+          <XAxis dataKey="program" {...axisStyles} angle={-45} textAnchor="end" height={80} />
           <YAxis
             yAxisId="budget"
-            stroke={chartCssVars.axis}
-            fontSize={12}
-            tickLine={false}
-            axisLine={{ stroke: chartCssVars.axisLine }}
+            {...axisStyles}
             tickFormatter={(value) => formatCompactCurrency(Number(value))}
           />
           <YAxis
             yAxisId="effectiveness"
             orientation="right"
-            stroke={chartCssVars.axis}
-            fontSize={12}
-            tickLine={false}
-            axisLine={{ stroke: chartCssVars.axisLine }}
+            {...axisStyles}
             tickFormatter={(value) => `${value}%`}
           />
           <Tooltip
             {...tooltipProps}
-            formatter={(value, name, item) => {
-              const safeName = String(name ?? '')
-              const key = String(item?.dataKey ?? '')
-              const safeValue = Number(value ?? 0)
-              if (key === 'budget') return [formatCompactCurrency(safeValue), 'Budget']
-              if (key === 'payout') return [formatCompactCurrency(safeValue), 'Payout']
-              if (key === 'effectiveness') return [`${safeValue}%`, 'Effectiveness']
-              if (key === 'avgBonus') return [formatCompactCurrency(safeValue), 'Avg Bonus']
-              if (key === 'performanceLift') return [`${safeValue}%`, 'Performance Lift']
-              if (key === 'participants') return [safeValue, 'Participants']
-              return [safeValue, safeName]
-            }}
+            formatter={formatTooltip}
             labelFormatter={(label) => `${label} Program`}
           />
           <Legend

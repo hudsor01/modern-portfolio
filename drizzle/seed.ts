@@ -917,6 +917,28 @@ async function seedAnalyticsData(posts: SeededPost[]): Promise<void> {
   console.log(`Created ${totalViews} post views and ${totalInteractions} interactions`)
 }
 
+/**
+ * Count and total views of PUBLISHED posts whose `column` equals `id`; used for
+ * the category and author stats.
+ */
+async function publishedPostStats(
+  column: typeof blogPosts.categoryId | typeof blogPosts.authorId,
+  id: string
+): Promise<{ postCount: number; totalViews: number }> {
+  const [stats] = await db
+    .select({
+      c: count(blogPosts.id),
+      v: sum(blogPosts.viewCount).mapWith(Number),
+    })
+    .from(blogPosts)
+    .where(and(eq(column, id), eq(blogPosts.status, 'PUBLISHED')))
+
+  return {
+    postCount: Number(stats?.c ?? 0),
+    totalViews: Number(stats?.v ?? 0),
+  }
+}
+
 // =======================
 // MAIN SEED FUNCTION
 // =======================
@@ -951,21 +973,8 @@ async function main() {
 
     // Update category stats
     for (const category of categoryList) {
-      const [stats] = await db
-        .select({
-          c: count(blogPosts.id),
-          v: sum(blogPosts.viewCount).mapWith(Number),
-        })
-        .from(blogPosts)
-        .where(and(eq(blogPosts.categoryId, category.id), eq(blogPosts.status, 'PUBLISHED')))
-
-      await db
-        .update(categories)
-        .set({
-          postCount: Number(stats?.c ?? 0),
-          totalViews: Number(stats?.v ?? 0),
-        })
-        .where(eq(categories.id, category.id))
+      const stats = await publishedPostStats(blogPosts.categoryId, category.id)
+      await db.update(categories).set(stats).where(eq(categories.id, category.id))
     }
 
     // Update tag stats
@@ -990,20 +999,10 @@ async function main() {
 
     // Update author stats
     for (const author of authorList) {
-      const [stats] = await db
-        .select({
-          c: count(blogPosts.id),
-          v: sum(blogPosts.viewCount).mapWith(Number),
-        })
-        .from(blogPosts)
-        .where(and(eq(blogPosts.authorId, author.id), eq(blogPosts.status, 'PUBLISHED')))
-
+      const { postCount, totalViews } = await publishedPostStats(blogPosts.authorId, author.id)
       await db
         .update(authors)
-        .set({
-          totalPosts: Number(stats?.c ?? 0),
-          totalViews: Number(stats?.v ?? 0),
-        })
+        .set({ totalPosts: postCount, totalViews })
         .where(eq(authors.id, author.id))
     }
 

@@ -1,9 +1,15 @@
 'use client'
 import { memo } from 'react'
-import { useState, useEffect } from 'react'
+import { ChartMountSpinner, useMounted } from '@/components/charts/mount-spinner'
 import { LazyBarChart as BarChart } from '@/components/charts/lazy-charts'
 import { Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Legend, CartesianGrid } from 'recharts'
-import { chartCssVars, legendProps, tooltipProps } from '@/lib/charts'
+import {
+  axisStyles,
+  chartCssVars,
+  horizontalGridProps,
+  legendProps,
+  tooltipProps,
+} from '@/lib/charts'
 
 type ChurnDatum = {
   month: string
@@ -16,21 +22,10 @@ type RetentionHeatmapProps = {
 }
 
 const RetentionHeatmap = memo(function RetentionHeatmap({ data }: RetentionHeatmapProps) {
-  const [isMounted, setIsMounted] = useState(false)
-
-  useEffect(() => {
-    setIsMounted(true)
-  }, [])
+  const isMounted = useMounted()
 
   if (!isMounted) {
-    return (
-      <div className="flex h-full w-full items-center justify-center">
-        <div className="relative">
-          <div className="w-12 h-12 border-4 border-primary/20 rounded-full" />
-          <div className="absolute top-0 left-0 w-12 h-12 border-4 border-primary rounded-full animate-spin border-t-transparent" />
-        </div>
-      </div>
-    )
+    return <ChartMountSpinner />
   }
 
   const chartData = data.slice(-6).map((item) => ({
@@ -43,19 +38,10 @@ const RetentionHeatmap = memo(function RetentionHeatmap({ data }: RetentionHeatm
     <div className="h-full w-full">
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={chartData} margin={{ top: 10, right: 30, left: 0, bottom: 0 }}>
-          <CartesianGrid strokeDasharray="3 3" stroke={chartCssVars.grid} vertical={false} />
-          <XAxis
-            dataKey="month"
-            stroke={chartCssVars.axis}
-            fontSize={12}
-            tickLine={false}
-            axisLine={{ stroke: chartCssVars.axisLine }}
-          />
+          <CartesianGrid {...horizontalGridProps} />
+          <XAxis dataKey="month" {...axisStyles} />
           <YAxis
-            stroke={chartCssVars.axis}
-            fontSize={12}
-            tickLine={false}
-            axisLine={{ stroke: chartCssVars.axisLine }}
+            {...axisStyles}
             domain={[0, 100]}
             ticks={[0, 25, 50, 75, 100]}
             tickFormatter={(value) => `${value}%`}

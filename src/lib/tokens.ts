@@ -158,7 +158,7 @@ interface IconTokens {
 }
 
 // Complete Design Token Interface
-export interface DesignTokens {
+interface DesignTokens {
   colors: ColorTokens
   spacing: SpacingTokens
   typography: TypographyTokens

@@ -1,11 +1,10 @@
-import { SECTION_RHYTHM } from '@/lib/section-rhythm'
-import { cn } from '@/lib/utils'
 import Link from 'next/link'
-import { Navbar } from '@/components/layout/navbar'
-import { FAQPageJsonLd } from '@/components/seo/json-ld/faq-json-ld'
+import { type FaqItem, FAQPageJsonLd } from '@/components/seo/json-ld/faq-json-ld'
 import { BreadcrumbListJsonLd } from '@/components/seo/json-ld/breadcrumb-json-ld'
-import { ToolBreadcrumb } from '@/components/tools/tool-breadcrumb'
 import { getTool, toolTrail, trailJsonLdItems } from '@/data/tools'
+import { ToolPageHeader, ToolPageShell } from '@/components/tools/tool-page-shell'
+import { ToolFaq } from '@/components/tools/tool-faq'
+import { ToolRelatedReading } from '@/components/tools/tool-related-reading'
 import { generateMetadata as genMeta } from '@/app/shared-metadata'
 import { PipelineCoverageCalculator } from './_components/pipeline-coverage-calculator'
 
@@ -18,7 +17,7 @@ const TITLE = 'Pipeline Coverage Calculator by Win Rate'
 const DESCRIPTION =
   'Free pipeline coverage calculator: enter your win rate and revenue target to get the coverage ratio and qualified pipeline you need, not the generic 3× rule.'
 
-const FAQS: Array<{ question: string; answer: string }> = [
+const FAQS: FaqItem[] = [
   {
     question: 'What is pipeline coverage?',
     answer:
@@ -65,111 +64,93 @@ export default function PipelineCoverageCalculatorPage() {
       <BreadcrumbListJsonLd items={trailJsonLdItems(TRAIL)} />
       <FAQPageJsonLd faqs={FAQS} />
 
-      <div className="min-h-screen bg-background">
-        <Navbar />
-        <main
-          id="main-content"
-          tabIndex={-1}
-          className={cn('max-w-5xl mx-auto px-6 lg:px-8', SECTION_RHYTHM.top)}
-          data-rhythm="top"
-        >
-          <header className="mb-10">
-            <ToolBreadcrumb trail={TRAIL} />
-            <h1 className="mb-4">Pipeline Coverage Calculator</h1>
+      <ToolPageShell>
+        <ToolPageHeader
+          trail={TRAIL}
+          className="mb-10"
+          heading={<h1 className="mb-4">Pipeline Coverage Calculator</h1>}
+          intro={
             <p className="max-w-3xl">
               How much pipeline do you actually need to hit your number? Not 3× — that’s a guess.
               The honest answer is driven by your <strong>win rate</strong>. Enter yours below to
               get the coverage ratio and qualified pipeline you really need.
             </p>
-          </header>
+          }
+        />
 
-          {/* First use sends one 'Tool Used' event via the layout listener; no
-              values are sent and the tool itself imports no analytics. */}
-          <div data-track-input="Tool Used" data-track-location="pipeline-coverage-calculator">
-            <PipelineCoverageCalculator />
+        {/* First use sends one 'Tool Used' event via the layout listener; no
+            values are sent and the tool itself imports no analytics. */}
+        <div data-track-input="Tool Used" data-track-location="pipeline-coverage-calculator">
+          <PipelineCoverageCalculator />
+        </div>
+
+        <section className="mt-16 max-w-3xl">
+          <h2 className="mb-4">Why the “3× pipeline” rule is wrong for most teams</h2>
+          <div className="space-y-4 text-muted-foreground leading-relaxed">
+            <p className="text-base">
+              The 3× rule is everywhere because it’s easy to remember — but it’s only correct for a
+              team winning roughly one in three qualified opportunities. The real relationship is
+              simple: <strong>required coverage ≈ 1 ÷ win rate.</strong>
+            </p>
+            <p className="text-base">
+              If you win <strong>15%</strong> of opps, 3× coverage leaves you ~55% short of the
+              pipeline you need — you’ll miss quota while believing you’re covered. If you win{' '}
+              <strong>40%</strong>, 3× has your reps chasing 17% more pipeline than necessary,
+              burning capacity that should go into working live deals.
+            </p>
+            <p className="text-base">
+              Coverage also only counts pipeline that can actually close. Stalled deals, no
+              compelling event, close dates three quarters in the past — strip them out with the “%
+              truly qualified” control, because covered-on-paper isn’t covered.
+            </p>
           </div>
+        </section>
 
-          <section className="mt-16 max-w-3xl">
-            <h2 className="mb-4">Why the “3× pipeline” rule is wrong for most teams</h2>
-            <div className="space-y-4 text-muted-foreground leading-relaxed">
-              <p className="text-base">
-                The 3× rule is everywhere because it’s easy to remember — but it’s only correct for
-                a team winning roughly one in three qualified opportunities. The real relationship
-                is simple: <strong>required coverage ≈ 1 ÷ win rate.</strong>
-              </p>
-              <p className="text-base">
-                If you win <strong>15%</strong> of opps, 3× coverage leaves you ~55% short of the
-                pipeline you need — you’ll miss quota while believing you’re covered. If you win{' '}
-                <strong>40%</strong>, 3× has your reps chasing 17% more pipeline than necessary,
-                burning capacity that should go into working live deals.
-              </p>
-              <p className="text-base">
-                Coverage also only counts pipeline that can actually close. Stalled deals, no
-                compelling event, close dates three quarters in the past — strip them out with the
-                “% truly qualified” control, because covered-on-paper isn’t covered.
-              </p>
-            </div>
-          </section>
+        <ToolFaq faqs={FAQS} />
 
-          <section className="mt-12 max-w-3xl">
-            <h2 className="mb-6">Frequently asked questions</h2>
-            <dl className="space-y-6">
-              {FAQS.map((faq) => (
-                <div key={faq.question}>
-                  <dt className="font-semibold text-foreground">{faq.question}</dt>
-                  <dd className="mt-1 text-muted-foreground leading-relaxed">{faq.answer}</dd>
-                </div>
-              ))}
-            </dl>
-          </section>
-
-          <section className="mt-12 pt-8 border-t border-border max-w-3xl">
-            <h2 className="mb-4">Related reading</h2>
-            <ul className="space-y-2 text-primary">
-              <li>
-                <Link
-                  data-track="Post Click"
-                  data-track-location="tool-related"
-                  href="/blog/stop-guessing-how-to-cut-sales-forecast-variance"
-                  className="hover:underline"
-                >
-                  How to cut sales forecast variance
-                </Link>
-              </li>
-              <li>
-                <Link
-                  data-track="Post Click"
-                  data-track-location="tool-related"
-                  href="/blog/lead-scoring-models-that-actually-work"
-                  className="hover:underline"
-                >
-                  Lead scoring models that actually work
-                </Link>
-              </li>
-              <li>
-                <Link
-                  data-track="Project Click"
-                  data-track-location="tool-related"
-                  href="/projects/forecast-pipeline-intelligence"
-                  className="hover:underline"
-                >
-                  Case study: Forecast &amp; Pipeline Intelligence
-                </Link>
-              </li>
-              <li>
-                <Link
-                  data-track="Project Click"
-                  data-track-location="tool-related"
-                  href="/projects/deal-funnel"
-                  className="hover:underline"
-                >
-                  Case study: Sales Funnel Optimization
-                </Link>
-              </li>
-            </ul>
-          </section>
-        </main>
-      </div>
+        <ToolRelatedReading heading="Related reading">
+          <li>
+            <Link
+              data-track="Post Click"
+              data-track-location="tool-related"
+              href="/blog/stop-guessing-how-to-cut-sales-forecast-variance"
+              className="hover:underline"
+            >
+              How to cut sales forecast variance
+            </Link>
+          </li>
+          <li>
+            <Link
+              data-track="Post Click"
+              data-track-location="tool-related"
+              href="/blog/lead-scoring-models-that-actually-work"
+              className="hover:underline"
+            >
+              Lead scoring models that actually work
+            </Link>
+          </li>
+          <li>
+            <Link
+              data-track="Project Click"
+              data-track-location="tool-related"
+              href="/projects/forecast-pipeline-intelligence"
+              className="hover:underline"
+            >
+              Case study: Forecast &amp; Pipeline Intelligence
+            </Link>
+          </li>
+          <li>
+            <Link
+              data-track="Project Click"
+              data-track-location="tool-related"
+              href="/projects/deal-funnel"
+              className="hover:underline"
+            >
+              Case study: Sales Funnel Optimization
+            </Link>
+          </li>
+        </ToolRelatedReading>
+      </ToolPageShell>
     </>
   )
 }

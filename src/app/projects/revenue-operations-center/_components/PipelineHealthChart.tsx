@@ -4,7 +4,14 @@ import { formatCompactCurrency } from '@/lib/data-formatters'
 
 import { LazyBarChart as BarChart } from '@/components/charts/lazy-charts'
 import { Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts'
-import { chartCssVars, tooltipProps } from '@/lib/charts'
+import {
+  axisStyles,
+  chartConfig,
+  chartCssVars,
+  horizontalGridProps,
+  tooltipProps,
+} from '@/lib/charts'
+import { seriesTooltipFormatter } from '@/components/charts/series-tooltip'
 
 // Pipeline health data across stages
 const data = [
@@ -63,51 +70,35 @@ const seriesColors = {
   health: chartCssVars.chart2,
 }
 
+const formatTooltip = seriesTooltipFormatter({
+  count: [(value) => value.toLocaleString(), 'Deal Count'],
+  value: [formatCompactCurrency, 'Pipeline Value'],
+  health: [(value) => `${value}%`, 'Health Score'],
+  conversion: [(value) => `${value}%`, 'Conversion Rate'],
+  velocity: [(value) => `${value} days`, 'Avg Days in Stage'],
+})
+
 const PipelineHealthChart = memo(function PipelineHealthChart() {
   return (
     <div className="h-full w-full">
       <ResponsiveContainer width="100%" height="100%">
-        <BarChart data={data} margin={{ top: 20, right: 30, left: 20, bottom: 20 }}>
-          <CartesianGrid strokeDasharray="3 3" stroke={chartCssVars.grid} vertical={false} />
-          <XAxis
-            dataKey="stage"
-            stroke={chartCssVars.axis}
-            fontSize={12}
-            tickLine={false}
-            axisLine={{ stroke: chartCssVars.axisLine }}
-            angle={-45}
-            textAnchor="end"
-            height={80}
-          />
+        <BarChart data={data} margin={chartConfig.margins.medium}>
+          <CartesianGrid {...horizontalGridProps} />
+          <XAxis dataKey="stage" {...axisStyles} angle={-45} textAnchor="end" height={80} />
           <YAxis
             yAxisId="count"
-            stroke={chartCssVars.axis}
-            fontSize={12}
-            tickLine={false}
-            axisLine={{ stroke: chartCssVars.axisLine }}
+            {...axisStyles}
             tickFormatter={(value) => `${(value / 1000).toFixed(1)}K`}
           />
           <YAxis
             yAxisId="health"
             orientation="right"
-            stroke={chartCssVars.axis}
-            fontSize={12}
-            tickLine={false}
-            axisLine={{ stroke: chartCssVars.axisLine }}
+            {...axisStyles}
             tickFormatter={(value) => `${value}%`}
           />
           <Tooltip
             {...tooltipProps}
-            formatter={(value, name) => {
-              const safeName = String(name ?? '')
-              const safeValue = Number(value ?? 0)
-              if (safeName === 'count') return [safeValue.toLocaleString(), 'Deal Count']
-              if (safeName === 'value') return [formatCompactCurrency(safeValue), 'Pipeline Value']
-              if (safeName === 'health') return [`${safeValue}%`, 'Health Score']
-              if (safeName === 'conversion') return [`${safeValue}%`, 'Conversion Rate']
-              if (safeName === 'velocity') return [`${safeValue} days`, 'Avg Days in Stage']
-              return [safeValue, safeName]
-            }}
+            formatter={formatTooltip}
             labelFormatter={(label) => `Stage: ${label}`}
           />
           <Bar

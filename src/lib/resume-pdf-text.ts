@@ -18,7 +18,7 @@ import {
   summary,
 } from '../app/resume/data/constants'
 
-export interface ResumeTextExpectation {
+interface ResumeTextExpectation {
   /** Which part of the résumé the value comes from, for check output. */
   source: string
   value: string

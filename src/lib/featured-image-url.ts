@@ -1,7 +1,7 @@
 import { canonicalUrl } from '@/lib/absolute-url'
 import { featuredImageSchema } from '@/lib/schemas'
 
-export interface SafeFeaturedImage {
+interface SafeFeaturedImage {
   url: string
   /**
    * `true` when the returned URL is the branded `/api/og?title=…` card
@@ -30,7 +30,7 @@ export interface SafeFeaturedImage {
  * `'Blog Post'`, which silently leaked blog-domain copy into the
  * project-OG path when callers forgot to override.
  */
-export interface FallbackOgParams {
+interface FallbackOgParams {
   title: string
   subtitle?: string
   category?: string

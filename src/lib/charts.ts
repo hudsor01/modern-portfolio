@@ -168,6 +168,13 @@ export const gridStyles = {
   strokeOpacity: 0.3,
 } as const
 
+// The horizontal-only dashed grid of the project charts (full opacity, unlike gridStyles).
+export const horizontalGridProps = {
+  strokeDasharray: '3 3',
+  stroke: chartCssVars.grid,
+  vertical: false,
+} as const
+
 // Axis styling
 export const axisStyles = {
   stroke: chartCssVars.axis,

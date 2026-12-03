@@ -4,7 +4,15 @@ import { formatCompactCurrency } from '@/lib/data-formatters'
 
 import { LazyLineChart as LineChart } from '@/components/charts/lazy-charts'
 import { Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Legend } from 'recharts'
-import { chartCssVars, legendProps, tooltipProps } from '@/lib/charts'
+import {
+  axisStyles,
+  chartConfig,
+  chartCssVars,
+  horizontalGridProps,
+  legendProps,
+  tooltipProps,
+} from '@/lib/charts'
+import { seriesTooltipFormatter } from '@/components/charts/series-tooltip'
 
 // Revenue overview data showing multi-channel performance
 const data = [
@@ -83,42 +91,23 @@ const seriesColors = {
   target: chartCssVars.destructive,
 }
 
+const formatTooltip = seriesTooltipFormatter({
+  direct: [formatCompactCurrency, 'Direct Sales'],
+  partners: [formatCompactCurrency, 'Partner Channel'],
+  marketing: [formatCompactCurrency, 'Marketing Driven'],
+  total: [formatCompactCurrency, 'Total Revenue'],
+  target: [formatCompactCurrency, 'Target'],
+})
+
 const RevenueOverviewChart = memo(function RevenueOverviewChart() {
   return (
     <div className="h-full w-full">
       <ResponsiveContainer width="100%" height="100%">
-        <LineChart data={data} margin={{ top: 20, right: 30, left: 20, bottom: 20 }}>
-          <CartesianGrid strokeDasharray="3 3" stroke={chartCssVars.grid} vertical={false} />
-          <XAxis
-            dataKey="month"
-            stroke={chartCssVars.axis}
-            fontSize={12}
-            tickLine={false}
-            axisLine={{ stroke: chartCssVars.axisLine }}
-          />
-          <YAxis
-            stroke={chartCssVars.axis}
-            fontSize={12}
-            tickLine={false}
-            axisLine={{ stroke: chartCssVars.axisLine }}
-            tickFormatter={(value) => formatCompactCurrency(Number(value))}
-          />
-          <Tooltip
-            {...tooltipProps}
-            formatter={(value, name, item) => {
-              const safeName = String(name ?? '')
-              const key = String(item?.dataKey ?? '')
-              const safeValue = Number(value ?? 0)
-              const labels: Record<string, string> = {
-                direct: 'Direct Sales',
-                partners: 'Partner Channel',
-                marketing: 'Marketing Driven',
-                total: 'Total Revenue',
-                target: 'Target',
-              }
-              return [formatCompactCurrency(safeValue), labels[key] || safeName]
-            }}
-          />
+        <LineChart data={data} margin={chartConfig.margins.medium}>
+          <CartesianGrid {...horizontalGridProps} />
+          <XAxis dataKey="month" {...axisStyles} />
+          <YAxis {...axisStyles} tickFormatter={(value) => formatCompactCurrency(Number(value))} />
+          <Tooltip {...tooltipProps} formatter={formatTooltip} />
           <Legend {...legendProps} />
           <Line
             type="monotone"

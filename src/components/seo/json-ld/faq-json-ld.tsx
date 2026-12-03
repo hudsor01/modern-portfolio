@@ -1,10 +1,15 @@
 import { safeJsonLdStringify } from '@/lib/json-ld-utils'
 
+export interface FaqItem {
+  question: string
+  answer: string
+}
+
 export function FAQPageJsonLd({
   faqs,
   nonce,
 }: {
-  faqs: Array<{ question: string; answer: string }>
+  faqs: ReadonlyArray<FaqItem>
   nonce?: string | null
 }) {
   const jsonLd = {

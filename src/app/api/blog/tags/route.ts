@@ -5,7 +5,7 @@ import { createContextLogger } from '@/lib/logger'
 import { fitMetaDescription, fitStoredText, STORED_TEXT_LIMITS } from '@/lib/blog-excerpt'
 import { db } from '@/lib/db'
 import { tags } from '@/db/schema'
-import { generateSlug, createErrorResponse, transformToTagData } from '@/lib/api-blog'
+import { createErrorResponse, parseTaxonomyBody, transformToTagData } from '@/lib/api-blog'
 import { createTagSchema } from '@/lib/schemas'
 import { validateCSRFOrRespond } from '@/lib/api-csrf'
 import { isAdminRequest } from '@/lib/api-admin-auth'
@@ -73,13 +73,9 @@ export async function POST(request: NextRequest) {
     const csrfResponse = await validateCSRFOrRespond(request, 'blog tag creation')
     if (csrfResponse) return csrfResponse
 
-    const parsed = createTagSchema.safeParse(await request.json())
-    if (!parsed.success) {
-      return NextResponse.json(createErrorResponse('Invalid request body'), { status: 400 })
-    }
-    const body = parsed.data
-
-    const slug = generateSlug(body.name)
+    const parsed = parseTaxonomyBody(createTagSchema, await request.json())
+    if (parsed instanceof NextResponse) return parsed
+    const { body, slug } = parsed
 
     const existingTag = await db.query.tags.findFirst({
       where: eq(tags.slug, slug),
