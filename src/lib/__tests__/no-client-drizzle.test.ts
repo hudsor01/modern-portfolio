@@ -361,7 +361,7 @@ describe('client code never reaches the db layer', () => {
       for (const path of result.visited) visited.add(path)
     }
     expect(visited.has('src/hooks/use-contact-form.ts')).toBe(true)
-    expect(visited.has('src/lib/schemas.ts')).toBe(true)
+    expect(visited.has('src/lib/contact-schemas.ts')).toBe(true)
     // The boundary was reached and really stopped the walk.
     expect(visited.has('src/app/contact/actions.ts')).toBe(true)
     expect(visited.has('src/lib/email-service.ts')).toBe(false)
