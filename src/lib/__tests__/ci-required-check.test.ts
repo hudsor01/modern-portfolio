@@ -76,7 +76,7 @@ describe('ci-ok aggregate job', () => {
   })
 
   it('reports a ci-ok that lost always()', () => {
-    const broken = CI.replace('if: ${{ always() }}', 'if: ${{ success() }}')
+    const broken = CI.replace(`if: \${{ always() }}`, `if: \${{ success() }}`)
     expect(ciOkProblems(broken)).toEqual(['ci-ok lacks if: always()'])
   })
 
