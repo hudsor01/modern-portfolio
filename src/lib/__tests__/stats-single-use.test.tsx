@@ -6,16 +6,7 @@ import { join } from 'node:path'
 
 vi.mock('next/navigation', () => ({ usePathname: () => '/' }))
 
-class IOStub {
-  observe() {}
-  unobserve() {}
-  disconnect() {}
-  takeRecords() {
-    return []
-  }
-}
-;(globalThis as unknown as { IntersectionObserver: unknown }).IntersectionObserver =
-  (globalThis as unknown as { IntersectionObserver?: unknown }).IntersectionObserver ?? IOStub
+stubIntersectionObserver()
 
 vi.mock('@/components/ui/number-ticker', () => ({
   NumberTicker: () => <span data-testid="number-ticker" />,
@@ -29,25 +20,11 @@ import { ProjectStats } from '@/components/projects/project-stats'
 import { ProjectCTASection } from '@/components/projects/project-cta-section'
 import { ExperienceStats } from '@/components/about/experience-stats'
 import { STAT_LABELS, STAT_VALUES, type StatKey } from '@/lib/stats'
-import type { Project } from '@/types/project'
+import { FEATURED_PROJECTS, stubIntersectionObserver } from './_shared/stat-guards'
 
 const KEYS = Object.keys(STAT_LABELS) as StatKey[]
 
-const featured = ['a', 'b', 'c', 'd'].map(
-  (k) =>
-    ({
-      id: `id-${k}`,
-      slug: `slug-${k}`,
-      title: `Title ${k}`,
-      description: `Description ${k}`,
-      image: `/images/${k}.jpg`,
-      client: `Client ${k}`,
-      category: 'RevOps',
-      tags: ['X'],
-      featured: true,
-      displayMetrics: [{ label: `Metric ${k}`, value: `${k}1x`, iconName: 'trending-up' }],
-    }) as unknown as Project
-)
+const featured = FEATURED_PROJECTS
 
 const aboutStats = (['revenue', 'transaction-growth', 'network-growth', 'years'] as StatKey[]).map(
   (k) => ({ statKey: k, label: STAT_LABELS[k], value: STAT_VALUES[k], icon: 'star' })

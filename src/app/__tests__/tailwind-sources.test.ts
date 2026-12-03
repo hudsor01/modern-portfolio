@@ -3,6 +3,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { compile } from 'tailwindcss'
 import { describe, expect, it } from 'vitest'
+import { tailwindStylesheetLoader } from './css-rules'
 
 /**
  * Tailwind scans production source only. Its automatic detection read every
@@ -39,11 +40,7 @@ function cssFiles(dir: string): string[] {
 async function resolvedSources(css: string, base = dirname(GLOBALS)) {
   const compiler = await compile(css, {
     base,
-    loadStylesheet: async (id, from) => {
-      const path =
-        id === 'tailwindcss' ? join(ROOT, 'node_modules/tailwindcss/index.css') : resolve(from, id)
-      return { path, base: dirname(path), content: readFileSync(path, 'utf8') }
-    },
+    loadStylesheet: tailwindStylesheetLoader(ROOT),
   })
   return {
     root: compiler.root,

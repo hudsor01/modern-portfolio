@@ -4,7 +4,20 @@ import { dirname, join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { axisStyles, chartCssVars, chartTints, segmentColors } from '@/lib/charts'
 import { contrast, oklchToSrgb, readGlobalsCss, srgbMix, tokenSpec, type RGB } from './color-math'
-import { jsxAttributes, openingTags, properties, rel, stripComments, walk } from './source-scan'
+import {
+  bracketEnd,
+  closing,
+  isQuote,
+  jsxAttributes,
+  jsxTagEnd,
+  openingTags,
+  properties,
+  rel,
+  stringEnd,
+  stripComments,
+  ternaryTracker,
+  walk,
+} from './source-scan'
 
 /**
  * G3: chart text stays legible. Part A holds every chart token to a contrast floor
@@ -346,22 +359,10 @@ function referenceChain(path: string, src: string, file: string, aliases = 0): F
   return target === null ? null : [found, ...target]
 }
 
-/** Index of the `}` closing the `{` at `start` (strings skipped). */
+/** Index of the `}` closing the `{` at `start` (strings skipped); `expr.length` when it never closes. */
 function closingCurly(expr: string, start: number): number {
-  let depth = 0
-  let quote: string | null = null
-  for (let i = start; i < expr.length; i++) {
-    const ch = expr[i]!
-    if (quote) {
-      if (ch === '\\') i++
-      else if (ch === quote) quote = null
-      continue
-    }
-    if (ch === '"' || ch === "'" || ch === '`') quote = ch
-    else if (ch === '{') depth++
-    else if (ch === '}' && --depth === 0) return i
-  }
-  return expr.length
+  const end = bracketEnd(expr, start)
+  return end === -1 ? expr.length : end
 }
 
 /** Components Recharts or chart.tsx render with neutral text; an inline use need not resolve. */
@@ -458,57 +459,55 @@ function boundNames(code: string): Set<string> {
   for (const m of code.matchAll(/\bfunction\b\s*([\w$]*)\s*\(/g)) {
     if (m[1]) out.add(m[1])
     const open = m.index + m[0].length - 1
-    addAll(code.slice(open, closingBracket(code, open) + 1))
+    addAll(code.slice(open, closing(code, open) + 1))
   }
   for (const m of code.matchAll(/\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)/g)) out.add(m[1]!)
   for (const m of code.matchAll(/\b(?:const|let|var)\s*([{[])/g)) {
     const open = m.index + m[0].length - 1
-    addAll(code.slice(open, closingBracket(code, open) + 1))
+    addAll(code.slice(open, closing(code, open) + 1))
   }
   for (const m of code.matchAll(/\bcatch\s*\(\s*([A-Za-z_$][\w$]*)/g)) out.add(m[1]!)
   return out
 }
 
-/** Index of the bracket closing the `(`, `[` or `{` at `start` (strings skipped). */
-function closingBracket(code: string, start: number): number {
-  const open = code[start]!
-  const close = open === '(' ? ')' : open === '[' ? ']' : '}'
-  let depth = 0
-  let quote: string | null = null
-  for (let i = start; i < code.length; i++) {
-    const ch = code[i]!
-    if (quote) {
-      if (ch === '\\') i++
-      else if (ch === quote) quote = null
-      continue
-    }
-    if (ch === '"' || ch === "'" || ch === '`') quote = ch
-    else if (ch === open) depth++
-    else if (ch === close && --depth === 0) return i
-  }
-  return code.length - 1
-}
-
 /** An empty tooltip: `null`, `undefined`, `false` or nothing renders no markup at all. */
 const EMPTY_CONTENT = /^(?:null|undefined|false|)$/
 
-/** Index just past the `>` that ends the JSX tag opening at `start` (braces and strings skipped). */
-function tagEnd(expr: string, start: number): number {
+/**
+ * One step of a scan that skips JSX whole: the index to continue from when `expr[i]` opens
+ * or closes a JSX tag, or lies inside an element (a `{…}` child is skipped to its end),
+ * else null. `jsx.depth` counts the open elements and is updated here.
+ */
+function skipJsx(expr: string, i: number, jsx: { depth: number }): number | null {
+  if (expr[i] === '<' && /[A-Za-z/>]/.test(expr[i + 1] ?? '')) {
+    const end = jsxTagEnd(expr, i)
+    if (expr[i + 1] === '/') jsx.depth--
+    else if (expr[end - 2] !== '/') jsx.depth++
+    return end - 1
+  }
+  if (jsx.depth > 0) return expr[i] === '{' ? closingCurly(expr, i) : i
+  return null
+}
+
+/**
+ * The index of every character of `expr` that sits outside brackets, strings and JSX
+ * (the brackets themselves, a string's quotes and JSX tags are not yielded), in order.
+ */
+function* topLevelIndexes(expr: string): Generator<number> {
   let depth = 0
-  let quote: string | null = null
-  for (let i = start + 1; i < expr.length; i++) {
+  const jsx = { depth: 0 }
+  for (let i = 0; i < expr.length; i++) {
     const ch = expr[i]!
-    if (quote) {
-      if (ch === '\\') i++
-      else if (ch === quote) quote = null
+    const skipped = skipJsx(expr, i, jsx)
+    if (skipped !== null) {
+      i = skipped
       continue
     }
-    if (ch === '"' || ch === "'" || ch === '`') quote = ch
-    else if (ch === '{') depth++
-    else if (ch === '}') depth--
-    else if (ch === '>' && depth === 0) return i + 1
+    if (isQuote(ch)) i = stringEnd(expr, i)
+    else if ('([{'.includes(ch)) depth++
+    else if (')]}'.includes(ch)) depth--
+    else if (depth === 0) yield i
   }
-  return expr.length
 }
 
 /**
@@ -517,40 +516,13 @@ function tagEnd(expr: string, start: number): number {
  * arrow function is not a ternary (its body is read as an inline function).
  */
 function ternaryBranches(expr: string): [string, string] | null {
-  let depth = 0
-  let jsx = 0
-  let quote: string | null = null
-  let question = -1
-  let nested = 0
-  for (let i = 0; i < expr.length; i++) {
+  const track = ternaryTracker(expr)
+  for (const i of topLevelIndexes(expr)) {
     const ch = expr[i]!
-    if (quote) {
-      if (ch === '\\') i++
-      else if (ch === quote) quote = null
-      continue
-    }
-    if (ch === '<' && /[A-Za-z/>]/.test(expr[i + 1] ?? '')) {
-      const end = tagEnd(expr, i)
-      if (expr[i + 1] === '/') jsx--
-      else if (expr[end - 2] !== '/') jsx++
-      i = end - 1
-      continue
-    }
-    if (jsx > 0) {
-      if (ch === '{') i = closingCurly(expr, i)
-      continue
-    }
-    if (ch === '"' || ch === "'" || ch === '`') quote = ch
-    else if ('([{'.includes(ch)) depth++
-    else if (')]}'.includes(ch)) depth--
-    else if (depth === 0 && ch === '=' && expr[i + 1] === '>') return null
-    else if (depth === 0 && ch === '?') {
-      if (expr[i + 1] === '.' || expr[i + 1] === '?' || expr[i - 1] === '?') continue
-      if (question === -1) question = i
-      else nested++
-    } else if (depth === 0 && ch === ':' && question !== -1) {
-      if (nested > 0) nested--
-      else return [expr.slice(question + 1, i).trim(), expr.slice(i + 1).trim()]
+    if (ch === '=' && expr[i + 1] === '>') return null
+    if (ch === '?' || ch === ':') {
+      const branches = track(i)
+      if (branches) return branches
     }
   }
   return null
@@ -587,34 +559,13 @@ function contentSource(
  */
 function logicalOperands(expr: string): string[] | null {
   const cuts: { at: number; op: string }[] = []
-  let depth = 0
-  let jsx = 0
-  let quote: string | null = null
-  for (let i = 0; i < expr.length; i++) {
-    const ch = expr[i]!
-    if (quote) {
-      if (ch === '\\') i++
-      else if (ch === quote) quote = null
-      continue
-    }
-    if (ch === '<' && /[A-Za-z/>]/.test(expr[i + 1] ?? '')) {
-      const end = tagEnd(expr, i)
-      if (expr[i + 1] === '/') jsx--
-      else if (expr[end - 2] !== '/') jsx++
-      i = end - 1
-      continue
-    }
-    if (jsx > 0) {
-      if (ch === '{') i = closingCurly(expr, i)
-      continue
-    }
-    if (ch === '"' || ch === "'" || ch === '`') quote = ch
-    else if ('([{'.includes(ch)) depth++
-    else if (')]}'.includes(ch)) depth--
-    else if (depth === 0 && ch === '=' && expr[i + 1] === '>') return null
-    else if (depth === 0 && /^(?:\?\?|\|\||&&)/.test(expr.slice(i, i + 2))) {
+  let operatorEnd = -1
+  for (const i of topLevelIndexes(expr)) {
+    if (i === operatorEnd) continue
+    if (expr[i] === '=' && expr[i + 1] === '>') return null
+    if (/^(?:\?\?|\|\||&&)/.test(expr.slice(i, i + 2))) {
       cuts.push({ at: i, op: expr.slice(i, i + 2) })
-      i++
+      operatorEnd = i + 1
     }
   }
   if (cuts.length === 0) return null
@@ -642,7 +593,7 @@ function objectValues(body: string): string[] | null {
   if (!m) return null
   const text = body.trimStart()
   const open = m[0].length - 1
-  return [...properties(text.slice(open, closingBracket(text, open) + 1)).values()]
+  return [...properties(text.slice(open, closing(text, open) + 1)).values()]
 }
 
 /**
@@ -685,7 +636,7 @@ function expressionSource(
   walk: Walk = { missing, depth: 0, seen: new Set() }
 ): string | null {
   let e = expr.trim()
-  while (e.startsWith('(') && closingBracket(e, 0) === e.length - 1) e = e.slice(1, -1).trim()
+  while (e.startsWith('(') && closing(e, 0) === e.length - 1) e = e.slice(1, -1).trim()
   if (EMPTY_CONTENT.test(e)) return ''
   const branches = ternaryBranches(e)
   if (branches) return joined(branches.map((b) => expressionSource(b, src, file, missing, walk)))
@@ -786,15 +737,9 @@ function markupSource(e: string, src: string, file: string, walk: Walk): string 
 function tagSpreads(tag: string): string[] {
   const out: string[] = []
   let depth = 0
-  let quote: string | null = null
   for (let i = 0; i < tag.length; i++) {
     const ch = tag[i]!
-    if (quote) {
-      if (ch === '\\') i++
-      else if (ch === quote) quote = null
-      continue
-    }
-    if (ch === '"' || ch === "'" || ch === '`') quote = ch
+    if (isQuote(ch)) i = stringEnd(tag, i)
     else if (ch === '{') {
       if (depth === 0 && tag.startsWith('{...', i)) {
         const end = closingCurly(tag, i)

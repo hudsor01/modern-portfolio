@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { render } from '@testing-library/react'
 import { ChannelTooltipContent, channelTooltipRows } from '../ChannelROIChart'
 import { chartCssVars } from '@/lib/charts'
+import { expectTooltipItemColor } from '@/lib/__tests__/_shared/chart-tooltip'
 
 const point = {
   channel: 'Direct Traffic',
@@ -33,9 +34,7 @@ describe('ChannelROIChart tooltip', () => {
 
   it('keeps row text on the neutral tooltip token', () => {
     const { container } = render(<ChannelTooltipContent active payload={[{ payload: point }]} />)
-    for (const item of container.querySelectorAll<HTMLElement>('.recharts-tooltip-item')) {
-      expect(item.style.color).toBe(chartCssVars.textStrong)
-    }
+    expectTooltipItemColor(container, chartCssVars.textStrong)
   })
 
   it('renders nothing when inactive', () => {

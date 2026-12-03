@@ -21,7 +21,7 @@ import { CONTROL_HOVER, controlVariants, FIELD_STATE } from '@/components/ui/con
 import { cn } from '@/lib/utils'
 import { Field, FieldError } from '@/components/ui/field'
 import { Label } from '@/components/ui/label'
-import { CONTACT_LIMITS, CONTACT_MINIMUMS, contactMessageLength } from '@/lib/schemas'
+import { CONTACT_LIMITS, CONTACT_MINIMUMS, contactMessageLength } from '@/lib/contact-schemas'
 import type { TanStackFieldApi, UseContactFormReturn } from '@/types/forms'
 
 interface ContactFormProps {

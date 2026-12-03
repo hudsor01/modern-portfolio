@@ -1,7 +1,8 @@
 import { expect, type Page, test } from '@playwright/test'
-import { postCards } from './_helpers/blog'
+import { firstPostHref } from './_helpers/blog'
 import { databaseAvailable, NEEDS_DATABASE } from './_helpers/database'
 import { getOnly, settlePage } from './_helpers/settle'
+import { sitemapPaths } from './_helpers/sitemap'
 
 /**
  * A11Y-02: no rendered text below 12px on the 14 audited pages; Featured badge
@@ -33,20 +34,40 @@ const PAGES = [
   '/this-page-does-not-exist',
 ]
 
-async function firstPost(page: Page): Promise<string> {
-  await page.goto('/blog')
+/** Read-only page (non-GET aborted) at the given viewport. */
+async function getOnlyAtSize(page: Page, width: number, height: number): Promise<void> {
+  await getOnly(page)
+  await page.setViewportSize({ width, height })
+}
+
+/** Read-only home page, loaded. */
+async function openHomeGetOnly(page: Page): Promise<void> {
+  await getOnly(page)
+  await page.goto('/')
   await page.waitForLoadState('load')
-  const href = (await postCards(page).first().getAttribute('href')) ?? ''
-  expect(href).toMatch(/^\/blog\/[^/]+$/)
-  return href
+}
+
+/**
+ * A computed colour as canvas channels ("r,g,b[,a]"), so equal colours compare equal
+ * whatever syntax the engine reports (rgb(), oklch(), color()).
+ */
+async function colourChannels(page: Page, css: string, channels: 3 | 4): Promise<string> {
+  return page.evaluate(
+    ([value, count]) => {
+      const ctx = document.createElement('canvas').getContext('2d')
+      if (!ctx) throw new Error('2d canvas unavailable')
+      ctx.fillStyle = '#000'
+      ctx.fillStyle = value
+      ctx.fillRect(0, 0, 1, 1)
+      return Array.from(ctx.getImageData(0, 0, 1, 1).data.slice(0, count)).join(',')
+    },
+    [css, channels] as const,
+  )
 }
 
 /** A populated category page: the sitemap lists only categories with a published post. */
 async function firstCategory(page: Page): Promise<string> {
-  const sitemap = await (await page.request.get('/sitemap.xml')).text()
-  const path = [...sitemap.matchAll(/<loc>(.*?)<\/loc>/g)]
-    .map((m) => new URL(m[1] ?? '').pathname)
-    .find((p) => p.startsWith('/blog/category/'))
+  const path = (await sitemapPaths(page.request)).find((p) => p.startsWith('/blog/category/'))
   expect(path, 'DB is up but the sitemap lists no blog category').toBeTruthy()
   return path as string
 }
@@ -58,12 +79,11 @@ for (const path of PAGES) {
   ] as const) {
     test(`no text below 12px: ${path} @${width}px`, async ({ page }, testInfo) => {
       test.skip(testInfo.project.name !== 'chromium', SKIP)
-      await getOnly(page)
-      await page.setViewportSize({ width, height })
+      await getOnlyAtSize(page, width, height)
       let target = path
       if (path === BLOG_POST) {
         test.skip(!(await databaseAvailable(page.request)), NEEDS_DATABASE)
-        target = await firstPost(page)
+        target = await firstPostHref(page)
       }
       await page.goto(target)
       await settlePage(page)
@@ -100,9 +120,7 @@ for (const path of PAGES) {
 test.describe('running-text links', () => {
   test('home mailto link is underlined; header/footer/card links are not', async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== 'chromium', SKIP)
-    await getOnly(page)
-    await page.goto('/')
-    await page.waitForLoadState('load')
+    await openHomeGetOnly(page)
 
     const mailto = page.locator('main p a[href^="mailto:"]')
     expect(await mailto.count()).toBeGreaterThan(0)
@@ -115,9 +133,7 @@ test.describe('running-text links', () => {
 
   test('home nav, footer and card links are not underlined', async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== 'chromium', SKIP)
-    await getOnly(page)
-    await page.goto('/')
-    await page.waitForLoadState('load')
+    await openHomeGetOnly(page)
 
     const offenders = await page.evaluate(() => {
       const bad: string[] = []
@@ -169,31 +185,25 @@ test.describe('running-text links', () => {
     test.skip(testInfo.project.name !== 'chromium', SKIP)
     test.skip(!(await databaseAvailable(page.request)), NEEDS_DATABASE)
     await getOnly(page)
-    await page.goto(await firstPost(page))
+    await page.goto(await firstPostHref(page))
     await page.waitForLoadState('load')
 
-    const results = await page.evaluate(() => {
-      const norm = (value: string) => {
-        const ctx = document.createElement('canvas').getContext('2d')
-        if (!ctx) throw new Error('2d canvas unavailable')
-        ctx.fillStyle = '#000'
-        ctx.fillStyle = value
-        ctx.fillRect(0, 0, 1, 1)
-        return Array.from(ctx.getImageData(0, 0, 1, 1).data).join(',')
-      }
-      return Array.from(document.querySelectorAll('.blog-content a')).map((a) => {
+    const links = await page.evaluate(() =>
+      Array.from(document.querySelectorAll('.blog-content a')).map((a) => {
         const parent = a.parentElement ?? a
         return {
           href: a.getAttribute('href'),
           line: getComputedStyle(a).textDecorationLine,
-          linkColour: norm(getComputedStyle(a).color),
-          parentColour: norm(getComputedStyle(parent).color),
+          linkCss: getComputedStyle(a).color,
+          parentCss: getComputedStyle(parent).color,
         }
-      })
-    })
-    for (const r of results) {
+      }),
+    )
+    for (const r of links) {
       expect(r.line, `${r.href} underline`).toContain('underline')
-      expect(r.linkColour, `${r.href} colour differs from paragraph`).not.toBe(r.parentColour)
+      const linkColour = await colourChannels(page, r.linkCss, 4)
+      const parentColour = await colourChannels(page, r.parentCss, 4)
+      expect(linkColour, `${r.href} colour differs from paragraph`).not.toBe(parentColour)
     }
   })
 })
@@ -206,14 +216,7 @@ test('Featured badge text is white', async ({ page }, testInfo) => {
 
   const badge = page.getByText('Featured', { exact: true }).first()
   await expect(badge).toBeVisible()
-  const colour = await badge.evaluate((el) => {
-    const ctx = document.createElement('canvas').getContext('2d')
-    if (!ctx) throw new Error('2d canvas unavailable')
-    ctx.fillStyle = '#000'
-    ctx.fillStyle = getComputedStyle(el).color
-    ctx.fillRect(0, 0, 1, 1)
-    return Array.from(ctx.getImageData(0, 0, 1, 1).data.slice(0, 3)).join(',')
-  })
+  const colour = await colourChannels(page, await badge.evaluate((el) => getComputedStyle(el).color), 3)
   expect(colour).toBe('255,255,255')
 })
 
@@ -226,18 +229,10 @@ for (const width of [320, 390, 768, 1440]) {
     await page.waitForLoadState('load')
     await page.evaluate(() => document.fonts.ready)
 
-    const result = await page.evaluate(() => {
-      const norm = (value: string) => {
-        const ctx = document.createElement('canvas').getContext('2d')
-        if (!ctx) throw new Error('2d canvas unavailable')
-        ctx.fillStyle = '#000'
-        ctx.fillStyle = value
-        ctx.fillRect(0, 0, 1, 1)
-        return Array.from(ctx.getImageData(0, 0, 1, 1).data.slice(0, 3)).join(',')
-      }
+    const measured = await page.evaluate(() => {
       const linkEl = document.querySelector('footer nav ul a')
-      const linkColour = linkEl ? norm(getComputedStyle(linkEl).color) : ''
-      return Array.from(document.querySelectorAll('footer nav h2')).map((h) => {
+      const linkCss = linkEl ? getComputedStyle(linkEl).color : ''
+      const rows = Array.from(document.querySelectorAll('footer nav h2')).map((h) => {
         const cs = getComputedStyle(h)
         return {
           text: (h.textContent ?? '').trim(),
@@ -246,15 +241,23 @@ for (const width of [320, 390, 768, 1440]) {
           transform: cs.textTransform,
           family: cs.fontFamily,
           lineHeight: cs.lineHeight,
-          colour: norm(cs.color),
-          linkColour,
+          colourCss: cs.color,
           height: h.getBoundingClientRect().height,
           overflow: h.scrollWidth - h.clientWidth,
           top: Math.round(h.getBoundingClientRect().top),
           listTop: Math.round(h.parentElement?.querySelector('ul')?.getBoundingClientRect().top ?? -1),
         }
       })
+      return { linkCss, rows }
     })
+    const linkColour = measured.linkCss ? await colourChannels(page, measured.linkCss, 3) : ''
+    const result = await Promise.all(
+      measured.rows.map(async ({ colourCss, ...rest }) => ({
+        ...rest,
+        colour: await colourChannels(page, colourCss, 3),
+        linkColour,
+      })),
+    )
 
     expect(result).toHaveLength(3)
     for (const h of result) {
@@ -351,12 +354,11 @@ test.describe('one H1 definition (SCALE-01)', () => {
     ] as const) {
       test(`${path} h1 @${width}px`, async ({ page }, testInfo) => {
         test.skip(testInfo.project.name !== 'chromium', SKIP)
-        await getOnly(page)
-        await page.setViewportSize({ width, height })
+        await getOnlyAtSize(page, width, height)
         let target = path
         if (path === BLOG_POST || path === BLOG_CATEGORY) {
           test.skip(!(await databaseAvailable(page.request)), NEEDS_DATABASE)
-          target = path === BLOG_POST ? await firstPost(page) : await firstCategory(page)
+          target = path === BLOG_POST ? await firstPostHref(page) : await firstCategory(page)
         }
         // A themed not-found also renders one base-rule h1, so a page that starts
         // answering 404 would pass every style check below without being measured.

@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, type Page, test } from '@playwright/test'
-import { postCards } from './_helpers/blog'
+import { firstPostHref } from './_helpers/blog'
 import { databaseAvailable, NEEDS_DATABASE } from './_helpers/database'
 import { getOnly, settlePage, settleTransitions } from './_helpers/settle'
 
@@ -50,6 +50,34 @@ function violations(results: AxeResults) {
   }))
 }
 
+type ProbeFailure = { className: string; state: string; violations: unknown }
+
+/**
+ * Puts one probe into a state (`enter`), then runs axe's colour-contrast rule on it.
+ * Returns false when the state could not be applied (recorded as `<state>-not-applied`).
+ */
+async function checkContrastInState(
+  page: Page,
+  sel: string,
+  className: string,
+  state: 'hover' | 'focus',
+  enter: () => Promise<void>,
+  failures: ProbeFailure[],
+): Promise<boolean> {
+  try {
+    await enter()
+  } catch (error) {
+    failures.push({ className, state: `${state}-not-applied`, violations: String(error).split('\n')[0] })
+    return false
+  }
+  await settleTransitions(page)
+  const results = await new AxeBuilder({ page }).include(sel).withRules(['color-contrast']).analyze()
+  if (results.violations.length > 0) {
+    failures.push({ className, state, violations: violations(results) })
+  }
+  return true
+}
+
 async function settle(page: Page, path: string) {
   await settlePage(page)
   if (path === '/projects') {
@@ -60,11 +88,7 @@ async function settle(page: Page, path: string) {
 async function resolve(page: Page, path: string): Promise<string> {
   if (path !== BLOG_POST) return path
   test.skip(!(await databaseAvailable(page.request)), NEEDS_DATABASE)
-  await page.goto('/blog')
-  await page.waitForLoadState('load')
-  const href = (await postCards(page).first().getAttribute('href')) ?? ''
-  expect(href).toMatch(/^\/blog\/[^/]+$/)
-  return href
+  return firstPostHref(page)
 }
 
 test.describe.configure({ mode: 'parallel' })
@@ -208,48 +232,22 @@ test.describe('axe: hover and focus contrast', () => {
         ).toBe(true)
       }
 
-      const failures: { className: string; state: string; violations: unknown }[] = []
+      const failures: ProbeFailure[] = []
       for (const probe of probes) {
         const sel = `[data-axe-probe="${probe.n}"]`
         const el = page.locator(sel)
         const hoverTarget = probe.group ? el.locator('xpath=ancestor-or-self::*[contains(@class,"group")][1]') : el
-        let results: AxeResults
         if (probe.hoverable) {
-          try {
-            await hoverTarget.first().hover({ timeout: 5000 })
-          } catch (error) {
-            failures.push({
-              className: probe.className,
-              state: 'hover-not-applied',
-              violations: String(error).split('\n')[0],
-            })
-            continue
-          }
-          await settleTransitions(page)
-          results = await new AxeBuilder({ page }).include(sel).withRules(['color-contrast']).analyze()
-          if (results.violations.length > 0) {
-            failures.push({ className: probe.className, state: 'hover', violations: violations(results) })
-          }
+          const applied = await checkContrastInState(
+            page, sel, probe.className, 'hover', () => hoverTarget.first().hover({ timeout: 5000 }), failures,
+          )
+          if (!applied) continue
         }
         if (probe.focusable) {
-          try {
-            await el.focus({ timeout: 5000 })
-          } catch (error) {
-            failures.push({
-              className: probe.className,
-              state: 'focus-not-applied',
-              violations: String(error).split('\n')[0],
-            })
-            continue
-          }
-          await settleTransitions(page)
-          results = await new AxeBuilder({ page })
-            .include(sel)
-            .withRules(['color-contrast'])
-            .analyze()
-          if (results.violations.length > 0) {
-            failures.push({ className: probe.className, state: 'focus', violations: violations(results) })
-          }
+          const applied = await checkContrastInState(
+            page, sel, probe.className, 'focus', () => el.focus({ timeout: 5000 }), failures,
+          )
+          if (!applied) continue
         }
         await page.mouse.move(0, 0)
       }

@@ -1,4 +1,5 @@
 /** Displayed-copy extractor for project body components (not a test file). */
+import { isQuote } from '../../lib/__tests__/source-scan'
 import { renderFormatters } from './sourcing'
 
 /** Attribute / object keys whose values are layout, not copy. */
@@ -99,7 +100,17 @@ function stripComments(code: string): string {
   return out
 }
 
-function balanced(src: string, open: number, o: string, c: string): string {
+/**
+ * The `o…c` span of `src` that opens at `open`, brackets nested and strings skipped
+ * (a quote only starts a string where `isString` says so, e.g. not an apostrophe).
+ */
+export function balanced(
+  src: string,
+  open: number,
+  o: string,
+  c: string,
+  isString: (src: string, i: number) => boolean = () => true
+): string {
   let depth = 0
   let quote: string | null = null
   for (let i = open; i < src.length; i++) {
@@ -109,11 +120,56 @@ function balanced(src: string, open: number, o: string, c: string): string {
       else if (ch === quote) quote = null
       continue
     }
-    if ((ch === "'" || ch === '"' || ch === '`') && !isApostrophe(src, i)) quote = ch
+    if (isQuote(ch) && isString(src, i)) quote = ch
     else if (ch === o) depth++
     else if (ch === c && --depth === 0) return src.slice(open, i + 1)
   }
   return src.slice(open)
+}
+
+/**
+ * The displayed pieces of every string / template literal and literal-argument formatter
+ * call in `src`, in order. A formatter call contributes the figure it prints; a literal
+ * contributes `literalPiece(text, index of its opening quote)` (null skips it), with each
+ * `${…}` interpolation replaced by `interpolate(its code)`.
+ */
+export function collectLiteralCopy(
+  src: string,
+  interpolate: (code: string) => string,
+  literalPiece: (lit: string, at: number) => string | null,
+  isString: (src: string, i: number) => boolean = () => true
+): string[] {
+  const pieces: string[] = []
+  let i = 0
+  while (i < src.length) {
+    const ch = src[i] as string
+    const fm = /^format(?:Percentage|Trend|Number|Currency)\(/.exec(src.slice(i, i + 20))
+    if (fm) {
+      const call = balanced(src, i + fm[0].length - 1, '(', ')', isString)
+      const full = src.slice(i, i + fm[0].length - 1) + call
+      const rendered = renderFormatters(full)
+      if (rendered !== full) pieces.push(rendered)
+      i += full.length
+    } else if (isQuote(ch) && isString(src, i)) {
+      let j = i + 1
+      let lit = ''
+      while (j < src.length && src[j] !== ch) {
+        if (ch === '`' && src[j] === '$' && src[j + 1] === '{') {
+          const inner = balanced(src, j + 1, '{', '}', isString)
+          lit += interpolate(inner.slice(1, -1))
+          j += inner.length + 1
+          continue
+        }
+        if (src[j] === '\\') j++
+        lit += src[j]
+        j++
+      }
+      const piece = literalPiece(lit, i)
+      if (piece !== null) pieces.push(piece)
+      i = j + 1
+    } else i++
+  }
+  return pieces
 }
 
 /** The identifier directly before `:` or `=` that introduces the literal at `at`, if any. */
@@ -151,34 +207,12 @@ function stripCss(text: string): string {
  */
 export function bodyCopy(code: string): string {
   const src = stripComments(code)
-  const pieces: string[] = []
-
   // 1. string / template literals
-  let i = 0
-  while (i < src.length) {
-    const ch = src[i] as string
-    const fm = /^format(?:Percentage|Trend|Number|Currency)\(/.exec(src.slice(i, i + 20))
-    if (fm) {
-      const call = balanced(src, i + fm[0].length - 1, '(', ')')
-      const full = src.slice(i, i + fm[0].length - 1) + call
-      const rendered = renderFormatters(full)
-      if (rendered !== full) pieces.push(rendered)
-      i += full.length
-    } else if ((ch === "'" || ch === '"' || ch === '`') && !isApostrophe(src, i)) {
-      const key = keyBefore(src, i)
-      let j = i + 1
-      let lit = ''
-      while (j < src.length && src[j] !== ch) {
-        if (ch === '`' && src[j] === '$' && src[j + 1] === '{') {
-          const inner = balanced(src, j + 1, '{', '}')
-          lit += ` ${bodyCopy(inner.slice(1, -1))} `
-          j += inner.length + 1
-          continue
-        }
-        if (src[j] === '\\') j++
-        lit += src[j]
-        j++
-      }
+  const pieces = collectLiteralCopy(
+    src,
+    (inner) => ` ${bodyCopy(inner)} `,
+    (lit, at) => {
+      const key = keyBefore(src, at)
       const skip =
         (key !== null && LAYOUT_KEYS.has(key)) ||
         isClassLike(lit) ||
@@ -187,10 +221,10 @@ export function bodyCopy(code: string): string {
         /^[\w-]+$/.test(lit) || // identifiers / enum values
         /^\d{4}-\d{2}-\d{2}(?:T[\d:.+Z-]*)?$/.test(lit) || // ISO timestamps
         /^(?:\d+|[0-9a-fA-F]{2}|0%|100%)$/.test(lit.trim()) // bare numbers, hex alpha, full/empty bars
-      if (!skip) pieces.push(stripCss(lit))
-      i = j + 1
-    } else i++
-  }
+      return skip ? null : stripCss(lit)
+    },
+    (text, i) => !isApostrophe(text, i)
+  )
 
   // 2. JSX text nodes: text between a tag's `>` and the next `<`, expressions removed.
   for (const m of src.matchAll(/(?<![=-])>([^<>]+)</g)) {

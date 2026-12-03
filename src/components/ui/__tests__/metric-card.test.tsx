@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
-import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import { render, cleanup } from '@testing-library/react'
+import { registerDomCleanup } from '@/lib/__tests__/_shared/dom-cleanup'
 import { DollarSign } from 'lucide-react'
 import { MetricCard } from '../metric-card'
 
@@ -20,12 +21,7 @@ function renderCard(direction: Dir, invert?: boolean, extra: Record<string, unkn
 }
 
 describe('MetricCard', () => {
-  beforeEach(() => cleanup())
-
-  afterEach(async () => {
-    cleanup()
-    await new Promise((resolve) => setTimeout(resolve, 0))
-  })
+  registerDomCleanup()
 
   it('makes the value dominant over the label', () => {
     const c = renderCard('up')

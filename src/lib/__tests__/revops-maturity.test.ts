@@ -21,6 +21,28 @@ function byPillar(values: Record<PillarId, number>): Record<string, number> {
   return Object.fromEntries(QUESTIONS.map((q) => [q.id, values[q.pillar]]))
 }
 
+type Scored = ReturnType<typeof scoreMaturity>
+
+/** No single weakest pillar: `weakestPillars` lists exactly the given pillars. */
+function expectNoSingleWeakest(r: Scored, pillars: readonly PillarId[]) {
+  expect(r.weakestPillar).toBeNull()
+  expect(r.weakestPillars).toEqual(pillars)
+}
+
+/** The next move holds every `contains` string and `matches` pattern and none of `absent`. */
+function expectNextMove(
+  r: Scored,
+  {
+    contains = [],
+    matches = [],
+    absent = [],
+  }: { contains?: string[]; matches?: RegExp[]; absent?: RegExp[] }
+) {
+  for (const text of contains) expect(r.nextMove).toContain(text)
+  for (const pattern of matches) expect(r.nextMove).toMatch(pattern)
+  for (const pattern of absent) expect(r.nextMove).not.toMatch(pattern)
+}
+
 describe('scoreMaturity — overall scoring', () => {
   it('all 1s → level 1 Ad-hoc, score 1, valid', () => {
     const r = scoreMaturity(allAt(1))
@@ -65,31 +87,31 @@ describe('scoreMaturity — weakest pillar and its next move', () => {
 
   it('a shared lowest score is a tie: no weakest pillar, advice for the tied pillars only', () => {
     const r = scoreMaturity(byPillar({ process: 2, data: 2, technology: 5, alignment: 5 }))
-    expect(r.weakestPillar).toBeNull()
-    expect(r.weakestPillars).toEqual(['process', 'data'])
-    expect(r.nextMove).toMatch(/tied/i)
-    expect(r.nextMove).toContain('(Process and Data)')
-    expect(r.nextMove).toMatch(/document the process/)
-    expect(r.nextMove).toMatch(/clean the data/)
-    expect(r.nextMove).not.toMatch(/consolidate|shared revenue number|Technology|Alignment/)
+    expectNoSingleWeakest(r, ['process', 'data'])
+    expectNextMove(r, {
+      matches: [/tied/i, /document the process/, /clean the data/],
+      contains: ['(Process and Data)'],
+      absent: [/consolidate|shared revenue number|Technology|Alignment/],
+    })
   })
 
   it('tie advice names only the tied pillars (Process 5, the rest 1)', () => {
     const r = scoreMaturity(byPillar({ process: 5, data: 1, technology: 1, alignment: 1 }))
-    expect(r.weakestPillars).toEqual(['data', 'technology', 'alignment'])
-    expect(r.weakestPillar).toBeNull()
-    expect(r.nextMove).toContain('(Data, Technology and Alignment)')
-    expect(r.nextMove).toMatch(/clean the data/)
-    expect(r.nextMove).toMatch(/consolidate overlapping tools/)
-    expect(r.nextMove).toMatch(/shared revenue number/)
-    expect(r.nextMove).not.toMatch(/process/i)
+    expectNoSingleWeakest(r, ['data', 'technology', 'alignment'])
+    expectNextMove(r, {
+      contains: ['(Data, Technology and Alignment)'],
+      matches: [/clean the data/, /consolidate overlapping tools/, /shared revenue number/],
+      absent: [/process/i],
+    })
   })
 
   it('an even profile below the top names no pillar as lowest and advises raising them together', () => {
     for (const v of [1, 3, 4]) {
       const r = scoreMaturity(allAt(v))
-      expect(r.weakestPillar).toBeNull()
-      expect(r.weakestPillars).toEqual(PILLARS.map((p) => p.id))
+      expectNoSingleWeakest(
+        r,
+        PILLARS.map((p) => p.id)
+      )
       expect(r.nextMove).toBe(
         `All four pillars score ${v.toFixed(1)}, so no single pillar is holding the others back. Raise them together rather than pushing one ahead of the rest.`
       )
@@ -99,8 +121,10 @@ describe('scoreMaturity — weakest pillar and its next move', () => {
 
   it('all 5s gives no remedial advice: every pillar is at the top of the scale', () => {
     const r = scoreMaturity(allAt(5))
-    expect(r.weakestPillar).toBeNull()
-    expect(r.weakestPillars).toEqual(PILLARS.map((p) => p.id))
+    expectNoSingleWeakest(
+      r,
+      PILLARS.map((p) => p.id)
+    )
     expect(r.nextMove).toMatch(/top of the scale/)
     expect(r.nextMove).not.toMatch(
       /lowest|tied|raise|document the process|clean the data|consolidate|shared revenue number/i
@@ -155,8 +179,7 @@ describe('scoreMaturity — a high profile has no weakest pillar', () => {
     const r = scoreMaturity(answers)
     expect(r.pillarScores.process).toBeCloseTo(4.75, 6)
     expect(r.tier).toBe('Optimized')
-    expect(r.weakestPillars).toEqual(['process'])
-    expect(r.weakestPillar).toBeNull()
+    expectNoSingleWeakest(r, ['process'])
     expect(r.nextMove).toBe(
       `Every pillar scores ${STRONG_PILLAR_SCORE.toFixed(1)} or higher, inside the Optimized band, ${MAINTAIN}`
     )
@@ -170,10 +193,8 @@ describe('scoreMaturity — a high profile has no weakest pillar', () => {
     answers.t1 = 4
     const r = scoreMaturity(answers)
     expect(r.tier).toBe('Optimized')
-    expect(r.weakestPillars).toEqual(['process', 'data', 'technology'])
-    expect(r.weakestPillar).toBeNull()
-    expect(r.nextMove).toContain(MAINTAIN)
-    expect(r.nextMove).not.toMatch(REMEDIAL)
+    expectNoSingleWeakest(r, ['process', 'data', 'technology'])
+    expectNextMove(r, { contains: [MAINTAIN], absent: [REMEDIAL] })
   })
 
   it('all 5s keeps the top-of-the-scale wording', () => {
@@ -185,10 +206,8 @@ describe('scoreMaturity — a high profile has no weakest pillar', () => {
     const r = scoreMaturity(
       byPillar({ process: STRONG_PILLAR_SCORE, data: 5, technology: 5, alignment: 5 })
     )
-    expect(r.weakestPillars).toEqual(['process'])
-    expect(r.weakestPillar).toBeNull()
-    expect(r.nextMove).toContain(MAINTAIN)
-    expect(r.nextMove).not.toMatch(REMEDIAL)
+    expectNoSingleWeakest(r, ['process'])
+    expectNextMove(r, { contains: [MAINTAIN], absent: [REMEDIAL] })
   })
 
   it('a lowest pillar just below the bound is still the weakest, with refine advice', () => {
@@ -203,10 +222,11 @@ describe('scoreMaturity — a high profile has no weakest pillar', () => {
     const answers = allAt(5)
     for (const id of ['p1', 'd1', 't1', 'a1']) answers[id] = 4 // every pillar 4.75
     const r = scoreMaturity(answers)
-    expect(r.weakestPillars).toEqual(PILLARS.map((p) => p.id))
-    expect(r.weakestPillar).toBeNull()
-    expect(r.nextMove).toContain(MAINTAIN)
-    expect(r.nextMove).not.toMatch(REMEDIAL)
+    expectNoSingleWeakest(
+      r,
+      PILLARS.map((p) => p.id)
+    )
+    expectNextMove(r, { contains: [MAINTAIN], absent: [REMEDIAL] })
   })
 })
 

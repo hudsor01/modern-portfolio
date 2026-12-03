@@ -3,22 +3,30 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({ findFirst: vi.fn() }))
 
-vi.mock('@/lib/db', () => ({ db: { query: { blogPosts: { findFirst: mocks.findFirst } } } }))
-vi.mock('next/navigation', () => ({
-  notFound: () => {
-    throw new Error('NEXT_NOT_FOUND')
-  },
-}))
-vi.mock('@/lib/logger', () => ({
-  createContextLogger: () => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() }),
-}))
-vi.mock('@/components/layout/navbar', () => ({ Navbar: () => null }))
-vi.mock('@/components/blog/related-posts', () => ({ RelatedPosts: () => null }))
+vi.mock('@/lib/db', async () =>
+  (await import('@/lib/__tests__/_shared/blog-page-mocks')).dbQueryModule('blogPosts', {
+    findFirst: mocks.findFirst,
+  })
+)
+vi.mock('next/navigation', async () =>
+  (await import('@/lib/__tests__/_shared/blog-page-mocks')).notFoundModule()
+)
+vi.mock('@/lib/logger', async () =>
+  (await import('@/lib/__tests__/_shared/api-mocks')).contextLoggerModule()
+)
+vi.mock('@/components/layout/navbar', async () =>
+  (await import('@/lib/__tests__/_shared/blog-page-mocks')).nullComponents('Navbar')
+)
+vi.mock('@/components/blog/related-posts', async () =>
+  (await import('@/lib/__tests__/_shared/blog-page-mocks')).nullComponents('RelatedPosts')
+)
 vi.mock('@/components/seo/blog-json-ld', () => ({ BlogPostJsonLd: vi.fn(() => null) }))
-vi.mock('@/components/seo/json-ld/breadcrumb-json-ld', () => ({
-  BreadcrumbListJsonLd: () => null,
-}))
-vi.mock('../../_components/blog-post-layout', () => ({ BlogPostLayout: () => null }))
+vi.mock('@/components/seo/json-ld/breadcrumb-json-ld', async () =>
+  (await import('@/lib/__tests__/_shared/blog-page-mocks')).nullComponents('BreadcrumbListJsonLd')
+)
+vi.mock('../../_components/blog-post-layout', async () =>
+  (await import('@/lib/__tests__/_shared/blog-page-mocks')).nullComponents('BlogPostLayout')
+)
 
 import { BlogPostJsonLd } from '@/components/seo/blog-json-ld'
 import BlogPostPage, { generateMetadata } from '../page'

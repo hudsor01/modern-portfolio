@@ -1,6 +1,7 @@
 import { expect, type Page, test } from '@playwright/test'
 import { databaseAvailable, NEEDS_DATABASE } from './_helpers/database'
 import { getOnly, settlePage } from './_helpers/settle'
+import { sitemapPaths } from './_helpers/sitemap'
 
 /**
  * A11Y-04: the skip link is the first tab stop and moves focus to #main-content
@@ -126,10 +127,7 @@ test('every other sitemap route passes the skip link and outline gate', async ({
   test.skip(!(await databaseAvailable(request)), NEEDS_DATABASE)
   test.setTimeout(240_000)
 
-  const xml = await (await request.get('/sitemap.xml')).text()
-  const paths = [...xml.matchAll(/<loc>(.*?)<\/loc>/g)]
-    .map((m) => new URL(m[1] ?? '').pathname)
-    .filter((p) => !STATIC_ROUTES.includes(p))
+  const paths = (await sitemapPaths(request)).filter((p) => !STATIC_ROUTES.includes(p))
 
   await getOnly(page)
   for (const path of paths) {

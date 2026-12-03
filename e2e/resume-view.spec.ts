@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { RESUME_PDF_PATH } from '../src/lib/resume-pdf'
+import { expectDownloadOrFallback } from './_helpers/downloads'
 
 const RESUME_PDF_PATH_PATTERN = new RegExp(`${RESUME_PDF_PATH.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`)
 
@@ -31,24 +32,18 @@ test.describe('/resume/view page', () => {
     })
 
     test('Download PDF button triggers a file download', async ({ page }) => {
-      const downloadPromise = page
-        .waitForEvent('download', { timeout: 10000 })
-        .catch(() => null)
-
-      await page.getByRole('button', { name: /download pdf/i }).click()
-
-      const download = await downloadPromise
       // In some headless environments the download may attach to the parent
       // navigation rather than firing a Page download event. Accept either:
       // a real download object OR the link click successfully resolved.
-      if (download) {
-        const filename = download.suggestedFilename()
-        expect(filename).toMatch(/resume/i)
-        expect(filename).toMatch(/\.pdf$/i)
-      } else {
-        // Smoke check the button was wired up.
-        await expect(page.getByRole('button', { name: /download pdf/i })).toBeVisible()
-      }
+      await expectDownloadOrFallback(
+        page,
+        page.getByRole('button', { name: /download pdf/i }),
+        [/resume/i, /\.pdf$/i],
+        async () => {
+          // Smoke check the button was wired up.
+          await expect(page.getByRole('button', { name: /download pdf/i })).toBeVisible()
+        }
+      )
     })
 
     test('View Web Version link points to /resume', async ({ page }) => {

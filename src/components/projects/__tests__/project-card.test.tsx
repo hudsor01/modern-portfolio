@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach } from 'vitest'
 import { render, screen, cleanup } from '@testing-library/react'
+import { expectSinglePreviewImage } from '@/lib/__tests__/_shared/project-preview-assert'
 import { ProjectCard } from '../project-card'
 import type { Project } from '@/types/project'
 
@@ -109,10 +110,7 @@ describe('ProjectCard', () => {
 
   it('renders a results chart preview and no img', () => {
     const { container } = render(<ProjectCard project={baseProject} />)
-    const imgs = container.querySelectorAll('[role="img"]')
-    expect(imgs.length).toBe(1)
-    expect(imgs[0]?.getAttribute('aria-label')).toMatch(/^Results chart\./)
-    expect(container.querySelector('img')).toBeNull()
+    expectSinglePreviewImage(container, /^Results chart\./)
   })
 
   it('names the link by the title and describes it with the preview label', () => {
@@ -150,10 +148,7 @@ describe('ProjectCard', () => {
   it('falls back to key metrics when only numeric displayMetrics exist', () => {
     const p = { ...baseProject, results: null } as unknown as Project
     const { container } = render(<ProjectCard project={p} />)
-    const imgs = container.querySelectorAll('[role="img"]')
-    expect(imgs.length).toBe(1)
-    expect(imgs[0]?.getAttribute('aria-label')).toMatch(/^Key metrics\./)
-    expect(container.querySelector('img')).toBeNull()
+    expectSinglePreviewImage(container, /^Key metrics\./)
   })
 
   it('does not repeat the key metrics below a key-metrics preview', () => {

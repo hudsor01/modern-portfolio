@@ -27,19 +27,23 @@ export function tokenSpec(css: string, name: string): string {
   throw new Error(`token ${name} not found`)
 }
 
-export function oklchToSrgb(spec: string): RGB {
-  const [L, C, H] = spec.split(/\s+/).map(Number) as [number, number, number]
-  const a = C * Math.cos((H * Math.PI) / 180)
-  const b = C * Math.sin((H * Math.PI) / 180)
+/** Unclipped linear-light sRGB of an OKLab `[L, a, b]` (Ottosson's matrices). */
+function oklabToLinear([L, a, b]: [number, number, number]): RGB {
   const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3
   const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3
   const s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3
-  const lin = [
+  return [
     4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
     -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
     -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s,
   ]
-  return lin.map((v) => {
+}
+
+/** Unclipped linear-light sRGB of an oklch `L C H` spec. */
+const specToLinear = (spec: string): RGB => oklabToLinear(specToOklab(spec))
+
+export function oklchToSrgb(spec: string): RGB {
+  return specToLinear(spec).map((v) => {
     const c = Math.min(1, Math.max(0, v))
     return c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055
   }) as RGB
@@ -54,23 +58,12 @@ export function oklchToSrgb(spec: string): RGB {
  * it shows #6589ac.
  */
 export function srgbMix(specA: string, specB: string, p: number): RGB {
-  const extended = (spec: string): RGB => {
-    const [L, C, H] = spec.split(/\s+/).map(Number) as [number, number, number]
-    const a = C * Math.cos((H * Math.PI) / 180)
-    const b = C * Math.sin((H * Math.PI) / 180)
-    const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3
-    const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3
-    const s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3
-    return [
-      4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
-      -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
-      -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s,
-    ].map((v) => {
+  const extended = (spec: string): RGB =>
+    specToLinear(spec).map((v) => {
       const abs = Math.abs(v)
       const enc = abs <= 0.0031308 ? 12.92 * abs : 1.055 * abs ** (1 / 2.4) - 0.055
       return Math.sign(v) * enc
     }) as RGB
-  }
   const [x, y] = [extended(specA), extended(specB)]
   return x.map((v, i) => Math.min(1, Math.max(0, v * p + y[i]! * (1 - p)))) as RGB
 }
@@ -132,18 +125,7 @@ export function oklchMix(
  * colour. Unclipped linear channels are interpolated, encoded, then clipped for display.
  */
 export function linearMix(specA: string, specB: string, p: number): RGB {
-  const linear = (spec: string): RGB => {
-    const [L, a, b] = specToOklab(spec)
-    const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3
-    const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3
-    const s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3
-    return [
-      4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
-      -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
-      -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s,
-    ]
-  }
-  const [x, y] = [linear(specA), linear(specB)]
+  const [x, y] = [specToLinear(specA), specToLinear(specB)]
   return x.map((v, i) => {
     const c = Math.min(1, Math.max(0, v * p + y[i]! * (1 - p)))
     return c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055

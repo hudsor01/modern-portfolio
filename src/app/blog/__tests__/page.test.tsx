@@ -33,12 +33,14 @@ vi.mock('next/navigation', () => ({
   notFound: mocks.notFound,
   permanentRedirect: mocks.permanentRedirect,
 }))
-vi.mock('@/lib/logger', () => ({
-  createContextLogger: () => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() }),
-}))
+vi.mock('@/lib/logger', async () =>
+  (await import('@/lib/__tests__/_shared/api-mocks')).contextLoggerModule()
+)
 // Rendered output is inspected as an element tree, so the client list is a stub.
 vi.mock('../_components/blog-list', () => ({ BlogList: () => null }))
-vi.mock('@/components/layout/navbar', () => ({ Navbar: () => null }))
+vi.mock('@/components/layout/navbar', async () =>
+  (await import('@/lib/__tests__/_shared/blog-page-mocks')).nullComponents('Navbar')
+)
 
 import BlogHomePage from '../page'
 import { BlogList } from '../_components/blog-list'

@@ -3,7 +3,11 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { DRIZZLE_MARKERS, scanBuild, scanChunk } from '../../../scripts/check-client-bundle.mjs'
+import {
+  CLIENT_FORBIDDEN_MARKERS,
+  scanBuild,
+  scanChunk,
+} from '../../../scripts/check-client-bundle.mjs'
 
 /**
  * scripts/check-client-bundle.mjs (CI build job, right after check:server-runtime)
@@ -17,6 +21,10 @@ const ROOT = process.cwd()
 const CLEAN =
   'function n(e){return e&&e.__esModule?e:{default:e}}var r=Symbol.for("react.element");'
 const LEAK = 'var a=Symbol.for("drizzle:entityKind");class o{static[a]="PgTable"}'
+const NEON_LEAK =
+  'h={"Neon-Array-Mode":"true","Neon-Raw-Text-Output":"false"};throw Error("Neon internal error: unexpected result format")'
+const RESEND_LEAK =
+  'r("[Resend API Error]:",e);u=t||"https://api.resend.com";x=\'Missing API key. Pass it to the constructor `new Resend("re_123")`\''
 
 function fixture(chunks: Record<string, string>, routes: Record<string, string[]>): string {
   const root = mkdtempSync(join(tmpdir(), 'client-bundle-'))
@@ -40,15 +48,39 @@ function fixture(chunks: Record<string, string>, routes: Record<string, string[]
 describe('scanChunk', () => {
   it('finds the Drizzle symbol and entityKind markers', () => {
     const found = scanChunk('…Symbol.for("drizzle:entityKind")…')
-    expect(found).toContain('drizzle:entityKind')
-    expect(found).toContain('drizzle symbol')
+    expect(found).toContain('drizzle-orm: drizzle:entityKind')
+    expect(found).toContain('drizzle-orm: drizzle symbol')
+  })
+
+  it('finds every Neon marker and names the package', () => {
+    expect(scanChunk(NEON_LEAK)).toEqual([
+      '@neondatabase/serverless: Neon-Array-Mode',
+      '@neondatabase/serverless: Neon-Raw-Text-Output',
+      '@neondatabase/serverless: Neon internal error',
+    ])
+  })
+
+  it('finds the Neon Pool path on its own (no neon-http code in the chunk)', () => {
+    expect(
+      scanChunk('if(this.ending)throw Error("Cannot use a pool after calling end on the pool")')
+    ).toEqual(['@neondatabase/serverless: Neon Pool ended'])
+  })
+
+  it('finds every Resend marker and names the package', () => {
+    expect(scanChunk(RESEND_LEAK)).toEqual([
+      'resend: Resend API Error',
+      'resend: api.resend.com',
+      'resend: Missing API key',
+    ])
   })
 
   it('finds every marker in a synthetic minified chunk', () => {
     const source =
       'Symbol.for("drizzle:Name");x.getTracer("drizzle-orm","0.45.4");class PgTable{}class PgColumn{}class PgEnumColumn{}'
     expect(scanChunk(source)).toEqual(
-      DRIZZLE_MARKERS.map((m) => m.name).filter((n) => n !== 'drizzle:entityKind')
+      CLIENT_FORBIDDEN_MARKERS.filter((m) => m.package === 'drizzle-orm')
+        .map((m) => `${m.package}: ${m.name}`)
+        .filter((n) => n !== 'drizzle-orm: drizzle:entityKind')
     )
   })
 
@@ -59,6 +91,10 @@ describe('scanChunk', () => {
   it('does not match look-alikes or the bare word in prose', () => {
     expect(scanChunk('class PgTableX{}')).toEqual([])
     expect(scanChunk('"We store posts with drizzle and Postgres"')).toEqual([])
+    expect(
+      scanChunk('"Neon-Array-Mode-X"; "Resend API Error"; "https://api.resend.community"')
+    ).toEqual([])
+    expect(scanChunk('"Powered by neon and resend: missing API key"')).toEqual([])
   })
 })
 
@@ -71,7 +107,7 @@ describe('scanBuild', () => {
     try {
       const result = scanBuild(root)
       expect(result.problems).toEqual([
-        '/contact -> leak.js -> drizzle symbol, drizzle:entityKind, PgTable',
+        '/contact -> leak.js -> drizzle-orm: drizzle symbol, drizzle-orm: drizzle:entityKind, drizzle-orm: PgTable',
       ])
       expect(result.scanned).toBe(2)
       expect(result.referenced).toBe(2)
@@ -86,7 +122,22 @@ describe('scanBuild', () => {
     const root = fixture({ 'a.js': CLEAN, 'lazy.js': LEAK }, { '/contact': ['a.js'] })
     try {
       expect(scanBuild(root).problems).toEqual([
-        'lazy chunk lazy.js -> drizzle symbol, drizzle:entityKind, PgTable',
+        'lazy chunk lazy.js -> drizzle-orm: drizzle symbol, drizzle-orm: drizzle:entityKind, drizzle-orm: PgTable',
+      ])
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+
+  it('names resend on a first-load hit and Neon on a lazy hit', () => {
+    const root = fixture(
+      { 'a.js': CLEAN, 'mail.js': RESEND_LEAK, 'lazy.js': NEON_LEAK },
+      { '/contact': ['a.js', 'mail.js'] }
+    )
+    try {
+      expect(scanBuild(root).problems).toEqual([
+        '/contact -> mail.js -> resend: Resend API Error, resend: api.resend.com, resend: Missing API key',
+        'lazy chunk lazy.js -> @neondatabase/serverless: Neon-Array-Mode, @neondatabase/serverless: Neon-Raw-Text-Output, @neondatabase/serverless: Neon internal error',
       ])
     } finally {
       rmSync(root, { recursive: true, force: true })

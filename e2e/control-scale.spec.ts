@@ -64,6 +64,12 @@ async function eachVisible(locator: Locator, fn: (item: Locator) => Promise<void
   return seen
 }
 
+/** GET-only at `width` x 900 (callers gate to Chromium themselves). */
+async function prepareGeometry(page: Page, width: number): Promise<void> {
+  await getOnly(page)
+  await page.setViewportSize({ width, height: 900 })
+}
+
 async function open(page: Page, path: string): Promise<void> {
   await page.goto(path)
   await settlePage(page)
@@ -73,8 +79,7 @@ for (const width of [390, 1440]) {
   test.describe(`control scale at ${width}px`, () => {
     test.beforeEach(async ({ page }, testInfo) => {
       test.skip(testInfo.project.name !== 'chromium', 'geometry checked once, in Chromium')
-      await getOnly(page)
-      await page.setViewportSize({ width, height: 900 })
+      await prepareGeometry(page, width)
     })
 
     test('/contact: fields, icon boxes, textarea and Send', async ({ page }) => {
@@ -197,8 +202,7 @@ for (const width of [390, 1440]) {
 test.describe('control weight at 1440px', () => {
   test.beforeEach(async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== 'chromium', 'geometry checked once, in Chromium')
-    await getOnly(page)
-    await page.setViewportSize({ width: 1440, height: 900 })
+    await prepareGeometry(page, 1440)
   })
 
   async function weights(locator: Locator): Promise<string[]> {

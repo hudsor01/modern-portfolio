@@ -57,6 +57,12 @@ afterEach(() => {
   ;(globalThis as unknown as { IntersectionObserver: unknown }).IntersectionObserver = orig
 })
 
+/** Mounts `useInView` on a detached div, which is attached to the hook but offscreen. */
+function renderAttached() {
+  const ref = { current: document.createElement('div') } as React.RefObject<HTMLElement>
+  return renderHook(() => useInView(ref))
+}
+
 describe('useInView', () => {
   it('returns false initially when ref is unattached', () => {
     const ref = createRef<HTMLDivElement>()
@@ -65,21 +71,18 @@ describe('useInView', () => {
   })
 
   it('returns false initially when ref is attached but element is offscreen', () => {
-    const ref = { current: document.createElement('div') } as React.RefObject<HTMLElement>
-    const { result } = renderHook(() => useInView(ref))
+    const { result } = renderAttached()
     expect(result.current).toBe(false)
   })
 
   it('toggles true when intersection fires', () => {
-    const ref = { current: document.createElement('div') } as React.RefObject<HTMLElement>
-    const { result } = renderHook(() => useInView(ref))
+    const { result } = renderAttached()
     restore.fire(true)
     expect(result.current).toBe(true)
   })
 
   it('toggles back to false when intersection ends (without once)', () => {
-    const ref = { current: document.createElement('div') } as React.RefObject<HTMLElement>
-    const { result } = renderHook(() => useInView(ref))
+    const { result } = renderAttached()
     restore.fire(true)
     expect(result.current).toBe(true)
     restore.fire(false)

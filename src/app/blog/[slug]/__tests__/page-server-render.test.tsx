@@ -20,12 +20,14 @@ vi.mock('server-only', () => ({}))
 vi.mock('jsdom', () => {
   throw new Error('the /blog/[slug] server render must not load jsdom')
 })
-vi.mock('@/lib/db', () => ({ db: { query: { blogPosts: { findFirst: mocks.findFirst } } } }))
-vi.mock('next/navigation', () => ({
-  notFound: () => {
-    throw new Error('NEXT_NOT_FOUND')
-  },
-}))
+vi.mock('@/lib/db', async () =>
+  (await import('@/lib/__tests__/_shared/blog-page-mocks')).dbQueryModule('blogPosts', {
+    findFirst: mocks.findFirst,
+  })
+)
+vi.mock('next/navigation', async () =>
+  (await import('@/lib/__tests__/_shared/blog-page-mocks')).notFoundModule()
+)
 vi.mock('@/lib/logger', () => ({
   createContextLogger: () => ({
     info: vi.fn(),
@@ -34,8 +36,12 @@ vi.mock('@/lib/logger', () => ({
     debug: vi.fn(),
   }),
 }))
-vi.mock('@/components/layout/navbar', () => ({ Navbar: () => null }))
-vi.mock('@/components/blog/related-posts', () => ({ RelatedPosts: () => null }))
+vi.mock('@/components/layout/navbar', async () =>
+  (await import('@/lib/__tests__/_shared/blog-page-mocks')).nullComponents('Navbar')
+)
+vi.mock('@/components/blog/related-posts', async () =>
+  (await import('@/lib/__tests__/_shared/blog-page-mocks')).nullComponents('RelatedPosts')
+)
 
 import { activeContent } from '@/lib/__tests__/blog-sanitize-fixtures'
 import BlogPostPage from '../page'

@@ -47,15 +47,20 @@ afterEach(async () => {
   await new Promise((resolve) => setTimeout(resolve, 0))
 })
 
+/** The "Let's Talk" links to /contact, found by text in the DOM (the mobile one sits in a hidden container). */
+function letsTalkCtas(container: HTMLElement) {
+  return Array.from(container.querySelectorAll<HTMLAnchorElement>('a[href="/contact"]')).filter(
+    (a) => a.textContent?.toLowerCase().includes("let's talk")
+  )
+}
+
 describe('Navbar — CTA hidden on /contact', () => {
   it('does not render the "Let\'s Talk" CTA on the /contact page', async () => {
     vi.resetModules()
     vi.doMock('next/navigation', () => ({ usePathname: () => '/contact' }))
     const { Navbar: ContactNavbar } = await import('../navbar')
     const { container } = render(<ContactNavbar />)
-    const ctas = Array.from(
-      container.querySelectorAll<HTMLAnchorElement>('a[href="/contact"]')
-    ).filter((a) => a.textContent?.toLowerCase().includes("let's talk"))
+    const ctas = letsTalkCtas(container)
     expect(ctas.length).toBe(0)
   })
 })
@@ -180,9 +185,7 @@ describe('Navbar', () => {
     const { container } = render(<Navbar />)
     // The mobile menu CTA lives inside a `hidden` container, so accessible-name
     // role queries skip it. Inspect the DOM directly to find CTAs by text.
-    const ctas = Array.from(
-      container.querySelectorAll<HTMLAnchorElement>('a[href="/contact"]')
-    ).filter((a) => a.textContent?.toLowerCase().includes("let's talk"))
+    const ctas = letsTalkCtas(container)
     expect(ctas.length).toBe(2)
     for (const cta of ctas) {
       expect(cta.getAttribute('href')).toBe('/contact')

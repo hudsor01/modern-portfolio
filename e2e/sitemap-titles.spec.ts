@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { databaseAvailable } from './_helpers/database'
+import { sitemapPaths } from './_helpers/sitemap'
 
 /**
  * BUG-04 guard: every sitemap URL's <title> carries the brand exactly once.
@@ -34,8 +35,7 @@ test('every sitemap URL has a single-brand title', async ({ request }, testInfo)
   test.skip(testInfo.project.name !== 'chromium', 'crawl runs once, on chromium')
   test.setTimeout(120_000)
 
-  const xml = await (await request.get('/sitemap.xml')).text()
-  const paths = [...xml.matchAll(/<loc>(.*?)<\/loc>/g)].map((m) => new URL(m[1] ?? '').pathname)
+  const paths = await sitemapPaths(request)
   expect(paths.length).toBeGreaterThan(0)
   if (await databaseAvailable(request)) {
     expect(

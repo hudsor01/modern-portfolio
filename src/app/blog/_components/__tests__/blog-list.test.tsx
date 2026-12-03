@@ -3,16 +3,14 @@ import { cleanup, render } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { BlogListPost } from '@/types/blog'
 
-vi.mock('nuqs', () => ({
-  useQueryState: () => ['', vi.fn()],
-  debounce: () => undefined,
-}))
-vi.mock('next/image', () => ({
-  // biome-ignore lint/performance/noImgElement: test stub
-  default: () => <img alt="" />,
-}))
-vi.mock('../blog-tag-filter', () => ({ BlogTagFilter: () => null }))
-vi.mock('@/components/blog/blog-featured-image', () => ({ BlogFeaturedImage: () => null }))
+vi.mock('nuqs', async () => (await import('./_helpers')).nuqsModule())
+vi.mock('next/image', async () => (await import('./_helpers')).nextImageModule())
+vi.mock('../blog-tag-filter', async () =>
+  (await import('@/lib/__tests__/_shared/blog-page-mocks')).nullComponents('BlogTagFilter')
+)
+vi.mock('@/components/blog/blog-featured-image', async () =>
+  (await import('@/lib/__tests__/_shared/blog-page-mocks')).nullComponents('BlogFeaturedImage')
+)
 
 import { CATEGORY_CHIP_CLASSES } from '@/lib/blog-list'
 import { paginationLinkClass } from '@/lib/blog-pagination'

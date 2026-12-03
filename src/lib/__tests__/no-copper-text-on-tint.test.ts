@@ -1,8 +1,8 @@
 // @vitest-environment node
-import { readdirSync, readFileSync, statSync } from 'node:fs'
-import { join, relative } from 'node:path'
+import { readFileSync } from 'node:fs'
+import { relative } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { classRegions } from './source-scan'
+import { classRegions, walk } from './source-scan'
 
 /**
  * Guard for A11Y-02: copper text (`text-accent` / `text-warning`) on a copper
@@ -11,20 +11,8 @@ import { classRegions } from './source-scan'
  * classes assembled outside a className/cn() expression are not seen; the
  * Playwright axe gate is the runtime backstop.
  */
-const SRC = join(process.cwd(), 'src')
-
 const TINT = /(?<![\w-])bg-(?:accent|warning)\/\d+/
 const BARE_TEXT = /(?<![\w-])text-(?:accent|warning)(?![\w-])/
-
-function sourceFiles(dir: string): string[] {
-  return readdirSync(dir).flatMap((entry) => {
-    const full = join(dir, entry)
-    if (statSync(full).isDirectory()) {
-      return entry === '__tests__' || entry === 'node_modules' ? [] : sourceFiles(full)
-    }
-    return /\.(ts|tsx)$/.test(entry) ? [full] : []
-  })
-}
 
 describe('no copper text on copper tints', () => {
   it('sees classes split across literals of one className / cn() expression', () => {
@@ -48,7 +36,7 @@ describe('no copper text on copper tints', () => {
 
   it('never pairs bg-(accent|warning)/N with bare text-accent/text-warning', () => {
     const offenders: string[] = []
-    for (const file of sourceFiles(SRC)) {
+    for (const file of walk('src')) {
       const text = readFileSync(file, 'utf8')
       for (const { index, literals } of classRegions(text)) {
         if (TINT.test(literals) && BARE_TEXT.test(literals)) {

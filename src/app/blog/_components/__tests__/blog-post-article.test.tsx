@@ -201,6 +201,12 @@ describe('BlogPostArticle leading title (B-3)', () => {
   })
 })
 
+function expectTableRegion(wrap: Element | null, label: string) {
+  expect(wrap?.getAttribute('tabindex')).toBe('0')
+  expect(wrap?.getAttribute('role')).toBe('region')
+  expect(wrap?.getAttribute('aria-label')).toBe(label)
+}
+
 describe('BlogPostArticle tables and code scrolling (25.1)', () => {
   const mdTable = '| a | b |\n|---|---|\n| 1 | 2 |'
   const html = (c: string) => <BlogPostBody content={c} contentType="HTML" />
@@ -208,18 +214,14 @@ describe('BlogPostArticle tables and code scrolling (25.1)', () => {
   it('A1: markdown table renders in a focusable labelled region', () => {
     const { container } = render(<BlogPostBody content={mdTable} contentType="MARKDOWN" />)
     const wrap = container.querySelector('div.table-scroll')
-    expect(wrap?.getAttribute('tabindex')).toBe('0')
-    expect(wrap?.getAttribute('role')).toBe('region')
-    expect(wrap?.getAttribute('aria-label')).toBe('Table 1')
+    expectTableRegion(wrap, 'Table 1')
     expect(wrap?.querySelector('table')).toBeTruthy()
   })
 
   it('A2: HTML body table gets the same wrapper', () => {
     const { container } = render(html('<table><tr><td>x</td></tr></table>'))
     const wrap = container.querySelector('div.table-scroll')
-    expect(wrap?.getAttribute('tabindex')).toBe('0')
-    expect(wrap?.getAttribute('role')).toBe('region')
-    expect(wrap?.getAttribute('aria-label')).toBe('Table 1')
+    expectTableRegion(wrap, 'Table 1')
   })
 
   it('A3: tabindex and role are stripped from every other element or value', () => {

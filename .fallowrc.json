@@ -4,5 +4,34 @@
     "scripts/derive-partner-metrics.ts",
     "scripts/clean-truncated-slugs.ts",
     "e2e/_helpers/blog-sanitize-browser.ts"
-  ]
+  ],
+  "duplicates": {
+    "ignoreDefaults": false,
+    "ignore": [
+      "**/.next/**",
+      "**/.nuxt/**",
+      "**/.svelte-kit/**",
+      "**/.turbo/**",
+      "**/.parcel-cache/**",
+      "**/.vite/**",
+      "**/.cache/**",
+      "**/out/**",
+      "**/storybook-static/**"
+    ],
+    "ignoredClones": [
+      "dup:15a4bf7f:2",
+      "dup:213f93da:2",
+      "dup:4d219639:2",
+      "dup:7683feab:2",
+      "dup:78cd4226:2",
+      "dup:9c2c0c5f:2",
+      "dup:a6ffeeb0:3",
+      "dup:cc995f88:2",
+      "dup:e2f7f3da:2",
+      "dup:ed0593f5:2",
+      "dup:f3344c68:2",
+      "dup:f767ea87:2",
+      "dup:fd9f35c0:2"
+    ]
+  }
 }

@@ -2,40 +2,16 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, cleanup } from '@testing-library/react'
 
-type Props = Record<string, unknown>
-type AxisTickFormatter = (value: number) => string
-
-const captured = vi.hoisted(() => ({
-  axes: [] as Props[],
-  lines: [] as Props[],
-  tooltips: [] as Props[],
-}))
-
-vi.mock('@/components/charts/lazy-charts', () => ({
-  LazyLineChart: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-  ChartWrapper: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-  ChartGrid: () => null,
-  ChartXAxis: () => null,
-  ChartYAxis: (props: Props) => {
-    captured.axes.push(props)
-    return null
-  },
-  StandardTooltip: (props: Props) => {
-    captured.tooltips.push(props)
-    return null
-  },
-}))
+vi.mock('@/components/charts/lazy-charts', async () => (await import('./_helpers')).lazyCharts)
 
 vi.mock('recharts', async (importOriginal) => ({
   // DefaultTooltipContent stays real so the tooltip rows render as Recharts draws them.
   ...(await importOriginal<typeof import('recharts')>()),
-  Line: (props: Props) => {
-    captured.lines.push(props)
-    return null
-  },
+  ...(await import('./_helpers')).lineModule,
   Legend: () => null,
 }))
 
+import { type AxisTickFormatter, captured, type Props, resetCaptured } from './_helpers'
 import RevenueLineChart, { RevenueTooltipContent } from '../RevenueLineChart'
 import { tooltipProps } from '@/lib/charts'
 
@@ -53,9 +29,7 @@ const data = [
 describe('RevenueLineChart dual axis', () => {
   beforeEach(() => {
     cleanup()
-    captured.axes.length = 0
-    captured.lines.length = 0
-    captured.tooltips.length = 0
+    resetCaptured()
   })
 
   it('renders a left and a right Y axis', () => {

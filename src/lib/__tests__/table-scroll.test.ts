@@ -42,6 +42,22 @@ function wrappers(doc: Document): Element[] {
   return Array.from(doc.querySelectorAll('.table-scroll'))
 }
 
+/** The wrappers carry exactly these aria-labels, in document order. Returns them. */
+function expectWrapperLabels(doc: Document, labels: string[]): Element[] {
+  const w = wrappers(doc)
+  expect(w.map((el) => el.getAttribute('aria-label'))).toEqual(labels)
+  return w
+}
+
+/** `rewrite` leaves `input` byte-identical, and the page built from it keeps its shape. */
+function expectUnchanged(rewrite: (html: string) => string, input: string): Document {
+  const out = rewrite(input)
+  expect(out).toBe(input)
+  const doc = page(out)
+  expectIntact(doc)
+  return doc
+}
+
 describe('table-scroll contract', () => {
   it('builds the exact wrapper markup', () => {
     expect(tableScrollOpen(2)).toBe(
@@ -81,10 +97,7 @@ describe('focusablePre', () => {
 
   it('never edits pre text inside attribute values', () => {
     const input = '<a href="/x" title="<pre>">t</a><span data-x=\'<pre class="y">\'>s</span>'
-    const out = focusablePre(input)
-    expect(out).toBe(input)
-    const doc = page(out)
-    expectIntact(doc)
+    const doc = expectUnchanged(focusablePre, input)
     expect(doc.querySelector('a')?.getAttribute('title')).toBe('<pre>')
     expect(doc.querySelector('span')?.getAttribute('data-x')).toBe('<pre class="y">')
     expect(doc.querySelector('pre')).toBeNull()
@@ -124,8 +137,7 @@ describe('wrapTables', () => {
     )
     const doc = page(out)
     expectIntact(doc)
-    const w = wrappers(doc)
-    expect(w.map((el) => el.getAttribute('aria-label'))).toEqual(['Table 1', 'Table 2'])
+    const w = expectWrapperLabels(doc, ['Table 1', 'Table 2'])
     for (const el of w) {
       expect(el.parentElement?.id).toBe('part')
       expect(el.children).toHaveLength(1)
@@ -180,10 +192,7 @@ describe('wrapTables', () => {
   it('leaves table text inside attribute values intact', () => {
     const input =
       '<a href="/x" title="see <table> and </table>">t</a><img alt=\'<table>\' src="/i.png"><p data-x=<table>y</p>'
-    const out = wrapTables(input)
-    expect(out).toBe(input)
-    const doc = page(out)
-    expectIntact(doc)
+    const doc = expectUnchanged(wrapTables, input)
     expect(doc.querySelector('a')?.getAttribute('title')).toBe('see <table> and </table>')
     expect(doc.querySelector('img')?.getAttribute('alt')).toBe('<table>')
     expect(doc.querySelector('p')?.getAttribute('data-x')).toBe('<table')
@@ -323,8 +332,7 @@ describe('wrapTables', () => {
       '<table><tr><td>2</td></tr></table>'
     const doc = page(wrapTables(input))
     expectIntact(doc)
-    const w = wrappers(doc)
-    expect(w.map((el) => el.getAttribute('aria-label'))).toEqual(['Table 1', 'Table 2'])
+    const w = expectWrapperLabels(doc, ['Table 1', 'Table 2'])
     for (const el of w) {
       expect(el.getAttribute('class')).toBe('table-scroll')
       expect(el.firstElementChild?.tagName).toBe('TABLE')

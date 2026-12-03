@@ -10,16 +10,7 @@ vi.mock('next/navigation', () => ({
 
 // Stub IntersectionObserver — NumberTicker uses motion's useInView under the
 // hood, which expects this global.
-class IOStub {
-  observe() {}
-  unobserve() {}
-  disconnect() {}
-  takeRecords() {
-    return []
-  }
-}
-;(globalThis as unknown as { IntersectionObserver: unknown }).IntersectionObserver =
-  (globalThis as unknown as { IntersectionObserver?: unknown }).IntersectionObserver ?? IOStub
+stubIntersectionObserver()
 
 // Spy on NumberTicker so we can assert the ImpactMetric renders it
 // unconditionally and forwards the `delay` / `value` / `decimalPlaces` props.
@@ -35,24 +26,10 @@ vi.mock('@/components/ui/number-ticker', () => ({
 }))
 
 import HomePageContent from '../home-page-content'
-import type { Project } from '@/types/project'
+import { FEATURED_PROJECTS, stubIntersectionObserver } from '@/lib/__tests__/_shared/stat-guards'
 import { STAT_LABELS, TRANSACTION_GROWTH_CONTEXT, type StatKey } from '@/lib/stats'
 
-const featured = ['a', 'b', 'c', 'd'].map(
-  (k) =>
-    ({
-      id: `id-${k}`,
-      slug: `slug-${k}`,
-      title: `Title ${k}`,
-      description: `Description ${k}`,
-      image: `/images/${k}.jpg`,
-      client: `Client ${k}`,
-      category: 'RevOps',
-      tags: ['X'],
-      featured: true,
-      displayMetrics: [{ label: `Metric ${k}`, value: `${k}1x`, iconName: 'trending-up' }],
-    }) as unknown as Project
-)
+const featured = FEATURED_PROJECTS
 
 describe('HomePageContent — ImpactMetric (regression #3)', () => {
   beforeEach(() => {

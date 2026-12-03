@@ -2,15 +2,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import type { NextRequest } from 'next/server'
 
-vi.mock('@/lib/logger', () => ({
-  logger: {
-    debug: vi.fn(),
-    info: vi.fn(),
-    warn: vi.fn(),
-    error: vi.fn(),
-    fatal: vi.fn(),
-  },
-}))
+vi.mock('@/lib/logger', async () => (await import('./_api-fixtures')).silentLoggerModule())
 
 import { RateLimitPresets, checkRateLimitOrRespond } from '@/lib/api-rate-limit'
 import { getRateLimiter } from '@/lib/rate-limiter/store'

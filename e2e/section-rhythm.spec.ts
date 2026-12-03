@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { postCards } from './_helpers/blog'
+import { firstPostHref } from './_helpers/blog'
 import { databaseAvailable, NEEDS_DATABASE } from './_helpers/database'
 import { getOnly, settlePage } from './_helpers/settle'
 
@@ -68,10 +68,7 @@ for (const route of ROUTES) {
 
       let target = route.path
       if (route.path === FIRST_POST) {
-        await page.goto('/blog')
-        await page.waitForLoadState('networkidle')
-        target = (await postCards(page).first().getAttribute('href')) ?? ''
-        expect(target).toMatch(/^\/blog\/[^/]+$/)
+        target = await firstPostHref(page, 'networkidle')
       } else if (route.path.endsWith('__first_category__')) {
         await page.goto('/blog')
         await page.waitForLoadState('networkidle')

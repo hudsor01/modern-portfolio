@@ -1,5 +1,5 @@
-import { test, expect } from '@playwright/test'
-import { RESUME_PDF_PATH } from '../src/lib/resume-pdf'
+import { type APIRequestContext, type APIResponse, test, expect } from '@playwright/test'
+import { fetchResumePdf } from './_helpers/resume-pdf'
 
 /**
  * Security Headers E2E Tests
@@ -42,6 +42,23 @@ function ownRateLimitBucket(): Record<string, string> {
   // guaranteed never to be a real client address.
   const octet = Math.floor(Math.random() * 256)
   return { 'X-Forwarded-For': `203.0.113.${octet}` }
+}
+
+/** An unauthenticated JSON POST to an admin-gated route answers 401: the token check precedes CSRF. */
+async function expectAdminGate(request: APIRequestContext, path: string, name: string): Promise<void> {
+  const response = await request.post(path, {
+    data: { name },
+    headers: { 'Content-Type': 'application/json', ...ownRateLimitBucket() },
+  })
+  expect(response.status()).toBe(401)
+}
+
+/** A JSON POST to /api/contact with no CSRF token (neither cookie nor header). */
+function postContactWithoutCsrf(request: APIRequestContext): Promise<APIResponse> {
+  return request.post('/api/contact', {
+    data: { name: 'Test', email: 'test@example.com', message: 'Hello' },
+    headers: { 'Content-Type': 'application/json' },
+  })
 }
 
 test.describe('Security Headers', () => {
@@ -144,13 +161,9 @@ test.describe('Security Headers', () => {
     // excluding .pdf from src/proxy.ts matcher). Both rules silently
     // coupled to cause the original bug — this test pins both directions.
     test('PDF assets return SAMEORIGIN, no CSP, and preserved global headers', async ({ request }) => {
-      const response = await request.get(RESUME_PDF_PATH)
-      expect(response.status()).toBe(200)
-      // Carve-out: SAMEORIGIN (not the global DENY) and CSP fully absent.
-      expect(response.headers()['x-frame-options']).toBe('SAMEORIGIN')
-      expect(response.headers()['content-security-policy']).toBeUndefined()
-      // Kept out of search results; /resume is the page searchers should land on.
-      expect(response.headers()['x-robots-tag']).toBe('noindex')
+      // Carve-out: SAMEORIGIN (not the global DENY) and CSP fully absent; kept out of
+      // search results (noindex), since /resume is the page searchers should land on.
+      const response = await fetchResumePdf(request, { frameOptions: 'SAMEORIGIN', robotsTag: 'noindex' })
       // Global headers from next.config.js /(.*) rule still merged in.
       expect(response.headers()['x-content-type-options']).toBe('nosniff')
       expect(response.headers()['referrer-policy']).toBe('strict-origin-when-cross-origin')
@@ -161,10 +174,7 @@ test.describe('Security Headers', () => {
   test.describe('CSRF Enforcement', () => {
 
     test('POST /api/contact without CSRF token returns 403', async ({ request }) => {
-      const response = await request.post('/api/contact', {
-        data: { name: 'Test', email: 'test@example.com', message: 'Hello' },
-        headers: { 'Content-Type': 'application/json' },
-      })
+      const response = await postContactWithoutCsrf(request)
       expect(response.status()).toBe(403)
     })
 
@@ -176,26 +186,15 @@ test.describe('Security Headers', () => {
     // pinned in the route unit tests. The standalone CSRF-403 contract is covered
     // by the /api/contact tests above, which have no admin gate.
     test('POST /api/blog/tags without admin token returns 401 (auth precedes CSRF)', async ({ request }) => {
-      const response = await request.post('/api/blog/tags', {
-        data: { name: 'Test Tag' },
-        headers: { 'Content-Type': 'application/json', ...ownRateLimitBucket() },
-      })
-      expect(response.status()).toBe(401)
+      await expectAdminGate(request, '/api/blog/tags', 'Test Tag')
     })
 
     test('POST /api/blog/categories without admin token returns 401 (auth precedes CSRF)', async ({ request }) => {
-      const response = await request.post('/api/blog/categories', {
-        data: { name: 'Test Category' },
-        headers: { 'Content-Type': 'application/json', ...ownRateLimitBucket() },
-      })
-      expect(response.status()).toBe(401)
+      await expectAdminGate(request, '/api/blog/categories', 'Test Category')
     })
 
     test('CSRF rejection response contains expected error message', async ({ request }) => {
-      const response = await request.post('/api/contact', {
-        data: { name: 'Test', email: 'test@example.com', message: 'Hello' },
-        headers: { 'Content-Type': 'application/json' },
-      })
+      const response = await postContactWithoutCsrf(request)
       expect(response.status()).toBe(403)
       const body = await response.json()
       expect(body.success).toBe(false)

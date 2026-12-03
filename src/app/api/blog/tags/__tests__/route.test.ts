@@ -1,17 +1,15 @@
 // @vitest-environment node
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { NextRequest, NextResponse } from 'next/server'
 
-vi.mock('@/lib/api-csrf', () => ({
-  validateCSRFOrRespond: vi.fn(async () => null),
-}))
-vi.mock('@/lib/api-admin-auth', () => ({
-  isAdminRequest: vi.fn(() => true),
-}))
-vi.mock('@/lib/api-rate-limit', () => ({
-  checkRateLimitOrRespond: vi.fn(() => null),
-  RateLimitPresets: { read: {}, write: {}, sensitive: {} },
-}))
+vi.mock('@/lib/api-csrf', async () =>
+  (await import('@/lib/__tests__/_shared/api-mocks')).csrfModule()
+)
+vi.mock('@/lib/api-admin-auth', async () =>
+  (await import('@/lib/__tests__/_shared/api-mocks')).adminAuthModule(true)
+)
+vi.mock('@/lib/api-rate-limit', async () =>
+  (await import('@/lib/__tests__/_shared/api-mocks')).rateLimitModule()
+)
 
 const dbMocks = vi.hoisted(() => ({
   selectRows: vi.fn(),
@@ -20,46 +18,24 @@ const dbMocks = vi.hoisted(() => ({
   insertValues: vi.fn(),
 }))
 
-vi.mock('@/lib/db', () => {
-  // db.select().from(t).where(...).orderBy(...).limit?(...)
-  const selectChain = () => {
-    const node: Record<string, unknown> = {}
-    node.from = () => node
-    node.where = () => node
-    node.orderBy = () => node
-    node.limit = () => dbMocks.selectRows()
-    node.then = (...a: Parameters<Promise<unknown>['then']>) => dbMocks.selectRows().then(...a)
-    node.catch = (...a: Parameters<Promise<unknown>['catch']>) => dbMocks.selectRows().catch(...a)
-    return node
-  }
-  return {
-    db: {
-      query: { tags: { findFirst: dbMocks.findFirst } },
-      select: selectChain,
-      insert: () => ({
-        values: (v: unknown) => {
-          dbMocks.insertValues(v)
-          return { returning: () => dbMocks.insertReturning() }
-        },
-      }),
-    },
-  }
-})
+vi.mock('@/lib/db', async () =>
+  (await import('@/lib/__tests__/_shared/taxonomy-route')).taxonomyDbModule(dbMocks, 'tags')
+)
+vi.mock('@/lib/logger', async () =>
+  (await import('@/lib/__tests__/_shared/api-mocks')).contextLoggerModule()
+)
 
-vi.mock('@/lib/logger', () => ({
-  createContextLogger: () => ({
-    info: vi.fn(),
-    warn: vi.fn(),
-    error: vi.fn(),
-    debug: vi.fn(),
-  }),
-  logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
-}))
-
+import { NextRequest } from 'next/server'
 import { fitMetaDescription } from '@/lib/blog-excerpt'
 import { GET, POST } from '@/app/api/blog/tags/route'
-import { validateCSRFOrRespond } from '@/lib/api-csrf'
-import { isAdminRequest } from '@/lib/api-admin-auth'
+import {
+  expectMetaCutToLimit,
+  expectSanitized500,
+  expectStatusBody,
+  expectTrimmedMeta,
+  insertedValues,
+} from '@/lib/__tests__/_shared/api-route'
+import { taxonomyRoute } from '@/lib/__tests__/_shared/taxonomy-route'
 
 const sampleTag = {
   id: 'tag-1',
@@ -72,23 +48,15 @@ const sampleTag = {
   createdAt: new Date('2026-01-01T00:00:00Z'),
 }
 
+const t = taxonomyRoute({
+  url: 'http://localhost:3000/api/blog/tags',
+  post: POST,
+  db: dbMocks,
+  sample: sampleTag,
+})
+
 function reqGet(query = '') {
   return new NextRequest(`http://localhost:3000/api/blog/tags${query}`)
-}
-function reqPost(body: unknown) {
-  return new NextRequest('http://localhost:3000/api/blog/tags', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(body),
-  })
-}
-
-function reqRawPost(raw: string) {
-  return new NextRequest('http://localhost:3000/api/blog/tags', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: raw,
-  })
 }
 
 describe('GET /api/blog/tags', () => {
@@ -99,9 +67,7 @@ describe('GET /api/blog/tags', () => {
 
   it('returns 200 with success+data array', async () => {
     const res = await GET(reqGet())
-    expect(res.status).toBe(200)
-    const body = await res.json()
-    expect(body).toMatchObject({ success: true })
+    const body = await expectStatusBody(res, 200, { success: true })
     expect(Array.isArray(body.data)).toBe(true)
     expect(body.data[0]).toMatchObject({ name: 'rev-ops' })
   })
@@ -114,77 +80,46 @@ describe('GET /api/blog/tags', () => {
   it('returns 500 with sanitized error on db throw', async () => {
     dbMocks.selectRows.mockRejectedValueOnce(new Error('boom at /var/db'))
     const res = await GET(reqGet())
-    expect(res.status).toBe(500)
-    const body = await res.json()
-    expect(JSON.stringify(body)).not.toContain('/var/db')
+    await expectSanitized500(res, ['/var/db'])
   })
 })
 
 describe('POST /api/blog/tags', () => {
-  beforeEach(() => {
-    vi.clearAllMocks()
-    vi.mocked(isAdminRequest).mockReturnValue(true)
-    vi.mocked(validateCSRFOrRespond).mockResolvedValue(null)
-    dbMocks.findFirst.mockResolvedValue(undefined)
-    dbMocks.insertReturning.mockResolvedValue([sampleTag])
-  })
+  beforeEach(() => t.resetPost())
 
   it('returns 401 when admin token missing', async () => {
-    vi.mocked(isAdminRequest).mockReturnValueOnce(false)
-    const res = await POST(reqPost({ name: 'rev-ops' }))
-    expect(res.status).toBe(401)
-    expect(vi.mocked(validateCSRFOrRespond)).not.toHaveBeenCalled()
-    expect(dbMocks.findFirst).not.toHaveBeenCalled()
+    await t.expectStoppedByAdmin(401, { name: 'rev-ops' })
   })
 
   it('returns 403 when CSRF guard responds', async () => {
-    vi.mocked(validateCSRFOrRespond).mockResolvedValueOnce(
-      NextResponse.json({ success: false }, { status: 403 })
-    )
-    const res = await POST(reqPost({ name: 'x' }))
-    expect(res.status).toBe(403)
-    expect(dbMocks.findFirst).not.toHaveBeenCalled()
+    await t.expectStoppedByCsrf(403, { name: 'x' })
   })
 
   // The body is read only after the admin and CSRF checks, so a malformed body
   // still gets their 401/403 first; past them, request.json() throws and the
   // handler's catch answers a generic 500 (no parser detail leaks).
   it('returns 401 for a malformed JSON body when the admin token is missing', async () => {
-    vi.mocked(isAdminRequest).mockReturnValueOnce(false)
-    const res = await POST(reqRawPost('{"name":'))
-    expect(res.status).toBe(401)
-    expect(dbMocks.findFirst).not.toHaveBeenCalled()
+    await t.expectMalformedStoppedByAdmin(401, '{"name":')
   })
 
   it('returns 500 with a generic error for a malformed JSON body', async () => {
-    const res = await POST(reqRawPost('{"name":'))
-    expect(res.status).toBe(500)
-    const body = await res.json()
-    expect(body).toMatchObject({ success: false, error: 'Failed to create blog tag' })
-    expect(JSON.stringify(body)).not.toMatch(/JSON|Unexpected|position/i)
-    expect(vi.mocked(validateCSRFOrRespond)).toHaveBeenCalledTimes(1)
-    expect(dbMocks.findFirst).not.toHaveBeenCalled()
-    expect(dbMocks.insertValues).not.toHaveBeenCalled()
+    await t.expectMalformedBody500('{"name":', 'Failed to create blog tag')
   })
 
   it('returns 400 when name missing (zod validation)', async () => {
-    const res = await POST(reqPost({}))
-    expect(res.status).toBe(400)
-    const body = await res.json()
-    expect(body).toMatchObject({ success: false, error: 'Invalid request body' })
+    const res = await t.post({})
+    await expectStatusBody(res, 400, { success: false, error: 'Invalid request body' })
   })
 
   it('returns 409 when slug already exists', async () => {
     dbMocks.findFirst.mockResolvedValueOnce({ id: 'existing' })
-    const res = await POST(reqPost({ name: 'rev-ops' }))
+    const res = await t.post({ name: 'rev-ops' })
     expect(res.status).toBe(409)
   })
 
   it('returns 201 on happy path', async () => {
-    const res = await POST(reqPost({ name: 'rev-ops' }))
-    expect(res.status).toBe(201)
-    const body = await res.json()
-    expect(body).toMatchObject({
+    const res = await t.post({ name: 'rev-ops' })
+    await expectStatusBody(res, 201, {
       success: true,
       message: 'Blog tag created successfully',
       data: { name: 'rev-ops' },
@@ -196,39 +131,28 @@ describe('POST /api/blog/tags', () => {
 
   it('trims a 161+ character meta at a boundary and returns 201', async () => {
     expect(PROSE_META.length).toBeGreaterThan(160)
-    const res = await POST(reqPost({ name: 'rev-ops', metaDescription: PROSE_META }))
+    const res = await t.post({ name: 'rev-ops', metaDescription: PROSE_META })
     expect(res.status).toBe(201)
-    const stored = dbMocks.insertValues.mock.calls[0]?.[0]?.metaDescription as string
-    expect(stored.length).toBeLessThanOrEqual(160)
-    expect(stored).toBe(fitMetaDescription(PROSE_META))
+    expectTrimmedMeta(dbMocks.insertValues, fitMetaDescription(PROSE_META))
   })
 
   it('stores a meta of 160 characters or fewer unchanged and an omitted one as null', async () => {
-    await POST(reqPost({ name: 'rev-ops', metaDescription: 'Short meta.' }))
-    expect(dbMocks.insertValues.mock.calls[0]?.[0]?.metaDescription).toBe('Short meta.')
-    await POST(reqPost({ name: 'rev-ops' }))
-    expect(dbMocks.insertValues.mock.calls[1]?.[0]?.metaDescription).toBeNull()
+    await t.expectShortMetaKeptAndOmittedNull('rev-ops')
   })
 
   it('accepts a 5000-character meta and stores at most 160 characters', async () => {
-    const res = await POST(
-      reqPost({ name: 'rev-ops', metaDescription: `${'word '.repeat(1000)}end` })
-    )
+    const res = await t.post({ name: 'rev-ops', metaDescription: `${'word '.repeat(1000)}end` })
     expect(res.status).toBe(201)
-    const stored = dbMocks.insertValues.mock.calls[0]?.[0]?.metaDescription as string
-    expect(stored.length).toBeLessThanOrEqual(160)
-    expect(stored.match(/…/g)?.length ?? 0).toBeLessThanOrEqual(1)
+    expectMetaCutToLimit(dbMocks.insertValues)
   })
 
   it('accepts a 2000-character description and stores at most 500 characters', async () => {
-    const res = await POST(
-      reqPost({
-        name: 'rev-ops',
-        description: 'Revenue operations keeps the pipeline honest. '.repeat(45),
-      })
-    )
+    const res = await t.post({
+      name: 'rev-ops',
+      description: 'Revenue operations keeps the pipeline honest. '.repeat(45),
+    })
     expect(res.status).toBe(201)
-    const stored = dbMocks.insertValues.mock.calls[0]?.[0]?.description as string
+    const stored = insertedValues(dbMocks.insertValues)?.description as string
     expect(stored.length).toBeLessThanOrEqual(500)
   })
 })

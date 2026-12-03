@@ -1,15 +1,7 @@
 // @vitest-environment node
 import { describe, it, expect, vi } from 'vitest'
 
-vi.mock('@/lib/logger', () => ({
-  logger: {
-    debug: vi.fn(),
-    info: vi.fn(),
-    warn: vi.fn(),
-    error: vi.fn(),
-    fatal: vi.fn(),
-  },
-}))
+vi.mock('@/lib/logger', async () => (await import('./_api-fixtures')).silentLoggerModule())
 
 import { handleHookError, handleUtilityError } from '@/lib/error-handling'
 

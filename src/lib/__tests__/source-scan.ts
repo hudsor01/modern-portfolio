@@ -1,5 +1,5 @@
-import { readdirSync, statSync } from 'node:fs'
-import { join, relative } from 'node:path'
+import { readdirSync, readFileSync, statSync } from 'node:fs'
+import { isAbsolute, join, relative } from 'node:path'
 
 /**
  * Shared source-scan primitives for the hex / colour-function guards.
@@ -8,27 +8,78 @@ import { join, relative } from 'node:path'
 
 const SKIP_DIRS = new Set(['__tests__', 'node_modules'])
 
-/** Absolute paths of .ts/.tsx files under a repo-relative file or directory. */
-export function walk(root: string): string[] {
-  const abs = join(process.cwd(), root)
-  if (!statSync(abs).isDirectory()) return [abs]
+/**
+ * Absolute paths of the files under directory `root` (repo-relative or absolute) whose name matches
+ * `pattern`, depth first. A directory is not entered when `skip(name, fullPath)` is true.
+ */
+export function filesUnder(
+  root: string,
+  pattern: RegExp,
+  skip: (name: string, full: string) => boolean = () => false
+): string[] {
   const out: string[] = []
   const visit = (dir: string) => {
     for (const name of readdirSync(dir)) {
       const full = join(dir, name)
       if (statSync(full).isDirectory()) {
-        if (!SKIP_DIRS.has(name)) visit(full)
-      } else if (/\.(ts|tsx)$/.test(name)) {
+        if (!skip(name, full)) visit(full)
+      } else if (pattern.test(name)) {
         out.push(full)
       }
     }
   }
-  visit(abs)
+  visit(isAbsolute(root) ? root : join(process.cwd(), root))
   return out
+}
+
+/** Absolute paths of .ts/.tsx files under a repo-relative file or directory. */
+export function walk(root: string): string[] {
+  const abs = join(process.cwd(), root)
+  if (!statSync(abs).isDirectory()) return [abs]
+  return filesUnder(root, /\.(ts|tsx)$/, (name) => SKIP_DIRS.has(name))
 }
 
 export function rel(file: string): string {
   return relative(process.cwd(), file)
+}
+
+/** Every production .ts/.tsx file under src as `{ path, source }` (tests and `__tests__` excluded). */
+export function scannedSources(): Array<{ path: string; source: string }> {
+  return walk('src')
+    .map((f) => ({ path: rel(f), source: readFileSync(f, 'utf8') }))
+    .filter((s) => !/(?:__tests__\/|\.test\.tsx?$)/.test(s.path))
+}
+
+/** True for the three characters that open a JS string or template literal. */
+export function isQuote(ch: string): boolean {
+  return ch === '"' || ch === "'" || ch === '`'
+}
+
+/** Index just past the `>` that ends the JSX tag whose text begins at `from` (braces and strings skipped), or `src.length`. */
+export function jsxTagEnd(src: string, from: number): number {
+  let depth = 0
+  for (let i = from; i < src.length; i++) {
+    const ch = src[i]!
+    if (isQuote(ch)) i = stringEnd(src, i)
+    else if (ch === '{') depth++
+    else if (ch === '}') depth--
+    else if (ch === '>' && depth === 0) return i + 1
+  }
+  return src.length
+}
+
+/**
+ * Index of the closing quote of the string literal that opens at `at` (a backslash skips
+ * the next character), or `src.length` when it never closes. A template literal's `${…}`
+ * is not entered.
+ */
+export function stringEnd(src: string, at: number): number {
+  const quote = src[at]
+  for (let i = at + 1; i < src.length; i++) {
+    if (src[i] === '\\') i++
+    else if (src[i] === quote) return i
+  }
+  return src.length
 }
 
 /** Lexer frame: code, a template literal, a JSX tag, or JSX children text. */
@@ -385,40 +436,70 @@ export function paintLiterals(
   return [...new Set(out)]
 }
 
-/** Index of the bracket that closes the one at `start`, skipping quoted strings. */
-export function closing(src: string, start: number): number {
+/** Index of the bracket that closes the one at `start` (strings skipped), or -1 when it never closes. */
+export function bracketEnd(src: string, start: number): number {
   const open = src[start]!
   const close = open === '{' ? '}' : open === '[' ? ']' : ')'
   let depth = 0
-  let quote: string | null = null
   for (let i = start; i < src.length; i++) {
     const ch = src[i]!
-    if (quote) {
-      if (ch === '\\') i++
-      else if (ch === quote) quote = null
-      continue
-    }
-    if (ch === '"' || ch === "'" || ch === '`') quote = ch
+    if (isQuote(ch)) i = stringEnd(src, i)
     else if (ch === open) depth++
     else if (ch === close && --depth === 0) return i
   }
-  return src.length - 1
+  return -1
+}
+
+/** Index of the bracket that closes the one at `start`, skipping quoted strings. */
+export function closing(src: string, start: number): number {
+  const end = bracketEnd(src, start)
+  return end === -1 ? src.length - 1 : end
+}
+
+/**
+ * Every `<keywords> NAME [: type] =` declaration in `src` (`keywords` is a regex source,
+ * e.g. `const` or `const|let`): the name and the index where its initializer starts.
+ */
+export function* declarationInitializers(
+  src: string,
+  keywords: string
+): Generator<{ name: string; start: number }> {
+  const decl = new RegExp(`\\b(?:${keywords})\\s+([\\w$]+)\\s*(?::[^=]+)?=(?!=)\\s*`, 'g')
+  for (let m = decl.exec(src); m; m = decl.exec(src)) {
+    yield { name: m[1]!, start: m.index + m[0].length }
+  }
+}
+
+/**
+ * Reads a top-level `cond ? a : b` of `expr` as a scanner walks it: call the returned
+ * function with the index of each `?` or `:` found outside brackets, strings and JSX. It
+ * returns `[then, else]` (the else side may itself be a ternary) once the matching `:` is
+ * reached, else null. `?.` and `??` are not the operator.
+ */
+export function ternaryTracker(expr: string): (i: number) => [string, string] | null {
+  let question = -1
+  let nested = 0
+  return (i) => {
+    if (expr[i] === '?') {
+      if (expr[i + 1] === '.' || expr[i + 1] === '?' || expr[i - 1] === '?') return null
+      if (question === -1) question = i
+      else nested++
+    } else if (expr[i] === ':' && question !== -1) {
+      if (nested > 0) nested--
+      else return [expr.slice(question + 1, i).trim(), expr.slice(i + 1).trim()]
+    }
+    return null
+  }
 }
 
 /** Top-level comma-separated parts of a literal body (brackets and strings respected). */
 export function parts(body: string): string[] {
   const out: string[] = []
   let depth = 0
-  let quote: string | null = null
   let last = 0
   for (let i = 0; i < body.length; i++) {
     const ch = body[i]!
-    if (quote) {
-      if (ch === '\\') i++
-      else if (ch === quote) quote = null
-      continue
-    }
-    if (ch === '"' || ch === "'" || ch === '`') quote = ch
+    if (isQuote(ch)) i = stringEnd(body, i)
     else if ('{[('.includes(ch)) depth++
     else if ('}])'.includes(ch)) depth--
     else if (ch === ',' && depth === 0) {
@@ -497,15 +578,13 @@ function stringValue(expr: string): string | null {
  */
 function literalConsts(src: string): Map<string, string> {
   const out = new Map<string, string>()
-  const decl = /\b(?:const|let)\s+([\w$]+)\s*(?::[^=]+)?=(?!=)\s*/g
-  for (let m = decl.exec(src); m; m = decl.exec(src)) {
-    const start = m.index + m[0].length
+  for (const { name, start } of declarationInitializers(src, 'const|let')) {
     const ch = src[start]
     if (ch === '{' || ch === '[') {
-      out.set(m[1]!, src.slice(start, closing(src, start) + 1))
+      out.set(name, src.slice(start, closing(src, start) + 1))
     } else if (ch === "'" || ch === '"' || ch === '`') {
       const lit = /^(['"`])(?:[^\\]|\\.)*?\1/.exec(src.slice(start))?.[0]
-      if (lit) out.set(m[1]!, lit)
+      if (lit) out.set(name, lit)
     }
   }
   return out
@@ -822,23 +901,9 @@ export function openingTags(src: string, tag: string): string[] {
   const out: string[] = []
   const open = new RegExp(`<${tag}(?=[\\s/>])`, 'g')
   for (let m = open.exec(src); m; m = open.exec(src)) {
-    let i = m.index + m[0].length
-    let depth = 0
-    let quote: string | null = null
-    for (; i < src.length; i++) {
-      const ch = src[i]!
-      if (quote) {
-        if (ch === '\\') i++
-        else if (ch === quote) quote = null
-        continue
-      }
-      if (ch === '"' || ch === "'" || ch === '`') quote = ch
-      else if (ch === '{') depth++
-      else if (ch === '}') depth--
-      else if (ch === '>' && depth === 0) break
-    }
-    out.push(src.slice(m.index, i + 1))
-    open.lastIndex = i
+    const end = jsxTagEnd(src, m.index + m[0].length)
+    out.push(src.slice(m.index, end))
+    open.lastIndex = end
   }
   return out
 }
@@ -873,24 +938,6 @@ export function asChildSites(src: string): Array<{ open: string; child: string |
   return out
 }
 
-/** Index of the `}` that closes the `{` at `start`, skipping quoted and template strings. */
-function closingBrace(src: string, start: number): number {
-  let depth = 0
-  let quote: string | null = null
-  for (let i = start; i < src.length; i++) {
-    const ch = src[i]!
-    if (quote) {
-      if (ch === '\\') i++
-      else if (ch === quote) quote = null
-      continue
-    }
-    if (ch === '"' || ch === "'" || ch === '`') quote = ch
-    else if (ch === '{') depth++
-    else if (ch === '}' && --depth === 0) return i
-  }
-  return src.length - 1
-}
-
 /**
  * Top-level attributes of an opening tag returned by `openingTags`: name -> raw value
  * (`{…}` or `"…"` as written, `true` for a bare attribute). Names inside expressions
@@ -905,7 +952,7 @@ export function jsxAttributes(tag: string): Map<string, string> {
     if (/\s/.test(ch)) {
       i++
     } else if (ch === '{') {
-      i = closingBrace(tag, i) + 1
+      i = closing(tag, i) + 1
     } else if (ch === '/' || ch === '>') {
       break
     } else {
@@ -918,7 +965,7 @@ export function jsxAttributes(tag: string): Map<string, string> {
       if (tag[i] !== '=') {
         out.set(name, 'true')
       } else if (tag[i + 1] === '{') {
-        const end = closingBrace(tag, i + 1)
+        const end = closing(tag, i + 1)
         out.set(name, tag.slice(i + 1, end + 1))
         i = end + 1
       } else {

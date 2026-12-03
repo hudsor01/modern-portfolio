@@ -14,6 +14,23 @@ const NEG = 'Negative amounts are not allowed. Enter a positive number.'
 function setBadInput(input: HTMLInputElement, bad: boolean) {
   Object.defineProperty(input, 'validity', { value: { badInput: bad }, configurable: true })
 }
+/** Renders the calculator with Win rate flagged as malformed text (badInput set, value ''). */
+function renderWithMalformedWinRate() {
+  render(<PipelineCoverageCalculator />)
+  const win = screen.getByLabelText('Win rate') as HTMLInputElement
+  setBadInput(win, true)
+  fireEvent.input(win, { target: { value: '' } })
+  return win
+}
+/** Win rate is flagged: the field alert reads `message`, it is described by it, and the panel names the field. */
+function expectWinRateFlagged(win: HTMLInputElement, message: string) {
+  const alert = screen.getByRole('alert')
+  expect(alert.textContent).toBe(message)
+  expect(win.getAttribute('aria-invalid')).toBe('true')
+  expect(win.getAttribute('aria-describedby')).toBe(alert.id)
+  expect(win.className).toContain('aria-invalid:border-destructive')
+  expect(panelText()).toBe('Fix “Win rate” to see your coverage.')
+}
 const getTarget = () => screen.getByLabelText('Revenue target (this period)') as HTMLInputElement
 const panel = () => screen.getByRole('region', { name: 'Your coverage' })
 const panelText = () => panel().textContent ?? ''
@@ -99,16 +116,8 @@ describe('PipelineCoverageCalculator', () => {
   })
 
   it('flags malformed text in Win rate via validity.badInput, then recovers', () => {
-    render(<PipelineCoverageCalculator />)
-    const win = screen.getByLabelText('Win rate') as HTMLInputElement
-    setBadInput(win, true)
-    fireEvent.input(win, { target: { value: '' } })
-    const alert = screen.getByRole('alert')
-    expect(alert.textContent).toBe('Enter numbers only')
-    expect(win.getAttribute('aria-invalid')).toBe('true')
-    expect(win.getAttribute('aria-describedby')).toBe(alert.id)
-    expect(win.className).toContain('aria-invalid:border-destructive')
-    expect(panelText()).toBe('Fix “Win rate” to see your coverage.')
+    const win = renderWithMalformedWinRate()
+    expectWinRateFlagged(win, 'Enter numbers only')
     setBadInput(win, false)
     fireEvent.input(win, { target: { value: '30' } })
     expect(screen.queryByRole('alert')).toBeNull()
@@ -200,10 +209,7 @@ describe('PipelineCoverageCalculator', () => {
   )
 
   it('drops the malformed flag when a flagged Win rate is cleared', () => {
-    render(<PipelineCoverageCalculator />)
-    const win = screen.getByLabelText('Win rate') as HTMLInputElement
-    setBadInput(win, true)
-    fireEvent.input(win, { target: { value: '' } })
+    const win = renderWithMalformedWinRate()
     expect(screen.getByRole('alert').textContent).toBe('Enter numbers only')
     setBadInput(win, false)
     fireEvent.input(win, { target: { value: '' } })
@@ -233,12 +239,7 @@ describe('PipelineCoverageCalculator', () => {
     render(<PipelineCoverageCalculator />)
     const win = screen.getByLabelText('Win rate') as HTMLInputElement
     fireEvent.input(win, { target: { value: '' } })
-    const alert = screen.getByRole('alert')
-    expect(alert.textContent).toBe('Enter a win rate.')
-    expect(win.getAttribute('aria-invalid')).toBe('true')
-    expect(win.getAttribute('aria-describedby')).toBe(alert.id)
-    expect(win.className).toContain('aria-invalid:border-destructive')
-    expect(panelText()).toBe('Fix “Win rate” to see your coverage.')
+    expectWinRateFlagged(win, 'Enter a win rate.')
   })
 
   it('a win rate of 0 is flagged on the field, not only in the panel', () => {
@@ -263,10 +264,7 @@ describe('PipelineCoverageCalculator', () => {
   })
 
   it('a preset clears a malformed win rate', () => {
-    render(<PipelineCoverageCalculator />)
-    const win = screen.getByLabelText('Win rate') as HTMLInputElement
-    setBadInput(win, true)
-    fireEvent.input(win, { target: { value: '' } })
+    renderWithMalformedWinRate()
     expect(screen.getByRole('alert')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Mid-market (25%)' }))
     expect(screen.queryByRole('alert')).toBeNull()

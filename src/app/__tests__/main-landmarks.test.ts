@@ -2,6 +2,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { jsxTagEnd } from '../../lib/__tests__/source-scan'
 
 /**
  * Guard for the skip link: every JSX `<main>` in src must be the
@@ -20,27 +21,6 @@ function stripComments(source: string): string {
     .replace(/(^|[^:])(\/\/[^\n]*)/g, (_m, pre: string, c: string) => pre + blank(c))
 }
 
-/**
- * End of the opening tag that starts at `start`: the first `>` outside quotes and
- * outside `{...}` attribute expressions, so `onClick={() => x}` or
- * `className={a > b ? 'x' : 'y'}` no longer truncate the tag.
- */
-function openingTagEnd(source: string, start: number): number {
-  let depth = 0
-  let quote = ''
-  for (let i = start; i < source.length; i++) {
-    const ch = source[i]
-    if (quote) {
-      if (ch === '\\') i++
-      else if (ch === quote) quote = ''
-    } else if (ch === '"' || ch === "'" || ch === '`') quote = ch
-    else if (ch === '{') depth++
-    else if (ch === '}') depth--
-    else if (ch === '>' && depth === 0) return i + 1
-  }
-  return source.length
-}
-
 // `<main`, `<motion.main`, `<m.main`, `<Slot`-style wrappers are not detectable
 // statically; the Playwright single-<main> check covers the rendered DOM.
 function findMainTags(source: string): Array<{ line: number; tag: string }> {
@@ -49,7 +29,7 @@ function findMainTags(source: string): Array<{ line: number; tag: string }> {
   for (const m of clean.matchAll(/<(?:[A-Za-z_$][\w$]*\.)?main(?=[\s>/])/g)) {
     const start = m.index ?? 0
     const line = clean.slice(0, start).split('\n').length
-    tags.push({ line, tag: clean.slice(start, openingTagEnd(clean, start)) })
+    tags.push({ line, tag: clean.slice(start, jsxTagEnd(clean, start)) })
   }
   return tags
 }

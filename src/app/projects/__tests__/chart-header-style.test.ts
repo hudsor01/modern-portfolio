@@ -1,8 +1,8 @@
 // @vitest-environment node
-import { readdirSync, readFileSync, statSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { stripComments } from '../../../lib/__tests__/source-scan'
+import { filesUnder, jsxTagEnd, stripComments } from '../../../lib/__tests__/source-scan'
 
 /**
  * Guard for UI-09: every project chart card heads with `ChartHeader`. A
@@ -13,16 +13,7 @@ import { stripComments } from '../../../lib/__tests__/source-scan'
 const ROOT = process.cwd()
 const PROJECTS = join(ROOT, 'src/app/projects')
 
-function walk(dir: string): string[] {
-  const out: string[] = []
-  for (const name of readdirSync(dir)) {
-    if (name === '__tests__') continue
-    const p = join(dir, name)
-    if (statSync(p).isDirectory()) out.push(...walk(p))
-    else if (p.endsWith('.tsx')) out.push(p)
-  }
-  return out
-}
+const walk = (dir: string) => filesUnder(dir, /\.tsx$/, (name) => name === '__tests__')
 
 /**
  * An h2-h4 opening tag whose attributes mention `typography-h*` anywhere: plain
@@ -118,25 +109,6 @@ const CARD_IMPORT = /from\s+['"]@\/components\/ui\/card['"]/
 const CONTAINER_IMPORT =
   /import\s*\{[^}]*\bChartContainer\b[^}]*\}\s*from\s+['"]@\/components\/ui\/chart-container['"]/
 
-/** Index just past the `>` that ends the JSX tag starting at `from` (braces and quotes respected). */
-function tagEnd(src: string, from: number): number {
-  let depth = 0
-  let quote: string | null = null
-  for (let i = from; i < src.length; i++) {
-    const ch = src[i] as string
-    if (quote) {
-      if (ch === '\\') i++
-      else if (ch === quote) quote = null
-      continue
-    }
-    if (ch === '"' || ch === "'" || ch === '`') quote = ch
-    else if (ch === '{') depth++
-    else if (ch === '}') depth--
-    else if (ch === '>' && depth === 0) return i + 1
-  }
-  return src.length
-}
-
 /**
  * Every `<ChartHeader` and every `<…Chart` element sits between a Card opening tag
  * (`<Card`, or `<ChartContainer`, whose root is a Card) and its matching close (a
@@ -158,14 +130,14 @@ function panelsInCard(source: string): boolean {
       if (slash) continue
       panels += 1
       if (stack.length === 0) return false
-      TAG.lastIndex = tagEnd(src, m.index)
+      TAG.lastIndex = jsxTagEnd(src, m.index)
       continue
     }
     if (slash) {
       if (stack.pop() !== name) return false
       continue
     }
-    const end = tagEnd(src, m.index)
+    const end = jsxTagEnd(src, m.index)
     if (src[end - 2] !== '/') stack.push(name)
     TAG.lastIndex = end
   }

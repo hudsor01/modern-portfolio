@@ -4,18 +4,11 @@ import { renderToStaticMarkup } from 'react-dom/server'
 
 vi.mock('@/components/layout/navbar', () => ({ Navbar: () => null }))
 
+import { breadcrumbListJsonLd, decodeEntities as decode } from '@/lib/__tests__/_shared/page-render'
 import ToolsPage, { metadata } from '../page'
 import { brandTitle } from '@/lib/brand'
 import { SITE_ORIGIN } from '@/lib/absolute-url'
 import { tools } from '@/data/tools'
-
-function decode(s: string): string {
-  return s
-    .replace(/&#x27;/g, "'")
-    .replace(/&quot;/g, '"')
-    .replace(/&amp;/g, '&')
-    .replace(/<[^>]+>/g, '')
-}
 
 const html = renderToStaticMarkup(<ToolsPage />)
 
@@ -68,10 +61,7 @@ describe('/tools breadcrumb', () => {
   })
 
   it('JSON-LD lists Home and Tools', () => {
-    const scripts = [...html.matchAll(/<script type="application\/ld\+json"[^>]*>(.*?)<\/script>/g)]
-    const parsed = scripts
-      .map((m) => JSON.parse(m[1] ?? '{}'))
-      .find((j) => j['@type'] === 'BreadcrumbList')
+    const parsed = breadcrumbListJsonLd(html)
     expect(parsed.itemListElement.map((i: { name: string }) => i.name)).toEqual(['Home', 'Tools'])
     expect(parsed.itemListElement.map((i: { item: string }) => i.item)).toEqual([
       SITE_ORIGIN,

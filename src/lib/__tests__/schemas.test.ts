@@ -47,6 +47,17 @@ const validCuid2 = createCuid2()
 // Primitive schemas
 // ============================================================================
 
+// The parse failed and one of its issue messages contains `text`.
+function expectFailureWithIssue(
+  res: { success: boolean; error?: { issues: { message: string }[] } },
+  text: string
+) {
+  expect(res.success).toBe(false)
+  if (!res.success) {
+    expect(res.error?.issues.some((i) => i.message.includes(text))).toBe(true)
+  }
+}
+
 describe('emailSchema', () => {
   it('accepts a valid email address', () => {
     expect(emailSchema.safeParse('user@example.com').success).toBe(true)
@@ -446,10 +457,7 @@ describe('contactFormSchema', () => {
     ['subject', '   ', 'Subject must be at least'],
   ] as const)('%s %j fails the minimum after trimming', (field, value, text) => {
     const res = contactFormSchema.safeParse({ ...valid, [field]: value })
-    expect(res.success).toBe(false)
-    if (!res.success) {
-      expect(res.error.issues.some((i) => i.message.includes(text))).toBe(true)
-    }
+    expectFailureWithIssue(res, text)
   })
 
   // Native minLength counts UTF-16 units on the raw value; the schema counts code points
@@ -540,10 +548,7 @@ describe('contactFormSchema', () => {
     const limit = CONTACT_LIMITS[field]
     expect(contactFormSchema.safeParse({ ...valid, [field]: fill(limit) }).success).toBe(true)
     const res = contactFormSchema.safeParse({ ...valid, [field]: fill(limit + 1) })
-    expect(res.success).toBe(false)
-    if (!res.success) {
-      expect(res.error.issues.some((i) => i.message.includes(text))).toBe(true)
-    }
+    expectFailureWithIssue(res, text)
   })
 
   it('rejects email over CONTACT_LIMITS.email on both schemas', () => {

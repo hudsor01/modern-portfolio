@@ -59,6 +59,18 @@ function focusShadowOffenders(list: Rules): string[] {
     .map((r) => r.selector)
 }
 
+/** D-02: class names declared as an `@utility` and also written as a plain class rule selector. */
+function utilityTwins(source: string): string[] {
+  const text = stripCssComments(source)
+  const utilities = new Set([...text.matchAll(/@utility\s+([\w-]+)/g)].map((m) => m[1] ?? ''))
+  const plain = new Set(
+    parse(text).flatMap((r) =>
+      [...r.selector.matchAll(/\.(-?[A-Za-z_][\w-]*)/g)].map((m) => m[1] ?? '')
+    )
+  )
+  return [...utilities].filter((name) => plain.has(name))
+}
+
 /** The two carve-outs that may drop the outline under :focus-visible (D-F1). */
 const OUTLINE_CARVE_OUTS = [
   '[data-focus-target]:focus-visible',
@@ -368,5 +380,31 @@ describe('globals.css cascade', () => {
     expect(lock?.parents).toEqual(['@layer base', '@supports (scrollbar-gutter: stable)'])
     expect(lock?.body).toMatch(/margin-right:\s*0\s*!important/)
     expect(lock?.body).toMatch(/--removed-body-scroll-bar-size:\s*0px\s*!important/)
+  })
+
+  describe('heading looks share the h2-h4 rules (D-01c)', () => {
+    const selectorList = (r: Rules[number]) => r.selector.split(',').map((x) => x.trim())
+    for (const n of [2, 3, 4]) {
+      it(`h${n} and .look-h${n} are one rule in @layer base, and no other rule selects .look-h${n}`, () => {
+        const withElement = rules.filter(
+          (r) => r.parents.includes('@layer base') && selectorList(r).includes(`h${n}`)
+        )
+        expect(withElement).toHaveLength(1)
+        expect(withElement.map(selectorList)).toEqual([[`h${n}`, `.look-h${n}`]])
+        const withLook = rules.filter((r) => new RegExp(`\\.look-h${n}(?![\\w-])`).test(r.selector))
+        expect(withLook).toEqual(withElement)
+      })
+    }
+  })
+
+  it('D-02: no class is defined both as a plain class rule and as an @utility', () => {
+    expect(utilityTwins(readFileSync(join(process.cwd(), 'src/app/globals.css'), 'utf8'))).toEqual(
+      []
+    )
+  })
+
+  it('D-02 seeded negatives: a plain/@utility twin is reported, distinct names are not', () => {
+    expect(utilityTwins('.x { color: red } @utility x { color: red }')).toEqual(['x'])
+    expect(utilityTwins('.x{color:red} @utility y{color:red}')).toEqual([])
   })
 })

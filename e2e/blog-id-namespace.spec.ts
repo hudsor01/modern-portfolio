@@ -1,6 +1,6 @@
 import { type APIRequestContext, expect, type Page, test } from '@playwright/test'
 import { BLOG_ID_PREFIX } from '../src/lib/blog-sanitize'
-import { postCards } from './_helpers/blog'
+import { clickPostFromIndex, expectClientSideNavigation, listedPostHrefs } from './_helpers/blog-soft-nav'
 import { databaseAvailable, NEEDS_DATABASE } from './_helpers/database'
 import { getOnly } from './_helpers/settle'
 
@@ -80,27 +80,13 @@ test.describe('blog content ids and the page shell', () => {
   }) => {
     test.setTimeout(120_000)
     await getOnly(page)
-    await page.goto('/blog')
-    await page.waitForLoadState('networkidle')
-    const hrefs = await postCards(page).evaluateAll((links) =>
-      links.map((a) => a.getAttribute('href') ?? ''),
-    )
-    expect(hrefs.length, 'listing shows posts').toBeGreaterThanOrEqual(5)
+    const hrefs = await listedPostHrefs(page, 5)
 
     for (const href of hrefs) {
-      await page.goto('/blog')
-      await page.waitForLoadState('networkidle')
-      // Survives only a client-side navigation; a document load would reset it.
-      await page.evaluate(() => {
-        ;(window as unknown as { __softNav?: boolean }).__softNav = true
-      })
-      await postCards(page).and(page.locator(`[href="${href}"]`)).first().click()
+      await clickPostFromIndex(page, href)
       await expect(page).toHaveURL(new RegExp(`${escapeRegExp(href)}$`))
       await expect(page.locator('.blog-content')).toBeVisible()
-      expect(
-        await page.evaluate(() => (window as unknown as { __softNav?: boolean }).__softNav),
-        `${href} was a client-side navigation`,
-      ).toBe(true)
+      await expectClientSideNavigation(page, href)
       const ids = await pageIds(page)
       expect(ids.shell.filter((id) => id.startsWith(BLOG_ID_PREFIX)), href).toEqual([])
       expect(ids.body.filter((id) => !id.startsWith(BLOG_ID_PREFIX)), href).toEqual([])

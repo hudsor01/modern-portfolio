@@ -5,6 +5,10 @@ import { useScrollLock } from '@/hooks/use-scroll-lock'
 
 const root = () => document.documentElement
 
+function renderLock(locked: boolean) {
+  return renderHook(({ locked }) => useScrollLock(locked), { initialProps: { locked } })
+}
+
 describe('useScrollLock', () => {
   afterEach(() => {
     cleanup()
@@ -12,22 +16,18 @@ describe('useScrollLock', () => {
   })
 
   it('leaves html overflow untouched while unlocked', () => {
-    renderHook(({ locked }) => useScrollLock(locked), { initialProps: { locked: false } })
+    renderLock(false)
     expect(root().style.overflow).toBe('')
   })
 
   it('sets overflow hidden when locked', () => {
-    const { rerender } = renderHook(({ locked }) => useScrollLock(locked), {
-      initialProps: { locked: false },
-    })
+    const { rerender } = renderLock(false)
     rerender({ locked: true })
     expect(root().style.overflow).toBe('hidden')
   })
 
   it('restores overflow when unlocked', () => {
-    const { rerender } = renderHook(({ locked }) => useScrollLock(locked), {
-      initialProps: { locked: true },
-    })
+    const { rerender } = renderLock(true)
     expect(root().style.overflow).toBe('hidden')
     rerender({ locked: false })
     expect(root().style.overflow).toBe('')
@@ -42,9 +42,7 @@ describe('useScrollLock', () => {
 
   it('restores the previous inline value captured at lock time', () => {
     root().style.overflow = 'scroll'
-    const { rerender } = renderHook(({ locked }) => useScrollLock(locked), {
-      initialProps: { locked: false },
-    })
+    const { rerender } = renderLock(false)
     rerender({ locked: true })
     expect(root().style.overflow).toBe('hidden')
     rerender({ locked: false })

@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
-import AxeBuilder from '@axe-core/playwright'
+import { expectNoAxeViolations } from './_helpers/axe'
 
 /**
  * Contact Form E2E Tests
@@ -250,16 +250,7 @@ test.describe('Contact Form', () => {
   })
 
   test('passes accessibility audit', async ({ page }) => {
-    const results = await new AxeBuilder({ page })
-      .withTags(['wcag2a', 'wcag2aa', 'wcag21aa'])
-      .exclude('.blur-3xl') // Exclude decorative elements
-      .analyze()
-
-    // Log violations for debugging
-    if (results.violations.length > 0) {
-      console.log('Accessibility violations:', JSON.stringify(results.violations, null, 2))
-    }
-
-    expect(results.violations).toHaveLength(0)
+    // Exclude decorative elements.
+    await expectNoAxeViolations(page, ['.blur-3xl'])
   })
 })

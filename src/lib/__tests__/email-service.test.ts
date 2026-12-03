@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import type { EmailService } from '@/lib/email-service'
 
 const { valuesMock, insertMock, loggerErrorMock, loggerWarnMock } = vi.hoisted(() => {
   const valuesMock = vi.fn()
@@ -65,6 +66,23 @@ const validData = {
   message: 'Hello, I would like to discuss a project opportunity.',
 }
 
+// Loads a fresh EmailService (the module is re-imported after vi.resetModules()).
+async function loadService() {
+  const { EmailService } = await import('@/lib/email-service')
+  return new EmailService()
+}
+
+async function sendContact(...args: Parameters<EmailService['sendContactEmail']>) {
+  return (await loadService()).sendContactEmail(...args)
+}
+
+// Queues a successful owner notification followed by a successful auto-reply.
+function mockBothSendsOk(contactId: string, replyId: string) {
+  sendMock
+    .mockResolvedValueOnce({ data: { id: contactId }, error: null })
+    .mockResolvedValueOnce({ data: { id: replyId }, error: null })
+}
+
 beforeEach(() => {
   rateCheckMock.mockReset()
   sendMock.mockReset()
@@ -82,6 +100,12 @@ afterEach(() => {
   vi.resetModules()
 })
 
+// Asserts a successful send whose notification id is `contactId`.
+function expectDelivered(r: Awaited<ReturnType<typeof sendContact>>, contactId: string) {
+  expect(r.success).toBe(true)
+  expect(r.data?.contactEmailId).toBe(contactId)
+}
+
 describe('EmailService.sendContactEmail — rate limit', () => {
   it('returns failure when rate limit blocks', async () => {
     rateCheckMock.mockReturnValue({
@@ -89,9 +113,7 @@ describe('EmailService.sendContactEmail — rate limit', () => {
       blocked: true,
       retryAfter: 60_000,
     })
-    const { EmailService } = await import('@/lib/email-service')
-    const svc = new EmailService()
-    const r = await svc.sendContactEmail(validData)
+    const r = await sendContact(validData)
     expect(r.success).toBe(false)
     expect(r.error).toMatch(/blocked/i)
     expect(r.retryAfter).toBe(60_000)
@@ -105,9 +127,7 @@ describe('EmailService.sendContactEmail — rate limit', () => {
       blocked: false,
       retryAfter: 1_000,
     })
-    const { EmailService } = await import('@/lib/email-service')
-    const svc = new EmailService()
-    const r = await svc.sendContactEmail(validData)
+    const r = await sendContact(validData)
     expect(r.success).toBe(false)
     expect(r.error).toBe('Rate limit exceeded')
     expect(insertMock).not.toHaveBeenCalled()
@@ -116,14 +136,9 @@ describe('EmailService.sendContactEmail — rate limit', () => {
 
 describe('EmailService.sendContactEmail — happy path', () => {
   it('sends contact + auto-reply via Resend on success', async () => {
-    sendMock
-      .mockResolvedValueOnce({ data: { id: 'contact-1' }, error: null })
-      .mockResolvedValueOnce({ data: { id: 'reply-1' }, error: null })
-    const { EmailService } = await import('@/lib/email-service')
-    const svc = new EmailService()
-    const r = await svc.sendContactEmail(validData)
-    expect(r.success).toBe(true)
-    expect(r.data?.contactEmailId).toBe('contact-1')
+    mockBothSendsOk('contact-1', 'reply-1')
+    const r = await sendContact(validData)
+    expectDelivered(r, 'contact-1')
     expect(r.data?.autoReplyEmailId).toBe('reply-1')
     expect(sendMock).toHaveBeenCalledTimes(2)
   })
@@ -132,19 +147,14 @@ describe('EmailService.sendContactEmail — happy path', () => {
     sendMock
       .mockResolvedValueOnce({ data: { id: 'contact-1' }, error: null })
       .mockResolvedValueOnce({ data: null, error: 'auto-reply failed' })
-    const { EmailService } = await import('@/lib/email-service')
-    const svc = new EmailService()
-    const r = await svc.sendContactEmail(validData)
-    expect(r.success).toBe(true)
-    expect(r.data?.contactEmailId).toBe('contact-1')
+    const r = await sendContact(validData)
+    expectDelivered(r, 'contact-1')
     expect(r.data?.autoReplyEmailId).toBeUndefined()
   })
 
   it('skips auto-reply when option is false', async () => {
     sendMock.mockResolvedValueOnce({ data: { id: 'contact-1' }, error: null })
-    const { EmailService } = await import('@/lib/email-service')
-    const svc = new EmailService()
-    const r = await svc.sendContactEmail(validData, undefined, { autoReply: false })
+    const r = await sendContact(validData, undefined, { autoReply: false })
     expect(r.success).toBe(true)
     expect(sendMock).toHaveBeenCalledTimes(1)
   })
@@ -153,9 +163,7 @@ describe('EmailService.sendContactEmail — happy path', () => {
 describe('EmailService.sendContactEmail — Resend error', () => {
   it('returns failure when contact email send returns error', async () => {
     sendMock.mockResolvedValueOnce({ data: null, error: 'send failed' })
-    const { EmailService } = await import('@/lib/email-service')
-    const svc = new EmailService()
-    const r = await svc.sendContactEmail(validData)
+    const r = await sendContact(validData)
     expect(r.success).toBe(false)
     expect(r.error).toMatch(/Failed to send/i)
   })
@@ -163,9 +171,7 @@ describe('EmailService.sendContactEmail — Resend error', () => {
 
 describe('EmailService.sendContactEmail — validation', () => {
   it('returns validation errors map for invalid input', async () => {
-    const { EmailService } = await import('@/lib/email-service')
-    const svc = new EmailService()
-    const r = await svc.sendContactEmail({ name: 'A', email: 'nope', message: 'short' })
+    const r = await sendContact({ name: 'A', email: 'nope', message: 'short' })
     expect(r.success).toBe(false)
     expect(r.error).toBe('Validation error')
     expect(r.validationErrors).toBeDefined()
@@ -179,11 +185,8 @@ describe('EmailService — mock mode (no API key)', () => {
     envMock.RESEND_API_KEY = undefined as unknown as string
     envMock.NODE_ENV = 'development'
     vi.resetModules()
-    const { EmailService } = await import('@/lib/email-service')
-    const svc = new EmailService()
-    const r = await svc.sendContactEmail(validData)
-    expect(r.success).toBe(true)
-    expect(r.data?.contactEmailId).toBe('mock-contact-id')
+    const r = await sendContact(validData)
+    expectDelivered(r, 'mock-contact-id')
     expect(sendMock).not.toHaveBeenCalled()
     expect(insertMock).not.toHaveBeenCalled()
   })
@@ -192,9 +195,7 @@ describe('EmailService — mock mode (no API key)', () => {
     envMock.RESEND_API_KEY = undefined as unknown as string
     envMock.NODE_ENV = 'production'
     vi.resetModules()
-    const { EmailService } = await import('@/lib/email-service')
-    const svc = new EmailService()
-    const r = await svc.sendContactEmail(validData)
+    const r = await sendContact(validData)
     expect(r.success).toBe(false)
     expect(r.error).toMatch(/not available/i)
     expect(insertMock).not.toHaveBeenCalled()
@@ -204,25 +205,15 @@ describe('EmailService — mock mode (no API key)', () => {
     envMock.RESEND_API_KEY = 'mock_api_key_for_development'
     envMock.NODE_ENV = 'development'
     vi.resetModules()
-    const { EmailService } = await import('@/lib/email-service')
-    const svc = new EmailService()
-    const r = await svc.sendContactEmail(validData)
-    expect(r.success).toBe(true)
-    expect(r.data?.contactEmailId).toBe('mock-contact-id')
+    const r = await sendContact(validData)
+    expectDelivered(r, 'mock-contact-id')
   })
 })
 
 describe('EmailService.sendContactEmail — storage', () => {
-  const load = async () => {
-    const { EmailService } = await import('@/lib/email-service')
-    return new EmailService()
-  }
-
   it('stores a delivered submission once with delivery status', async () => {
-    sendMock
-      .mockResolvedValueOnce({ data: { id: 'contact-1' }, error: null })
-      .mockResolvedValueOnce({ data: { id: 'reply-1' }, error: null })
-    const r = await (await load()).sendContactEmail(validData)
+    mockBothSendsOk('contact-1', 'reply-1')
+    const r = await (await loadService()).sendContactEmail(validData)
     expect(r.success).toBe(true)
     expect(insertMock).toHaveBeenCalledTimes(1)
     expect(valuesMock).toHaveBeenCalledTimes(1)
@@ -238,10 +229,8 @@ describe('EmailService.sendContactEmail — storage', () => {
 
   it('still succeeds when the DB insert fails after delivery', async () => {
     valuesMock.mockRejectedValue(new Error('db down'))
-    sendMock
-      .mockResolvedValueOnce({ data: { id: 'contact-1' }, error: null })
-      .mockResolvedValueOnce({ data: { id: 'reply-1' }, error: null })
-    const r = await (await load()).sendContactEmail(validData)
+    mockBothSendsOk('contact-1', 'reply-1')
+    const r = await (await loadService()).sendContactEmail(validData)
     expect(r.success).toBe(true)
     expect(loggerErrorMock).toHaveBeenCalledTimes(1)
     expect(loggerErrorMock.mock.calls[0]![0]).toBe('Failed to store contact submission')
@@ -252,9 +241,8 @@ describe('EmailService.sendContactEmail — storage', () => {
     sendMock
       .mockResolvedValueOnce({ data: { id: 'contact-1' }, error: null })
       .mockRejectedValueOnce(new Error('ECONNRESET for jane@example.com'))
-    const r = await (await load()).sendContactEmail(validData)
-    expect(r.success).toBe(true)
-    expect(r.data?.contactEmailId).toBe('contact-1')
+    const r = await (await loadService()).sendContactEmail(validData)
+    expectDelivered(r, 'contact-1')
     expect(r.data?.autoReplyEmailId).toBeUndefined()
     expect(insertMock).toHaveBeenCalledTimes(1)
     expect(valuesMock.mock.calls[0]![0]).toMatchObject({ emailSent: true, emailId: 'contact-1' })
@@ -264,7 +252,7 @@ describe('EmailService.sendContactEmail — storage', () => {
 
   it('stores emailSent=false on a Resend error object and skips auto-reply', async () => {
     sendMock.mockResolvedValueOnce({ data: null, error: { message: 'boom', name: 'x' } })
-    const r = await (await load()).sendContactEmail(validData)
+    const r = await (await loadService()).sendContactEmail(validData)
     expect(r.success).toBe(false)
     expect(r.error).toMatch(/Failed to send/)
     expect(insertMock).toHaveBeenCalledTimes(1)
@@ -279,13 +267,13 @@ describe('EmailService.sendContactEmail — storage', () => {
   it('does not throw when email fails and DB is down', async () => {
     valuesMock.mockRejectedValue(new Error('db down'))
     sendMock.mockResolvedValueOnce({ data: null, error: { message: 'boom' } })
-    const r = await (await load()).sendContactEmail(validData)
+    const r = await (await loadService()).sendContactEmail(validData)
     expect(r.success).toBe(false)
   })
 
   it('stores a thrown network error as emailError', async () => {
     sendMock.mockRejectedValueOnce(new Error('ECONN'))
-    const r = await (await load()).sendContactEmail(validData)
+    const r = await (await loadService()).sendContactEmail(validData)
     expect(r.success).toBe(false)
     expect(r.error).toBe('Failed to send notification email')
     expect(insertMock).toHaveBeenCalledTimes(1)
@@ -294,27 +282,31 @@ describe('EmailService.sendContactEmail — storage', () => {
 
   it('stores a string Resend error as an opaque "unknown"', async () => {
     sendMock.mockResolvedValueOnce({ data: null, error: 'send failed to jane@example.com' })
-    await (await load()).sendContactEmail(validData)
+    await (await loadService()).sendContactEmail(validData)
     expect(valuesMock.mock.calls[0]![0]).toMatchObject({ emailError: 'unknown' })
   })
 
   it('stores empty company and phone as null', async () => {
     sendMock.mockResolvedValueOnce({ data: { id: 'c' }, error: null })
-    await (await load()).sendContactEmail({ ...validData, company: '', phone: '' }, undefined, {
-      autoReply: false,
-    })
+    await (await loadService()).sendContactEmail(
+      { ...validData, company: '', phone: '' },
+      undefined,
+      {
+        autoReply: false,
+      }
+    )
     expect(valuesMock.mock.calls[0]![0]).toMatchObject({ company: null, phone: null })
   })
 
   it('stores exactly once with autoReply false', async () => {
     sendMock.mockResolvedValueOnce({ data: { id: 'c' }, error: null })
-    await (await load()).sendContactEmail(validData, undefined, { autoReply: false })
+    await (await loadService()).sendContactEmail(validData, undefined, { autoReply: false })
     expect(insertMock).toHaveBeenCalledTimes(1)
   })
 
   it('never logs Resend error text that echoes the visitor address (WR-04)', async () => {
     const echo = { name: 'validation_error', statusCode: 422, message: `bad ${validData.email}` }
-    const service = await load()
+    const service = await loadService()
     // Owner notification returns an echoing error object.
     sendMock.mockResolvedValueOnce({ data: null, error: echo })
     await service.sendContactEmail(validData)
@@ -393,11 +385,8 @@ describe('contact submission storage privacy', () => {
         Object.assign(new Error('null value violates'), { code: '23502' })
       )
     )
-    sendMock
-      .mockResolvedValueOnce({ data: { id: 'c' }, error: null })
-      .mockResolvedValueOnce({ data: { id: 'r' }, error: null })
-    const { EmailService } = await import('@/lib/email-service')
-    await new EmailService().sendContactEmail(validData)
+    mockBothSendsOk('c', 'r')
+    await sendContact(validData)
     expect(loggerErrorMock).toHaveBeenCalledTimes(1)
     const args = loggerErrorMock.mock.calls[0]!
     const err = args[1] as Error
@@ -411,11 +400,8 @@ describe('contact submission storage privacy', () => {
 
   it('logs the class name for a plain Error', async () => {
     valuesMock.mockRejectedValue(new Error('x jane@example.com'))
-    sendMock
-      .mockResolvedValueOnce({ data: { id: 'c' }, error: null })
-      .mockResolvedValueOnce({ data: { id: 'r' }, error: null })
-    const { EmailService } = await import('@/lib/email-service')
-    await new EmailService().sendContactEmail(validData)
+    mockBothSendsOk('c', 'r')
+    await sendContact(validData)
     expect((loggerErrorMock.mock.calls[0]![1] as Error).message).toBe(
       'contact_submissions insert failed (Error)'
     )
@@ -430,8 +416,7 @@ describe('contact submission storage privacy', () => {
         message: 'Invalid `to` field: jane@example.com',
       },
     })
-    const { EmailService } = await import('@/lib/email-service')
-    await new EmailService().sendContactEmail(validData)
+    await sendContact(validData)
     const stored = (valuesMock.mock.calls[0]![0] as { emailError: string }).emailError
     expect(stored).toBe('validation_error 422')
     expect(stored).not.toContain('jane@example.com')
@@ -439,8 +424,7 @@ describe('contact submission storage privacy', () => {
 
   it('caps the stored error summary at 100 chars', async () => {
     sendMock.mockResolvedValueOnce({ data: null, error: { name: 'a'.repeat(2000) } })
-    const { EmailService } = await import('@/lib/email-service')
-    await new EmailService().sendContactEmail(validData)
+    await sendContact(validData)
     expect((valuesMock.mock.calls[0]![0] as { emailError: string }).emailError).toHaveLength(100)
   })
 })
@@ -480,31 +464,25 @@ describe('EmailService.sendContactEmail — honeypot', () => {
     expect(dump).not.toContain(validData.message)
   }
 
-  it('returns a silent success with no send and no insert when filled', async () => {
-    const { EmailService } = await import('@/lib/email-service')
-    const r = await new EmailService().sendContactEmail(botData)
-    expect(r).toEqual({ success: true })
+  function expectSilentDiscard(r: unknown, expected: unknown) {
+    expect(r).toEqual(expected)
     expect(sendMock).not.toHaveBeenCalled()
     expect(insertMock).not.toHaveBeenCalled()
     expectNoPii()
+  }
+
+  it('returns a silent success with no send and no insert when filled', async () => {
+    expectSilentDiscard(await sendContact(botData), { success: true })
   })
 
   it('discards before the mock-mode branch when no API key is set', async () => {
     envMock.RESEND_API_KEY = ''
-    const { EmailService } = await import('@/lib/email-service')
-    const r = await new EmailService().sendContactEmail(botData)
-    expect(r).toEqual({ success: true })
-    expect(sendMock).not.toHaveBeenCalled()
-    expect(insertMock).not.toHaveBeenCalled()
-    expectNoPii()
+    expectSilentDiscard(await sendContact(botData), { success: true })
   })
 
   it('follows the normal send path when the honeypot is empty', async () => {
-    sendMock
-      .mockResolvedValueOnce({ data: { id: 'contact-1' }, error: null })
-      .mockResolvedValueOnce({ data: { id: 'reply-1' }, error: null })
-    const { EmailService } = await import('@/lib/email-service')
-    const r = await new EmailService().sendContactEmail({ ...validData, honeypot: '' })
+    mockBothSendsOk('contact-1', 'reply-1')
+    const r = await sendContact({ ...validData, honeypot: '' })
     expect(r.success).toBe(true)
     expect(sendMock).toHaveBeenCalledTimes(2)
     expect(insertMock).toHaveBeenCalledTimes(1)
@@ -513,8 +491,7 @@ describe('EmailService.sendContactEmail — honeypot', () => {
 
   it('keeps the rate limit first for a filled honeypot', async () => {
     rateCheckMock.mockReturnValue({ allowed: false, blocked: false, retryAfter: 1_000 })
-    const { EmailService } = await import('@/lib/email-service')
-    const r = await new EmailService().sendContactEmail(botData)
+    const r = await sendContact(botData)
     expect(r.success).toBe(false)
     expect(r.error).toBe('Rate limit exceeded')
   })

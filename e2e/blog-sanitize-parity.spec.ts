@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process'
 import { expect, type Page, test } from '@playwright/test'
-import { postCards } from './_helpers/blog'
+import { clickPostFromIndex, expectClientSideNavigation, listedPostHrefs } from './_helpers/blog-soft-nav'
 import type { ServerCase } from './_helpers/blog-sanitize-server-cases'
 import { databaseAvailable, NEEDS_DATABASE } from './_helpers/database'
 import { getOnly } from './_helpers/settle'
@@ -47,9 +47,24 @@ test.beforeAll(() => {
   ])
 })
 
+type ParityWindow = Window & {
+  __blogArticle: HTMLElement
+  /** Sets the shared article element's innerHTML to `html` and reads it back, as the browser would insert it. */
+  __blogInserted: (html: string) => string
+}
+
 async function withClientSanitizer(page: Page): Promise<void> {
   await page.setContent('<!DOCTYPE html><html><head></head><body></body></html>')
   await page.addScriptTag({ content: bundle })
+  await page.evaluate(() => {
+    const article = document.body.appendChild(document.createElement('div'))
+    const target = window as unknown as ParityWindow
+    target.__blogArticle = article
+    target.__blogInserted = (html: string) => {
+      article.innerHTML = html
+      return article.innerHTML
+    }
+  })
 }
 
 type Verdict =
@@ -66,11 +81,7 @@ test.describe('blog sanitizer: server output === client output in this engine', 
     const fixtures = cases.filter((c) => !c.fuzz)
     expect(fixtures.length).toBeGreaterThan(150)
     const failures = await page.evaluate((list) => {
-      const article = document.body.appendChild(document.createElement('div'))
-      const inserted = (html: string) => {
-        article.innerHTML = html
-        return article.innerHTML
-      }
+      const { __blogInserted: inserted } = window as unknown as ParityWindow
       const sanitize = window.__blogSanitize as NonNullable<typeof window.__blogSanitize>
       const out: string[] = []
       for (const c of list) {
@@ -88,11 +99,7 @@ test.describe('blog sanitizer: server output === client output in this engine', 
     const fuzz = cases.filter((c) => c.fuzz)
     expect(fuzz.length).toBe(800)
     const result = await page.evaluate((list) => {
-      const article = document.body.appendChild(document.createElement('div'))
-      const inserted = (html: string) => {
-        article.innerHTML = html
-        return article.innerHTML
-      }
+      const { __blogArticle: article, __blogInserted: inserted } = window as unknown as ParityWindow
       const shape = (html: string) => {
         article.innerHTML = html
         const signatures = new Set<string>()
@@ -149,12 +156,7 @@ test.describe('blog sanitizer: real posts', () => {
     test.setTimeout(180_000)
 
     await getOnly(page)
-    await page.goto('/blog')
-    await page.waitForLoadState('networkidle')
-    const hrefs = await postCards(page).evaluateAll((links) =>
-      links.map((a) => a.getAttribute('href') ?? ''),
-    )
-    expect(hrefs.length, 'listing shows posts').toBeGreaterThanOrEqual(5)
+    const hrefs = await listedPostHrefs(page, 5)
 
     const noJs = await browser.newContext({ javaScriptEnabled: false })
     const hardPage = await noJs.newPage()
@@ -165,17 +167,9 @@ test.describe('blog sanitizer: real posts', () => {
       expect(response?.status(), href).toBe(200)
       const served = await hardPage.locator('.blog-content').evaluate((el) => el.innerHTML)
 
-      await page.goto('/blog')
-      await page.waitForLoadState('networkidle')
-      await page.evaluate(() => {
-        ;(window as unknown as { __softNav?: boolean }).__softNav = true
-      })
-      await postCards(page).and(page.locator(`[href="${href}"]`)).first().click()
+      await clickPostFromIndex(page, href)
       await expect(page.locator('.blog-content')).toBeVisible()
-      expect(
-        await page.evaluate(() => (window as unknown as { __softNav?: boolean }).__softNav),
-        `${href} was a client-side navigation`,
-      ).toBe(true)
+      await expectClientSideNavigation(page, href)
       const drawn = await page.locator('.blog-content').evaluate((el) => el.innerHTML)
       expect(drawn, href).toBe(served)
     }

@@ -1,11 +1,10 @@
 // @vitest-environment node
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { NextRequest } from 'next/server'
-import { PgDialect } from 'drizzle-orm/pg-core'
 
-vi.mock('@/lib/api-admin-auth', () => ({
-  isAdminRequest: vi.fn(() => false),
-}))
+vi.mock('@/lib/api-admin-auth', async () =>
+  (await import('@/lib/__tests__/_shared/api-mocks')).adminAuthModule(false)
+)
 
 const dbMocks = vi.hoisted(() => ({
   selectCount: vi.fn(),
@@ -58,18 +57,13 @@ vi.mock('@/lib/db', () => {
   }
 })
 
-vi.mock('@/lib/logger', () => ({
-  createContextLogger: () => ({
-    info: vi.fn(),
-    warn: vi.fn(),
-    error: vi.fn(),
-    debug: vi.fn(),
-  }),
-  logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
-}))
+vi.mock('@/lib/logger', async () =>
+  (await import('@/lib/__tests__/_shared/api-mocks')).contextLoggerModule()
+)
 
 import { GET } from '@/app/api/blog/analytics/route'
 import { isAdminRequest } from '@/lib/api-admin-auth'
+import { expectSanitized500, expectWhereSql } from '@/lib/__tests__/_shared/api-route'
 
 function req(query = '') {
   return new NextRequest(`http://localhost:3000/api/blog/analytics${query}`)
@@ -147,17 +141,17 @@ describe('GET /api/blog/analytics', () => {
 
     it('ranks only PUBLISHED, non-soft-deleted posts', async () => {
       await GET(req())
-      const { sql, params } = new PgDialect().sqlToQuery(dbMocks.topPosts.mock.calls[0]?.[0]?.where)
-      expect(sql).toBe('("blog_posts"."status" = $1 and "blog_posts"."deletedAt" is null)')
-      expect(params).toEqual(['PUBLISHED'])
+      expectWhereSql(
+        dbMocks.topPosts.mock.calls[0]?.[0]?.where,
+        '("blog_posts"."status" = $1 and "blog_posts"."deletedAt" is null)',
+        ['PUBLISHED']
+      )
     })
   })
 
   it('returns 500 with sanitized error when a downstream query throws', async () => {
     dbMocks.selectCount.mockRejectedValueOnce(new Error('SELECT fail at /var/db'))
     const res = await GET(req())
-    expect(res.status).toBe(500)
-    const body = await res.json()
-    expect(JSON.stringify(body)).not.toContain('/var/db')
+    await expectSanitized500(res, ['/var/db'])
   })
 })

@@ -30,6 +30,33 @@ vi.mock('@/lib/rate-limiter/store', () => ({
 
 import { env } from '@/lib/env-validation'
 
+const METRICS_URL = 'http://localhost/api/security/metrics'
+
+// Sets the configured token, then calls the route with an optional X-Metrics-Token header.
+async function getMetrics(configuredToken: string | undefined, headerToken?: string) {
+  ;(env as Record<string, unknown>).METRICS_API_TOKEN = configuredToken
+  const { GET } = await import('@/app/api/security/metrics/route')
+  const { NextRequest } = await import('next/server')
+  const request = new NextRequest(
+    METRICS_URL,
+    headerToken === undefined ? undefined : { headers: { 'X-Metrics-Token': headerToken } }
+  )
+  return GET(request)
+}
+
+// The configured token sent back in the header.
+async function getMetricsWithCorrectToken() {
+  const correctToken = 'a'.repeat(32)
+  return getMetrics(correctToken, correctToken)
+}
+
+// Status and JSON error message are passed in, so each test states its own expectation.
+async function expectErrorBody(response: Response, status: number, error: string) {
+  expect(response.status).toBe(status)
+  const body = await response.json()
+  expect(body).toHaveProperty('error', error)
+}
+
 describe('GET /api/security/metrics', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -38,86 +65,39 @@ describe('GET /api/security/metrics', () => {
   })
 
   it('Test 1: returns 403 when METRICS_API_TOKEN env is not set', async () => {
-    ;(env as Record<string, unknown>).METRICS_API_TOKEN = undefined
-    const { GET } = await import('@/app/api/security/metrics/route')
-    const { NextRequest } = await import('next/server')
-    const request = new NextRequest('http://localhost/api/security/metrics')
-    const response = await GET(request)
+    const response = await getMetrics(undefined)
     expect(response.status).toBe(403)
     const body = await response.json()
     expect(body).toHaveProperty('error')
   })
 
   it('Test 2: returns 403 when no X-Metrics-Token header provided', async () => {
-    ;(env as Record<string, unknown>).METRICS_API_TOKEN = 'a'.repeat(32)
-    const { GET } = await import('@/app/api/security/metrics/route')
-    const { NextRequest } = await import('next/server')
-    const request = new NextRequest('http://localhost/api/security/metrics')
-    const response = await GET(request)
-    expect(response.status).toBe(403)
-    const body = await response.json()
-    expect(body).toHaveProperty('error', 'Unauthorized')
+    const response = await getMetrics('a'.repeat(32))
+    await expectErrorBody(response, 403, 'Unauthorized')
   })
 
   it('Test 3: returns 403 when wrong token provided', async () => {
-    ;(env as Record<string, unknown>).METRICS_API_TOKEN = 'a'.repeat(32)
-    const { GET } = await import('@/app/api/security/metrics/route')
-    const { NextRequest } = await import('next/server')
-    const request = new NextRequest('http://localhost/api/security/metrics', {
-      headers: { 'X-Metrics-Token': 'b'.repeat(32) },
-    })
-    const response = await GET(request)
-    expect(response.status).toBe(403)
-    const body = await response.json()
-    expect(body).toHaveProperty('error', 'Unauthorized')
+    const response = await getMetrics('a'.repeat(32), 'b'.repeat(32))
+    await expectErrorBody(response, 403, 'Unauthorized')
   })
 
   it('Test 4: returns 403 when token has different length (timingSafeEqual length check)', async () => {
-    ;(env as Record<string, unknown>).METRICS_API_TOKEN = 'a'.repeat(32)
-    const { GET } = await import('@/app/api/security/metrics/route')
-    const { NextRequest } = await import('next/server')
-    const request = new NextRequest('http://localhost/api/security/metrics', {
-      headers: { 'X-Metrics-Token': 'a'.repeat(16) },
-    })
-    const response = await GET(request)
-    expect(response.status).toBe(403)
-    const body = await response.json()
-    expect(body).toHaveProperty('error', 'Unauthorized')
+    const response = await getMetrics('a'.repeat(32), 'a'.repeat(16))
+    await expectErrorBody(response, 403, 'Unauthorized')
   })
 
   it('Test 5: returns 200 with metrics JSON when correct token provided', async () => {
-    const correctToken = 'a'.repeat(32)
-    ;(env as Record<string, unknown>).METRICS_API_TOKEN = correctToken
-    const { GET } = await import('@/app/api/security/metrics/route')
-    const { NextRequest } = await import('next/server')
-    const request = new NextRequest('http://localhost/api/security/metrics', {
-      headers: { 'X-Metrics-Token': correctToken },
-    })
-    const response = await GET(request)
+    const response = await getMetricsWithCorrectToken()
     expect(response.status).toBe(200)
   })
 
   it('Test 6: response includes Cache-Control: no-cache, no-store, must-revalidate header', async () => {
-    const correctToken = 'a'.repeat(32)
-    ;(env as Record<string, unknown>).METRICS_API_TOKEN = correctToken
-    const { GET } = await import('@/app/api/security/metrics/route')
-    const { NextRequest } = await import('next/server')
-    const request = new NextRequest('http://localhost/api/security/metrics', {
-      headers: { 'X-Metrics-Token': correctToken },
-    })
-    const response = await GET(request)
+    const response = await getMetricsWithCorrectToken()
     expect(response.headers.get('Cache-Control')).toBe('no-cache, no-store, must-revalidate')
   })
 
   it('Test 7: response contains expected metric fields (timestamp, metrics, systemLoad, activeClients)', async () => {
-    const correctToken = 'a'.repeat(32)
-    ;(env as Record<string, unknown>).METRICS_API_TOKEN = correctToken
-    const { GET } = await import('@/app/api/security/metrics/route')
-    const { NextRequest } = await import('next/server')
-    const request = new NextRequest('http://localhost/api/security/metrics', {
-      headers: { 'X-Metrics-Token': correctToken },
-    })
-    const response = await GET(request)
+    const response = await getMetricsWithCorrectToken()
     const body = await response.json()
     expect(body).toHaveProperty('timestamp')
     expect(body).toHaveProperty('metrics')

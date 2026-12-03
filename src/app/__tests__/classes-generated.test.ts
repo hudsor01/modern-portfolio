@@ -1,17 +1,16 @@
 // @vitest-environment node
 import { readdirSync, readFileSync, statSync } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
+import { dirname, join } from 'node:path'
 import { __unstable__loadDesignSystem } from 'tailwindcss'
 import { beforeAll, describe, expect, it } from 'vitest'
 import {
   classRegions,
   classTokenList,
   constantClassRegions,
-  rel,
+  scannedSources,
   stripComments,
-  walk,
 } from '../../lib/__tests__/source-scan'
-import { stripCssComments } from './css-rules'
+import { stripCssComments, tailwindStylesheetLoader } from './css-rules'
 
 /**
  * Every class token written in src generates CSS. `icon-sm` (four blog-post icons fell back
@@ -259,11 +258,7 @@ let generates: Generates
 beforeAll(async () => {
   const design = await __unstable__loadDesignSystem(readFileSync(GLOBALS, 'utf8'), {
     base: dirname(GLOBALS),
-    loadStylesheet: async (id, from) => {
-      const path =
-        id === 'tailwindcss' ? join(ROOT, 'node_modules/tailwindcss/index.css') : resolve(from, id)
-      return { path, base: dirname(path), content: readFileSync(path, 'utf8') }
-    },
+    loadStylesheet: tailwindStylesheetLoader(ROOT),
   })
   generates = (tokens) => design.candidatesToCss(tokens)
 })
@@ -404,21 +399,16 @@ function staleHooks(files: Array<{ path: string; source: string }>): string[] {
     .sort()
 }
 
-const scanned = () =>
-  walk('src')
-    .map((f) => ({ path: rel(f), source: readFileSync(f, 'utf8') }))
-    .filter((s) => !/(?:__tests__\/|\.test\.tsx?$)/.test(s.path))
-
 const at = 'src/components/x.tsx'
 const one = (classes: string) => [{ path: at, source: `<i className="${classes}" />` }]
 
 describe('every class token generates CSS', () => {
   it('src has no dead class token', () => {
-    expect(dead(scanned()), WHY).toEqual([])
+    expect(dead(scannedSources()), WHY).toEqual([])
   })
 
   it('every selector hook is still applied as a class in src', () => {
-    expect(staleHooks(scanned()), 'drop the stale SELECTOR_HOOKS row').toEqual([])
+    expect(staleHooks(scannedSources()), 'drop the stale SELECTOR_HOOKS row').toEqual([])
   })
 
   it('a selector hook only named by an import path and group-[.x]: variants is stale (IN-02)', () => {
@@ -437,7 +427,7 @@ describe('every class token generates CSS', () => {
   })
 
   it('every NON_CLASS_WORDS row is still read in its file and still generates nothing', () => {
-    const read = new Map(tokensByFile(scanned()).map(({ path, tokens }) => [path, tokens]))
+    const read = new Map(tokensByFile(scannedSources()).map(({ path, tokens }) => [path, tokens]))
     const words = Object.keys(NON_CLASS_WORDS)
     const css = generates(words)
     words.forEach((word, i) => {
@@ -507,7 +497,7 @@ describe('every class token generates CSS', () => {
     })
 
     it('the src stylesheet classes are still read', () => {
-      for (const cls of ['blog-content', 'hover-lift', 'look-h2', 'typography-lead']) {
+      for (const cls of ['blog-content', 'hover-lift', 'look-h2', 'typography-small']) {
         expect(PLAIN_CLASSES.has(cls), cls).toBe(true)
       }
     })
@@ -541,7 +531,10 @@ describe('every class token generates CSS', () => {
     const consumer = 'src/components/y.tsx'
 
     it('reads every class constant in src: the role constants and the rhythm are scanned', () => {
-      const codes = scanned().map(({ path, source }) => ({ path, code: stripComments(source) }))
+      const codes = scannedSources().map(({ path, source }) => ({
+        path,
+        code: stripComments(source),
+      }))
       const constantsOf = classConstants(codes)
       const names = codes.flatMap(({ path, code }) =>
         constantsOf(path, code).map((c) => `${path} ${c.name}`)
@@ -562,7 +555,7 @@ describe('every class token generates CSS', () => {
     })
 
     it('reads the Sonner classNames map and *ClassName data fields', () => {
-      const read = new Map(tokensByFile(scanned()).map(({ path, tokens }) => [path, tokens]))
+      const read = new Map(tokensByFile(scannedSources()).map(({ path, tokens }) => [path, tokens]))
       expect(read.get('src/components/ui/toaster.tsx')).toEqual(
         expect.arrayContaining(['toast', 'group-[.toast]:text-muted-foreground'])
       )

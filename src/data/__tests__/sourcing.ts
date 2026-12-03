@@ -9,8 +9,10 @@
  * PageContent files, metadata.json) is deliberately never part of the corpus,
  * so stale page copy cannot vouch for itself.
  */
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { PROJECT_SLUGS_ON_DISK } from '../../../e2e/_helpers/project-slugs'
+import { filesUnder } from '@/lib/__tests__/source-scan'
 import {
   classifyRow,
   IMPROVEMENT_RE,
@@ -44,23 +46,12 @@ export const CONTEXT_EXCEPTIONS: Array<{ slug: string; figure: string; snippet: 
 ]
 
 export function projectSlugDirs(): string[] {
-  return readdirSync(PROJECTS_DIR, { withFileTypes: true })
-    .filter((d) => d.isDirectory() && d.name !== '[slug]')
-    .filter((d) => existsSync(join(PROJECTS_DIR, d.name, 'page.tsx')))
-    .map((d) => d.name)
-    .sort()
+  return [...PROJECT_SLUGS_ON_DISK]
 }
 
 function walkTs(dir: string): string[] {
   if (!existsSync(dir)) return []
-  const out: string[] = []
-  for (const name of readdirSync(dir)) {
-    if (name === '__tests__') continue
-    const full = join(dir, name)
-    if (statSync(full).isDirectory()) out.push(...walkTs(full))
-    else if (/\.tsx?$/.test(name)) out.push(full)
-  }
-  return out.sort()
+  return filesUnder(dir, /\.tsx?$/, (name) => name === '__tests__').sort()
 }
 
 /** JSX attributes whose values are the project's copy; every other attribute is markup. */

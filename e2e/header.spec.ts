@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { getOnly } from './_helpers/settle'
 
 /**
  * UI-02: one banner landmark, a "Richard Hudson" Playfair 17.5px/600 wordmark
@@ -15,11 +16,7 @@ const SKIP = 'layout geometry checked once, in Chromium'
 test.describe('header', () => {
   test.beforeEach(async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== 'chromium', SKIP)
-    await page.route('**/*', (route) =>
-      route.request().method() === 'GET' || route.request().method() === 'HEAD'
-        ? route.continue()
-        : route.abort(),
-    )
+    await getOnly(page)
   })
 
   test('mobile menu locks page scroll and releases it on close, navigation, back and desktop resize (F-20)', async ({

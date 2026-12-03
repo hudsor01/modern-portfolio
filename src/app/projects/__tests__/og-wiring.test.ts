@@ -1,7 +1,9 @@
 // @vitest-environment node
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { filesUnder } from '@/lib/__tests__/source-scan'
+import { PROJECT_SLUGS_ON_DISK } from '../../../../e2e/_helpers/project-slugs'
 
 const PROJECTS_DIR = join(process.cwd(), 'src/app/projects')
 
@@ -40,25 +42,6 @@ function ogWiringErrors(slug: string, pageSrc: string, jsonLdSrc: string): strin
   return errors
 }
 
-function slugDirs(): string[] {
-  return readdirSync(PROJECTS_DIR, { withFileTypes: true })
-    .filter((d) => d.isDirectory() && d.name !== '[slug]')
-    .filter((d) => existsSync(join(PROJECTS_DIR, d.name, 'page.tsx')))
-    .map((d) => d.name)
-    .sort()
-}
-
-function tsxFiles(dir: string): string[] {
-  const out: string[] = []
-  for (const name of readdirSync(dir)) {
-    if (name === '__tests__') continue
-    const full = join(dir, name)
-    if (statSync(full).isDirectory()) out.push(...tsxFiles(full))
-    else if (name.endsWith('.tsx')) out.push(full)
-  }
-  return out
-}
-
 describe('og wiring detector', () => {
   const page = "genMeta({ title: 'My Title', ogProject: 'x', ogType: 'article' })"
   const jsonLd = "ogImageUrl({ title: 'My Title', project: 'x' })"
@@ -88,16 +71,16 @@ describe('og wiring detector', () => {
 
 describe('og wiring (non-vacuity)', () => {
   it('discovers exactly 14 project slug dirs', () => {
-    expect(slugDirs()).toHaveLength(14)
+    expect(PROJECT_SLUGS_ON_DISK).toHaveLength(14)
   })
 })
 
-for (const slug of slugDirs()) {
+for (const slug of PROJECT_SLUGS_ON_DISK) {
   describe(`og wiring: ${slug}`, () => {
     it('page and JSON-LD use the generated project card', () => {
       const dir = join(PROJECTS_DIR, slug)
       const pageSrc = readFileSync(join(dir, 'page.tsx'), 'utf8')
-      const holders = tsxFiles(dir).filter((f) =>
+      const holders = filesUnder(dir, /\.tsx$/, (name) => name === '__tests__').filter((f) =>
         readFileSync(f, 'utf8').includes('<ProjectJsonLd')
       )
       expect(holders, `${slug}: exactly one file with <ProjectJsonLd`).toHaveLength(1)

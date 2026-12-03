@@ -2,15 +2,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { renderHook, waitFor, act } from '@testing-library/react'
 
-vi.mock('@/lib/logger', () => ({
-  logger: {
-    debug: vi.fn(),
-    info: vi.fn(),
-    warn: vi.fn(),
-    error: vi.fn(),
-    fatal: vi.fn(),
-  },
-}))
+vi.mock('@/lib/logger', async () =>
+  (await import('@/lib/__tests__/_api-fixtures')).silentLoggerModule()
+)
 
 const { getAllMock } = vi.hoisted(() => ({ getAllMock: vi.fn() }))
 vi.mock('@/lib/data-service/service', () => ({
@@ -34,6 +28,15 @@ beforeEach(() => {
   getAllMock.mockReset()
 })
 
+/** Mounts the hook and waits for the first fetch to settle. */
+async function renderLoaded() {
+  const { result } = renderHook(() => useAnalyticsData())
+  await waitFor(() => {
+    expect(result.current.isLoading).toBe(false)
+  })
+  return result
+}
+
 describe('useAnalyticsData', () => {
   it('starts in loading state', () => {
     getAllMock.mockReturnValue(new Promise(() => {})) // never resolves
@@ -44,29 +47,20 @@ describe('useAnalyticsData', () => {
 
   it('exposes data on success and clears loading flag', async () => {
     getAllMock.mockResolvedValue(sampleBundle)
-    const { result } = renderHook(() => useAnalyticsData())
-    await waitFor(() => {
-      expect(result.current.isLoading).toBe(false)
-    })
+    const result = await renderLoaded()
     expect(result.current.data).toEqual(sampleBundle)
     expect(result.current.error).toBeNull()
   })
 
   it('exposes an error when service throws', async () => {
     getAllMock.mockRejectedValue(new Error('service down'))
-    const { result } = renderHook(() => useAnalyticsData())
-    await waitFor(() => {
-      expect(result.current.isLoading).toBe(false)
-    })
+    const result = await renderLoaded()
     expect(result.current.error).toBeInstanceOf(Error)
   })
 
   it('refresh() re-invokes the service', async () => {
     getAllMock.mockResolvedValue(sampleBundle)
-    const { result } = renderHook(() => useAnalyticsData())
-    await waitFor(() => {
-      expect(result.current.isLoading).toBe(false)
-    })
+    const result = await renderLoaded()
     expect(getAllMock).toHaveBeenCalledTimes(1)
 
     await act(async () => {

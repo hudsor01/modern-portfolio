@@ -1,7 +1,14 @@
 // @vitest-environment node
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
-import { dirname, join, relative } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import {
+  chainTo,
+  diskFs,
+  type Fs,
+  memoryFs,
+  resolveLocal,
+  SCANNED,
+  sourceFiles,
+} from './_import-graph'
 
 /**
  * No module the server can load imports jsdom.
@@ -22,47 +29,13 @@ import { describe, expect, it } from 'vitest'
  * stays a devDependency (the Vitest environment).
  */
 
-const ROOT = process.cwd()
 const FORBIDDEN = /^(?:jsdom|isomorphic-dompurify)(?:\/|$)/
-const SCANNED = /\.(?:ts|tsx|js|mjs|cjs)$/
 const SERVER_ENTRIES = [
   'src/proxy.ts',
   'instrumentation.ts',
   'sentry.server.config.ts',
   'sentry.edge.config.ts',
 ]
-const RESOLVE_SUFFIXES = [
-  '',
-  '.ts',
-  '.tsx',
-  '.d.ts',
-  '.js',
-  '.mjs',
-  '/index.ts',
-  '/index.tsx',
-  '/index.js',
-]
-
-interface Fs {
-  read(path: string): string
-  isFile(path: string): boolean
-}
-
-const diskFs: Fs = {
-  read: (path) => readFileSync(join(ROOT, path), 'utf8'),
-  isFile: (path) => existsSync(join(ROOT, path)) && statSync(join(ROOT, path)).isFile(),
-}
-
-const isTest = (path: string) => /(?:^|\/)__tests__\//.test(path) || /\.test\.tsx?$/.test(path)
-
-function sourceFiles(dir: string): string[] {
-  return readdirSync(join(ROOT, dir)).flatMap((name) => {
-    const path = `${dir}/${name}`
-    if (statSync(join(ROOT, path)).isDirectory())
-      return name === '__tests__' ? [] : sourceFiles(path)
-    return /\.tsx?$/.test(name) && !isTest(path) ? [path] : []
-  })
-}
 
 /**
  * Module specifiers a source loads: static import/export-from (multi-line too),
@@ -82,32 +55,17 @@ function specifiersOf(source: string): string[] {
   return out
 }
 
-/** Repo-relative path of a local specifier, or null for a package. Throws if it does not resolve. */
-function resolveLocal(from: string, specifier: string, fs: Fs): string | null {
-  let base: string
-  if (specifier.startsWith('@/')) base = `src/${specifier.slice(2)}`
-  else if (specifier.startsWith('./') || specifier.startsWith('../')) {
-    base = relative(ROOT, join(ROOT, dirname(from), specifier))
-  } else return null
-  for (const suffix of RESOLVE_SUFFIXES) if (fs.isFile(base + suffix)) return base + suffix
-  throw new Error(`${from}: cannot resolve '${specifier}'`)
-}
-
 /** Every reachable module that imports a forbidden package, with the chain that reaches it. */
 function forbiddenImports(roots: readonly string[], fs: Fs): string[] {
   const parent = new Map<string, string | null>(roots.map((root) => [root, null]))
   const queue = [...roots]
   const hits: string[] = []
-  const chain = (path: string): string => {
-    const up = parent.get(path)
-    return up ? `${chain(up)} -> ${path}` : path
-  }
   while (queue.length > 0) {
     const file = queue.shift() as string
     if (!SCANNED.test(file)) continue
     for (const specifier of specifiersOf(fs.read(file))) {
       if (FORBIDDEN.test(specifier)) {
-        hits.push(`${chain(file)} imports '${specifier}'`)
+        hits.push(`${chainTo(parent, file)} imports '${specifier}'`)
         continue
       }
       const next = resolveLocal(file, specifier, fs)
@@ -118,17 +76,6 @@ function forbiddenImports(roots: readonly string[], fs: Fs): string[] {
     }
   }
   return hits
-}
-
-function memoryFs(files: Record<string, string>): Fs {
-  return {
-    read: (path) => {
-      const source = files[path]
-      if (source === undefined) throw new Error(`no file ${path}`)
-      return source
-    },
-    isFile: (path) => path in files,
-  }
 }
 
 describe('detectors', () => {

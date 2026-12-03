@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { blogIndexLinkHref } from './_helpers/blog'
 import { databaseAvailable, NEEDS_DATABASE } from './_helpers/database'
 
 /**
@@ -67,9 +68,7 @@ test.describe('review B geometry', () => {
     page,
   }) => {
     test.skip(!(await databaseAvailable(page.request)), NEEDS_DATABASE)
-    await page.goto('/blog')
-    await page.waitForLoadState('networkidle')
-    const href = await page.locator('main a[href^="/blog/"]').first().getAttribute('href')
+    const href = await blogIndexLinkHref(page, page.locator('main a[href^="/blog/"]'))
     await page.goto(href as string)
     await page.waitForLoadState('networkidle')
     const title = (await page.locator('h1').first().textContent())?.trim() ?? ''

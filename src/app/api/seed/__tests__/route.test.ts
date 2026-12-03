@@ -20,7 +20,8 @@ const dbMocks = {
   insertVoid: vi.fn(),
   update: vi.fn(),
 }
-vi.mock('@/lib/db', () => {
+vi.mock('@/lib/db', async () => {
+  const { thenableFrom } = await import('@/lib/__tests__/_shared/api-mocks')
   // Drizzle query builders are thenable AND chainable. The seed route uses:
   //   db.select(...).from(t)                    → Promise<rows>
   //   db.select(...).from(t).where(...)         → Promise<rows>
@@ -31,21 +32,13 @@ vi.mock('@/lib/db', () => {
   // continuation method like `.where`/`.returning`.
   const fromBuilder = () => {
     const promise = dbMocks.selectCount()
-    return {
-      where: () => promise,
-      then: (...args: Parameters<Promise<unknown>['then']>) => promise.then(...args),
-      catch: (...args: Parameters<Promise<unknown>['catch']>) => promise.catch(...args),
-    }
+    return { where: () => promise, ...thenableFrom(() => promise) }
   }
   const select = () => ({ from: () => fromBuilder() })
   const insertChain = () => ({
     values: () => {
       const voidPromise = dbMocks.insertVoid()
-      return {
-        returning: () => dbMocks.insertReturning(),
-        then: (...args: Parameters<Promise<unknown>['then']>) => voidPromise.then(...args),
-        catch: (...args: Parameters<Promise<unknown>['catch']>) => voidPromise.catch(...args),
-      }
+      return { returning: () => dbMocks.insertReturning(), ...thenableFrom(() => voidPromise) }
     },
   })
   const update = () => ({
@@ -56,22 +49,17 @@ vi.mock('@/lib/db', () => {
   }
 })
 
-vi.mock('@/lib/api-admin-auth', () => ({
-  isAdminRequest: vi.fn(),
-}))
+vi.mock('@/lib/api-admin-auth', async () =>
+  (await import('@/lib/__tests__/_shared/api-mocks')).adminAuthModule(false)
+)
 
-vi.mock('@/lib/logger', () => ({
-  logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
-  createContextLogger: () => ({
-    info: vi.fn(),
-    warn: vi.fn(),
-    error: vi.fn(),
-    debug: vi.fn(),
-  }),
-}))
+vi.mock('@/lib/logger', async () =>
+  (await import('@/lib/__tests__/_shared/api-mocks')).contextLoggerModule()
+)
 
 import { env } from '@/lib/env-validation'
 import { isAdminRequest } from '@/lib/api-admin-auth'
+import { expectStatusBody } from '@/lib/__tests__/_shared/api-route'
 
 function req(headers: Record<string, string> = {}) {
   return new NextRequest('http://localhost:3000/api/seed', {
@@ -79,6 +67,8 @@ function req(headers: Record<string, string> = {}) {
     headers: { 'x-forwarded-for': '1.2.3.4', ...headers },
   })
 }
+
+const postSeed = async () => (await import('@/app/api/seed/route')).POST(req())
 
 describe('POST /api/seed', () => {
   beforeEach(() => {
@@ -94,40 +84,30 @@ describe('POST /api/seed', () => {
 
   it('returns 404 in production without ALLOW_SEED_IN_PRODUCTION', async () => {
     ;(env as Record<string, unknown>).NODE_ENV = 'production'
-    const { POST } = await import('@/app/api/seed/route')
-    const res = await POST(req())
-    expect(res.status).toBe(404)
-    const body = await res.json()
-    expect(body).toMatchObject({ success: false, error: 'Not found' })
+    const res = await postSeed()
+    await expectStatusBody(res, 404, { success: false, error: 'Not found' })
   })
 
   it('returns 404 in production when ALLOW_SEED_IN_PRODUCTION is "false"', async () => {
     ;(env as Record<string, unknown>).NODE_ENV = 'production'
     ;(env as Record<string, unknown>).ALLOW_SEED_IN_PRODUCTION = 'false'
-    const { POST } = await import('@/app/api/seed/route')
-    const res = await POST(req())
+    const res = await postSeed()
     expect(res.status).toBe(404)
   })
 
   it('returns 401 when admin auth fails', async () => {
     ;(env as Record<string, unknown>).NODE_ENV = 'development'
     vi.mocked(isAdminRequest).mockReturnValue(false)
-    const { POST } = await import('@/app/api/seed/route')
-    const res = await POST(req())
-    expect(res.status).toBe(401)
-    const body = await res.json()
-    expect(body).toMatchObject({ success: false, error: 'Unauthorized' })
+    const res = await postSeed()
+    await expectStatusBody(res, 401, { success: false, error: 'Unauthorized' })
   })
 
   it('returns 200 success:false when posts already exist', async () => {
     vi.mocked(isAdminRequest).mockReturnValue(true)
     dbMocks.selectCount.mockResolvedValueOnce([{ value: 5 }])
 
-    const { POST } = await import('@/app/api/seed/route')
-    const res = await POST(req())
-    expect(res.status).toBe(200)
-    const body = await res.json()
-    expect(body).toMatchObject({ success: false, message: 'Database already has data' })
+    const res = await postSeed()
+    await expectStatusBody(res, 200, { success: false, message: 'Database already has data' })
   })
 
   it('returns 200 success on happy path with admin token', async () => {
@@ -140,11 +120,8 @@ describe('POST /api/seed', () => {
       { id: 'cat-id-2', name: 'Data Analytics' },
     ])
 
-    const { POST } = await import('@/app/api/seed/route')
-    const res = await POST(req())
-    expect(res.status).toBe(200)
-    const body = await res.json()
-    expect(body).toMatchObject({
+    const res = await postSeed()
+    await expectStatusBody(res, 200, {
       success: true,
       message: 'Database seeded successfully',
       data: { author: 1, categories: 2, posts: 2 },

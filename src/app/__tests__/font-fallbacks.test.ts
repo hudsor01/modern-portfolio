@@ -1,8 +1,8 @@
 // @vitest-environment node
-import { readdirSync, readFileSync, statSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { join, relative, sep } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { closing, properties } from '../../lib/__tests__/source-scan'
+import { closing, filesUnder, properties } from '../../lib/__tests__/source-scan'
 import { declarations, stripCssComments } from './css-rules'
 
 /**
@@ -50,18 +50,7 @@ function stackOffenders(source: string): string[] {
     .map((d) => `${d.context.at(-1)}: font-family: ${d.value}`)
 }
 
-function srcFiles(): string[] {
-  const out: string[] = []
-  const visit = (dir: string) => {
-    for (const name of readdirSync(dir)) {
-      const full = join(dir, name)
-      if (statSync(full).isDirectory()) visit(full)
-      else if (/\.(ts|tsx|css)$/.test(name)) out.push(full)
-    }
-  }
-  visit(join(process.cwd(), 'src'))
-  return out
-}
+const srcFiles = () => filesUnder('src', /\.(ts|tsx|css)$/)
 
 /** Token families F3 covers. Neither mints a Tailwind utility (z-* reads --z-index-*),
  * so a reference is the only thing that keeps one alive. */

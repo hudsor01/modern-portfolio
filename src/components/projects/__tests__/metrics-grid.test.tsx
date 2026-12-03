@@ -12,6 +12,15 @@ const sampleMetrics: MetricConfig[] = [
   { id: 'd', label: 'Years', value: '10+', variant: 'info', icon: DollarSign },
 ]
 
+/** Renders the sample metrics in `columns` columns and checks the 1-then-2 column base every grid has. */
+function renderGridWithBaseClasses(columns: 2 | 3 | 4) {
+  render(<MetricsGrid metrics={sampleMetrics} columns={columns} />)
+  const grid = screen.getByTestId('metrics-grid')
+  expect(grid.className).toContain('grid-cols-1')
+  expect(grid.className).toContain('md:grid-cols-2')
+  return grid
+}
+
 describe('MetricsGrid', () => {
   beforeEach(() => {
     cleanup()
@@ -33,10 +42,7 @@ describe('MetricsGrid', () => {
   })
 
   it('applies the columns=2 grid class', () => {
-    render(<MetricsGrid metrics={sampleMetrics} columns={2} />)
-    const grid = screen.getByTestId('metrics-grid')
-    expect(grid.className).toContain('grid-cols-1')
-    expect(grid.className).toContain('md:grid-cols-2')
+    const grid = renderGridWithBaseClasses(2)
     expect(grid.className).not.toContain('lg:grid-cols-3')
   })
 
@@ -47,10 +53,7 @@ describe('MetricsGrid', () => {
   })
 
   it('applies the columns=4 grid class', () => {
-    render(<MetricsGrid metrics={sampleMetrics} columns={4} />)
-    const grid = screen.getByTestId('metrics-grid')
-    expect(grid.className).toContain('grid-cols-1')
-    expect(grid.className).toContain('md:grid-cols-2')
+    const grid = renderGridWithBaseClasses(4)
     expect(grid.className).toContain('lg:grid-cols-4')
     expect(grid.className).not.toContain('lg:grid-cols-3')
     expect(grid.className).not.toContain('xl:grid-cols-4')

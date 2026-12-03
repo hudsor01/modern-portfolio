@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { cleanup, render } from '@testing-library/react'
+import { expectBeforeAfterLegend } from '@/lib/__tests__/_shared/project-preview-assert'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { buildProjectPreview } from '@/lib/project-preview'
 import { ProjectPreview, ProjectPreviewHero, ProjectPreviewLegend } from '../project-preview'
@@ -87,10 +88,7 @@ describe('ProjectPreview', () => {
 
   it('legend shows on card when paired', () => {
     const { container } = render(<ProjectPreview project={paired} size="card" />)
-    const legend = container.querySelector('[data-slot="preview-legend"]') as HTMLElement
-    expect(legend.getAttribute('aria-hidden')).toBe('true')
-    expect(legend.textContent).toContain('Before')
-    expect(legend.textContent).toContain('After')
+    expectBeforeAfterLegend(container)
   })
 
   it('metrics model renders three tiles', () => {

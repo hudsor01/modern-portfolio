@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { getOnly, settleTransitions } from './_helpers/settle'
 import { servedCss } from './_helpers/served-css'
+import { tabTo } from './_helpers/tab-to'
 
 /**
  * MECH-01 behaviour parity: replacing every all-property transition with an explicit
@@ -61,13 +62,28 @@ function skipMobile(projectName: string): void {
   test.skip(projectName === 'mobile-chrome', '(hover: hover) is false on the touch device')
 }
 
-/** Tab until `isTarget` holds for the active element; bounded so a missing stop fails loudly. */
-async function tabTo(page: Page, isTarget: () => Promise<boolean>, limit = 60): Promise<void> {
-  for (let presses = 0; presses < limit; presses += 1) {
-    if (await isTarget()) return
-    await page.keyboard.press('Tab')
-  }
-  expect(await isTarget(), `focus reached the target within ${limit} Tab presses`).toBe(true)
+/** Desktop viewport, then the route, loaded until the network is idle. */
+async function openDesktop(page: Page, route: string): Promise<void> {
+  await page.setViewportSize(DESKTOP)
+  await page.goto(route)
+  await page.waitForLoadState('networkidle')
+}
+
+/** Hover the first card on `route` and expect it to ease lift, shadow and border. */
+async function expectCardHoverEases(page: Page, route: string): Promise<void> {
+  await openDesktop(page, route)
+  const card = page.locator('article').first()
+  await record(card)
+  await card.hover()
+  await expectRecorded(card, ['transform', 'box-shadow', 'border-top-color'])
+}
+
+/** The first inactive main-nav link on /privacy, with its transitions being recorded. */
+async function recordedNavLink(page: Page): Promise<Locator> {
+  await openDesktop(page, '/privacy')
+  const link = page.getByTestId('main-nav-list').locator('a:not([aria-current])').first()
+  await record(link)
+  return link
 }
 
 /** The per-test request guard; the scorecard test reads its server-action count. */
@@ -83,31 +99,15 @@ test.describe('transitions: hover cards', () => {
   test.beforeEach(({}, testInfo) => skipMobile(testInfo.project.name))
 
   test('a project card eases lift, shadow and border on hover', async ({ page }) => {
-    await page.setViewportSize(DESKTOP)
-    await page.goto('/projects')
-    await page.waitForLoadState('networkidle')
-    const card = page.locator('article').first()
-    await record(card)
-    await card.hover()
-    await expectRecorded(card, ['transform', 'box-shadow', 'border-top-color'])
+    await expectCardHoverEases(page, '/projects')
   })
 
   test('a tool card eases lift, shadow and border on hover', async ({ page }) => {
-    await page.setViewportSize(DESKTOP)
-    await page.goto('/tools')
-    await page.waitForLoadState('networkidle')
-    const card = page.locator('article').first()
-    await record(card)
-    await card.hover()
-    await expectRecorded(card, ['transform', 'box-shadow', 'border-top-color'])
+    await expectCardHoverEases(page, '/tools')
   })
 
   test('a main-nav link eases its hover fill and colour like a button', async ({ page }) => {
-    await page.setViewportSize(DESKTOP)
-    await page.goto('/privacy')
-    await page.waitForLoadState('networkidle')
-    const link = page.getByTestId('main-nav-list').locator('a:not([aria-current])').first()
-    await record(link)
+    const link = await recordedNavLink(page)
     await link.hover()
     await expectRecorded(link, ['background-color', 'color'])
     await settleTransitions(page)
@@ -173,9 +173,7 @@ test.describe('transitions: control rules', () => {
     page,
   }, testInfo) => {
     test.skip(testInfo.project.name === 'mobile-chrome', 'no keyboard Tab model on the touch device')
-    await page.setViewportSize(DESKTOP)
-    await page.goto('/contact')
-    await page.waitForLoadState('networkidle')
+    await openDesktop(page, '/contact')
 
     const name = page.locator('#name')
     await record(name)
@@ -218,9 +216,7 @@ test.describe('transitions: anchors match buttons (25.1)', () => {
 
   for (const route of ['/', '/blog', '/projects/revenue-kpi']) {
     test(`every anchor computes the button transition on ${route}`, async ({ page }) => {
-      await page.setViewportSize(DESKTOP)
-      await page.goto(route)
-      await page.waitForLoadState('networkidle')
+      await openDesktop(page, route)
       expect(await page.locator('button').first().evaluate(triple)).toBe(BUTTON_TRIPLE)
       const anchors = await page.locator('a:not(.hover-lift)').evaluateAll((els) =>
         els.map((el) => {
@@ -247,9 +243,7 @@ test.describe('transitions: anchors match buttons (25.1)', () => {
 
   test('the back button eases its hover nudge', async ({ page }, testInfo) => {
     skipMobile(testInfo.project.name)
-    await page.setViewportSize(DESKTOP)
-    await page.goto('/projects/revenue-kpi')
-    await page.waitForLoadState('networkidle')
+    await openDesktop(page, '/projects/revenue-kpi')
     const back = page.getByTestId('back-button')
     await record(back)
     await back.hover()
@@ -261,11 +255,7 @@ test.describe('transitions: anchors match buttons (25.1)', () => {
       !['chromium', 'firefox'].includes(testInfo.project.name),
       "WebKit's Tab skips links; the touch device has no keyboard Tab model"
     )
-    await page.setViewportSize(DESKTOP)
-    await page.goto('/privacy')
-    await page.waitForLoadState('networkidle')
-    const link = page.getByTestId('main-nav-list').locator('a:not([aria-current])').first()
-    await record(link)
+    const link = await recordedNavLink(page)
     const widthBefore = await link.evaluate((el) => getComputedStyle(el).outlineWidth)
     await tabTo(page, () => link.evaluate((el) => el === document.activeElement))
     await expectRecorded(link, ['outline-offset'])
@@ -276,9 +266,7 @@ test.describe('transitions: anchors match buttons (25.1)', () => {
 
   test('a Button-styled link eases its fill on the button clock', async ({ page }, testInfo) => {
     skipMobile(testInfo.project.name)
-    await page.setViewportSize(DESKTOP)
-    await page.goto('/')
-    await page.waitForLoadState('networkidle')
+    await openDesktop(page, '/')
     const cta = page.locator('main a[data-slot="button"][class*="hover:bg-"]').first()
     await record(cta)
     await cta.hover()
@@ -288,9 +276,7 @@ test.describe('transitions: anchors match buttons (25.1)', () => {
 
 test.describe('transitions: calculator Fix button', () => {
   async function openInvalid(page: Page): Promise<Locator> {
-    await page.setViewportSize(DESKTOP)
-    await page.goto('/tools/pipeline-coverage-calculator')
-    await page.waitForLoadState('networkidle')
+    await openDesktop(page, '/tools/pipeline-coverage-calculator')
     await page.getByLabel('Revenue target (this period)').fill('abc')
     await expect(page.getByText('to see your coverage.')).toBeVisible()
     return page
