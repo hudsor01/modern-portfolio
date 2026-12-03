@@ -228,11 +228,12 @@ jobs:
       # /contact shipped a ~271 KB Drizzle chunk until v1.6 (schemas.ts imported
       # @/db/schema). The Vitest guard no-client-drizzle.test.ts catches client
       # imports of the db layer; this scans the emitted client chunks
-      # (.next/static/chunks + each route's first-load list) for Drizzle markers.
+      # (.next/static/chunks + each route's first-load list) for Drizzle,
+      # @neondatabase/serverless and resend markers.
       # It fails on the pre-fix /contact build. It runs even when the
       # server-runtime check failed, so one run reports both, but never
       # against a failed build.
-      - name: Client bundle has no Drizzle
+      - name: Client bundle has no Drizzle, Neon or Resend
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: bun run check:client-bundle
 

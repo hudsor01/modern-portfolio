@@ -1,21 +1,26 @@
 #!/usr/bin/env node
 /**
- * check-client-bundle.mjs — prove no Drizzle code ships to the browser.
+ * check-client-bundle.mjs — prove no Drizzle, Neon or Resend code ships to the browser.
  *
  * WHY THIS EXISTS
  * Until v1.6, src/lib/schemas.ts imported its enum values from @/db/schema. The
  * contact form (client) imports schemas.ts, so /contact shipped a ~271 KB raw
  * (~77 KB gzip) Drizzle chunk to every visitor. The Vitest import-graph guard
  * (src/lib/__tests__/no-client-drizzle.test.ts) catches the imports; this checks
- * what the bundler actually emitted.
+ * what the bundler actually emitted. The same scan covers the other two server-only
+ * packages (@neondatabase/serverless, resend), whose code carries the DB URL and the
+ * API key handling.
  *
  * WHAT IT CHECKS (after `bun run build`)
- * 1. Every .js file under .next/static/chunks is scanned for Drizzle markers that
- *    survive minification: `Symbol.for("drizzle:` (entity kinds, table symbols),
+ * 1. Every .js file under .next/static/chunks is scanned for markers that survive
+ *    minification. Drizzle: `Symbol.for("drizzle:` (entity kinds, table symbols),
  *    `drizzle:entityKind`, the `"drizzle-orm"` tracer name, and the PgTable,
  *    PgColumn and PgEnum class names. `pgTable`/`pgEnum` are NOT markers: they are
  *    local identifiers the minifier mangles, so they never appear (0 hits on the
- *    build that leaked) and would make a vacuous check.
+ *    build that leaked) and would make a vacuous check. Neon and Resend: quoted
+ *    literals from each package's own source (header names, error texts, the API
+ *    host), picked because they are in the built server chunks and in no client chunk
+ *    (NEON_MARKERS, RESEND_MARKERS). A hit names the package: `resend: Missing API key`.
  * 2. Each route's first-load chunks (.next/diagnostics/route-bundle-stats.json
  *    firstLoadChunkPaths) are mapped, so a hit is reported as
  *    `route -> chunk -> markers`. A marked chunk no route loads first is still a
@@ -34,17 +39,53 @@ import { gzipSync } from 'node:zlib'
 
 /** Drizzle markers that survive minification (proved against the build that leaked). */
 export const DRIZZLE_MARKERS = [
-  { name: 'drizzle symbol', pattern: /Symbol\.for\("drizzle:/ },
-  { name: 'drizzle:entityKind', pattern: /drizzle:entityKind/ },
-  { name: 'drizzle-orm', pattern: /["']drizzle-orm["']/ },
-  { name: 'PgTable', pattern: /\bPgTable\b/ },
-  { name: 'PgColumn', pattern: /\bPgColumn\b/ },
-  { name: 'PgEnum', pattern: /\bPgEnum/ },
+  { package: 'drizzle-orm', name: 'drizzle symbol', pattern: /Symbol\.for\("drizzle:/ },
+  { package: 'drizzle-orm', name: 'drizzle:entityKind', pattern: /drizzle:entityKind/ },
+  { package: 'drizzle-orm', name: 'drizzle-orm', pattern: /["']drizzle-orm["']/ },
+  { package: 'drizzle-orm', name: 'PgTable', pattern: /\bPgTable\b/ },
+  { package: 'drizzle-orm', name: 'PgColumn', pattern: /\bPgColumn\b/ },
+  { package: 'drizzle-orm', name: 'PgEnum', pattern: /\bPgEnum/ },
 ]
 
-/** Names of the markers a chunk's source contains. */
+/**
+ * @neondatabase/serverless markers: quoted literals taken from the package's own source
+ * (two request header names and an error text). Each was present in the built server
+ * chunks (src_lib_db) and in no client chunk when chosen, 2026-12-02 (see
+ * .planning/phases/35-v1-6-tech-debt-cleanup/hardening/markers.txt).
+ */
+export const NEON_MARKERS = [
+  { package: '@neondatabase/serverless', name: 'Neon-Array-Mode', pattern: /["'`]Neon-Array-Mode["'`]/ },
+  {
+    package: '@neondatabase/serverless',
+    name: 'Neon-Raw-Text-Output',
+    pattern: /["'`]Neon-Raw-Text-Output["'`]/,
+  },
+  {
+    package: '@neondatabase/serverless',
+    name: 'Neon internal error',
+    pattern: /["'`]Neon internal error: unexpected result format["'`]/,
+  },
+]
+
+/** resend markers: quoted literals from the package's source, chosen the same way. */
+export const RESEND_MARKERS = [
+  { package: 'resend', name: 'Resend API Error', pattern: /["'`]\[Resend API Error\]:["'`]/ },
+  { package: 'resend', name: 'api.resend.com', pattern: /["'`]https:\/\/api\.resend\.com["'`]/ },
+  {
+    package: 'resend',
+    name: 'Missing API key',
+    pattern: /["'`]Missing API key\. Pass it to the constructor/,
+  },
+]
+
+/** Server-only packages whose code must never reach a client chunk. */
+export const CLIENT_FORBIDDEN_MARKERS = [...DRIZZLE_MARKERS, ...NEON_MARKERS, ...RESEND_MARKERS]
+
+/** `package: marker` for every marker a chunk's source contains. */
 export function scanChunk(source) {
-  return DRIZZLE_MARKERS.filter((m) => m.pattern.test(source)).map((m) => m.name)
+  return CLIENT_FORBIDDEN_MARKERS.filter((m) => m.pattern.test(source)).map(
+    (m) => `${m.package}: ${m.name}`
+  )
 }
 
 function jsFiles(dir) {
@@ -130,7 +171,7 @@ function main(root) {
     return 1
   }
   console.log(
-    `check-client-bundle: ${scanned} chunks scanned, ${referenced} referenced by first loads, no Drizzle markers; /contact first load ${
+    `check-client-bundle: ${scanned} chunks scanned, ${referenced} referenced by first loads, no Drizzle, Neon or Resend markers; /contact first load ${
       contact ? `${contact.raw} B raw, ${contact.gz} B gzip` : 'not in the route stats'
     } (sum of per-chunk gzip -6)`
   )
