@@ -5,14 +5,14 @@ import { NextRequest } from 'next/server'
 vi.mock('@/lib/projects', () => ({
   getProject: vi.fn(),
 }))
-vi.mock('@/lib/api-rate-limit', () => ({
-  checkRateLimitOrRespond: vi.fn(() => null),
-  RateLimitPresets: { read: {}, write: {}, sensitive: {} },
-}))
+vi.mock('@/lib/api-rate-limit', async () =>
+  (await import('@/lib/__tests__/_shared/api-mocks')).rateLimitModule()
+)
 
 import { GET } from '@/app/api/projects/[slug]/route'
 import { getProject } from '@/lib/projects'
 import { checkRateLimitOrRespond } from '@/lib/api-rate-limit'
+import { expectSanitized500 } from '@/lib/__tests__/_shared/api-route'
 
 function ctx(slug: string) {
   return { params: Promise.resolve({ slug }) }
@@ -74,9 +74,6 @@ describe('GET /api/projects/[slug]', () => {
   it('returns 500 with sanitized error when getProject throws', async () => {
     vi.mocked(getProject).mockRejectedValueOnce(new Error('boom at /usr/local'))
     const res = await GET(req('foo'), ctx('foo'))
-    expect(res.status).toBe(500)
-    const body = await res.json()
-    expect(body.success).toBe(false)
-    expect(JSON.stringify(body)).not.toContain('/usr/local')
+    await expectSanitized500(res, ['/usr/local'], true)
   })
 })

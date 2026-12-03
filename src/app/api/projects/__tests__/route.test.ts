@@ -8,18 +8,14 @@ vi.mock('@/lib/projects', () => ({
 
 // Disable rate limiting in tests — the real helper consults a singleton
 // in-memory store with shared state; we bypass it entirely.
-vi.mock('@/lib/api-rate-limit', () => ({
-  checkRateLimitOrRespond: vi.fn(() => null),
-  RateLimitPresets: {
-    read: {},
-    write: {},
-    sensitive: {},
-  },
-}))
+vi.mock('@/lib/api-rate-limit', async () =>
+  (await import('@/lib/__tests__/_shared/api-mocks')).rateLimitModule()
+)
 
 import { GET } from '@/app/api/projects/route'
 import { getProjects } from '@/lib/projects'
 import { checkRateLimitOrRespond } from '@/lib/api-rate-limit'
+import { expectSanitized500 } from '@/lib/__tests__/_shared/api-route'
 
 const fakeProjects = [
   { id: 'p1', slug: 'one', title: 'Project One' },
@@ -58,12 +54,8 @@ describe('GET /api/projects', () => {
   it('returns 500 with sanitized error when getProjects throws', async () => {
     vi.mocked(getProjects).mockRejectedValueOnce(new Error('disk on fire at /var/db'))
     const res = await GET(makeRequest())
-    expect(res.status).toBe(500)
-    const body = await res.json()
-    expect(body.success).toBe(false)
     // Sensitive paths must not leak through.
-    expect(JSON.stringify(body)).not.toContain('disk on fire')
-    expect(JSON.stringify(body)).not.toContain('/var/db')
+    await expectSanitized500(res, ['disk on fire', '/var/db'], true)
   })
 
   it('short-circuits when rate-limit guard returns a response', async () => {
