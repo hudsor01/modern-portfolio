@@ -1,8 +1,6 @@
 // @vitest-environment node
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { PgDialect } from 'drizzle-orm/pg-core'
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 
 // The route imports `server-only`, which throws under Vitest's client context.
 vi.mock('server-only', () => ({}))
@@ -23,10 +21,9 @@ const { loggerMock, envMock, returningMock, whereMock } = vi.hoisted(() => {
   }
 })
 
-const { withMonitorMock } = vi.hoisted(() => ({
-  withMonitorMock: vi.fn(<T>(_slug: string, cb: () => T, _cfg?: unknown): T => cb()),
+vi.mock('@sentry/nextjs', async () => ({
+  withMonitor: (await import('@/lib/__tests__/_shared/cron-route')).withMonitorMock,
 }))
-vi.mock('@sentry/nextjs', () => ({ withMonitor: withMonitorMock }))
 
 vi.mock('@/lib/logger', () => ({ createContextLogger: () => loggerMock }))
 vi.mock('@/lib/env-validation', () => ({ env: envMock }))
@@ -36,20 +33,17 @@ vi.mock('@/lib/db', () => ({
   db: { delete: () => ({ where: whereMock }) },
 }))
 
+import {
+  cronRequest,
+  expectJsonResponse,
+  expectMonitorMatchesVercel,
+  expectNoCheckInWhenUnauthenticated,
+  withMonitorMock,
+} from '@/lib/__tests__/_shared/cron-route'
 import { GET } from '../route'
 
-const vercelSchedule = (path: string) =>
-  (
-    JSON.parse(readFileSync(join(process.cwd(), 'vercel.json'), 'utf8')) as {
-      crons: { path: string; schedule: string }[]
-    }
-  ).crons.find((c) => c.path === path)?.schedule
-
 const SECRET = 'x'.repeat(48)
-const req = (auth?: string) =>
-  new Request('http://test/api/cron/purge-contact-submissions', {
-    headers: auth ? { authorization: auth } : {},
-  })
+const req = cronRequest('/api/cron/purge-contact-submissions')
 
 beforeEach(() => {
   envMock.CRON_SECRET = SECRET
@@ -116,29 +110,17 @@ describe('GET /api/cron/purge-contact-submissions', () => {
     returningMock.mockRejectedValue(new Error('connection refused'))
     const response = await GET(req(`Bearer ${SECRET}`))
 
-    expect(response.status).toBe(500)
-    await expect(response.json()).resolves.toEqual({ error: 'Internal Server Error' })
+    await expectJsonResponse(response, 500, { error: 'Internal Server Error' })
     expect(loggerMock.error).toHaveBeenCalledTimes(1)
   })
 
   it('runs inside a Sentry cron monitor whose schedule matches vercel.json', async () => {
     await GET(req(`Bearer ${SECRET}`))
 
-    expect(withMonitorMock).toHaveBeenCalledTimes(1)
-    const [slug, , config] = withMonitorMock.mock.calls[0] as unknown as [
-      string,
-      unknown,
-      { schedule: { type: string; value: string } },
-    ]
-    expect(slug).toBe('purge-contact-submissions')
-    expect(config.schedule).toEqual({
-      type: 'crontab',
-      value: vercelSchedule('/api/cron/purge-contact-submissions'),
-    })
+    expectMonitorMatchesVercel('purge-contact-submissions', '/api/cron/purge-contact-submissions')
   })
 
   it('does not create a check-in for an unauthenticated call', async () => {
-    await GET(req())
-    expect(withMonitorMock).not.toHaveBeenCalled()
+    await expectNoCheckInWhenUnauthenticated(GET, req)
   })
 })
