@@ -1,6 +1,16 @@
 // @vitest-environment node
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
+vi.mock('@/lib/api-csrf', async () =>
+  (await import('@/lib/__tests__/_shared/api-mocks')).csrfModule()
+)
+vi.mock('@/lib/api-admin-auth', async () =>
+  (await import('@/lib/__tests__/_shared/api-mocks')).adminAuthModule(true)
+)
+vi.mock('@/lib/api-rate-limit', async () =>
+  (await import('@/lib/__tests__/_shared/api-mocks')).rateLimitModule()
+)
+
 const dbMocks = vi.hoisted(() => ({
   selectRows: vi.fn(),
   findFirst: vi.fn(),
@@ -8,21 +18,11 @@ const dbMocks = vi.hoisted(() => ({
   insertValues: vi.fn(),
 }))
 
-vi.mock('@/lib/logger', async () =>
-  (await import('@/lib/__tests__/_shared/api-mocks')).contextLoggerModule()
-)
-vi.mock('@/lib/api-rate-limit', async () =>
-  (await import('@/lib/__tests__/_shared/api-mocks')).rateLimitModule()
-)
-
 vi.mock('@/lib/db', async () =>
   (await import('@/lib/__tests__/_shared/taxonomy-route')).taxonomyDbModule(dbMocks, 'categories')
 )
-vi.mock('@/lib/api-admin-auth', async () =>
-  (await import('@/lib/__tests__/_shared/api-mocks')).adminAuthModule(true)
-)
-vi.mock('@/lib/api-csrf', async () =>
-  (await import('@/lib/__tests__/_shared/api-mocks')).csrfModule()
+vi.mock('@/lib/logger', async () =>
+  (await import('@/lib/__tests__/_shared/api-mocks')).contextLoggerModule()
 )
 
 import { fitMetaDescription } from '@/lib/blog-excerpt'
@@ -61,10 +61,10 @@ describe('GET /api/blog/categories', () => {
     dbMocks.selectRows.mockResolvedValue([sampleCategory])
   })
 
-  it('returns 500 with sanitized error on db throw', async () => {
-    dbMocks.selectRows.mockRejectedValueOnce(new Error('boom at /var/db'))
+  it('returns 200 with success+data', async () => {
     const res = await GET()
-    await expectSanitized500(res, ['/var/db'])
+    const body = await expectStatusBody(res, 200, { success: true })
+    expect(body.data[0]).toMatchObject({ slug: 'revenue-operations' })
   })
 
   it('sets public Cache-Control', async () => {
@@ -72,15 +72,45 @@ describe('GET /api/blog/categories', () => {
     expect(res.headers.get('Cache-Control')).toBe('public, max-age=300, s-maxage=600')
   })
 
-  it('returns 200 with success+data', async () => {
+  it('returns 500 with sanitized error on db throw', async () => {
+    dbMocks.selectRows.mockRejectedValueOnce(new Error('boom at /var/db'))
     const res = await GET()
-    const body = await expectStatusBody(res, 200, { success: true })
-    expect(body.data[0]).toMatchObject({ slug: 'revenue-operations' })
+    await expectSanitized500(res, ['/var/db'])
   })
 })
 
 describe('POST /api/blog/categories', () => {
   beforeEach(() => t.resetPost())
+
+  it('returns 401 when admin token missing', async () => {
+    await t.expectStoppedByAdmin(401, { name: 'Revenue Operations' })
+  })
+
+  it('returns 403 when CSRF guard responds', async () => {
+    await t.expectStoppedByCsrf(403, { name: 'x' })
+  })
+
+  // The body is read only after the admin and CSRF checks, so a malformed body
+  // still gets their 401/403 first; past them, request.json() throws and the
+  // handler's catch answers a generic 500 (no parser detail leaks).
+  it('returns 401 for a malformed JSON body when the admin token is missing', async () => {
+    await t.expectMalformedStoppedByAdmin(401, '{"name":')
+  })
+
+  it('returns 500 with a generic error for a malformed JSON body', async () => {
+    await t.expectMalformedBody500('{"name":', 'Failed to create blog category')
+  })
+
+  it('returns 400 when name missing (zod validation)', async () => {
+    const res = await t.post({})
+    await expectStatusBody(res, 400, { success: false, error: 'Invalid request body' })
+  })
+
+  it('returns 409 when slug already exists', async () => {
+    dbMocks.findFirst.mockResolvedValueOnce({ id: 'existing' })
+    const res = await t.post({ name: 'Revenue Operations' })
+    expect(res.status).toBe(409)
+  })
 
   it('returns 201 on happy path', async () => {
     const res = await t.post({ name: 'Revenue Operations' })
@@ -91,24 +121,28 @@ describe('POST /api/blog/categories', () => {
     })
   })
 
-  it('returns 409 when slug already exists', async () => {
-    dbMocks.findFirst.mockResolvedValueOnce({ id: 'existing' })
-    const res = await t.post({ name: 'Revenue Operations' })
-    expect(res.status).toBe(409)
-  })
-
-  it('returns 400 when name missing (zod validation)', async () => {
-    const res = await t.post({})
-    await expectStatusBody(res, 400, { success: false, error: 'Invalid request body' })
-  })
-
-  it('still returns 400 for an icon over 50 characters', async () => {
-    const res = await t.post({ name: 'rev-ops', icon: 'i'.repeat(51) })
-    expect(res.status).toBe(400)
-  })
-
   const PROSE_META =
     'Pipeline data drifts from reality in seven predictable ways. Each one has a report that catches it and a weekly inspection that keeps it honest. Teams that skip the inspection end up forecasting from stale stages.'
+
+  it('trims a 161+ character meta at a boundary and returns 201', async () => {
+    expect(PROSE_META.length).toBeGreaterThan(160)
+    const res = await t.post({ name: 'Revenue Operations', metaDescription: PROSE_META })
+    expect(res.status).toBe(201)
+    expectTrimmedMeta(dbMocks.insertValues, fitMetaDescription(PROSE_META))
+  })
+
+  it('stores a meta of 160 characters or fewer unchanged and an omitted one as null', async () => {
+    await t.expectShortMetaKeptAndOmittedNull('Revenue Operations')
+  })
+
+  it('accepts a 5000-character meta and stores at most 160 characters', async () => {
+    const res = await t.post({
+      name: 'Revenue Operations',
+      metaDescription: `${'word '.repeat(1000)}end`,
+    })
+    expect(res.status).toBe(201)
+    expectMetaCutToLimit(dbMocks.insertValues)
+  })
 
   it('accepts a 2000-character description and 15 keywords incl. a 70-char one', async () => {
     const res = await t.post({
@@ -122,42 +156,8 @@ describe('POST /api/blog/categories', () => {
     expect(v.keywords).toHaveLength(10)
   })
 
-  it('accepts a 5000-character meta and stores at most 160 characters', async () => {
-    const res = await t.post({
-      name: 'Revenue Operations',
-      metaDescription: `${'word '.repeat(1000)}end`,
-    })
-    expect(res.status).toBe(201)
-    expectMetaCutToLimit(dbMocks.insertValues)
-  })
-
-  it('stores a meta of 160 characters or fewer unchanged and an omitted one as null', async () => {
-    await t.expectShortMetaKeptAndOmittedNull('Revenue Operations')
-  })
-
-  it('trims a 161+ character meta at a boundary and returns 201', async () => {
-    expect(PROSE_META.length).toBeGreaterThan(160)
-    const res = await t.post({ name: 'Revenue Operations', metaDescription: PROSE_META })
-    expect(res.status).toBe(201)
-    expectTrimmedMeta(dbMocks.insertValues, fitMetaDescription(PROSE_META))
-  })
-
-  it('returns 403 when CSRF guard responds', async () => {
-    await t.expectStoppedByCsrf(403, { name: 'x' })
-  })
-
-  it('returns 401 when admin token missing', async () => {
-    await t.expectStoppedByAdmin(401, { name: 'Revenue Operations' })
-  })
-
-  // The body is read only after the admin and CSRF checks, so a malformed body
-  // still gets their 401/403 first; past them, request.json() throws and the
-  // handler's catch answers a generic 500 (no parser detail leaks).
-  it('returns 500 with a generic error for a malformed JSON body', async () => {
-    await t.expectMalformedBody500('{"name":', 'Failed to create blog category')
-  })
-
-  it('returns 401 for a malformed JSON body when the admin token is missing', async () => {
-    await t.expectMalformedStoppedByAdmin(401, '{"name":')
+  it('still returns 400 for an icon over 50 characters', async () => {
+    const res = await t.post({ name: 'rev-ops', icon: 'i'.repeat(51) })
+    expect(res.status).toBe(400)
   })
 })

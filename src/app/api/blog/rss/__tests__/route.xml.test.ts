@@ -2,16 +2,16 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { NextRequest } from 'next/server'
 
-vi.mock('@/lib/logger', async () =>
-  (await import('@/lib/__tests__/_shared/api-mocks')).contextLoggerModule()
-)
-
 const dbMocks = vi.hoisted(() => ({
   findMany: vi.fn(),
 }))
 
 vi.mock('@/lib/db', async () =>
   (await import('@/lib/__tests__/_shared/api-mocks')).blogPostsFindManyModule(dbMocks.findMany)
+)
+
+vi.mock('@/lib/logger', async () =>
+  (await import('@/lib/__tests__/_shared/api-mocks')).contextLoggerModule()
 )
 
 import { GET } from '@/app/api/blog/rss/route'
