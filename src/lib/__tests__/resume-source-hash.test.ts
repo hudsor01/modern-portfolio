@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { createHash } from 'node:crypto'
-import { readdirSync, readFileSync, statSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
@@ -9,6 +9,7 @@ import {
   hashResumeSource,
   resumeSource,
 } from '../resume-source-hash'
+import { walk } from './source-scan'
 
 const base = computeResumeSourceHash()
 
@@ -121,20 +122,11 @@ describe('hashResumePrintText', () => {
 })
 
 describe('import boundary', () => {
-  /** Non-test .ts/.tsx files under `dir`. */
-  function sourceFiles(dir: string): string[] {
-    return readdirSync(dir).flatMap((name) => {
-      const path = join(dir, name)
-      if (statSync(path).isDirectory()) return name === '__tests__' ? [] : sourceFiles(path)
-      return /\.(ts|tsx)$/.test(name) ? [path] : []
-    })
-  }
-
   // It imports node:crypto, which must never reach a client bundle, and a
   // `server-only` import would throw under `bun scripts/resume-pdf.ts`. So no
   // app code may import it: only its tests and the PDF script do.
   it('is never imported by app code under src/', () => {
-    const importers = sourceFiles(join(process.cwd(), 'src'))
+    const importers = walk('src')
       .filter((path) => !path.endsWith(join('lib', 'resume-source-hash.ts')))
       .filter((path) => /['"][^'"]*resume-source-hash['"]/.test(readFileSync(path, 'utf8')))
       .map((path) => relative(process.cwd(), path))

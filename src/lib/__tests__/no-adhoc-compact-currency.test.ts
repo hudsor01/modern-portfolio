@@ -1,7 +1,8 @@
 // @vitest-environment node
-import { readdirSync, readFileSync, statSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { walk } from './source-scan'
 
 /**
  * Guard for BUG-03: currency must be compacted by `formatCompactCurrency`
@@ -35,18 +36,8 @@ const FORBIDDEN: Array<{ name: string; pattern: RegExp }> = [
   },
 ]
 
-function sourceFiles(dir: string): string[] {
-  return readdirSync(dir).flatMap((entry) => {
-    const full = join(dir, entry)
-    if (statSync(full).isDirectory()) {
-      return entry === '__tests__' || entry === 'node_modules' ? [] : sourceFiles(full)
-    }
-    return /\.(ts|tsx)$/.test(entry) ? [full] : []
-  })
-}
-
 describe('no ad-hoc compact currency formatting', () => {
-  const files = sourceFiles(SRC)
+  const files = walk('src')
 
   it('scans a non-trivial number of source files', () => {
     expect(files.length).toBeGreaterThan(100)

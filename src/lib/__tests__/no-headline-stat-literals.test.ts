@@ -1,7 +1,8 @@
-import { readdirSync, readFileSync, statSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { NETWORK_GROWTH, REVENUE_IMPACT, TRANSACTION_GROWTH } from '@/lib/stats'
+import { walk } from './source-scan'
 
 /**
  * Headline stats are typed once, in src/lib/stats.ts. Meta descriptions and
@@ -14,14 +15,6 @@ const ALLOWED: Record<string, string> = {
   'src/lib/stats.ts': 'the single source',
   // The write-up is the source the stat is drawn from (project copy rule).
   'src/app/projects/revenue-kpi/_components/NarrativeSections.tsx': 'case-study prose',
-}
-
-function sourceFiles(dir: string): string[] {
-  return readdirSync(dir).flatMap((name) => {
-    const path = join(dir, name)
-    if (statSync(path).isDirectory()) return name === '__tests__' ? [] : sourceFiles(path)
-    return /\.(ts|tsx)$/.test(name) ? [path] : []
-  })
 }
 
 /** Drops // and block comments so explanatory notes may name a figure. */
@@ -43,7 +36,7 @@ describe('findLiterals detector', () => {
 
 describe('headline stat literals', () => {
   const root = process.cwd()
-  const files = sourceFiles(join(root, 'src')).map((f) => relative(root, f))
+  const files = walk('src').map((f) => relative(root, f))
 
   it('scans the source tree', () => {
     expect(files.length).toBeGreaterThan(100)
