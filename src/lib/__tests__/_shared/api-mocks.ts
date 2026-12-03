@@ -31,3 +31,12 @@ export function csrfModule() {
 export function adminAuthModule(admin: boolean) {
   return { isAdminRequest: vi.fn(() => admin) }
 }
+
+// The `then`/`catch` pair of a Drizzle query builder, which is awaitable as well as chainable.
+// `read` supplies the promise each time the builder is awaited.
+export function thenableFrom(read: () => Promise<unknown>) {
+  return {
+    then: (...a: Parameters<Promise<unknown>['then']>) => read().then(...a),
+    catch: (...a: Parameters<Promise<unknown>['catch']>) => read().catch(...a),
+  }
+}

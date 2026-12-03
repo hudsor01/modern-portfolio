@@ -1,17 +1,17 @@
 // @vitest-environment node
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { NextRequest, NextResponse } from 'next/server'
+import type { Mock } from 'vitest'
+import { NextRequest } from 'next/server'
 
-vi.mock('@/lib/api-csrf', () => ({
-  validateCSRFOrRespond: vi.fn(async () => null),
-}))
-vi.mock('@/lib/api-admin-auth', () => ({
-  isAdminRequest: vi.fn(() => false),
-}))
-vi.mock('@/lib/api-rate-limit', () => ({
-  checkRateLimitOrRespond: vi.fn(() => null),
-  RateLimitPresets: { read: {}, write: {}, sensitive: {} },
-}))
+vi.mock('@/lib/api-csrf', async () =>
+  (await import('@/lib/__tests__/_shared/api-mocks')).csrfModule()
+)
+vi.mock('@/lib/api-admin-auth', async () =>
+  (await import('@/lib/__tests__/_shared/api-mocks')).adminAuthModule(false)
+)
+vi.mock('@/lib/api-rate-limit', async () =>
+  (await import('@/lib/__tests__/_shared/api-mocks')).rateLimitModule()
+)
 
 const dbMocks = vi.hoisted(() => ({
   findFirst: vi.fn(),
@@ -21,44 +21,41 @@ const dbMocks = vi.hoisted(() => ({
   delete: vi.fn(),
 }))
 
-vi.mock('@/lib/db', () => ({
-  db: {
-    query: {
-      blogPosts: { findFirst: dbMocks.findFirst },
-    },
-    insert: () => ({
-      values: () => ({
-        then: (...a: Parameters<Promise<unknown>['then']>) => dbMocks.insertVoid().then(...a),
-      }),
-    }),
-    update: () => ({
-      set: (v: unknown) => {
-        dbMocks.updateSet(v)
-        const p = dbMocks.update()
-        return {
-          where: () => p,
-          // For the fire-and-forget viewCount increment that calls .catch directly.
-          catch: (...a: Parameters<Promise<unknown>['catch']>) => p.catch(...a),
-        }
+vi.mock('@/lib/db', async () => {
+  const { thenableFrom } = await import('@/lib/__tests__/_shared/api-mocks')
+  return {
+    db: {
+      query: {
+        blogPosts: { findFirst: dbMocks.findFirst },
       },
-    }),
-    delete: () => ({ where: () => dbMocks.delete() }),
-  },
-}))
+      insert: () => ({
+        values: () => ({ then: thenableFrom(() => dbMocks.insertVoid()).then }),
+      }),
+      update: () => ({
+        set: (v: unknown) => {
+          dbMocks.updateSet(v)
+          const p = dbMocks.update()
+          return {
+            where: () => p,
+            // For the fire-and-forget viewCount increment that calls .catch directly.
+            catch: thenableFrom(() => p).catch,
+          }
+        },
+      }),
+      delete: () => ({ where: () => dbMocks.delete() }),
+    },
+  }
+})
 
-vi.mock('@/lib/logger', () => ({
-  logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
-  createContextLogger: () => ({
-    info: vi.fn(),
-    warn: vi.fn(),
-    error: vi.fn(),
-    debug: vi.fn(),
-  }),
-}))
+vi.mock('@/lib/logger', async () =>
+  (await import('@/lib/__tests__/_shared/api-mocks')).contextLoggerModule()
+)
 
 import { GET, PUT, DELETE } from '@/app/api/blog/[slug]/route'
 import { validateCSRFOrRespond } from '@/lib/api-csrf'
 import { isAdminRequest } from '@/lib/api-admin-auth'
+import { expectStoppedByAdmin, expectStoppedByCsrf } from '@/lib/__tests__/_shared/admin-route'
+import { expectSanitized500, expectStatusBody } from '@/lib/__tests__/_shared/api-route'
 
 const sampleAuthorId = 'test-author-id-0000000000000000000001'
 const samplePost = {
@@ -115,6 +112,30 @@ function reqDelete(slug: string, headers: Record<string, string> = {}) {
   })
 }
 
+// Queue the findFirst results in call order and let the update resolve.
+function primeFindFirst(...rows: unknown[]) {
+  for (const row of rows) dbMocks.findFirst.mockResolvedValueOnce(row)
+  dbMocks.update.mockResolvedValue(undefined)
+}
+const updatedSet = () => dbMocks.updateSet.mock.calls[0]?.[0]
+// The second findFirst read only the stored content and excerpt.
+function expectStoredBodyRead() {
+  expect(dbMocks.findFirst.mock.calls[1]?.[0]).toMatchObject({
+    columns: { content: true, excerpt: true },
+  })
+}
+const putHello = (body: unknown) => PUT(reqPut('hello', body), ctx('hello'))
+
+// An empty slug is answered 400 with this body.
+const SLUG_REQUIRED = { success: false, error: 'Slug parameter is required' }
+
+// An empty slug past the admin and CSRF checks: 400, the CSRF guard ran once, `untouched` was not called.
+async function expectSlugRequiredAfterGates(call: () => Promise<Response>, untouched: Mock[]) {
+  await expectStatusBody(await call(), 400, SLUG_REQUIRED)
+  expect(vi.mocked(validateCSRFOrRespond)).toHaveBeenCalledTimes(1)
+  for (const spy of untouched) expect(spy).not.toHaveBeenCalled()
+}
+
 describe('GET /api/blog/[slug]', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -127,11 +148,7 @@ describe('GET /api/blog/[slug]', () => {
 
   it('returns 400 for an empty slug without querying the db', async () => {
     const res = await GET(reqGet(''), ctx(''))
-    expect(res.status).toBe(400)
-    await expect(res.json()).resolves.toMatchObject({
-      success: false,
-      error: 'Slug parameter is required',
-    })
+    await expectStatusBody(res, 400, SLUG_REQUIRED)
     expect(dbMocks.findFirst).not.toHaveBeenCalled()
     expect(dbMocks.update).not.toHaveBeenCalled()
   })
@@ -175,9 +192,7 @@ describe('GET /api/blog/[slug]', () => {
   it('returns 500 with sanitized error when db throws', async () => {
     dbMocks.findFirst.mockRejectedValueOnce(new Error('SELECT explosion at /var/lib/postgres'))
     const res = await GET(reqGet('hello'), ctx('hello'))
-    expect(res.status).toBe(500)
-    const body = await res.json()
-    expect(JSON.stringify(body)).not.toContain('/var/lib/postgres')
+    await expectSanitized500(res, ['/var/lib/postgres'])
   })
 })
 
@@ -189,39 +204,22 @@ describe('PUT /api/blog/[slug]', () => {
   })
 
   it('returns 400 for an empty slug after the admin and CSRF checks, without querying the db', async () => {
-    const res = await PUT(reqPut('', { title: 'New title' }), ctx(''))
-    expect(res.status).toBe(400)
-    await expect(res.json()).resolves.toMatchObject({
-      success: false,
-      error: 'Slug parameter is required',
-    })
-    expect(vi.mocked(validateCSRFOrRespond)).toHaveBeenCalledTimes(1)
-    expect(dbMocks.findFirst).not.toHaveBeenCalled()
-    expect(dbMocks.updateSet).not.toHaveBeenCalled()
+    await expectSlugRequiredAfterGates(
+      () => PUT(reqPut('', { title: 'New title' }), ctx('')),
+      [dbMocks.findFirst, dbMocks.updateSet]
+    )
   })
 
   it('answers 401, not 400, for an empty slug without the admin token', async () => {
-    vi.mocked(isAdminRequest).mockReturnValueOnce(false)
-    const res = await PUT(reqPut('', { title: 'New title' }), ctx(''))
-    expect(res.status).toBe(401)
-    expect(vi.mocked(validateCSRFOrRespond)).not.toHaveBeenCalled()
+    await expectStoppedByAdmin(() => PUT(reqPut('', { title: 'New title' }), ctx('')), 401, [])
   })
 
   it('returns 401 when admin token missing', async () => {
-    vi.mocked(isAdminRequest).mockReturnValueOnce(false)
-    const res = await PUT(reqPut('hello', { title: 'New' }), ctx('hello'))
-    expect(res.status).toBe(401)
-    expect(vi.mocked(validateCSRFOrRespond)).not.toHaveBeenCalled()
-    expect(dbMocks.findFirst).not.toHaveBeenCalled()
+    await expectStoppedByAdmin(() => putHello({ title: 'New' }), 401, [dbMocks.findFirst])
   })
 
   it('returns 403 when CSRF guard responds (CSRF required for mutation)', async () => {
-    vi.mocked(validateCSRFOrRespond).mockResolvedValueOnce(
-      NextResponse.json({ success: false }, { status: 403 })
-    )
-    const res = await PUT(reqPut('hello', { title: 'New' }), ctx('hello'))
-    expect(res.status).toBe(403)
-    expect(dbMocks.findFirst).not.toHaveBeenCalled()
+    await expectStoppedByCsrf(() => putHello({ title: 'New' }), 403, [dbMocks.findFirst])
   })
 
   it('returns 404 when post does not exist', async () => {
@@ -231,10 +229,8 @@ describe('PUT /api/blog/[slug]', () => {
   })
 
   it('returns 200 on happy path with updated post', async () => {
-    dbMocks.findFirst
-      .mockResolvedValueOnce(samplePost) // existing-by-slug
-      .mockResolvedValueOnce({ ...samplePost, title: 'Updated' }) // read-back
-    dbMocks.update.mockResolvedValue(undefined)
+    // existing-by-slug, then the read-back
+    primeFindFirst(samplePost, { ...samplePost, title: 'Updated' })
 
     const res = await PUT(reqPut('hello', { title: 'Updated' }), ctx('hello'))
     expect(res.status).toBe(200)
@@ -247,34 +243,28 @@ describe('PUT /api/blog/[slug]', () => {
       'I spent six years in the Texas Army National Guard as an Information Technology Specialist. That service included a deployment to Iraq. In the military, am...'
     const lede =
       'Salesloft is one of the most powerful sales engagement platforms available. Most teams configure it poorly.'
-    dbMocks.findFirst
-      .mockResolvedValueOnce(samplePost) // existing-by-slug
-      .mockResolvedValueOnce({ content: `${bio}\n\n${lede}`, excerpt: null }) // stored body
-      .mockResolvedValueOnce(samplePost) // read-back
-    dbMocks.update.mockResolvedValue(undefined)
-    const res = await PUT(reqPut('hello', { metaDescription: bio }), ctx('hello'))
+    primeFindFirst(samplePost, { content: `${bio}\n\n${lede}`, excerpt: null }, samplePost)
+    const res = await putHello({ metaDescription: bio })
     expect(res.status).toBe(200)
-    expect(dbMocks.findFirst.mock.calls[1]?.[0]).toMatchObject({
-      columns: { content: true, excerpt: true },
-    })
-    expect(dbMocks.updateSet.mock.calls[0]?.[0]).toMatchObject({ metaDescription: lede })
+    expectStoredBodyRead()
+    expect(updatedSet()).toMatchObject({ metaDescription: lede })
   })
 
   it('derives a bio-opener meta from the stored excerpt and leaves the omitted excerpt alone', async () => {
     const bio = 'I served in the National Guard for six years before moving into RevOps.'
     const storedExcerpt =
       'Stage definitions drift from how buyers decide. Here is how to pin them down.'
-    dbMocks.findFirst
-      .mockResolvedValueOnce(samplePost)
-      .mockResolvedValueOnce({
+    primeFindFirst(
+      samplePost,
+      {
         content: 'A body paragraph that is long enough to be a lede.',
         excerpt: storedExcerpt,
-      })
-      .mockResolvedValueOnce(samplePost)
-    dbMocks.update.mockResolvedValue(undefined)
-    const res = await PUT(reqPut('hello', { metaDescription: bio }), ctx('hello'))
+      },
+      samplePost
+    )
+    const res = await putHello({ metaDescription: bio })
     expect(res.status).toBe(200)
-    const set = dbMocks.updateSet.mock.calls[0]?.[0]
+    const set = updatedSet()
     expect(set).toMatchObject({ metaDescription: storedExcerpt })
     expect(set).not.toHaveProperty('excerpt')
   })
@@ -283,11 +273,7 @@ describe('PUT /api/blog/[slug]', () => {
     const bio = 'I served in the National Guard for six years before moving into RevOps.'
     const storedExcerpt =
       'Coverage is a ratio, not a promise. Track it weekly against weighted quota.'
-    dbMocks.findFirst
-      .mockResolvedValueOnce(samplePost)
-      .mockResolvedValueOnce({ content: 'old body', excerpt: storedExcerpt })
-      .mockResolvedValueOnce(samplePost)
-    dbMocks.update.mockResolvedValue(undefined)
+    primeFindFirst(samplePost, { content: 'old body', excerpt: storedExcerpt }, samplePost)
     const res = await PUT(
       reqPut('hello', {
         content: `${bio}\n\nA brand new opening paragraph that is long enough to count.`,
@@ -297,7 +283,7 @@ describe('PUT /api/blog/[slug]', () => {
     )
     expect(res.status).toBe(200)
     expect(dbMocks.findFirst).toHaveBeenCalledTimes(3)
-    const set = dbMocks.updateSet.mock.calls[0]?.[0]
+    const set = updatedSet()
     expect(set).toMatchObject({ metaDescription: storedExcerpt })
     expect(set).not.toHaveProperty('excerpt')
   })
@@ -306,23 +292,21 @@ describe('PUT /api/blog/[slug]', () => {
     const bio = 'I served in the National Guard for six years before moving into RevOps.'
     const lede =
       'Pipeline coverage is a ratio, not a promise. Track it weekly against stage-weighted quota.'
-    dbMocks.findFirst.mockResolvedValueOnce(samplePost).mockResolvedValueOnce(samplePost)
-    dbMocks.update.mockResolvedValue(undefined)
+    primeFindFirst(samplePost, samplePost)
     const res = await PUT(
       reqPut('hello', { content: `${bio}\n\n${lede}`, excerpt: bio, metaDescription: bio }),
       ctx('hello')
     )
     expect(res.status).toBe(200)
     expect(dbMocks.findFirst).toHaveBeenCalledTimes(2)
-    expect(dbMocks.updateSet.mock.calls[0]?.[0]).toMatchObject({
+    expect(updatedSet()).toMatchObject({
       excerpt: lede,
       metaDescription: lede,
     })
   })
 
   it('accepts a normal metaDescription on PUT', async () => {
-    dbMocks.findFirst.mockResolvedValueOnce(samplePost).mockResolvedValueOnce(samplePost)
-    dbMocks.update.mockResolvedValue(undefined)
+    primeFindFirst(samplePost, samplePost)
     const res = await PUT(
       reqPut('hello', {
         metaDescription:
@@ -336,32 +320,29 @@ describe('PUT /api/blog/[slug]', () => {
   it('trims an over-long prose meta on PUT with no extra stored read', async () => {
     const prose =
       'Pipeline data drifts from reality in seven predictable ways. Each one has a report that catches it and a weekly inspection that keeps it honest. Teams that skip the inspection end up forecasting from stale stages.'
-    dbMocks.findFirst.mockResolvedValueOnce(samplePost).mockResolvedValueOnce(samplePost)
-    dbMocks.update.mockResolvedValue(undefined)
+    primeFindFirst(samplePost, samplePost)
     const res = await PUT(reqPut('hello', { metaDescription: prose }), ctx('hello'))
     expect(res.status).toBe(200)
     // Cut at the last sentence end within 160 characters: no ellipsis.
-    expect(dbMocks.updateSet.mock.calls[0]?.[0]?.metaDescription).toBe(
+    expect(updatedSet()?.metaDescription).toBe(
       'Pipeline data drifts from reality in seven predictable ways. Each one has a report that catches it and a weekly inspection that keeps it honest.'
     )
     expect(dbMocks.findFirst).toHaveBeenCalledTimes(2)
   })
 
   it('derives a markup-only over-long meta from the stored excerpt (one extra read)', async () => {
-    dbMocks.findFirst
-      .mockResolvedValueOnce(samplePost)
-      .mockResolvedValueOnce({
+    primeFindFirst(
+      samplePost,
+      {
         content: 'Body text.',
         excerpt: 'A real stored excerpt that describes the post.',
-      })
-      .mockResolvedValueOnce(samplePost)
-    dbMocks.update.mockResolvedValue(undefined)
+      },
+      samplePost
+    )
     const res = await PUT(reqPut('hello', { metaDescription: '&nbsp;'.repeat(40) }), ctx('hello'))
     expect(res.status).toBe(200)
     expect(dbMocks.findFirst).toHaveBeenCalledTimes(3)
-    expect(dbMocks.updateSet.mock.calls[0]?.[0]?.metaDescription).toBe(
-      'A real stored excerpt that describes the post.'
-    )
+    expect(updatedSet()?.metaDescription).toBe('A real stored excerpt that describes the post.')
   })
 
   it('normalizes a too-long SEO title to 43 chars and derives a cleared one from the title', async () => {
@@ -376,7 +357,7 @@ describe('PUT /api/blog/[slug]', () => {
       }),
       ctx('hello')
     )
-    expect(dbMocks.updateSet.mock.calls[0]?.[0]).toMatchObject({
+    expect(updatedSet()).toMatchObject({
       metaTitle: 'Optimizing Customer Lifetime Value',
     })
 
@@ -385,13 +366,12 @@ describe('PUT /api/blog/[slug]', () => {
       .mockResolvedValueOnce({ ...samplePost, title: 'Short Stored Title' })
       .mockResolvedValueOnce(samplePost)
     await PUT(reqPut('hello', { metaTitle: null }), ctx('hello'))
-    expect(dbMocks.updateSet.mock.calls[0]?.[0]).toMatchObject({ metaTitle: 'Short Stored Title' })
+    expect(updatedSet()).toMatchObject({ metaTitle: 'Short Stored Title' })
   })
 
   it('fits over-long SEO text on PUT, leaves omitted fields out and clears on null', async () => {
     const long = 'Revenue operations keeps the pipeline honest. '.repeat(30)
-    dbMocks.findFirst.mockResolvedValueOnce(samplePost).mockResolvedValueOnce(samplePost)
-    dbMocks.update.mockResolvedValue(undefined)
+    primeFindFirst(samplePost, samplePost)
     const res = await PUT(
       reqPut('hello', {
         ogTitle: long,
@@ -402,7 +382,7 @@ describe('PUT /api/blog/[slug]', () => {
       ctx('hello')
     )
     expect(res.status).toBe(200)
-    const set = dbMocks.updateSet.mock.calls[0]?.[0]
+    const set = updatedSet()
     expect((set.ogTitle as string).length).toBeLessThanOrEqual(100)
     expect((set.ogDescription as string).length).toBeLessThanOrEqual(300)
     expect((set.twitterDescription as string).length).toBeLessThanOrEqual(200)
@@ -412,11 +392,7 @@ describe('PUT /api/blog/[slug]', () => {
 
   it('treats an over-long value with no text as omitted, never as a clear', async () => {
     const dashes = '-'.repeat(101)
-    dbMocks.findFirst
-      .mockResolvedValueOnce(samplePost)
-      .mockResolvedValueOnce({ content: '', excerpt: null })
-      .mockResolvedValueOnce(samplePost)
-    dbMocks.update.mockResolvedValue(undefined)
+    primeFindFirst(samplePost, { content: '', excerpt: null }, samplePost)
     const res = await PUT(
       reqPut('hello', {
         ogTitle: dashes,
@@ -430,7 +406,7 @@ describe('PUT /api/blog/[slug]', () => {
       ctx('hello')
     )
     expect(res.status).toBe(200)
-    const set = dbMocks.updateSet.mock.calls[0]?.[0]
+    const set = updatedSet()
     for (const field of [
       'ogTitle',
       'ogDescription',
@@ -448,14 +424,14 @@ describe('PUT /api/blog/[slug]', () => {
     const bio = 'I served in the National Guard for six years before moving into RevOps.'
     const storedExcerpt =
       'Pipeline coverage is a ratio, not a promise. Track it weekly against weighted quota.'
-    dbMocks.findFirst
-      .mockResolvedValueOnce(samplePost) // existing-by-slug
-      .mockResolvedValueOnce({
+    primeFindFirst(
+      samplePost,
+      {
         content: 'A different opening paragraph from the body.',
         excerpt: storedExcerpt,
-      })
-      .mockResolvedValueOnce(samplePost) // read-back
-    dbMocks.update.mockResolvedValue(undefined)
+      },
+      samplePost
+    )
     const res = await PUT(
       reqPut('hello', {
         excerpt: '-'.repeat(501),
@@ -465,28 +441,24 @@ describe('PUT /api/blog/[slug]', () => {
       ctx('hello')
     )
     expect(res.status).toBe(200)
-    expect(dbMocks.findFirst.mock.calls[1]?.[0]).toMatchObject({
-      columns: { content: true, excerpt: true },
-    })
-    const set = dbMocks.updateSet.mock.calls[0]?.[0]
+    expectStoredBodyRead()
+    const set = updatedSet()
     expect(set).not.toHaveProperty('excerpt')
     expect(set).toMatchObject({ metaDescription: storedExcerpt })
   })
 
   it('still clears a field sent as explicit null', async () => {
-    dbMocks.findFirst.mockResolvedValueOnce(samplePost).mockResolvedValueOnce(samplePost)
-    dbMocks.update.mockResolvedValue(undefined)
+    primeFindFirst(samplePost, samplePost)
     await PUT(reqPut('hello', { ogTitle: null, featuredImageAlt: null }), ctx('hello'))
-    const set = dbMocks.updateSet.mock.calls[0]?.[0]
+    const set = updatedSet()
     expect(set.ogTitle).toBeNull()
     expect(set.featuredImageAlt).toBeNull()
   })
 
   it('leaves the stored SEO title alone when the update does not send one', async () => {
-    dbMocks.findFirst.mockResolvedValueOnce(samplePost).mockResolvedValueOnce(samplePost)
-    dbMocks.update.mockResolvedValue(undefined)
+    primeFindFirst(samplePost, samplePost)
     await PUT(reqPut('hello', { title: 'Updated' }), ctx('hello'))
-    expect(dbMocks.updateSet.mock.calls[0]?.[0]).not.toHaveProperty('metaTitle')
+    expect(updatedSet()).not.toHaveProperty('metaTitle')
   })
 })
 
@@ -498,39 +470,26 @@ describe('DELETE /api/blog/[slug]', () => {
   })
 
   it('returns 400 for an empty slug after the admin and CSRF checks, without touching the db', async () => {
-    const res = await DELETE(reqDelete(''), ctx(''))
-    expect(res.status).toBe(400)
-    await expect(res.json()).resolves.toMatchObject({
-      success: false,
-      error: 'Slug parameter is required',
-    })
-    expect(vi.mocked(validateCSRFOrRespond)).toHaveBeenCalledTimes(1)
-    expect(dbMocks.findFirst).not.toHaveBeenCalled()
-    expect(dbMocks.delete).not.toHaveBeenCalled()
+    await expectSlugRequiredAfterGates(
+      () => DELETE(reqDelete(''), ctx('')),
+      [dbMocks.findFirst, dbMocks.delete]
+    )
   })
 
   it('answers 401, not 400, for an empty slug without the admin token', async () => {
-    vi.mocked(isAdminRequest).mockReturnValueOnce(false)
-    const res = await DELETE(reqDelete(''), ctx(''))
-    expect(res.status).toBe(401)
-    expect(vi.mocked(validateCSRFOrRespond)).not.toHaveBeenCalled()
+    await expectStoppedByAdmin(() => DELETE(reqDelete(''), ctx('')), 401, [])
   })
 
   it('returns 401 when admin token missing', async () => {
-    vi.mocked(isAdminRequest).mockReturnValueOnce(false)
-    const res = await DELETE(reqDelete('hello'), ctx('hello'))
-    expect(res.status).toBe(401)
-    expect(vi.mocked(validateCSRFOrRespond)).not.toHaveBeenCalled()
-    expect(dbMocks.findFirst).not.toHaveBeenCalled()
+    await expectStoppedByAdmin(() => DELETE(reqDelete('hello'), ctx('hello')), 401, [
+      dbMocks.findFirst,
+    ])
   })
 
   it('returns 403 when CSRF guard responds', async () => {
-    vi.mocked(validateCSRFOrRespond).mockResolvedValueOnce(
-      NextResponse.json({ success: false }, { status: 403 })
-    )
-    const res = await DELETE(reqDelete('hello'), ctx('hello'))
-    expect(res.status).toBe(403)
-    expect(dbMocks.findFirst).not.toHaveBeenCalled()
+    await expectStoppedByCsrf(() => DELETE(reqDelete('hello'), ctx('hello')), 403, [
+      dbMocks.findFirst,
+    ])
   })
 
   it('returns 404 when post not found', async () => {

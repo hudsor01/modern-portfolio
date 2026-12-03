@@ -1,8 +1,10 @@
 import { expect, vi } from 'vitest'
 import type { Mock } from 'vitest'
-import { NextRequest, NextResponse } from 'next/server'
+import { NextRequest } from 'next/server'
 import { isAdminRequest } from '@/lib/api-admin-auth'
 import { validateCSRFOrRespond } from '@/lib/api-csrf'
+import { thenableFrom } from './api-mocks'
+import { expectStoppedByAdmin, expectStoppedByCsrf } from './admin-route'
 import { insertedValues } from './api-route'
 
 // Shared setup and request sequences for the tag and category route tests. The route-specific
@@ -25,9 +27,10 @@ export function taxonomyDbModule(m: TaxonomyDbMocks, table: 'tags' | 'categories
     node.where = () => node
     node.orderBy = () => node
     node.limit = () => m.selectRows()
-    node.then = (...a: Parameters<Promise<unknown>['then']>) => m.selectRows().then(...a)
-    node.catch = (...a: Parameters<Promise<unknown>['catch']>) => m.selectRows().catch(...a)
-    return node
+    return Object.assign(
+      node,
+      thenableFrom(() => m.selectRows())
+    )
   }
   return {
     db: {
@@ -62,7 +65,6 @@ export function taxonomyRoute(cfg: {
       headers: { 'content-type': 'application/json' },
       body: raw,
     })
-  const csrfDenied = () => NextResponse.json({ success: false }, { status: 403 })
 
   return {
     reqPost,
@@ -77,30 +79,17 @@ export function taxonomyRoute(cfg: {
     post(body: unknown) {
       return post(reqPost(body))
     },
-    postWithoutAdmin(body: unknown) {
-      vi.mocked(isAdminRequest).mockReturnValueOnce(false)
-      return post(reqPost(body))
-    },
     postRawWithoutAdmin(raw: string) {
       vi.mocked(isAdminRequest).mockReturnValueOnce(false)
       return post(reqRawPost(raw))
     },
-    postWithCsrfDenied(body: unknown) {
-      vi.mocked(validateCSRFOrRespond).mockResolvedValueOnce(csrfDenied())
-      return post(reqPost(body))
-    },
     // The admin check answers `status` first: the CSRF guard never ran and no row was looked up.
-    async expectStoppedByAdmin(status: number, body: unknown) {
-      const res = await this.postWithoutAdmin(body)
-      expect(res.status).toBe(status)
-      expect(vi.mocked(validateCSRFOrRespond)).not.toHaveBeenCalled()
-      expect(db.findFirst).not.toHaveBeenCalled()
+    expectStoppedByAdmin(status: number, body: unknown) {
+      return expectStoppedByAdmin(() => post(reqPost(body)), status, [db.findFirst])
     },
     // The CSRF guard answers `status`: no row was looked up.
-    async expectStoppedByCsrf(status: number, body: unknown) {
-      const res = await this.postWithCsrfDenied(body)
-      expect(res.status).toBe(status)
-      expect(db.findFirst).not.toHaveBeenCalled()
+    expectStoppedByCsrf(status: number, body: unknown) {
+      return expectStoppedByCsrf(() => post(reqPost(body)), status, [db.findFirst])
     },
     // A malformed body without the admin token still gets the admin answer, and no row was looked up.
     async expectMalformedStoppedByAdmin(status: number, raw: string) {

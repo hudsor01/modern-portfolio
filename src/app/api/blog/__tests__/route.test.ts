@@ -6,16 +6,15 @@ import { normalizeStoredSeoText } from '@/lib/blog-excerpt'
 
 // Disable rate limiting and CSRF guards by default — exercise them via
 // explicit overrides per test.
-vi.mock('@/lib/api-rate-limit', () => ({
-  checkRateLimitOrRespond: vi.fn(() => null),
-  RateLimitPresets: { read: {}, write: {}, sensitive: {} },
-}))
-vi.mock('@/lib/api-csrf', () => ({
-  validateCSRFOrRespond: vi.fn(async () => null),
-}))
-vi.mock('@/lib/api-admin-auth', () => ({
-  isAdminRequest: vi.fn(() => false),
-}))
+vi.mock('@/lib/api-rate-limit', async () =>
+  (await import('@/lib/__tests__/_shared/api-mocks')).rateLimitModule()
+)
+vi.mock('@/lib/api-csrf', async () =>
+  (await import('@/lib/__tests__/_shared/api-mocks')).csrfModule()
+)
+vi.mock('@/lib/api-admin-auth', async () =>
+  (await import('@/lib/__tests__/_shared/api-mocks')).adminAuthModule(false)
+)
 
 // Mock the db module — the route uses db.query.blogPosts.findMany / findFirst
 // for relational reads, db.select(...).from() for counts, db.insert(...).values(...).returning()
@@ -32,7 +31,8 @@ const dbMocks = vi.hoisted(() => ({
   insertValues: vi.fn(),
   update: vi.fn(),
 }))
-vi.mock('@/lib/db', () => {
+vi.mock('@/lib/db', async () => {
+  const { thenableFrom } = await import('@/lib/__tests__/_shared/api-mocks')
   const fromBuilder = () => {
     const p = dbMocks.selectCount()
     return {
@@ -40,8 +40,7 @@ vi.mock('@/lib/db', () => {
         dbMocks.countWhere(w)
         return p
       },
-      then: (...a: Parameters<Promise<unknown>['then']>) => p.then(...a),
-      catch: (...a: Parameters<Promise<unknown>['catch']>) => p.catch(...a),
+      ...thenableFrom(() => p),
     }
   }
   return {
@@ -56,8 +55,7 @@ vi.mock('@/lib/db', () => {
           const voidP = dbMocks.insertVoid()
           return {
             returning: () => dbMocks.insertReturning(),
-            then: (...a: Parameters<Promise<unknown>['then']>) => voidP.then(...a),
-            catch: (...a: Parameters<Promise<unknown>['catch']>) => voidP.catch(...a),
+            ...thenableFrom(() => voidP),
           }
         },
       }),
@@ -66,20 +64,22 @@ vi.mock('@/lib/db', () => {
   }
 })
 
-vi.mock('@/lib/logger', () => ({
-  logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
-  createContextLogger: () => ({
-    info: vi.fn(),
-    warn: vi.fn(),
-    error: vi.fn(),
-    debug: vi.fn(),
-  }),
-}))
+vi.mock('@/lib/logger', async () =>
+  (await import('@/lib/__tests__/_shared/api-mocks')).contextLoggerModule()
+)
 
 import { GET, POST } from '@/app/api/blog/route'
 import { validateCSRFOrRespond } from '@/lib/api-csrf'
 import { checkRateLimitOrRespond } from '@/lib/api-rate-limit'
 import { isAdminRequest } from '@/lib/api-admin-auth'
+import { expectStoppedByAdmin, expectStoppedByCsrf } from '@/lib/__tests__/_shared/admin-route'
+import {
+  expectMetaCutToLimit,
+  expectSanitized500,
+  expectStatusBody,
+  expectTrimmedMeta,
+  insertedValues,
+} from '@/lib/__tests__/_shared/api-route'
 
 const sampleAuthorId = 'cl0000000000000000000001'
 const sampleCategoryId = 'cl9876543210abcdefghijkl'
@@ -164,6 +164,14 @@ function resetSharedMocks() {
   for (const mock of Object.values(dbMocks)) mock.mockReset()
 }
 
+// Admin passes; findFirst by slug finds no existing post, then the read-back returns the new post.
+function primeCreateMocks() {
+  vi.mocked(isAdminRequest).mockReturnValue(true)
+  dbMocks.findFirst.mockResolvedValueOnce(undefined).mockResolvedValueOnce(samplePost)
+  dbMocks.insertReturning.mockResolvedValue([{ id: samplePost.id }])
+  dbMocks.insertVoid.mockResolvedValue(undefined)
+}
+
 describe('GET /api/blog', () => {
   beforeEach(() => {
     resetSharedMocks()
@@ -173,9 +181,7 @@ describe('GET /api/blog', () => {
 
   it('returns 200 with paginated success+data shape', async () => {
     const res = await GET(reqGet())
-    expect(res.status).toBe(200)
-    const body = await res.json()
-    expect(body).toMatchObject({
+    const body = await expectStatusBody(res, 200, {
       success: true,
       pagination: { page: 1, limit: expect.any(Number), total: 1 },
     })
@@ -200,10 +206,7 @@ describe('GET /api/blog', () => {
   it('returns 500 with sanitized error when db throws', async () => {
     dbMocks.findMany.mockRejectedValueOnce(new Error('SELECT failed at /var/lib/postgres'))
     const res = await GET(reqGet())
-    expect(res.status).toBe(500)
-    const body = await res.json()
-    expect(body.success).toBe(false)
-    expect(JSON.stringify(body)).not.toContain('/var/lib/postgres')
+    await expectSanitized500(res, ['/var/lib/postgres'], true)
   })
 
   it('rejects an invalid status query param with 400 (not a 500 from the enum query)', async () => {
@@ -285,11 +288,7 @@ describe('GET /api/blog', () => {
 describe('POST /api/blog', () => {
   beforeEach(() => {
     resetSharedMocks()
-    vi.mocked(isAdminRequest).mockReturnValue(true)
-    // findFirst by slug → no existing post; then second findFirst for read-back returns the new post.
-    dbMocks.findFirst.mockResolvedValueOnce(undefined).mockResolvedValueOnce(samplePost)
-    dbMocks.insertReturning.mockResolvedValue([{ id: samplePost.id }])
-    dbMocks.insertVoid.mockResolvedValue(undefined)
+    primeCreateMocks()
     dbMocks.update.mockResolvedValue(undefined)
   })
 
@@ -307,24 +306,21 @@ describe('POST /api/blog', () => {
         metaTitle: 'Salesloft vs Outreach: How to Choose the Right Platform for Your Team',
       })
     )
-    expect(dbMocks.insertValues.mock.calls[0]?.[0]).toMatchObject({
+    expect(insertedValues(dbMocks.insertValues)).toMatchObject({
       metaTitle: 'Hello World',
     })
 
     resetSharedMocks()
-    vi.mocked(isAdminRequest).mockReturnValue(true)
-    dbMocks.findFirst.mockResolvedValueOnce(undefined).mockResolvedValueOnce(samplePost)
-    dbMocks.insertReturning.mockResolvedValue([{ id: samplePost.id }])
-    dbMocks.insertVoid.mockResolvedValue(undefined)
+    primeCreateMocks()
     await POST(reqPost(validBody))
-    expect(dbMocks.insertValues.mock.calls[0]?.[0]).toMatchObject({ metaTitle: 'Hello World' })
+    expect(insertedValues(dbMocks.insertValues)).toMatchObject({ metaTitle: 'Hello World' })
   })
 
   it('stores a title that fits only without the brand whole, not word-cut', async () => {
     const title = 'Running an MDF Program Finance Can Actually Trust'
     const res = await POST(reqPost({ ...validBody, title }))
     expect(res.status).toBe(201)
-    expect(dbMocks.insertValues.mock.calls[0]?.[0]).toMatchObject({ metaTitle: title })
+    expect(insertedValues(dbMocks.insertValues)).toMatchObject({ metaTitle: title })
   })
 
   it('accepts a metaTitle over 100 characters and stores it within 43', async () => {
@@ -332,7 +328,7 @@ describe('POST /api/blog', () => {
     const res = await POST(reqPost({ ...validBody, title: 'x'.repeat(120), metaTitle: long }))
     expect(res.status).toBe(201)
     const stored = String(
-      (dbMocks.insertValues.mock.calls[0]?.[0] as { metaTitle?: string } | undefined)?.metaTitle
+      (insertedValues(dbMocks.insertValues) as { metaTitle?: string } | undefined)?.metaTitle
     )
     expect(stored.length).toBeLessThanOrEqual(43)
     expect(long.startsWith(stored)).toBe(true)
@@ -353,7 +349,7 @@ describe('POST /api/blog', () => {
       })
     )
     expect(res.status).toBe(201)
-    const v = dbMocks.insertValues.mock.calls[0]?.[0]
+    const v = insertedValues(dbMocks.insertValues)
     const bounds = {
       excerpt: 500,
       ogTitle: 100,
@@ -376,20 +372,11 @@ describe('POST /api/blog', () => {
   })
 
   it('returns 401 when admin token missing', async () => {
-    vi.mocked(isAdminRequest).mockReturnValueOnce(false)
-    const res = await POST(reqPost(validBody))
-    expect(res.status).toBe(401)
-    expect(vi.mocked(validateCSRFOrRespond)).not.toHaveBeenCalled()
-    expect(dbMocks.findFirst).not.toHaveBeenCalled()
+    await expectStoppedByAdmin(() => POST(reqPost(validBody)), 401, [dbMocks.findFirst])
   })
 
   it('returns 403 when CSRF guard responds', async () => {
-    vi.mocked(validateCSRFOrRespond).mockResolvedValueOnce(
-      NextResponse.json({ success: false }, { status: 403 })
-    )
-    const res = await POST(reqPost(validBody))
-    expect(res.status).toBe(403)
-    expect(dbMocks.findFirst).not.toHaveBeenCalled()
+    await expectStoppedByCsrf(() => POST(reqPost(validBody)), 403, [dbMocks.findFirst])
   })
 
   it('accepts a bio-opener meta and excerpt and stores ones derived from the body', async () => {
@@ -406,7 +393,7 @@ describe('POST /api/blog', () => {
       })
     )
     expect(res.status).toBe(201)
-    expect(dbMocks.insertValues.mock.calls[0]?.[0]).toMatchObject({
+    expect(insertedValues(dbMocks.insertValues)).toMatchObject({
       excerpt: lede,
       metaDescription: lede,
     })
@@ -418,7 +405,7 @@ describe('POST /api/blog', () => {
       'Win rates fall when discovery skips the economic buyer. Fix the qualification step.'
     const res = await POST(reqPost({ ...validBody, content: `${bio}\n\n${lede}`, excerpt: bio }))
     expect(res.status).toBe(201)
-    const values = dbMocks.insertValues.mock.calls[0]?.[0]
+    const values = insertedValues(dbMocks.insertValues)
     expect(values).toMatchObject({ excerpt: lede })
     expect(values.metaDescription ?? null).toBeNull()
   })
@@ -430,7 +417,7 @@ describe('POST /api/blog', () => {
       reqPost({ ...validBody, excerpt: 'A short, real excerpt.', metaDescription: meta })
     )
     expect(res.status).toBe(201)
-    expect(dbMocks.insertValues.mock.calls[0]?.[0]).toMatchObject({
+    expect(insertedValues(dbMocks.insertValues)).toMatchObject({
       excerpt: 'A short, real excerpt.',
       metaDescription: meta,
     })
@@ -443,9 +430,8 @@ describe('POST /api/blog', () => {
     expect(PROSE_META.length).toBeGreaterThan(160)
     const res = await POST(reqPost({ ...validBody, metaDescription: PROSE_META }))
     expect(res.status).toBe(201)
-    const stored = dbMocks.insertValues.mock.calls[0]?.[0]?.metaDescription as string
-    expect(stored.length).toBeLessThanOrEqual(160)
-    expect(stored).toBe(
+    expectTrimmedMeta(
+      dbMocks.insertValues,
       normalizeStoredSeoText({
         excerpt: undefined,
         metaDescription: PROSE_META,
@@ -457,22 +443,20 @@ describe('POST /api/blog', () => {
   it('cuts a 161-character unbroken meta to 159 characters plus one ellipsis', async () => {
     const res = await POST(reqPost({ ...validBody, metaDescription: 'x'.repeat(161) }))
     expect(res.status).toBe(201)
-    expect(dbMocks.insertValues.mock.calls[0]?.[0]?.metaDescription).toBe(`${'x'.repeat(159)}…`)
+    expect(insertedValues(dbMocks.insertValues)?.metaDescription).toBe(`${'x'.repeat(159)}…`)
   })
 
   it('accepts a 5000-character meta and stores at most 160 characters', async () => {
     const res = await POST(reqPost({ ...validBody, metaDescription: `${'word '.repeat(1000)}end` }))
     expect(res.status).toBe(201)
-    const stored = dbMocks.insertValues.mock.calls[0]?.[0]?.metaDescription as string
-    expect(stored.length).toBeLessThanOrEqual(160)
-    expect(stored.match(/…/g)?.length ?? 0).toBeLessThanOrEqual(1)
+    expectMetaCutToLimit(dbMocks.insertValues)
   })
 
   it('stores the real text when a long run of entities precedes it', async () => {
     const meta = `${'&nbsp;'.repeat(170)} Real meta description for the post.`
     const res = await POST(reqPost({ ...validBody, metaDescription: meta }))
     expect(res.status).toBe(201)
-    expect(dbMocks.insertValues.mock.calls[0]?.[0]?.metaDescription).toBe(
+    expect(insertedValues(dbMocks.insertValues)?.metaDescription).toBe(
       'Real meta description for the post.'
     )
   })
@@ -482,7 +466,7 @@ describe('POST /api/blog', () => {
     const meta = `${'x'.repeat(158)}\u{1F600}${'y'.repeat(40)}`
     const res = await POST(reqPost({ ...validBody, metaDescription: meta }))
     expect(res.status).toBe(201)
-    const stored = dbMocks.insertValues.mock.calls[0]?.[0]?.metaDescription as string
+    const stored = insertedValues(dbMocks.insertValues)?.metaDescription as string
     expect(stored.length).toBeLessThanOrEqual(160)
     expect(
       /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(stored)
@@ -544,9 +528,6 @@ describe('POST /api/blog', () => {
     dbMocks.findFirst.mockResolvedValueOnce(undefined)
     dbMocks.insertReturning.mockRejectedValueOnce(new Error('INSERT failed at /var/lib/postgres'))
     const res = await POST(reqPost(validBody))
-    expect(res.status).toBe(500)
-    const body = await res.json()
-    expect(body.success).toBe(false)
-    expect(JSON.stringify(body)).not.toContain('/var/lib/postgres')
+    await expectSanitized500(res, ['/var/lib/postgres'], true)
   })
 })
