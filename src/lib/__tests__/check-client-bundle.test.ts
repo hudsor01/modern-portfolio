@@ -60,6 +60,12 @@ describe('scanChunk', () => {
     ])
   })
 
+  it('finds the Neon Pool path on its own (no neon-http code in the chunk)', () => {
+    expect(
+      scanChunk('if(this.ending)throw Error("Cannot use a pool after calling end on the pool")')
+    ).toEqual(['@neondatabase/serverless: Neon Pool ended'])
+  })
+
   it('finds every Resend marker and names the package', () => {
     expect(scanChunk(RESEND_LEAK)).toEqual([
       'resend: Resend API Error',

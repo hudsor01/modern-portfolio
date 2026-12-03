@@ -48,10 +48,12 @@ export const DRIZZLE_MARKERS = [
 ]
 
 /**
- * @neondatabase/serverless markers: quoted literals taken from the package's own source
- * (two request header names and an error text). Each was present in the built server
- * chunks (src_lib_db) and in no client chunk when chosen, 2026-12-02 (see
- * .planning/phases/35-v1-6-tech-debt-cleanup/hardening/markers.txt).
+ * @neondatabase/serverless markers: quoted literals taken from the package's own source.
+ * The first three (two request header names and an error text) belong to the neon-http
+ * `neon()` path this app uses: each was present in the built server chunks (src_lib_db)
+ * and in no client chunk when chosen, 2026-12-02. The last one is the Pool error text on
+ * the WebSocket `Pool`/`Client` path, which the app never imports, so a client import of
+ * that path (which tree-shakes away the neon-http code) still fails the check.
  */
 export const NEON_MARKERS = [
   { package: '@neondatabase/serverless', name: 'Neon-Array-Mode', pattern: /["'`]Neon-Array-Mode["'`]/ },
@@ -64,6 +66,11 @@ export const NEON_MARKERS = [
     package: '@neondatabase/serverless',
     name: 'Neon internal error',
     pattern: /["'`]Neon internal error: unexpected result format["'`]/,
+  },
+  {
+    package: '@neondatabase/serverless',
+    name: 'Neon Pool ended',
+    pattern: /["'`]Cannot use a pool after calling end on the pool["'`]/,
   },
 ]
 
