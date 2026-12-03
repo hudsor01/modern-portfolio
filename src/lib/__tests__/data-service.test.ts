@@ -9,13 +9,11 @@ import { generateYearOverYearData } from '@/lib/data-service/generators/year-ove
 
 vi.mock('@/lib/logger', async () => (await import('./_api-fixtures')).silentLoggerModule())
 
-// ============================================================================
-// ChurnAnalyticsData tests
-// ============================================================================
+// The service the current test runs against; assigned by useAnalyticsService().
+let service: AnalyticsDataService
 
-describe('AnalyticsDataService — getChurnData', () => {
-  let service: AnalyticsDataService
-
+// Registers the shared per-describe hooks: a fresh service before each test, destroyed after.
+function useAnalyticsService() {
   beforeEach(() => {
     service = new AnalyticsDataService()
   })
@@ -23,6 +21,21 @@ describe('AnalyticsDataService — getChurnData', () => {
   afterEach(() => {
     service.destroy()
   })
+}
+
+function expectPositiveFiniteRevenue(items: { revenue: number }[]) {
+  for (const item of items) {
+    expect(Number.isFinite(item.revenue)).toBe(true)
+    expect(item.revenue).toBeGreaterThan(0)
+  }
+}
+
+// ============================================================================
+// ChurnAnalyticsData tests
+// ============================================================================
+
+describe('AnalyticsDataService — getChurnData', () => {
+  useAnalyticsService()
 
   it('returns an array of the requested length', async () => {
     const data = await service.getChurnData(12)
@@ -56,15 +69,7 @@ describe('AnalyticsDataService — getChurnData', () => {
 // ============================================================================
 
 describe('AnalyticsDataService — getLeadAttributionData', () => {
-  let service: AnalyticsDataService
-
-  beforeEach(() => {
-    service = new AnalyticsDataService()
-  })
-
-  afterEach(() => {
-    service.destroy()
-  })
+  useAnalyticsService()
 
   it('returns an array with items having required keys: channel, leads, qualified, closed, revenue, cost_per_lead, conversion_rate, roi', async () => {
     const data = await service.getLeadAttributionData()
@@ -97,15 +102,7 @@ describe('AnalyticsDataService — getLeadAttributionData', () => {
 // ============================================================================
 
 describe('AnalyticsDataService — getLeadTrendData', () => {
-  let service: AnalyticsDataService
-
-  beforeEach(() => {
-    service = new AnalyticsDataService()
-  })
-
-  afterEach(() => {
-    service.destroy()
-  })
+  useAnalyticsService()
 
   it('returns an array of the requested length', async () => {
     const data = await service.getLeadTrendData(12)
@@ -128,15 +125,7 @@ describe('AnalyticsDataService — getLeadTrendData', () => {
 // ============================================================================
 
 describe('AnalyticsDataService — getGrowthData', () => {
-  let service: AnalyticsDataService
-
-  beforeEach(() => {
-    service = new AnalyticsDataService()
-  })
-
-  afterEach(() => {
-    service.destroy()
-  })
+  useAnalyticsService()
 
   it('returns an array of the requested length', async () => {
     const data = await service.getGrowthData(8)
@@ -167,10 +156,7 @@ describe('AnalyticsDataService — getGrowthData', () => {
 
   it('revenue values are positive finite numbers', async () => {
     const data = await service.getGrowthData(4)
-    for (const item of data) {
-      expect(Number.isFinite(item.revenue)).toBe(true)
-      expect(item.revenue).toBeGreaterThan(0)
-    }
+    expectPositiveFiniteRevenue(data)
   })
 })
 
@@ -179,15 +165,7 @@ describe('AnalyticsDataService — getGrowthData', () => {
 // ============================================================================
 
 describe('AnalyticsDataService — getYearOverYearData', () => {
-  let service: AnalyticsDataService
-
-  beforeEach(() => {
-    service = new AnalyticsDataService()
-  })
-
-  afterEach(() => {
-    service.destroy()
-  })
+  useAnalyticsService()
 
   it('returns an array of the requested length', async () => {
     const data = await service.getYearOverYearData(5)
@@ -209,15 +187,7 @@ describe('AnalyticsDataService — getYearOverYearData', () => {
 // ============================================================================
 
 describe('AnalyticsDataService — getTopPartnersData', () => {
-  let service: AnalyticsDataService
-
-  beforeEach(() => {
-    service = new AnalyticsDataService()
-  })
-
-  afterEach(() => {
-    service.destroy()
-  })
+  useAnalyticsService()
 
   it('returns an array of the requested length', async () => {
     const data = await service.getTopPartnersData(15)
@@ -235,10 +205,7 @@ describe('AnalyticsDataService — getTopPartnersData', () => {
 
   it('revenue values are positive finite numbers', async () => {
     const data = await service.getTopPartnersData(5)
-    for (const item of data) {
-      expect(Number.isFinite(item.revenue)).toBe(true)
-      expect(item.revenue).toBeGreaterThan(0)
-    }
+    expectPositiveFiniteRevenue(data)
   })
 })
 
@@ -247,15 +214,7 @@ describe('AnalyticsDataService — getTopPartnersData', () => {
 // ============================================================================
 
 describe('AnalyticsDataService — getAllAnalyticsData', () => {
-  let service: AnalyticsDataService
-
-  beforeEach(() => {
-    service = new AnalyticsDataService()
-  })
-
-  afterEach(() => {
-    service.destroy()
-  })
+  useAnalyticsService()
 
   it('returns bundle with all 6 required data keys', async () => {
     const bundle = await service.getAllAnalyticsData()
@@ -295,15 +254,7 @@ describe('AnalyticsDataService — getAllAnalyticsData', () => {
 // ============================================================================
 
 describe('AnalyticsDataService — caching', () => {
-  let service: AnalyticsDataService
-
-  beforeEach(() => {
-    service = new AnalyticsDataService()
-  })
-
-  afterEach(() => {
-    service.destroy()
-  })
+  useAnalyticsService()
 
   it('returns the same reference on second call when useCache=true', async () => {
     const first = await service.getChurnData(12, true)
@@ -337,10 +288,7 @@ describe('generators — rng boundary conditions', () => {
     for (const item of churn) {
       expect(Number.isFinite(item.churn_rate)).toBe(true)
     }
-    for (const item of generateGrowthData(BASE_METRICS, 4, () => 0)) {
-      expect(Number.isFinite(item.revenue)).toBe(true)
-      expect(item.revenue).toBeGreaterThan(0)
-    }
+    expectPositiveFiniteRevenue(generateGrowthData(BASE_METRICS, 4, () => 0))
     for (const item of generateYearOverYearData(BASE_METRICS, 5, () => 0)) {
       expect(item.total_revenue).toBeGreaterThan(0)
       expect(item.total_transactions).toBeGreaterThan(0)
@@ -353,9 +301,6 @@ describe('generators — rng boundary conditions', () => {
     for (const item of churn) {
       expect(Number.isFinite(item.churn_rate)).toBe(true)
     }
-    for (const item of generateTopPartnersData(5, () => 0.9999)) {
-      expect(Number.isFinite(item.revenue)).toBe(true)
-      expect(item.revenue).toBeGreaterThan(0)
-    }
+    expectPositiveFiniteRevenue(generateTopPartnersData(5, () => 0.9999))
   })
 })
