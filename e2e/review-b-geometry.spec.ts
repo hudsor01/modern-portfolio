@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { blogIndexLinkHref } from './_helpers/blog'
+import { firstPostHref } from './_helpers/blog'
 import { databaseAvailable, NEEDS_DATABASE } from './_helpers/database'
 
 /**
@@ -68,10 +68,15 @@ test.describe('review B geometry', () => {
     page,
   }) => {
     test.skip(!(await databaseAvailable(page.request)), NEEDS_DATABASE)
-    const href = await blogIndexLinkHref(page, page.locator('main a[href^="/blog/"]'))
-    await page.goto(href as string)
+    // A post card's href (not the first /blog/ link, which can be a category chip), and the
+    // post must load: a 404 page also has one h1 and no related posts, so it passed before.
+    const href = await firstPostHref(page, 'networkidle')
+    const response = await page.goto(href)
+    expect(response?.status()).toBe(200)
     await page.waitForLoadState('networkidle')
+    await expect(page.locator('article header')).toBeVisible()
     const title = (await page.locator('h1').first().textContent())?.trim() ?? ''
+    expect(title).not.toBe('')
     const same = await page.locator('main h1, main h2, main h3').evaluateAll(
       (els, t) => els.filter((e) => (e.textContent ?? '').trim() === t).length,
       title

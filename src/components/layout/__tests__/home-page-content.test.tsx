@@ -8,10 +8,6 @@ vi.mock('next/navigation', () => ({
   usePathname: () => '/',
 }))
 
-// Stub IntersectionObserver — NumberTicker uses motion's useInView under the
-// hood, which expects this global.
-stubIntersectionObserver()
-
 // Spy on NumberTicker so we can assert the ImpactMetric renders it
 // unconditionally and forwards the `delay` / `value` / `decimalPlaces` props.
 // (regression: audit fix #3 — counters were stuck on 0 because the component
@@ -26,7 +22,7 @@ vi.mock('@/components/ui/number-ticker', () => ({
 }))
 
 import HomePageContent from '../home-page-content'
-import { FEATURED_PROJECTS, stubIntersectionObserver } from '@/lib/__tests__/_shared/stat-guards'
+import { FEATURED_PROJECTS } from '@/lib/__tests__/_shared/stat-guards'
 import { STAT_LABELS, TRANSACTION_GROWTH_CONTEXT, type StatKey } from '@/lib/stats'
 
 const featured = FEATURED_PROJECTS
@@ -102,6 +98,13 @@ describe('HomePageContent — ImpactMetric (regression #3)', () => {
       a.getAttribute('href')
     )
     expect(hrefs).toEqual(featured.map((p) => `/projects/${p.slug}`))
+    // Literal oracle, so a shrunken or reordered fixture cannot pass by matching itself.
+    expect(hrefs).toEqual([
+      '/projects/slug-a',
+      '/projects/slug-b',
+      '/projects/slug-c',
+      '/projects/slug-d',
+    ])
     for (const p of featured) {
       expect(screen.getByRole('heading', { level: 3, name: p.title })).toBeTruthy()
     }
