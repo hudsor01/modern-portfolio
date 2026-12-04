@@ -1,23 +1,5 @@
 import type { Project } from '@/types/project'
 
-/**
- * jsdom has no IntersectionObserver, and NumberTicker (motion's useInView) expects the
- * global. Install a no-op stub unless one already exists. Call it at the exact place the
- * test file needs it; nothing runs on import.
- */
-export function stubIntersectionObserver(): void {
-  class IOStub {
-    observe() {}
-    unobserve() {}
-    disconnect() {}
-    takeRecords() {
-      return []
-    }
-  }
-  const target = globalThis as unknown as { IntersectionObserver?: unknown }
-  target.IntersectionObserver = target.IntersectionObserver ?? IOStub
-}
-
 /** Four featured projects, titled `Title a`..`Title d`, each with one display metric. */
 export const FEATURED_PROJECTS: Project[] = ['a', 'b', 'c', 'd'].map(
   (k) =>

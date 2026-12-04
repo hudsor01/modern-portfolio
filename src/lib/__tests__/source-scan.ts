@@ -969,8 +969,14 @@ export function jsxAttributes(tag: string): Map<string, string> {
         out.set(name, tag.slice(i + 1, end + 1))
         i = end + 1
       } else {
-        const q = tag[i + 1]!
-        const end = tag.indexOf(q, i + 2)
+        const q = tag[i + 1]
+        const end = q === '"' || q === "'" ? tag.indexOf(q, i + 2) : -1
+        // indexOf's -1 used to send i back to 0 and loop forever. Real source always
+        // closes its quote, so an unquoted or unterminated value means the tag text was
+        // cut wrong: fail the guard loudly instead of returning a partial map.
+        if (end === -1) {
+          throw new Error(`jsxAttributes: unquoted or unterminated value for ${name} in ${tag}`)
+        }
         out.set(name, tag.slice(i + 1, end + 1))
         i = end + 1
       }

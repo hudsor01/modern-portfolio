@@ -11,6 +11,15 @@ describe('css-rules parse', () => {
     ])
   })
 
+  it('reads minified rules whole: every selector and every body character', () => {
+    expect(parse('a{color:red}b{color:blue}@media (x){c{x:1}}d{y:2}')).toEqual([
+      { selector: 'a', body: 'color:red', parents: [] },
+      { selector: 'b', body: 'color:blue', parents: [] },
+      { selector: 'c', body: 'x:1', parents: ['@media (x)'] },
+      { selector: 'd', body: 'y:2', parents: [] },
+    ])
+  })
+
   it('ignores declarations that sit directly in an at-rule body', () => {
     expect(parse('@theme { --x: 1px; } a { color: red }').map((r) => r.selector)).toEqual(['a'])
   })

@@ -11,6 +11,7 @@ import {
   matchesIn,
   openingTags,
   rel,
+  stringEnd,
   stripComments,
   walk,
 } from './source-scan'
@@ -198,6 +199,54 @@ describe('jsxAttributes', () => {
     const attrs = jsxAttributes(`<Bar label={{ value: '}', fill: c }} dataKey="y" />`)
     expect(attrs.get('label')).toBe(`{{ value: '}', fill: c }}`)
     expect(attrs.get('dataKey')).toBe('"y"')
+  })
+
+  // These looped forever: indexOf returned -1 and sent the scan back to index 0.
+  it.each([
+    ['an unterminated double quote', '<A b="x'],
+    ['an unterminated single quote', "<A b='x />"],
+    ['an unquoted value', '<A b=c d>'],
+    ['a value cut off after =', '<A b='],
+  ])('throws on %s instead of hanging', (_, tag) => {
+    expect(() => jsxAttributes(tag)).toThrow(
+      /^jsxAttributes: unquoted or unterminated value for b in /
+    )
+  })
+
+  it('returns or throws for every seeded garbage tag (never hangs)', () => {
+    let seed = 1
+    const next = () => {
+      seed = (seed * 1103515245 + 12345) % 2 ** 31
+      return seed / 2 ** 31
+    }
+    const alphabet = [...'<A b="\'{}/>x.-\\`\n', ' ', '=']
+    for (let n = 0; n < 20_000; n++) {
+      let tag = '<A'
+      const len = 1 + Math.floor(next() * 24)
+      for (let k = 0; k < len; k++) tag += alphabet[Math.floor(next() * alphabet.length)]
+      try {
+        jsxAttributes(tag)
+      } catch (error) {
+        expect((error as Error).message).toMatch(/^jsxAttributes: /)
+      }
+    }
+  })
+})
+
+describe('stringEnd', () => {
+  it('skips a backslash-escaped quote and stops at the real closing quote', () => {
+    expect(stringEnd(`'it\\'s' + x`, 0)).toBe(6)
+    expect(stringEnd(`"a\\"b" c`, 0)).toBe(5)
+    expect(stringEnd('`a\\`b` c', 0)).toBe(5)
+  })
+
+  it('treats an escaped backslash as one character, so the next quote closes', () => {
+    expect(stringEnd(`'a\\\\' b'`, 0)).toBe(4)
+  })
+
+  it('returns the source length for an unclosed string', () => {
+    expect(stringEnd(`'abc`, 0)).toBe(4)
+    expect(stringEnd(`'a\\'`, 0)).toBe(4)
   })
 })
 

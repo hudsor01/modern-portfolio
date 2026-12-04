@@ -1228,3 +1228,45 @@ describe('series colours stay out of chart text positions', () => {
     )
   })
 })
+
+// ternaryBranches and logicalOperands skip JSX whole through skipJsx; the content scan only
+// reaches these shapes in seeded inputs, so each skipJsx rule is pinned here directly.
+describe('operator scans skip JSX whole', () => {
+  it.each([
+    [
+      'operators in element text',
+      'c ? <p>a ? b : d</p> : <span>x</span>',
+      ['<p>a ? b : d</p>', '<span>x</span>'],
+    ],
+    [
+      'text after a nested element closes',
+      'c ? <div><b>q?</b> r: s</div> : e',
+      ['<div><b>q?</b> r: s</div>', 'e'],
+    ],
+    ['a self-closing element opens nothing', 'c ? <br /> : <i>y</i>', ['<br />', '<i>y</i>']],
+    ['the character right after a tag is read', 'c ? <br/>: d', ['<br/>', 'd']],
+    [
+      'a {…} child is skipped to its end',
+      "c ? <p>{'</p>'} x ? y</p> : e",
+      ["<p>{'</p>'} x ? y</p>", 'e'],
+    ],
+  ])('ternaryBranches: %s', (_, expr, branches) => {
+    expect(ternaryBranches(expr)).toEqual(branches)
+  })
+
+  it('ternaryBranches: an arrow outside JSX is not a ternary', () => {
+    expect(ternaryBranches('(p) => (p.on ? <A /> : <B />)')).toBeNull()
+  })
+
+  it.each([
+    ['?? and || in element text', 'a ?? <p>x || y ?? z</p>', ['a', '<p>x || y ?? z</p>']],
+    ['&& inside a nested element', 'on && <div><b>1</b> && 2</div>', ['<div><b>1</b> && 2</div>']],
+    ['operator right after a self-closing tag', 'a || <br/>|| b', ['a', '<br/>', 'b']],
+  ])('logicalOperands: %s', (_, expr, operands) => {
+    expect(logicalOperands(expr)).toEqual(operands)
+  })
+
+  it('logicalOperands: JSX alone has no operator', () => {
+    expect(logicalOperands('<p>a && b</p>')).toBeNull()
+  })
+})

@@ -58,6 +58,18 @@ function expectUnchanged(rewrite: (html: string) => string, input: string): Docu
   return doc
 }
 
+describe('expectUnchanged', () => {
+  // Every expectUnchanged caller passes benign markup, so its page-shape check is pinned here:
+  // an identical but shape-breaking input must still fail it.
+  it('fails on output equal to the input when the page loses its shape', () => {
+    expect(() => expectUnchanged((html) => html, '<p>a</p></div><p>stray</p>')).toThrow()
+  })
+
+  it('passes an untouched benign input', () => {
+    expect(() => expectUnchanged((html) => html, '<p>a</p>')).not.toThrow()
+  })
+})
+
 describe('table-scroll contract', () => {
   it('builds the exact wrapper markup', () => {
     expect(tableScrollOpen(2)).toBe(

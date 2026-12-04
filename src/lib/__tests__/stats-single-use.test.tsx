@@ -6,8 +6,6 @@ import { join } from 'node:path'
 
 vi.mock('next/navigation', () => ({ usePathname: () => '/' }))
 
-stubIntersectionObserver()
-
 vi.mock('@/components/ui/number-ticker', () => ({
   NumberTicker: () => <span data-testid="number-ticker" />,
 }))
@@ -20,7 +18,7 @@ import { ProjectStats } from '@/components/projects/project-stats'
 import { ProjectCTASection } from '@/components/projects/project-cta-section'
 import { ExperienceStats } from '@/components/about/experience-stats'
 import { STAT_LABELS, STAT_VALUES, type StatKey } from '@/lib/stats'
-import { FEATURED_PROJECTS, stubIntersectionObserver } from './_shared/stat-guards'
+import { FEATURED_PROJECTS } from './_shared/stat-guards'
 
 const KEYS = Object.keys(STAT_LABELS) as StatKey[]
 
@@ -54,6 +52,8 @@ afterEach(cleanup)
 describe('stat single-use guard', () => {
   it('home renders each of its stats exactly once with canonical labels', () => {
     const { container } = render(<HomePageContent featuredProjects={featured} />)
+    // The four featured cards are on the page, so their metrics are inside the count.
+    expect(container.querySelectorAll('a[href^="/projects/slug-"]')).toHaveLength(4)
     assertCanonical(container, HOME_STATS)
   })
 
