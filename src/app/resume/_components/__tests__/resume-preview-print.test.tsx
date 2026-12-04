@@ -4,7 +4,6 @@ import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/components/layout/navbar', () => ({ Navbar: () => null }))
 vi.mock('../../resume-viewer', () => ({ ResumeViewer: () => null }))
-vi.mock('@/hooks/use-in-view', () => ({ useInView: () => true }))
 
 import ResumePageContent from '../resume-page-content'
 

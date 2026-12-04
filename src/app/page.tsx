@@ -19,9 +19,5 @@ export const metadata = genMeta({
 export default async function HomePage() {
   const featuredProjects = await getFeaturedProjects()
 
-  return (
-    <div className="animate-fade-in-up">
-      <HomePageContent featuredProjects={featuredProjects} />
-    </div>
-  )
+  return <HomePageContent featuredProjects={featuredProjects} />
 }

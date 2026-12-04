@@ -3,14 +3,13 @@
 import { SECTION_RHYTHM } from '@/lib/section-rhythm'
 import { cn } from '@/lib/utils'
 import { RESUME_PDF_DOWNLOAD_NAME, RESUME_PDF_PATH } from '@/lib/resume-pdf'
-import { useEffect, useState, useRef } from 'react'
+import { useEffect, useState } from 'react'
 
 import { useToast } from '@/hooks/use-sonner-toast'
 import { Navbar } from '@/components/layout/navbar'
 import { Card } from '@/components/ui/card'
 import { ResumeViewer } from '../resume-viewer'
 import { createContextLogger } from '@/lib/logger'
-import { useInView } from '@/hooks/use-in-view'
 import { HeroHeader } from './HeroHeader'
 import { AboutSection } from './AboutSection'
 import { ExperienceSection } from './ExperienceSection'
@@ -26,12 +25,6 @@ export default function ResumePageContent() {
   const [showPdf, setShowPdf] = useState(false)
   const [isDownloading, setIsDownloading] = useState(false)
   const [pdfUrl, setPdfUrl] = useState('')
-
-  // Refs for scroll animations (hero is above-the-fold; no in-view gate)
-  const contentRef = useRef(null)
-
-  // In-view hooks
-  const isContentInView = useInView(contentRef, { once: true })
 
   useEffect(() => {
     // Set the PDF URL once on client side with proper encoding
@@ -102,10 +95,7 @@ export default function ResumePageContent() {
 
           {/* Resume content. Always rendered so printing with the preview open
               still prints the résumé: the preview hides it on screen only. */}
-          <div
-            ref={contentRef}
-            className={`space-y-16 animate-fade-in-up print:opacity-100 print:animate-none! print:space-y-5 ${isContentInView ? 'opacity-100' : 'opacity-0'}${showPdf ? ' hidden print:block' : ''}`}
-          >
+          <div className={`space-y-16 print:space-y-5${showPdf ? ' hidden print:block' : ''}`}>
             <AboutSection />
             <ExperienceSection />
             <EducationCertifications />
