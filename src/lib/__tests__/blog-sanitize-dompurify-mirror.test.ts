@@ -45,11 +45,11 @@ const literal = (re: RegExp) => `/${re.source}/${re.flags.replace('g', '')}`
 const sorted = (set: ReadonlySet<string>) => [...set].sort()
 
 describe('the server sanitizer mirrors the installed DOMPurify', () => {
-  it('is DOMPurify 3.4.x', () => {
+  it('is DOMPurify 3.5.x', () => {
     const pkg = JSON.parse(
       readFileSync(join(process.cwd(), 'node_modules/dompurify/package.json'), 'utf8')
     ) as { version: string }
-    expect(pkg.version).toMatch(/^3\.4\./)
+    expect(pkg.version).toMatch(/^3\.5\./)
   })
 
   it('element and attribute sets', () => {
@@ -67,8 +67,16 @@ describe('the server sanitizer mirrors the installed DOMPurify', () => {
     expect(`${literal(DOMPURIFY_MIRROR.ELEMENT_MARKUP_PROBE)}g`).toBe(
       regexLiteral('ELEMENT_MARKUP_PROBE')
     )
-    expect(functionBody('_isUnsafeAttributeValue')).toContain(
-      `regExpTest(${literal(DOMPURIFY_MIRROR.UNSAFE_ATTR_VALUE)}, value)`
+    expect(literal(DOMPURIFY_MIRROR.UNSAFE_ATTR_VALUE)).toBe(regexLiteral('ATTR_VALUE_BREAKOUT'))
+  })
+
+  it('an unsafe attribute value: the breakout regex, or attributename containing href', () => {
+    const body = functionBody('_isUnsafeAttributeValue')
+    expect(body).toContain(
+      'if (SAFE_FOR_XML && regExpTest(ATTR_VALUE_BREAKOUT, value)) return true;'
+    )
+    expect(body).toContain(
+      'return stringToLowerCase(name) === "attributename" && stringIndexOf(value, "href") !== -1;'
     )
   })
 
