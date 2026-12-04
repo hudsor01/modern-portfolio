@@ -18,7 +18,7 @@ export default function SalesEnablementProject() {
       id: 'win-rate-increase',
       icon: TrendingUp,
       label: 'Win Rate',
-      value: formatTrend(0.34, { format: 'percentage', showArrow: false }),
+      value: formatTrend(0.35, { format: 'percentage', showArrow: false }),
       subtitle: 'Increase',
       variant: 'success' as const,
     },
@@ -26,7 +26,7 @@ export default function SalesEnablementProject() {
       id: 'ramp-time-reduction',
       icon: Zap,
       label: 'Ramp Time',
-      value: formatTrend(-0.45, { format: 'percentage', showArrow: false }),
+      value: formatTrend(-0.44, { format: 'percentage', showArrow: false }),
       subtitle: 'Reduction',
       variant: 'primary' as const,
     },
@@ -54,7 +54,7 @@ export default function SalesEnablementProject() {
       description:
         'Comprehensive assessment of sales skills across all stages and industries, with personalized development plans',
       achievements: [
-        '45% faster ramp time for new hires',
+        '44% shorter ramp time for new hires',
         'Created role-specific development tracks',
       ],
     },
@@ -105,14 +105,14 @@ export default function SalesEnablementProject() {
 
       <ProjectPageLayout
         title="Sales Enablement Platform"
-        description="Transformed sales team performance through structured training, real-time coaching, and continuous skill development. Increased win rates by 34% and reduced ramp time by 45%."
+        description="Transformed sales team performance through structured training, real-time coaching, and continuous skill development. Increased win rates by 35% and reduced ramp time by 44%."
         tags={[
           {
-            label: `Win Rate: ${formatTrend(0.34, { format: 'percentage', showArrow: false })}`,
+            label: `Win Rate: ${formatTrend(0.35, { format: 'percentage', showArrow: false })}`,
             variant: 'primary',
           },
           {
-            label: `Ramp Time: ${formatTrend(-0.45, { format: 'percentage', showArrow: false })}`,
+            label: `Ramp Time: ${formatTrend(-0.44, { format: 'percentage', showArrow: false })}`,
             variant: 'secondary',
           },
           { label: `${formatNumber(125)} Sales Team Members`, variant: 'primary' },

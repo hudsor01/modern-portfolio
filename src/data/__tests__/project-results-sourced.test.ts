@@ -79,7 +79,7 @@ describe('sourcing detector', () => {
   })
 
   it('a genuine change claim passes', () => {
-    expect(checkText('sales-enablement', 'a 34% improvement').errors).toEqual([])
+    expect(checkText('sales-enablement', 'a 35% improvement').errors).toEqual([])
   })
 
   it('page copy is outside the corpus', () => {
@@ -171,3 +171,74 @@ for (const p of showcaseProjects) {
     })
   })
 }
+
+/**
+ * A row's `improvement` must be the arithmetic of its own before/after: the
+ * rounded relative change, or the point difference when it says "pts". Sales
+ * enablement once claimed 34% for 52% -> 70% (34.6%) and 45% for 9 -> 5 months
+ * (44.4%); the write-up sourced the wrong figure, so only this check catches it.
+ */
+/** An exact amount ("52%", "$247", "14.2 mo", "3.4"); a floor like "15+ hours" is not one. */
+function amount(text: string): number | null {
+  const m = /^\$?(-?[\d,]*\.?\d+)\s*(k|M)?\s*(%|mo|pts?)?$/.exec(text.trim())
+  if (!m) return null
+  const scale = m[2] === 'k' ? 1e3 : m[2] === 'M' ? 1e6 : 1
+  return Number((m[1] as string).replace(/,/g, '')) * scale
+}
+
+function improvementError(row: {
+  metric: string
+  before: string
+  after: string
+  improvement: string
+}): string | null {
+  const before = amount(row.before)
+  const after = amount(row.after)
+  const claimed = amount(row.improvement)
+  if (before === null || after === null || claimed === null || before === 0) return null
+  const expected = /pts?\b/.test(row.improvement)
+    ? Math.round(Math.abs(after - before))
+    : Math.round((Math.abs(after - before) / Math.abs(before)) * 100)
+  return expected === claimed
+    ? null
+    : `${row.metric}: ${row.before} -> ${row.after} is ${expected}, claims ${row.improvement}`
+}
+
+describe('results improvements match their before/after', () => {
+  it('skips a row whose sides are floors or different quantities', () => {
+    expect(
+      improvementError({
+        metric: 'Manual Reporting Time',
+        before: '15+ hours/week',
+        after: '10+ hours saved weekly',
+        improvement: '65%',
+      })
+    ).toBeNull()
+  })
+
+  it('flags a misrounded claim and passes the true one (controls)', () => {
+    const row = { metric: 'Win Rate', before: '52%', after: '70%' }
+    expect(improvementError({ ...row, improvement: '34%' })).toMatch(/is 35, claims 34%/)
+    expect(improvementError({ ...row, improvement: '35%' })).toBeNull()
+    expect(
+      improvementError({ metric: 'A', before: '63%', after: '94%', improvement: '31 pts' })
+    ).toBeNull()
+    expect(
+      improvementError({ metric: 'C', before: '$247', after: '$168', improvement: '32%' })
+    ).toBeNull()
+  })
+
+  it('every showcase row is checked or a placeholder, and none is wrong', () => {
+    let checked = 0
+    const errors: string[] = []
+    for (const p of showcaseProjects) {
+      for (const row of p.results) {
+        const error = improvementError(row)
+        if (error) errors.push(`${p.slug} ${error}`)
+        if (amount(row.before) !== null && amount(row.after) !== null) checked++
+      }
+    }
+    expect(errors).toEqual([])
+    expect(checked).toBeGreaterThanOrEqual(17)
+  })
+})
