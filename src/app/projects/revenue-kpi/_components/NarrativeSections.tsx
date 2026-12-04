@@ -114,7 +114,7 @@ export function NarrativeSections({ totalRevenue }: NarrativeSectionsProps) {
             variant="primary"
           />
           <ResultCard value="94%" label="Forecast Accuracy Achieved" variant="secondary" />
-          <ResultCard value="65%" label="Reduction in Manual Reporting" variant="primary" />
+          <ResultCard value="67%" label="Reduction in Manual Reporting" variant="primary" />
         </ResultCardGrid>
 
         <HeadedList

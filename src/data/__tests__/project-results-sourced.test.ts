@@ -192,9 +192,19 @@ function improvementError(row: {
   after: string
   improvement: string
 }): string | null {
+  const claimed = amount(row.improvement)
+  // "15+ hours/week" -> "10+ hours saved weekly": the after side is the amount
+  // saved, so the claim is saved / before (owner-confirmed exact, 2026-12-04).
+  if (/\bsaved\b/i.test(row.after) && claimed !== null) {
+    const lead = (t: string) =>
+      Number(/^\$?([\d.,]+)/.exec(t.trim())?.[1]?.replace(/,/g, '') ?? NaN)
+    const expected = Math.round((lead(row.after) / lead(row.before)) * 100)
+    return expected === claimed
+      ? null
+      : `${row.metric}: ${row.after} of ${row.before} is ${expected}, claims ${row.improvement}`
+  }
   const before = amount(row.before)
   const after = amount(row.after)
-  const claimed = amount(row.improvement)
   if (before === null || after === null || claimed === null || before === 0) return null
   const expected = /pts?\b/.test(row.improvement)
     ? Math.round(Math.abs(after - before))
@@ -205,13 +215,23 @@ function improvementError(row: {
 }
 
 describe('results improvements match their before/after', () => {
-  it('skips a row whose sides are floors or different quantities', () => {
+  it('a "saved" row claims saved / before', () => {
+    const row = {
+      metric: 'Manual Reporting Time',
+      before: '15+ hours/week',
+      after: '10+ hours saved weekly',
+    }
+    expect(improvementError({ ...row, improvement: '67%' })).toBeNull()
+    expect(improvementError({ ...row, improvement: '65%' })).toMatch(/is 67, claims 65%/)
+  })
+
+  it('skips a row whose sides are different quantities', () => {
     expect(
       improvementError({
-        metric: 'Manual Reporting Time',
+        metric: 'X',
         before: '15+ hours/week',
-        after: '10+ hours saved weekly',
-        improvement: '65%',
+        after: 'Weekly',
+        improvement: '50%',
       })
     ).toBeNull()
   })
@@ -235,10 +255,14 @@ describe('results improvements match their before/after', () => {
       for (const row of p.results) {
         const error = improvementError(row)
         if (error) errors.push(`${p.slug} ${error}`)
-        if (amount(row.before) !== null && amount(row.after) !== null) checked++
+        if (
+          (amount(row.before) !== null && amount(row.after) !== null) ||
+          /\bsaved\b/i.test(row.after)
+        )
+          checked++
       }
     }
     expect(errors).toEqual([])
-    expect(checked).toBeGreaterThanOrEqual(17)
+    expect(checked).toBeGreaterThanOrEqual(18)
   })
 })
