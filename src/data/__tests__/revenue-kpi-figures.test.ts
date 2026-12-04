@@ -20,7 +20,8 @@ describe('revenue-kpi figures reconcile with the case-study write-up', () => {
       ...entry,
       displayMetrics: entry?.displayMetrics.map((m) => ({ label: m.label, value: m.value })),
     })
-    for (const stale of ['$3.7M', '95%', '40%', '65%']) expect(json).not.toContain(stale)
+    for (const stale of ['$3.7M', '95%', '40%', '65%', '15+ hours', '10+ hours'])
+      expect(json).not.toContain(stale)
   })
 
   it('results rows carry write-up figures', () => {
@@ -31,8 +32,8 @@ describe('revenue-kpi figures reconcile with the case-study write-up', () => {
       improvement: '15%',
     })
     expect(rows.find((r) => r.metric === 'Manual Reporting Time')).toMatchObject({
-      before: '15+ hours/week',
-      after: '10+ hours saved weekly',
+      before: '15 hours/week',
+      after: '10 hours saved weekly',
       improvement: '67%',
     })
   })

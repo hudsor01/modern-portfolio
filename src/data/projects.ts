@@ -77,8 +77,8 @@ export const showcaseProjects: ShowcaseProject[] = [
       { metric: 'Forecast Variance', before: '18%', after: '6%', improvement: '67%' },
       {
         metric: 'Manual Reporting Time',
-        before: '15+ hours/week',
-        after: '10+ hours saved weekly',
+        before: '15 hours/week',
+        after: '10 hours saved weekly',
         improvement: '67%',
       },
     ],

@@ -178,7 +178,7 @@ for (const p of showcaseProjects) {
  * enablement once claimed 34% for 52% -> 70% (34.6%) and 45% for 9 -> 5 months
  * (44.4%); the write-up sourced the wrong figure, so only this check catches it.
  */
-/** An exact amount ("52%", "$247", "14.2 mo", "3.4"); a floor like "15+ hours" is not one. */
+/** An exact amount ("52%", "$247", "14.2 mo", "3.4"); a floor like "15+ hours" or "15 hours/week" is not one. */
 function amount(text: string): number | null {
   const m = /^\$?(-?[\d,]*\.?\d+)\s*(k|M)?\s*(%|mo|pts?)?$/.exec(text.trim())
   if (!m) return null
@@ -193,7 +193,7 @@ function improvementError(row: {
   improvement: string
 }): string | null {
   const claimed = amount(row.improvement)
-  // "15+ hours/week" -> "10+ hours saved weekly": the after side is the amount
+  // "15 hours/week" -> "10 hours saved weekly": the after side is the amount
   // saved, so the claim is saved / before (owner-confirmed exact, 2026-12-04).
   if (/\bsaved\b/i.test(row.after) && claimed !== null) {
     const lead = (t: string) =>
@@ -218,8 +218,8 @@ describe('results improvements match their before/after', () => {
   it('a "saved" row claims saved / before', () => {
     const row = {
       metric: 'Manual Reporting Time',
-      before: '15+ hours/week',
-      after: '10+ hours saved weekly',
+      before: '15 hours/week',
+      after: '10 hours saved weekly',
     }
     expect(improvementError({ ...row, improvement: '67%' })).toBeNull()
     expect(improvementError({ ...row, improvement: '65%' })).toMatch(/is 67, claims 65%/)
