@@ -108,9 +108,9 @@ export function NarrativeSections() {
         </NarrativeParagraph>
 
         <ResultCardGrid layout="four">
-          <ResultCard value={formatPercentage(0.34)} label="Win Rate Increase" variant="primary" />
+          <ResultCard value={formatPercentage(0.35)} label="Win Rate Increase" variant="primary" />
           <ResultCard
-            value={formatPercentage(0.45)}
+            value={formatPercentage(0.44)}
             label="Ramp Time Reduction"
             variant="secondary"
           />
@@ -126,8 +126,8 @@ export function NarrativeSections() {
           heading="Quantified Business Outcomes I Delivered:"
           list="indented"
           items={[
-            'Improved overall win rates from 52% to 70%—a 34% improvement',
-            'Reduced new hire ramp time from 9 months to 5 months—45% faster to full productivity',
+            'Improved overall win rates from 52% to 70%—a 35% improvement',
+            'Reduced new hire ramp time from 9 months to 5 months—44% less time to full productivity',
             <>
               Generated {formatCurrency(3200000)} in additional revenue attributed to improved
               skills

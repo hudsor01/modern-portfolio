@@ -27,12 +27,12 @@ export function PillarsGrid({ pillars }: PillarsGridProps) {
       impactDescription="Measurable improvements in sales performance and team effectiveness"
       impactStats={[
         {
-          value: formatPercentage(0.34),
+          value: formatPercentage(0.35),
           label: 'Increase in deal win rates across all sales teams',
           variant: 'secondary',
         },
         {
-          value: formatPercentage(0.45),
+          value: formatPercentage(0.44),
           label: 'Reduction in new hire ramp time to full productivity',
           variant: 'primary',
         },

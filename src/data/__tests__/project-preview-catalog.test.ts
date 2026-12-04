@@ -177,8 +177,8 @@ const EXPECTED: Record<string, Expected> = {
       p('Manager Satisfaction', '3.4', '4.7'),
     ],
     displayMetrics: [
-      ['Win Rate', '+34%'],
-      ['Ramp Time', '-45%'],
+      ['Win Rate', '+35%'],
+      ['Ramp Time', '-44%'],
       ['Team Size', '125'],
     ],
   },
