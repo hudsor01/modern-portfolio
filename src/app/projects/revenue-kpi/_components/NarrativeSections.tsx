@@ -30,7 +30,7 @@ export function NarrativeSections({ totalRevenue }: NarrativeSectionsProps) {
           spreadsheets that were already outdated by the time they hit their inbox.
         </NarrativeParagraph>
         <NarrativeParagraph>
-          Manual reporting was consuming 15+ hours weekly from my team, and the reports often
+          Manual reporting was consuming 15 hours weekly from my team, and the reports often
           contained discrepancies that eroded trust. We couldn't track real-time partner
           performance, couldn't identify growth opportunities until it was too late, and revenue
           forecasting was an exercise in frustration. With {formatCurrency(totalRevenue)} in annual
@@ -126,7 +126,7 @@ export function NarrativeSections({ totalRevenue }: NarrativeSectionsProps) {
             'Accelerated decision-making from weeks to hours with real-time data access',
             'Improved partner satisfaction scores by 22% through transparent reporting',
             'Identified that top 20% of partners drive 67% of revenue—enabling focused investment',
-            'Saved the team 10+ hours weekly in manual reporting time',
+            'Saved the team 10 hours weekly in manual reporting time',
           ]}
         />
       </NarrativeSection>

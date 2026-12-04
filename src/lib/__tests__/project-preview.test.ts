@@ -61,7 +61,7 @@ describe('classifyRow paired', () => {
 
 describe('classifyRow improvement and omission', () => {
   it('uses improvement when the pair is not measurable', () => {
-    expect(classifyRow(row('M', '15+ hours/week', '10+ hours saved weekly', '67%'))).toMatchObject({
+    expect(classifyRow(row('M', '15 hours/week', '10 hours saved weekly', '67%'))).toMatchObject({
       kind: 'improvement',
       width: 67,
     })
