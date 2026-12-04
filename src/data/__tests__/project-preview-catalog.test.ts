@@ -24,11 +24,11 @@ const EXPECTED: Record<string, Expected> = {
     rows: [
       p('Forecast Accuracy', '82%', '94%'),
       p('Forecast Variance', '18%', '6%'),
-      i('Manual Reporting Time', '65%'),
+      i('Manual Reporting Time', '67%'),
     ],
     displayMetrics: [
       ['Revenue Increase', '$4.2M'],
-      ['Manual Reporting Cut', '65%'],
+      ['Manual Reporting Cut', '67%'],
       ['Forecast Accuracy', '94%'],
     ],
   },

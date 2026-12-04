@@ -60,7 +60,7 @@ export const showcaseProjects: ShowcaseProject[] = [
     technologies: ['React', 'TypeScript', 'Recharts'],
     displayMetrics: [
       { label: 'Revenue Increase', value: '$4.2M', icon: DollarSign },
-      { label: 'Manual Reporting Cut', value: '65%', icon: Clock },
+      { label: 'Manual Reporting Cut', value: '67%', icon: Clock },
       { label: 'Forecast Accuracy', value: '94%', icon: Target },
     ],
     featured: true,
@@ -69,7 +69,7 @@ export const showcaseProjects: ShowcaseProject[] = [
     duration: '6 months',
     impact: [
       'Generated $4.2M in additional revenue',
-      'Reduced manual reporting by 65%',
+      'Reduced manual reporting by 67%',
       'Improved forecast accuracy from 82% to 94%',
     ],
     results: [
@@ -79,7 +79,7 @@ export const showcaseProjects: ShowcaseProject[] = [
         metric: 'Manual Reporting Time',
         before: '15+ hours/week',
         after: '10+ hours saved weekly',
-        improvement: '65%',
+        improvement: '67%',
       },
     ],
     caseStudyUrl: '/projects/revenue-kpi',
