@@ -11,11 +11,10 @@ import { computeResumeSourceHash, hashResumePrintText } from '../resume-source-h
 
 // Each mock replaces only what never reaches the printed text, so the jsdom
 // print text equals the served page's: the navbar renders outside
-// main#main-content, the PDF viewer only while the preview is open (screen
-// only, print:hidden), and useInView only toggles an opacity class.
+// main#main-content, and the PDF viewer only while the preview is open (screen
+// only, print:hidden).
 vi.mock('@/components/layout/navbar', () => ({ Navbar: () => null }))
 vi.mock('@/app/resume/resume-viewer', () => ({ ResumeViewer: () => null }))
-vi.mock('@/hooks/use-in-view', () => ({ useInView: () => true }))
 
 /**
  * RESUME_PDF_FILENAME (in public/) is generated from the served /resume page

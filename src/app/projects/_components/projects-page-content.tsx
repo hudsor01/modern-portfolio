@@ -80,27 +80,22 @@ export function ProjectsPageContent({ initialProjects }: ProjectsPageContentProp
         {/* Hero Section */}
         <section className={SECTION_RHYTHM.top} data-rhythm="top">
           {/* Eyebrow */}
-          <p className="text-center tracking-widest uppercase mb-6 animate-fade-in-up">Portfolio</p>
+          <p className="text-center tracking-widest uppercase mb-6">Portfolio</p>
 
           {/* Main Heading */}
-          <h1 className="text-center mb-6 animate-fade-in-up" style={{ animationDelay: '80ms' }}>
+          <h1 className="text-center mb-6">
             Revenue Operations
             <br className="hidden sm:block" /> Case Studies
           </h1>
 
           {/* Subheading */}
-          <p
-            className="text-center max-w-2xl mx-auto mb-16 animate-fade-in-up"
-            style={{ animationDelay: '160ms' }}
-          >
+          <p className="text-center max-w-2xl mx-auto mb-16">
             {sortedProjects.length} case studies in forecasting, attribution, partner programs,
             commissions and retention, each with the problem, the approach and the measured result.
           </p>
 
           {/* Stats Grid */}
-          <div className="animate-fade-in-up" style={{ animationDelay: '240ms' }}>
-            <ProjectStats totalProjects={sortedProjects.length} />
-          </div>
+          <ProjectStats totalProjects={sortedProjects.length} />
         </section>
 
         {/* Divider */}

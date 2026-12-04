@@ -168,7 +168,7 @@ export const ProjectPageLayout = React.forwardRef<HTMLDivElement, ProjectPageLay
             </div>
 
             {/* Project Title Section */}
-            <div className="mb-8 animate-fade-in-up" data-testid="project-title-section">
+            <div className="mb-8" data-testid="project-title-section">
               <h1 className="mb-4" data-testid="project-title">
                 {title}
               </h1>

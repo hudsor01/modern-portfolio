@@ -42,7 +42,7 @@ export function HeroHeader({
   // Above-the-fold; no in-view opacity gate (browser audit found
   // a 2-6s flash because IntersectionObserver hadn't fired yet).
   return (
-    <div className="text-center space-y-8 max-w-4xl mx-auto animate-fade-in-up print:text-left print:max-w-none print:mx-0 print:space-y-0 print:animate-none! print:border-b-2 print:border-accent print:pb-2.5">
+    <div className="text-center space-y-8 max-w-4xl mx-auto print:text-left print:max-w-none print:mx-0 print:space-y-0 print:border-b-2 print:border-accent print:pb-2.5">
       <AvailabilityBadge className="mx-auto print:hidden" />
       <h1 className="mb-8 print:mb-0 print:text-4xl print:leading-tight">
         <span className="block hero-name-gradient print:text-primary!">Richard Hudson</span>
