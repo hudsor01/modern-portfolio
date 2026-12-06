@@ -90,10 +90,7 @@ describe('main landmarks', () => {
   })
 
   it('projects category filter trigger is named', () => {
-    const src = readFileSync(
-      join(SRC, 'app/projects/_components/projects-page-content.tsx'),
-      'utf8'
-    )
+    const src = readFileSync(join(SRC, 'app/projects/_components/projects-explorer.tsx'), 'utf8')
     const trigger = /<SelectTrigger(?=[\s>])[^>]*>/.exec(stripComments(src))
     expect(trigger?.[0]).toContain('aria-label="Filter by category"')
   })
