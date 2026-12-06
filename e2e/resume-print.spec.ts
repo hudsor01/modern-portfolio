@@ -94,7 +94,7 @@ test.describe('résumé print stylesheet', () => {
   test('printing with the preview open prints the résumé, not the viewer', async ({ page }) => {
     const c = chrome(page)
     const experience = page.getByRole('heading', { level: 2, name: 'Experience' })
-    const viewer = page.locator('object[type="application/pdf"]')
+    const viewer = page.locator('[data-resume-preview]')
     await c.preview.click()
     await expect(viewer).toHaveCount(1)
     await expect(experience).toBeHidden()

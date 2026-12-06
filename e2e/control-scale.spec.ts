@@ -139,8 +139,13 @@ for (const width of [390, 1440]) {
       for (const cta of resumeCtas) await expectControl(cta.first(), LG)
 
       await open(page, '/resume/view')
-      for (const name of ['View Web Version', 'Open in New Tab']) {
-        await expectControl(page.getByRole('link', { name }), LG)
+      await expectControl(page.getByRole('link', { name: 'View Web Version' }), LG)
+      await expectControl(page.locator('a[data-track-location="resume-view"]'), LG)
+      const panel = page.locator('a[data-track-location="resume-mobile-fallback"]')
+      if (width === 390) {
+        expect(await eachVisible(panel, (a) => expectControl(a, LG))).toBe(2)
+      } else {
+        await expect(panel).toHaveCount(0)
       }
       await expectControl(page.getByRole('button', { name: 'Download PDF' }), LG)
     })
