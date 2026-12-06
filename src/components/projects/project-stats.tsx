@@ -43,19 +43,14 @@ const stats: StatTile[] = [
     label: NETWORK_GROWTH_LABEL,
     statKey: 'network-growth',
   },
-  {
-    icon: Zap,
-    // Placeholder; overridden at render with the live project count.
-    value: '11+',
-    label: 'Case Studies',
-  },
 ]
 
 export const ProjectStats: React.FC<ProjectStatsProps> = ({ totalProjects }) => {
-  // Use actual project count for the last stat
-  const displayStats = stats.map((stat, index) =>
-    index === 3 ? { ...stat, value: `${totalProjects}+` } : stat
-  )
+  // The last tile is the exact project count.
+  const displayStats: StatTile[] = [
+    ...stats,
+    { icon: Zap, value: String(totalProjects), label: 'Case Studies' },
+  ]
 
   return (
     <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 lg:gap-6">
