@@ -391,7 +391,7 @@ const EDITED_ANCHOR_FILES = [
   'src/app/blog/category/[slug]/page.tsx',
   'src/app/projects/[slug]/_components/project-detail-client-boundary.tsx',
   'src/app/resume/_components/HeroHeader.tsx',
-  'src/app/resume/resume-viewer.tsx',
+  'src/app/resume/_components/pdf-viewer.tsx',
   'src/components/about/personal-info.tsx',
   'src/components/contact/contact-info.tsx',
   'src/components/contact/featured-projects.tsx',

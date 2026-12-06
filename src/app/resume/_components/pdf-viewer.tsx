@@ -12,12 +12,6 @@ type PdfPhase = 'loading' | 'ready' | 'error' | 'mobile'
 // Playwright's chromium and webkit never fire load or error on a PDF <object>,
 // so the overlay must clear on its own; the object itself is never hidden.
 const PDF_LOAD_TIMEOUT_MS = 4000
-// rem resolves against the 16px initial size in media queries: 47.99rem is just below md.
-const MOBILE_PDF_QUERY = '(max-width: 47.99rem), (pointer: coarse)'
-const HEIGHT: Record<PdfLocation, string> = {
-  'resume-view': 'h-[800px]',
-  'resume-preview': 'h-[85vh]',
-}
 
 function PdfFallbackPanel({
   heading,
@@ -30,15 +24,11 @@ function PdfFallbackPanel({
   trackLocation: string
   location: PdfLocation
 }) {
+  const isView = location === 'resume-view'
   return (
     // p-6 below sm: at 320px with a 17px classic scrollbar, p-12 leaves ~175px for the
     // "Open in New Tab" lg button (~182px) and clips it. py-12 is banned by the section-rhythm guard.
-    <div
-      className={cn(
-        'w-full p-6 sm:p-12 text-center',
-        location === 'resume-view' && 'flex min-h-96 items-center'
-      )}
-    >
+    <div className={cn('w-full p-6 sm:p-12 text-center', isView && 'flex min-h-96 items-center')}>
       <div className="w-full max-w-2xl mx-auto space-y-4">
         <div className="w-16 h-16 mx-auto rounded-full bg-primary/10 flex items-center justify-center">
           <FileText className="h-8 w-8 text-primary" aria-hidden="true" />
@@ -86,9 +76,16 @@ function PdfFallbackPanel({
 export function PdfViewer({ location }: { location: PdfLocation }) {
   const [phase, setPhase] = useState<PdfPhase>('loading')
   const objectRef = useRef<HTMLObjectElement>(null)
+  const isView = location === 'resume-view'
 
   useEffect(() => {
-    if (typeof window.matchMedia === 'function' && window.matchMedia(MOBILE_PDF_QUERY).matches) {
+    // Below md or a coarse pointer. Two literal queries: the css-units guard allows
+    // only min-width Tailwind breakpoints and feature queries in matchMedia calls.
+    if (
+      typeof window.matchMedia === 'function' &&
+      (!window.matchMedia('(min-width: 48rem)').matches ||
+        window.matchMedia('(pointer: coarse)').matches)
+    ) {
       setPhase('mobile')
       return
     }
@@ -158,7 +155,7 @@ export function PdfViewer({ location }: { location: PdfLocation }) {
         data={RESUME_PDF_PATH}
         type="application/pdf"
         aria-label="Richard Hudson Resume"
-        className={cn('block w-full bg-white', HEIGHT[location])}
+        className={cn('block w-full bg-white', isView ? 'h-[800px]' : 'h-[85vh]')}
         onLoad={() => setPhase((p) => (p === 'loading' ? 'ready' : p))}
       >
         <p className="text-center p-8">

@@ -5,11 +5,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { RESUME_PDF_DOWNLOAD_NAME, RESUME_PDF_PATH } from '@/lib/resume-pdf'
 import { PdfViewer } from '../pdf-viewer'
 
-const MOBILE_QUERY = '(max-width: 47.99rem), (pointer: coarse)'
-
 function stubMatchMedia(matches: boolean) {
   vi.stubGlobal('matchMedia', (query: string) => ({
-    matches: query === MOBILE_QUERY ? matches : false,
+    matches: query === '(min-width: 48rem)' ? !matches : matches,
     media: query,
     addEventListener() {},
     removeEventListener() {},

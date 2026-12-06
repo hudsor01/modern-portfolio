@@ -256,7 +256,7 @@ const PINS: Pin[] = [
   ...pin('src/components/tools/tool-card.tsx', { primary: 1 }),
   ...pin('src/components/projects/case-study-footer.tsx', { primary: 1 }),
   ...pin('src/components/contact/contact-form.tsx', { primary: 1, field: 1 }),
-  ...pin('src/app/resume/resume-viewer.tsx', { primary: 1, secondaryTint: 1, primaryText: 1 }),
+  ...pin('src/app/resume/_components/pdf-viewer.tsx', { primary: 1, secondaryTint: 1 }),
   ...pin('src/components/layout/scroll-to-top.tsx', { primary: 1 }),
   ...pin('src/components/contact/contact-info.tsx', { tile: 2 }),
   ...pin('src/components/contact/featured-projects.tsx', { tile: 1 }),
