@@ -1,9 +1,9 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { type ConsoleMessage, expect, test } from '@playwright/test'
+import { expect, test } from '@playwright/test'
 import { stripComments } from '../src/lib/__tests__/source-scan'
 import { tabFile, tabsFor } from './_helpers/chart-pages'
-import { getOnly } from './_helpers/settle'
+import { guardRequests, openWatched } from './_helpers/hydration'
 
 /**
  * Tab pages are prerendered with `force-static`, so their HTML cannot know `?tab=`
@@ -86,34 +86,6 @@ function headingFor(slug: string, tab: string): string {
   return heading
 }
 
-const SENTRY_INGEST = /^https:\/\/[^/]+\.ingest\.(?:[a-z]+\.)?sentry\.io\//
-
-/**
- * The only console errors a local production server logs on these pages: Vercel Web
- * Analytics and Speed Insights load /_vercel/* scripts that only Vercel serves, so the
- * standalone server answers 404 (text/plain) and the browser refuses to run them.
- */
-const VERCEL_SCRIPTS = ['/_vercel/insights/script.js', '/_vercel/speed-insights/script.js']
-
-function isLocalVercelScriptError(message: ConsoleMessage, origin: string): boolean {
-  const text = message.text()
-  return VERCEL_SCRIPTS.some((path) => {
-    const src = `${origin}${path}`
-    return (
-      (text === 'Failed to load resource: the server responded with a status of 404 (Not Found)' &&
-        message.location().url === src) ||
-      text ===
-        `Refused to execute script from '${src}' because its MIME type ('text/plain') is not executable, and strict MIME type checking is enabled.`
-    )
-  })
-}
-
-declare global {
-  interface Window {
-    __tabCls: number
-  }
-}
-
 /** The page TAB_PAGES lists first also gets an unknown `?tab=`, which must fall back to its first tab. */
 const UNKNOWN_TAB = 'not-a-tab'
 const WIDTHS = [390, 1440]
@@ -135,33 +107,7 @@ for (const [index, { slug, tabs }] of TAB_PAGES.entries()) {
     for (const { url, tab } of cases) {
       test(`${url} @${width}px hydrates with the ${tab} tab shown and pressed`, async ({ page, baseURL }, testInfo) => {
         test.skip(testInfo.project.name !== 'chromium', 'hydration is engine-independent; runs once')
-        const origin = new URL(baseURL as string).origin
-        await page.setViewportSize({ width, height: 900 })
-
-        const errors: string[] = []
-        page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`))
-        page.on('console', (m) => {
-          if (m.type() === 'error' && !isLocalVercelScriptError(m, origin)) {
-            errors.push(`console.error: ${m.text()}`)
-          }
-        })
-        await page.addInitScript(() => {
-          window.__tabCls = 0
-          new PerformanceObserver((list) => {
-            for (const entry of list.getEntries()) {
-              const shift = entry as PerformanceEntry & { hadRecentInput: boolean; value: number }
-              if (!shift.hadRecentInput) window.__tabCls += shift.value
-            }
-          }).observe({ type: 'layout-shift', buffered: true })
-        })
-        await getOnly(page)
-        // Registered after getOnly, so it handles Sentry envelopes before getOnly aborts them.
-        await page.route(SENTRY_INGEST, (route) =>
-          route.fulfill({ status: 200, contentType: 'application/json', body: '{}' }),
-        )
-
-        await page.goto(url)
-        await page.waitForLoadState('networkidle')
+        const watch = await openWatched(page, baseURL, width, url)
 
         await expect(page.getByRole('heading', { name: headings.get(tab), exact: true })).toBeVisible()
         for (const [other, heading] of headings) {
@@ -178,10 +124,10 @@ for (const [index, { slug, tabs }] of TAB_PAGES.entries()) {
         await expect(pills.and(page.locator(':disabled'))).toHaveCount(0)
 
         // Deep links swap the prerendered default tab for the URL's tab at hydration.
-        const cls = await page.evaluate(() => window.__tabCls)
+        const cls = await watch.cls()
         testInfo.annotations.push({ type: 'cls', description: `${url} @${width}px: ${cls.toFixed(4)}` })
         expect(cls, 'cumulative layout shift').toBeLessThan(0.1)
-        expect(errors).toEqual([])
+        expect(watch.errors).toEqual([])
       })
     }
   }
@@ -201,16 +147,13 @@ for (const [index, { slug, tabs }] of TAB_PAGES.entries()) {
     const noJs = await browser.newContext({ javaScriptEnabled: false })
     try {
       const livePage = await live.newPage()
-      await getOnly(livePage)
-      await livePage.route(SENTRY_INGEST, (route) =>
-        route.fulfill({ status: 200, contentType: 'application/json', body: '{}' }),
-      )
+      await guardRequests(livePage)
       await livePage.goto(url)
       await livePage.waitForLoadState('networkidle')
       const liveCaptions = await captionsOf(livePage)
 
       const page = await noJs.newPage()
-      await getOnly(page)
+      await guardRequests(page)
       await page.goto(url)
       const titles = [...stripComments(readFileSync(tabFile(slug, first), 'utf8')).matchAll(/\btitle="([^"]+)"/g)].map(
         (m) => m[1] as string,
