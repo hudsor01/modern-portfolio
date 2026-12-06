@@ -4,7 +4,7 @@ import { useMemo } from 'react'
 import nextDynamic from 'next/dynamic'
 import { DollarSign, Target, BarChart3, Users, Activity } from 'lucide-react'
 import { useTabQueryState } from '@/components/projects/use-tab-query-state'
-import { TabStateBoundary } from '@/components/projects/tab-state-boundary'
+import { TAB_STATE_REASON, TabStateBoundary } from '@/components/projects/tab-state-boundary'
 import { TabSkeleton } from '@/components/projects/tab-skeleton'
 
 import { ProjectPageLayout } from '@/components/projects/project-page-layout'
@@ -135,7 +135,7 @@ export default function RevenueOperationsCenter() {
         <KPIAlerts />
 
         {/* Tab Content: follows the URL's ?tab= in the browser; prerendered as Overview */}
-        <TabStateBoundary fallback={<OverviewTab />}>
+        <TabStateBoundary fallback={<OverviewTab />} reason={TAB_STATE_REASON}>
           {activeTab === 'overview' && <OverviewTab />}
           {activeTab === 'pipeline' && <PipelineTab />}
           {activeTab === 'forecasting' && <ForecastingTab />}

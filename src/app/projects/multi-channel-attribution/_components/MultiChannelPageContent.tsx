@@ -2,7 +2,7 @@
 
 import { Target, Eye, Share2, DollarSign } from 'lucide-react'
 import { useTabQueryState } from '@/components/projects/use-tab-query-state'
-import { TabStateBoundary } from '@/components/projects/tab-state-boundary'
+import { TAB_STATE_REASON, TabStateBoundary } from '@/components/projects/tab-state-boundary'
 
 import { ProjectPageLayout } from '@/components/projects/project-page-layout'
 import { MetricsGrid } from '@/components/projects/metrics-grid'
@@ -109,7 +109,7 @@ export default function MultiChannelAttribution() {
           description="Detailed multi-channel attribution analysis and insights"
           className="mb-8"
         >
-          <TabStateBoundary fallback={<OverviewTab />}>
+          <TabStateBoundary fallback={<OverviewTab />} reason={TAB_STATE_REASON}>
             {activeTab === 'overview' && <OverviewTab />}
             {activeTab === 'models' && <ModelsTab />}
             {activeTab === 'journeys' && <JourneysTab />}

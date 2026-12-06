@@ -14,7 +14,7 @@ import type { ProjectPageLayoutProps } from '@/types/design-system'
 import { designTokens } from '@/lib/tokens'
 import { DecorativeBlob } from '@/components/ui/decorative-blob'
 import { CaseStudyFooter } from './case-study-footer'
-import { TabStateBoundary } from './tab-state-boundary'
+import { TAB_STATE_REASON, TabStateBoundary } from './tab-state-boundary'
 
 /**
  * The tab pills. `prerendered` marks the copy TabStateBoundary prerenders before the
@@ -156,6 +156,7 @@ export const ProjectPageLayout = React.forwardRef<HTMLDivElement, ProjectPageLay
                         prerendered
                       />
                     }
+                    reason={TAB_STATE_REASON}
                   >
                     <TimeframeSelector
                       timeframes={timeframes}
