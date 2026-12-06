@@ -11,11 +11,19 @@ import { ArrowUpRight, Sparkles } from 'lucide-react'
 interface ProjectCardProps {
   project: Project
   index?: number
+  /**
+   * Plays the staggered entrance fade (default). /projects passes false for its
+   * prerendered and live grids: the live list replaces the prerendered one at
+   * hydration at a variable time, often inside the stagger window, so any fade
+   * would be cut off and cards would pop to full opacity.
+   */
+  animate?: boolean
 }
 
 export const ProjectCard = React.memo(function ProjectCard({
   project,
   index = 0,
+  animate = true,
 }: ProjectCardProps) {
   // Get category label from client or category
   const categoryLabel =
@@ -40,7 +48,10 @@ export const ProjectCard = React.memo(function ProjectCard({
   const previewId = `${uid}-preview`
 
   return (
-    <div className="animate-fade-in-up" style={{ animationDelay: `${index * 80}ms` }}>
+    <div
+      className={animate ? 'animate-fade-in-up' : undefined}
+      style={animate ? { animationDelay: `${index * 80}ms` } : undefined}
+    >
       <Link
         data-track="Project Click"
         href={`/projects/${project.slug || project.id}`}
