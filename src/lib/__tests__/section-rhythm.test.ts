@@ -133,11 +133,11 @@ const ALLOWLIST: AllowedSite[] = [
     reason: 'bottom padding of the post <article>, inside the page shell, not a section edge',
   },
   {
-    file: 'src/app/projects/_components/projects-page-content.tsx',
+    file: 'src/app/projects/_components/projects-explorer.tsx',
     tag: 'Card',
     classes: 'text-center py-24',
     count: 1,
-    reason: 'empty-state Card padding inside the "All Case Studies" band',
+    reason: 'empty-state Card padding inside the explorer, in the "All Case Studies" band',
   },
   {
     file: 'src/app/about/page.tsx',

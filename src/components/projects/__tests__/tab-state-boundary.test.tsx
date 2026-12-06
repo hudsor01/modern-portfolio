@@ -26,7 +26,7 @@ vi.mock('next/navigation', () => ({
 
 const tree = (
   <main>
-    <TabStateBoundary fallback={<p>fallback</p>}>
+    <TabStateBoundary fallback={<p>fallback</p>} reason="test">
       <p>content</p>
     </TabStateBoundary>
   </main>
@@ -144,6 +144,7 @@ describe('useTabQueryState consumers', () => {
     expect(boundary).toMatch(
       /fallback=\{\s*<TimeframeSelector\s+timeframes=\{timeframes\}\s+activeTimeframe=\{timeframes\[0\]\}\s+prerendered\s*\/>\s*\}/
     )
+    expect(boundary).toMatch(/reason=\{TAB_STATE_REASON\}/)
     expect(boundary).toMatch(/activeTimeframe=\{activeTimeframe\}/)
 
     // Outside that boundary, activeTimeframe is only the prop it destructures and
@@ -157,6 +158,37 @@ describe('useTabQueryState consumers', () => {
         (at) => !(selector && at > selector.index && at < selector.index + selector[0].length)
       )
     expect(outside.length).toBe(1)
+  })
+})
+
+function tsxFiles(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((d) => {
+    const path = join(dir, d.name)
+    if (d.isDirectory()) return d.name === '__tests__' ? [] : tsxFiles(path)
+    return d.name.endsWith('.tsx') ? [path] : []
+  })
+}
+
+describe('TabStateBoundary callers', () => {
+  it('every <TabStateBoundary> passes a reason', () => {
+    let count = 0
+    for (const file of tsxFiles(join(ROOT, 'src'))) {
+      const src = stripComments(readFileSync(file, 'utf8'))
+      for (const m of src.matchAll(/<TabStateBoundary\b/g)) {
+        // The opening tag ends at the first `>` outside braces (fallback JSX nests `>`).
+        let depth = 0
+        let end = m.index
+        for (; end < src.length; end++) {
+          const c = src[end]
+          if (c === '{') depth++
+          else if (c === '}') depth--
+          else if (c === '>' && depth === 0) break
+        }
+        count++
+        expect(src.slice(m.index, end), `${file} lacks reason=`).toMatch(/\breason=/)
+      }
+    }
+    expect(count).toBeGreaterThanOrEqual(7)
   })
 })
 
@@ -186,7 +218,9 @@ describe('tab page prerender', () => {
       const [first, last] = [tabs[0] as string, tabs.at(-1) as string]
       const Default = `${pascal(first)}Tab`
       // The fallback is the default tab, the same component its children render for it.
-      expect(src).toMatch(new RegExp(`<TabStateBoundary fallback=\\{<${Default} />\\}>`))
+      expect(src).toMatch(
+        new RegExp(`<TabStateBoundary fallback=\\{<${Default} />\\} reason=\\{TAB_STATE_REASON\\}>`)
+      )
       expect(src).toMatch(new RegExp(`activeTab === '${first}' && <${Default} />`))
 
       const dir = join(file, '..')

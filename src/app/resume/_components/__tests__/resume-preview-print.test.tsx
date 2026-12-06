@@ -3,7 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/components/layout/navbar', () => ({ Navbar: () => null }))
-vi.mock('../../resume-viewer', () => ({ ResumeViewer: () => null }))
+vi.mock('../pdf-viewer', () => ({ PdfViewer: () => null }))
 
 import ResumePageContent from '../resume-page-content'
 

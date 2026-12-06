@@ -4,7 +4,7 @@ import { TrendingUp, Users, Target, DollarSign } from 'lucide-react'
 
 import { ProjectPageLayout } from '@/components/projects/project-page-layout'
 import { useTabQueryState } from '@/components/projects/use-tab-query-state'
-import { TabStateBoundary } from '@/components/projects/tab-state-boundary'
+import { TAB_STATE_REASON, TabStateBoundary } from '@/components/projects/tab-state-boundary'
 import { MetricsGrid } from '@/components/projects/metrics-grid'
 import { SectionCard } from '@/components/ui/section-card'
 import { ProjectJsonLd } from '@/components/seo/json-ld/project-json-ld'
@@ -111,7 +111,7 @@ export default function PartnerPerformanceIntelligence() {
           description="Comprehensive partner analytics and performance insights"
           className="mb-8"
         >
-          <TabStateBoundary fallback={<OverviewTab />}>
+          <TabStateBoundary fallback={<OverviewTab />} reason={TAB_STATE_REASON}>
             {activeTab === 'overview' && <OverviewTab />}
             {activeTab === 'tiers' && <TiersTab />}
             {activeTab === 'top-performers' && <TopPerformersTab />}

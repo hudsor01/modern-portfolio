@@ -14,7 +14,7 @@ import { computeResumeSourceHash, hashResumePrintText } from '../resume-source-h
 // main#main-content, and the PDF viewer only while the preview is open (screen
 // only, print:hidden).
 vi.mock('@/components/layout/navbar', () => ({ Navbar: () => null }))
-vi.mock('@/app/resume/resume-viewer', () => ({ ResumeViewer: () => null }))
+vi.mock('@/app/resume/_components/pdf-viewer', () => ({ PdfViewer: () => null }))
 
 /**
  * RESUME_PDF_FILENAME (in public/) is generated from the served /resume page

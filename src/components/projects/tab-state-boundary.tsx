@@ -27,6 +27,10 @@ import { browser } from 'react-dom'
  * React reports a `browser()` bailout through `onBrowserBailout` with an empty
  * digest, so the browser client-renders the boundary without a recoverable error.
  *
+ * The same boundary serves the `/projects` list, whose `?search=` and `?category=`
+ * are equally invisible to its static prerender. `reason` is the string React reports
+ * for the bailout, so each page passes its own.
+ *
  * Everything that renders differently per tab (the tab content and the tab buttons'
  * pressed state) goes inside one of these, with the page's default (first) tab as the
  * fallback. The same guide warns that crawlers which don't run JavaScript see only the
@@ -35,24 +39,26 @@ import { browser } from 'react-dom'
  * browser the boundary renders the URL's tab in place of the fallback: identical
  * content on the bare URL, and a one-time swap on a `?tab=` deep link.
  */
-const REASON =
+export const TAB_STATE_REASON =
   "A project page's active tab comes from the URL's ?tab=, which its static prerender cannot see."
 
-function BrowserOnly({ children }: { children: ReactNode }) {
-  use(browser(REASON))
+function BrowserOnly({ reason, children }: { reason: string; children: ReactNode }) {
+  use(browser(reason))
   return children
 }
 
 export function TabStateBoundary({
   fallback,
+  reason,
   children,
 }: {
   fallback: ReactNode
+  reason: string
   children: ReactNode
 }) {
   return (
     <Suspense fallback={fallback}>
-      <BrowserOnly>{children}</BrowserOnly>
+      <BrowserOnly reason={reason}>{children}</BrowserOnly>
     </Suspense>
   )
 }

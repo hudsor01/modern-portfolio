@@ -189,4 +189,39 @@ describe('ProjectCard', () => {
     expect(cls).toContain('font-sans text-base font-semibold tabular-nums')
     expect(cls).not.toContain('font-mono')
   })
+
+  describe('entrance animation', () => {
+    const wrapper = () => screen.getByRole('link', { name: baseProject.title }).parentElement
+
+    it('fades in with a staggered delay by default', () => {
+      render(<ProjectCard project={baseProject} index={3} />)
+      expect(wrapper()?.classList.contains('animate-fade-in-up')).toBe(true)
+      expect(wrapper()?.style.animationDelay).toBe('240ms')
+    })
+
+    it('animate={true} matches the default', () => {
+      render(<ProjectCard project={baseProject} index={3} animate />)
+      expect(wrapper()?.classList.contains('animate-fade-in-up')).toBe(true)
+      expect(wrapper()?.style.animationDelay).toBe('240ms')
+    })
+
+    it('animate={false} keeps the wrapper but drops the fade and delay', () => {
+      render(<ProjectCard project={baseProject} index={3} animate={false} />)
+      const el = wrapper()
+      expect(el).toBeTruthy()
+      expect(el?.className).not.toContain('animate-')
+      expect(el?.hasAttribute('style')).toBe(false)
+    })
+
+    it('renders the same link markup with and without the fade', () => {
+      // useId makes the aria ids differ per render; normalise them.
+      const markup = (el: HTMLElement) =>
+        el.querySelector('a')?.outerHTML.replace(/_r_[a-z0-9]+_/g, 'ID')
+      const on = render(<ProjectCard project={baseProject} animate />)
+      const linkOn = markup(on.container)
+      on.unmount()
+      const off = render(<ProjectCard project={baseProject} animate={false} />)
+      expect(markup(off.container)).toBe(linkOn)
+    })
+  })
 })

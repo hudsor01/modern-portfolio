@@ -2,7 +2,7 @@
 
 import { DollarSign, Brain, Users, Calendar } from 'lucide-react'
 import { useTabQueryState } from '@/components/projects/use-tab-query-state'
-import { TabStateBoundary } from '@/components/projects/tab-state-boundary'
+import { TAB_STATE_REASON, TabStateBoundary } from '@/components/projects/tab-state-boundary'
 
 import { ProjectPageLayout } from '@/components/projects/project-page-layout'
 import { MetricsGrid } from '@/components/projects/metrics-grid'
@@ -103,7 +103,7 @@ export default function CustomerLifetimeValueAnalytics() {
           description="Comprehensive customer lifetime value analysis and insights"
           className="mb-8"
         >
-          <TabStateBoundary fallback={<OverviewTab />}>
+          <TabStateBoundary fallback={<OverviewTab />} reason={TAB_STATE_REASON}>
             {activeTab === 'overview' && <OverviewTab />}
             {activeTab === 'segments' && <SegmentsTab />}
             {activeTab === 'predictions' && <PredictionsTab />}

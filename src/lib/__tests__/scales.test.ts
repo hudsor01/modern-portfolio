@@ -765,7 +765,7 @@ describe('S5 legacy control classes', () => {
     'src/components/layout/navbar.tsx',
     'src/components/tools/tool-card.tsx',
     'src/components/projects/case-study-footer.tsx',
-    'src/app/resume/resume-viewer.tsx',
+    'src/app/resume/_components/pdf-viewer.tsx',
   ])('R4: %s uses controlVariants', (file) => {
     const src = readFileSync(join(process.cwd(), file), 'utf8')
     expect(src).toMatch(/from '@\/components\/ui\/control'/)

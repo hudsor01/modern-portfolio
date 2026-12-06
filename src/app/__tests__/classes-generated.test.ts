@@ -128,7 +128,7 @@ const NON_CLASS_WORDS: Record<string, { files: string[]; why: string }> = {
   },
   lg: {
     files: [
-      'src/app/resume/resume-viewer.tsx',
+      'src/app/resume/_components/pdf-viewer.tsx',
       'src/components/contact/contact-form.tsx',
       'src/components/layout/navbar.tsx',
       'src/components/projects/case-study-footer.tsx',

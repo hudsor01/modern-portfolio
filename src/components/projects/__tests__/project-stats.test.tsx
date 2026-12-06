@@ -4,19 +4,26 @@ import { render, screen, cleanup } from '@testing-library/react'
 import { STAT_LABELS, type StatKey } from '@/lib/stats'
 import { ProjectStats } from '../project-stats'
 
+// Tile children: icon box, value, label. Only the Case Studies value is checked here.
+function caseStudiesValue(root: HTMLElement): string {
+  const tile = root.querySelectorAll('[data-testid="project-stat-tile"]')[3]
+  const text = tile?.children[1]?.textContent ?? ''
+  expect(text).not.toContain('+')
+  return text
+}
+
 describe('ProjectStats', () => {
   beforeEach(() => {
     cleanup()
   })
 
-  it('renders the static stats and substitutes totalProjects into the last card', () => {
+  it('renders the static stats and shows the exact totalProjects in the last card', () => {
     render(<ProjectStats totalProjects={13} />)
     expect(screen.getByText('Revenue Impact')).toBeTruthy()
     expect(screen.getByText('Transaction Growth')).toBeTruthy()
     expect(screen.getByText('Network Growth')).toBeTruthy()
     expect(screen.getByText('Case Studies')).toBeTruthy()
-    // The 4th value uses totalProjects+
-    expect(screen.getByText('13+')).toBeTruthy()
+    expect(caseStudiesValue(document.body)).toBe('13')
   })
 
   it('renders 4 cards in non-loading state', () => {
@@ -40,11 +47,11 @@ describe('ProjectStats', () => {
     }
   })
 
-  it('updates the case studies value when totalProjects changes', () => {
-    const { rerender } = render(<ProjectStats totalProjects={11} />)
-    expect(screen.getByText('11+')).toBeTruthy()
+  it('shows the exact case studies count when totalProjects changes', () => {
+    const { container, rerender } = render(<ProjectStats totalProjects={11} />)
+    expect(caseStudiesValue(container)).toBe('11')
     rerender(<ProjectStats totalProjects={20} />)
-    expect(screen.getByText('20+')).toBeTruthy()
+    expect(caseStudiesValue(container)).toBe('20')
   })
 
   it('tags each headline stat once with its canonical label', () => {

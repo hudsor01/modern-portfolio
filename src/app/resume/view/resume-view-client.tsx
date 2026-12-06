@@ -3,7 +3,7 @@
 import { SECTION_RHYTHM } from '@/lib/section-rhythm'
 import { cn } from '@/lib/utils'
 import { RESUME_PDF_DOWNLOAD_NAME, RESUME_PDF_PATH } from '@/lib/resume-pdf'
-import React, { useState } from 'react'
+import React from 'react'
 import { Navbar } from '@/components/layout/navbar'
 import { Download, FileText, ExternalLink } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -11,12 +11,10 @@ import { Card } from '@/components/ui/card'
 import { DecorativeBlob } from '@/components/ui/decorative-blob'
 import Link from 'next/link'
 import { CONTACT } from '@/lib/contact-info'
+import { PdfViewer } from '../_components/pdf-viewer'
 import { headline } from '../data/constants'
 
 const ResumeViewClient = React.memo(function ResumeViewClient() {
-  const [isLoading, setIsLoading] = useState(true)
-  const [error, setError] = useState(false)
-
   const handleDownload = () => {
     const link = document.createElement('a')
     link.href = RESUME_PDF_PATH
@@ -24,15 +22,6 @@ const ResumeViewClient = React.memo(function ResumeViewClient() {
     document.body.appendChild(link)
     link.click()
     document.body.removeChild(link)
-  }
-
-  const handlePdfLoad = () => {
-    setIsLoading(false)
-  }
-
-  const handlePdfError = () => {
-    setIsLoading(false)
-    setError(true)
   }
 
   return (
@@ -94,66 +83,8 @@ const ResumeViewClient = React.memo(function ResumeViewClient() {
           {/* PDF Viewer */}
           <div className="max-w-5xl mx-auto">
             <Card padding="none" className="overflow-hidden">
-              {isLoading && (
-                <div className="flex items-center justify-center h-96">
-                  <div className="text-center">
-                    <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
-                    <p>Loading PDF...</p>
-                  </div>
-                </div>
-              )}
-
-              {error && (
-                <div className="flex items-center justify-center h-96">
-                  <div className="text-center">
-                    <FileText className="h-16 w-16 text-muted-foreground mx-auto mb-4" />
-                    <p className="mb-4">Unable to display PDF in browser</p>
-                    <Button
-                      data-track="Resume Download"
-                      data-track-location="resume-view-fallback"
-                      data-track-target={RESUME_PDF_PATH}
-                      onClick={handleDownload}
-                    >
-                      <Download className="mr-2 h-4 w-4" />
-                      Download Instead
-                    </Button>
-                  </div>
-                </div>
-              )}
-
-              {!error && (
-                <object
-                  data={RESUME_PDF_PATH}
-                  type="application/pdf"
-                  className="w-full h-[800px] border-0 bg-white"
-                  aria-label="Richard Hudson Resume"
-                  onLoad={handlePdfLoad}
-                  onError={handlePdfError}
-                  style={{ display: isLoading ? 'none' : 'block' }}
-                >
-                  <p className="text-center p-8">
-                    Your browser can't display PDFs inline.{' '}
-                    <a
-                      data-track="Resume Open"
-                      data-track-location="resume-view-fallback"
-                      href={RESUME_PDF_PATH}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-link"
-                    >
-                      Open PDF in new tab
-                    </a>
-                  </p>
-                </object>
-              )}
+              <PdfViewer location="resume-view" />
             </Card>
-
-            {/* Mobile Fallback Message */}
-            <div className="md:hidden mt-6 p-4 bg-muted/50 border border-border rounded-xl">
-              <p className="text-center">
-                For the best mobile experience, tap "Download PDF" or "Open in New Tab" above
-              </p>
-            </div>
           </div>
         </div>
       </main>

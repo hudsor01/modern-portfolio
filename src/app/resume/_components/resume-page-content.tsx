@@ -8,7 +8,7 @@ import { useEffect, useState } from 'react'
 import { useToast } from '@/hooks/use-sonner-toast'
 import { Navbar } from '@/components/layout/navbar'
 import { Card } from '@/components/ui/card'
-import { ResumeViewer } from '../resume-viewer'
+import { PdfViewer } from './pdf-viewer'
 import { createContextLogger } from '@/lib/logger'
 import { HeroHeader } from './HeroHeader'
 import { AboutSection } from './AboutSection'
@@ -24,12 +24,6 @@ export default function ResumePageContent() {
   const { loading: showLoadingToast, success: showSuccessToast, error: showErrorToast } = useToast()
   const [showPdf, setShowPdf] = useState(false)
   const [isDownloading, setIsDownloading] = useState(false)
-  const [pdfUrl, setPdfUrl] = useState('')
-
-  useEffect(() => {
-    // Set the PDF URL once on client side with proper encoding
-    setPdfUrl(RESUME_PDF_PATH)
-  }, [])
 
   // Warm the static print faces (print-fonts.css) after load so the first
   // print already uses them; nothing on screen renders with them.
@@ -109,7 +103,7 @@ export default function ResumePageContent() {
               padding="none"
               className="overflow-hidden animate-fade-in-up print:hidden"
             >
-              {pdfUrl && <ResumeViewer pdfUrl={pdfUrl} />}
+              <PdfViewer location="resume-preview" />
             </Card>
           )}
         </div>

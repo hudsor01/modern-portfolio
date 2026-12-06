@@ -84,6 +84,7 @@ test.describe('Projects Listing Page', () => {
 
     const { cards, initialCount } = await listedProjectCards(page)
 
+    await expect(searchInput).toBeEnabled()
     await searchInput.fill('revenue')
     await expect(page).toHaveURL(/search=revenue/)
 
@@ -96,6 +97,7 @@ test.describe('Projects Listing Page', () => {
 
     const categoryTrigger = page.getByRole('combobox', { name: 'Filter by category' })
     await expect(categoryTrigger).toBeVisible()
+    await expect(categoryTrigger).toBeEnabled()
     await categoryTrigger.click()
 
     const options = page.getByRole('option')
@@ -114,11 +116,19 @@ test.describe('Projects Listing Page', () => {
   test('shows "no projects" message when search has no results', async ({ page }) => {
     // Search for something that won't match
     const searchInput = page.getByPlaceholder(/search/i)
+    await expect(searchInput).toBeEnabled()
     await searchInput.fill('xyznonexistentproject123')
 
     // Should show no results message
     const noResults = page.getByText(/no projects match|no projects yet/i)
     await expect(noResults).toBeVisible()
+  })
+
+  test('Case Studies tile shows the exact project count', async ({ page }) => {
+    const tile = page.getByTestId('project-stat-tile').nth(3)
+    await expect(tile).toContainText('Case Studies')
+    await expect(tile.getByText(String(PROJECT_COUNT), { exact: true })).toBeVisible()
+    expect(await tile.innerText()).not.toContain('+')
   })
 
   test('displays featured work section heading', async ({ page }) => {
