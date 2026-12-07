@@ -7,7 +7,7 @@ import { expectDownloadOrFallback } from './_helpers/downloads'
  *
  * Tests the complete resume user journey:
  * - Resume content display
- * - PDF view toggle
+ * - PDF preview disclosure
  * - PDF download functionality
  * - Section navigation
  */
@@ -32,7 +32,7 @@ test.describe('Resume Page', () => {
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Richard Hudson')
   })
 
-  test('displays all resume sections when not in PDF view', async ({ page }) => {
+  test('displays all resume sections when the preview is closed', async ({ page }) => {
     // Sections are the page's H2s (About, Experience, Education, Certifications,
     // Skills by area); job titles are H3s. "Experience" is visually hidden, so
     // it is asserted attached rather than visible. The role pill is a tagline
@@ -52,8 +52,7 @@ test.describe('Resume Page', () => {
   })
 
   test('has view PDF toggle button', async ({ page }) => {
-    // Find the view toggle button (PDF View or Interactive View)
-    // Control exists in HeroHeader.tsx; it toggles between these two labels.
+    // Control exists in HeroHeader.tsx; it reads "Preview PDF" closed, "Hide preview" open.
     const toggleButton = page.getByRole('button', { name: /preview pdf|hide preview/i })
     await expect(toggleButton).toBeVisible()
   })
@@ -171,7 +170,7 @@ test.describe('Resume Page', () => {
   })
 
   test('passes accessibility audit', async ({ page }) => {
-    // Excludes: decorative elements, and the PDF viewer object (may have issues).
+    // Excludes: decorative elements, and the embedded PDF object (may have issues).
     await expectNoAxeViolations(page, ['.blur-3xl', 'object[type="application/pdf"]'])
   })
 
