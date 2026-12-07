@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { guardRequests } from './_helpers/hydration'
 import { getOnly } from './_helpers/settle'
 
 /**
@@ -11,9 +12,11 @@ import { getOnly } from './_helpers/settle'
  * Sentry upgrade renames the marker. The DSN-independent one walks the chunk graph (Turbopack
  * encodes lazily loaded chunk paths as string literals in the chunks that load them) from the
  * initial scripts and requires a chunk not loaded up front to carry the marker, so it runs on
- * every build including CI's DSN-less one. The browser one loads the page and requires that a
+ * every build including CI's DSN-less one. The browser one loads the page on a non-local hostname
+ * (Chromium maps it to the local server; the SDK is off on localhost, D-10) and requires that a
  * chunk fetched after idle carries it, proving the chunk really loads; it runs only when the
- * build inlined a DSN (without one the SDK, and so replay, is disabled by design). Runs against
+ * build inlined a DSN (without one the SDK, and so replay, is disabled by design). A third test
+ * proves the same DSN build loads no replay on localhost. Runs against
  * the production build only (a dev server bundles differently).
  */
 
@@ -38,6 +41,42 @@ async function initialScripts(
       ),
     ),
   ].filter((src) => src.startsWith('/_next/static/'))
+}
+
+/** A hostname `isLocalHostname` does not treat as local; Chromium maps it to the local server. */
+const OFF_LOCAL_HOST = 'replay.test'
+
+const NO_DSN = 'build has no NEXT_PUBLIC_SENTRY_DSN, so the browser SDK (and replay) is disabled'
+
+/** Whether the build inlined a DSN into the scripts `/` loads up front. */
+async function buildHasDsn(request: import('@playwright/test').APIRequestContext): Promise<boolean> {
+  for (const src of await initialScripts(request, '/')) {
+    if (INLINED_DSN.test(await (await request.get(src)).text())) return true
+  }
+  return false
+}
+
+/** Every `/_next/static` script path the page loads from now on (path only, so any host works). */
+async function recordChunks(page: import('@playwright/test').Page): Promise<Set<string>> {
+  const chunks = new Set<string>()
+  page.on('response', (response) => {
+    const { pathname } = new URL(response.url())
+    if (pathname.startsWith('/_next/static/') && pathname.endsWith('.js')) chunks.add(pathname)
+  })
+  return chunks
+}
+
+/** The recorded chunks whose body carries the replay marker, fetched from the test server. */
+async function replayCarriers(
+  request: import('@playwright/test').APIRequestContext,
+  chunks: Set<string>,
+): Promise<string[]> {
+  const carriers: string[] = []
+  for (const path of chunks) {
+    const response = await request.get(path)
+    if (response.ok() && (await response.text()).includes(REPLAY_MARKER)) carriers.push(path)
+  }
+  return carriers
 }
 
 /** A chunk path as Turbopack's runtime writes it in the chunk that loads it (`"static/chunks/<name>.js"`). */
@@ -132,33 +171,60 @@ test.describe('replay stays out of first-load JS', () => {
     request,
   }) => {
     // The browser SDK is disabled on localhost (`isLocalHostname`), replay included, so a
-    // build that inlined NEXT_PUBLIC_SENTRY_DSN still loads no replay chunk here. Without
-    // a DSN there is nothing to guard; the lazily-referenced-chunk control above covers
-    // the marker itself.
-    let hasDsn = false
-    for (const src of await initialScripts(request, '/')) {
-      if (INLINED_DSN.test(await (await request.get(src)).text())) {
-        hasDsn = true
-        break
-      }
-    }
-    test.skip(!hasDsn, 'build has no NEXT_PUBLIC_SENTRY_DSN, so the browser SDK (and replay) is disabled')
-
+    // build that inlined NEXT_PUBLIC_SENTRY_DSN still loads no replay chunk here.
+    test.skip(!(await buildHasDsn(request)), NO_DSN)
     await getOnly(page)
-    const chunks = new Set<string>()
-    page.on('response', (response) => {
-      const { pathname } = new URL(response.url())
-      if (pathname.startsWith('/_next/static/') && pathname.endsWith('.js')) chunks.add(response.url())
-    })
+    const chunks = await recordChunks(page)
     await page.goto('/')
     await page.waitForLoadState('networkidle')
     // Replay would be added once the browser is idle (<= 2 s); wait past that window.
     await page.waitForTimeout(4_000)
-    const carriers: string[] = []
-    for (const url of chunks) {
-      const response = await request.get(url)
-      if (response.ok() && (await response.text()).includes(REPLAY_MARKER)) carriers.push(url)
+    expect(
+      await replayCarriers(request, chunks),
+      `chunks loaded on localhost that carry ${REPLAY_MARKER}`,
+    ).toEqual([])
+  })
+})
+
+/**
+ * The browser positive control: off localhost a DSN build really loads the replay chunk after
+ * idle. Chromium maps a non-local hostname to the local server, so `isLocalHostname` is false
+ * and the SDK starts; every Sentry envelope is fulfilled locally (`guardRequests`), so nothing
+ * leaves the machine. Runs only on a build that inlined a DSN.
+ */
+test.describe('replay loads after idle off localhost', () => {
+  test.skip(
+    ({ browserName, isMobile }) => browserName !== 'chromium' || isMobile,
+    'host mapping is a desktop Chromium launch switch',
+  )
+
+  test('positive control: a chunk loaded after idle carries the replay marker', async ({
+    playwright,
+    request,
+    baseURL,
+  }) => {
+    test.skip(!(await buildHasDsn(request)), NO_DSN)
+    // launchOptions cannot vary per describe, so this test launches its own mapped browser.
+    const browser = await playwright.chromium.launch({
+      args: [`--host-resolver-rules=MAP ${OFF_LOCAL_HOST} 127.0.0.1`],
+    })
+    try {
+      const page = await browser.newPage()
+      await guardRequests(page)
+      const chunks = await recordChunks(page)
+      const url = new URL('/', baseURL)
+      url.hostname = OFF_LOCAL_HOST
+      await page.goto(url.href)
+      await page.waitForLoadState('networkidle')
+      // Replay is added from its own chunk once the browser is idle, so poll until it has loaded.
+      await expect
+        .poll(async () => (await replayCarriers(request, chunks)).length, {
+          message: `no loaded /_next/static chunk contains ${REPLAY_MARKER}`,
+          timeout: 30_000,
+        })
+        .toBeGreaterThan(0)
+    } finally {
+      await browser.close()
     }
-    expect(carriers, `chunks loaded on localhost that carry ${REPLAY_MARKER}`).toEqual([])
   })
 })
