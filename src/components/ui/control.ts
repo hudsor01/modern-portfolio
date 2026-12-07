@@ -76,6 +76,7 @@ export const FOCUS_PROXY =
  * - card: Card interactive variant
  * - row: table row reading aid
  * - nudge: back button motion nudge
+ * - expanded: a disclosure button while aria-expanded="true" (résumé Preview PDF): primary fill and border with primary-foreground text, primary-hover on hover; outranks the outline role's copper hover by variant specificity
  */
 export const CONTROL_HOVER = {
   primary: 'hover:bg-primary-hover',
@@ -95,4 +96,6 @@ export const CONTROL_HOVER = {
   card: 'hover:border-primary/40 hover:shadow-md',
   row: 'hover:bg-muted/50',
   nudge: 'hover:translate-x-[-2px]',
+  expanded:
+    'aria-expanded:bg-primary aria-expanded:text-primary-foreground aria-expanded:border-primary aria-expanded:hover:bg-primary-hover aria-expanded:hover:border-primary-hover aria-expanded:hover:text-primary-foreground',
 } as const
