@@ -1,4 +1,5 @@
 import * as Sentry from '@sentry/nextjs'
+import { isLocalHostname } from '@/lib/sentry-local-host'
 import { scheduleReplayLoad, shouldLoadReplay } from '@/lib/sentry-lazy-replay'
 import { parseSampleRate, resolveDataCollection, resolveEnvironment } from './sentry.shared'
 
@@ -9,6 +10,10 @@ import { parseSampleRate, resolveDataCollection, resolveEnvironment } from './se
 // Ref: https://docs.sentry.io/platforms/javascript/guides/nextjs/
 
 const dsn = process.env.NEXT_PUBLIC_SENTRY_DSN
+
+// Local and e2e servers carry a DSN pulled into `.env`; their errors are not
+// production incidents (Sentry issues H/J), so the SDK stays off on localhost.
+const isLocalHost = typeof location !== 'undefined' && isLocalHostname(location.hostname)
 
 // Full tracing. This is a low-traffic site, and span quota is separate from the
 // error quota — so sampling at 1 cannot cause errors to be dropped. Dial down via
@@ -36,7 +41,7 @@ const replaysOnErrorSampleRate = parseSampleRate(
 
 Sentry.init({
   dsn,
-  enabled: Boolean(dsn) && process.env.NODE_ENV !== 'test',
+  enabled: Boolean(dsn) && process.env.NODE_ENV !== 'test' && !isLocalHost,
   environment: resolveEnvironment(
     process.env.NEXT_PUBLIC_SENTRY_ENVIRONMENT,
     process.env.NEXT_PUBLIC_VERCEL_ENV
@@ -66,6 +71,7 @@ Sentry.init({
 })
 
 if (
+  !isLocalHost &&
   shouldLoadReplay({
     dsn,
     nodeEnv: process.env.NODE_ENV,

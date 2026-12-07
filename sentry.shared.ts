@@ -32,7 +32,11 @@ export const parseSampleRate = (value: string | undefined, fallback: number): nu
 /**
  * Resolve the Sentry `environment` tag.
  *
- * Prefers an explicit override, then Vercel's own `VERCEL_ENV`
+ * Prefers an explicit label, except that `production` is only honoured on a
+ * Vercel deployment (`VERCEL_ENV` / `NEXT_PUBLIC_VERCEL_ENV` set): a `.env`
+ * pulled from Vercel must not make a local or e2e server report as production
+ * (Sentry issues H/J). Any other explicit label (e2e builds set `e2e`) wins.
+ * Then Vercel's own `VERCEL_ENV`
  * (`production` | `preview` | `development`). Using `VERCEL_ENV` is what keeps
  * preview-deploy noise separable from real production traffic in the Sentry UI —
  * both build with `NODE_ENV=production`, so `NODE_ENV` alone would label them
@@ -48,7 +52,7 @@ export const resolveEnvironment = (
   vercelEnv: string | undefined,
   nodeEnv: string | undefined = process.env.NODE_ENV
 ): string => {
-  if (explicit) return explicit
+  if (explicit && !(explicit === 'production' && !vercelEnv)) return explicit
   if (vercelEnv) return vercelEnv
   return nodeEnv === 'production' ? 'local' : nodeEnv || 'development'
 }
