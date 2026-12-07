@@ -4,6 +4,13 @@ import { expect, test } from '@playwright/test'
 import { CHART_PAGES } from './_helpers/chart-pages'
 import { databaseAvailable, NEEDS_DATABASE } from './_helpers/database'
 import { getOnly, settleLayout } from './_helpers/settle'
+import {
+  EXTRA_ROUTES,
+  MISSING_ROUTE,
+  routeGroup,
+  sitemapListing,
+  sweptSitemapPaths,
+} from './_helpers/sitemap'
 import { focusablePre, tableScrollLabel, wrapTables } from '../src/lib/table-scroll'
 
 /**
@@ -29,8 +36,8 @@ const TAGS = ['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa', 'best-practice']
 const WIDTHS = [320, 360, 375, 390] as const
 const GROUPS = 10
 const MAX_PER_GROUP = 12
-const MISSING = '/this-page-does-not-exist'
-const EXTRA = ['/resume/view', '/contact/sent', MISSING]
+const MISSING = MISSING_ROUTE
+const EXTRA: string[] = [...EXTRA_ROUTES]
 const TAB_PATHS = CHART_PAGES.flatMap((p) => p.urls.map((u) => u.url)).filter((u) =>
   u.includes('?tab='),
 )
@@ -75,55 +82,18 @@ async function emulateClassicScrollbar(page: Page, browserName: string): Promise
   return SCROLLBAR
 }
 
-interface Sitemap {
-  /** Pathnames from the `<loc>` parse every test uses. */
-  paths: string[]
-  /** Pathnames read a second, independent way (string splitting, no regex), for the coverage test. */
-  rawPaths: string[]
-}
-
-/**
- * One sitemap fetch per worker, shared by every test in it, so the coverage test and the
- * group tests in a worker read the same list. A rejected fetch fails every test in the
- * worker the same way.
- */
-let sitemapCache: Promise<Sitemap> | undefined
-
-function sitemap(request: APIRequestContext): Promise<Sitemap> {
-  sitemapCache ??= (async () => {
-    const response = await request.get('/sitemap.xml')
-    if (!response.ok()) throw new Error(`/sitemap.xml responded ${response.status()}`)
-    const xml = await response.text()
-    const paths = [...xml.matchAll(/<loc>\s*([^<\s]+)\s*<\/loc>/g)].map(
-      (m) => new URL(m[1] as string).pathname,
-    )
-    const rawPaths = xml
-      .split('<loc>')
-      .slice(1)
-      .map((chunk) => new URL(chunk.slice(0, chunk.indexOf('</loc>')).trim()).pathname)
-    return { paths, rawPaths }
-  })()
-  return sitemapCache
-}
-
-async function sitemapPaths(request: APIRequestContext): Promise<string[]> {
-  const { paths } = await sitemap(request)
-  expect(paths.length, 'sitemap lists at least 20 URLs').toBeGreaterThanOrEqual(20)
-  return paths
-}
-
 /**
  * Every URL the sweep covers, sorted. The sitemap is force-dynamic and ordered by
  * publishedAt only, so two workers can read posts that share a timestamp in different
  * orders; sorting makes every worker compute the same groups.
  */
 async function allPaths(request: APIRequestContext): Promise<string[]> {
-  const all = [...(await sitemapPaths(request)), ...EXTRA, ...TAB_PATHS]
+  const all = [...(await sweptSitemapPaths(request)), ...EXTRA, ...TAB_PATHS]
   return [...new Set(all)].sort()
 }
 
 function group(paths: string[], index: number): string[] {
-  return paths.filter((_, i) => i % GROUPS === index)
+  return routeGroup(paths, index, GROUPS)
 }
 
 test.describe.configure({ mode: 'parallel' })
@@ -143,7 +113,7 @@ test('route groups cover every URL exactly once', async ({ request }) => {
 
   // Checked against the sitemap read independently of the parser the groups use, so a
   // <loc> the parse drops or a path no group runs fails here.
-  const { rawPaths } = await sitemap(request)
+  const { rawPaths } = await sitemapListing(request)
   expect(new Set(rawPaths).size, 'the sitemap lists no URL twice').toBe(rawPaths.length)
   const extras = [...EXTRA, ...TAB_PATHS]
   expect(
@@ -350,7 +320,7 @@ test('wide tables, code and long tokens stay inside a post @320px', async ({
   browserName,
 }) => {
   test.skip(!(await databaseAvailable(request)), NEEDS_DATABASE)
-  const post = (await sitemapPaths(request)).find((p) => POST_PATH.test(p))
+  const post = (await sweptSitemapPaths(request)).find((p) => POST_PATH.test(p))
   expect(post, 'sitemap lists a post').toBeTruthy()
 
   await getOnly(page)

@@ -1,6 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
 import { databaseAvailable, NEEDS_DATABASE } from './_helpers/database'
-import { firstPostHref } from './_helpers/blog'
 import {
   extensionShift,
   FLOOR_PX,
@@ -10,56 +9,71 @@ import {
   standaloneLinks,
 } from './_helpers/link-hit-areas'
 import { getOnly, settleLayout } from './_helpers/settle'
+import {
+  EXTRA_ROUTES,
+  MISSING_ROUTE,
+  routeGroup,
+  sitemapListing,
+  sweptSitemapPaths,
+} from './_helpers/sitemap'
 
 /**
- * HDR-03 (AUD-24, D-08..D-11): every standalone text link in <main> has a hit box
- * at least 44px tall at 390 and 320 that overlaps no other target, takes the click
- * (elementFromPoint above and below the text line and inside both box edges resolves
- * to the link), moves nothing when its extension is taken away (text line, the boxes
- * before and after it and the page height, against the link's pre-phase display), and
- * keeps its focus outline unclipped. Sized controls
- * (Button links, BackButton: fixed control heights) are measured against the 24px
- * floor only. Running-text links, nav, breadcrumbs, header and footer are out of
- * scope (D-10). GET-only; geometry is read at scroll position 0 without scrolling.
+ * HDR-03 (AUD-24, D-08..D-11): every standalone text link in <main>, on every sitemap
+ * URL plus /resume/view, /contact/sent, the not-found pages and a /blog search, has a
+ * hit box at least 44px tall at 390 and 320 that overlaps no other target, takes the
+ * click (elementFromPoint above and below the text line and inside both box edges
+ * resolves to the link), moves nothing when its extension is taken away (text line,
+ * the boxes before and after it and the page height, against the link's pre-phase
+ * display), and keeps
+ * its focus outline unclipped. Sized controls (Button links, BackButton: fixed control
+ * heights) are measured against the 24px floor only. Running-text links, nav,
+ * breadcrumbs, header, footer, card and tile links are excluded by rule in
+ * `standaloneLinks`, never by route (D-10). Each route loads once at 390 and is resized
+ * to 320. The sweep is split into route groups so CI's count-based shards balance; a
+ * coverage test proves no route is dropped. GET-only.
  */
 
 const WIDTHS = [390, 320] as const
 const TOLERANCE = 0.5
+const GROUPS = 8
+const MAX_PER_GROUP = 12
+
+/** Not-found templates of their own (the project one) and the search render of /blog. */
+const EXTRA = [...EXTRA_ROUTES, '/projects/nope', '/blog?q=revenue']
+const NOT_FOUND_ROUTES = new Set([MISSING_ROUTE, '/projects/nope'])
+const POST = /^\/blog\/(?!category\/)[^/]+$/
+const CATEGORY = /^\/blog\/category\/[^/]+$/
 
 interface Expected {
   selector: string
   count: number
 }
 
-interface RouteCase {
-  route: string
-  /** Links the sweep must find on the route (standalone, or a sized control). */
-  expected: Expected[]
-}
-
-const TOOL_RELATED: Expected = { selector: 'main a[data-track-location="tool-related"]', count: 4 }
 const NOT_FOUND: Expected = { selector: 'main a[data-track-location="not-found"]', count: 1 }
 
-const ROUTES: RouteCase[] = [
-  {
-    route: '/',
-    expected: [
-      { selector: 'main a[data-track-location="home-featured"][href="/projects"]', count: 1 },
-    ],
-  },
-  { route: '/about', expected: [{ selector: 'main a[data-track="Email Click"]', count: 1 }] },
-  { route: '/privacy', expected: [{ selector: 'main a[href="/contact"]', count: 1 }] },
-  { route: '/nope-404', expected: [NOT_FOUND] },
-  { route: '/projects/nope', expected: [NOT_FOUND] },
-  { route: '/tools/pipeline-coverage-calculator', expected: [TOOL_RELATED] },
-  { route: '/tools/revops-maturity-scorecard', expected: [TOOL_RELATED] },
-  { route: '/projects', expected: [] },
-  { route: '/tools', expected: [] },
-  { route: '/contact', expected: [] },
-  { route: '/contact/sent', expected: [] },
-  { route: '/resume', expected: [] },
-  { route: '/projects/revenue-kpi', expected: [{ selector: '[data-testid="back-button"]', count: 1 }] },
-]
+/** Links the sweep must find on a route (standalone, or a sized control). Every other route still runs every check. */
+function expectedOn(route: string): Expected[] {
+  if (NOT_FOUND_ROUTES.has(route)) return [NOT_FOUND]
+  if (route === '/') {
+    return [{ selector: 'main a[data-track-location="home-featured"][href="/projects"]', count: 1 }]
+  }
+  if (route === '/about') return [{ selector: 'main a[data-track="Email Click"]', count: 1 }]
+  if (route === '/privacy') return [{ selector: 'main a[href="/contact"]', count: 1 }]
+  if (/^\/tools\/[^/]+$/.test(route)) {
+    return [{ selector: 'main a[data-track-location="tool-related"]', count: 4 }]
+  }
+  if (/^\/projects\/[^/]+$/.test(route)) {
+    return [{ selector: '[data-testid="back-button"]', count: 1 }]
+  }
+  if (POST.test(route)) return [{ selector: 'main a[href="/blog"]', count: 2 }]
+  if (CATEGORY.test(route)) return [{ selector: 'main a[href="/blog"]', count: 1 }]
+  return []
+}
+
+/** Every route the sweep covers, sorted so every worker computes the same groups. */
+async function allRoutes(page: Page): Promise<string[]> {
+  return [...new Set([...(await sweptSitemapPaths(page.request)), ...EXTRA])].sort()
+}
 
 test.describe.configure({ mode: 'parallel' })
 
@@ -68,6 +82,27 @@ test.beforeEach(({}, testInfo) => {
     testInfo.project.name === 'mobile-chrome',
     'Chromium engine again; its 390px viewport is one of the swept widths'
   )
+})
+
+test('route groups cover every sitemap URL and extra route exactly once', async ({ page }) => {
+  const routes = await allRoutes(page)
+  const groups = Array.from({ length: GROUPS }, (_, i) => routeGroup(routes, i, GROUPS))
+  for (const [i, g] of groups.entries()) {
+    expect(g.length, `group ${i + 1} is non-empty`).toBeGreaterThan(0)
+    expect(g.length, `group ${i + 1} stays within ${MAX_PER_GROUP}`).toBeLessThanOrEqual(
+      MAX_PER_GROUP
+    )
+  }
+  const { rawPaths } = await sitemapListing(page.request)
+  for (const route of [...rawPaths, ...EXTRA]) {
+    expect(groups.filter((g) => g.includes(route)).length, `${route} runs once`).toBe(1)
+  }
+  if (await databaseAvailable(page.request)) {
+    expect(routes.some((r) => POST.test(r)), 'at least one /blog/<slug> post').toBe(true)
+    expect(routes.some((r) => CATEGORY.test(r)), 'at least one /blog/category/<slug>').toBe(true)
+  } else {
+    test.info().annotations.push({ type: 'coverage', description: NEEDS_DATABASE })
+  }
 })
 
 /** Measures every standalone link on the loaded page and returns the failures. */
@@ -122,45 +157,34 @@ async function sweep(page: Page, route: string, width: number, expected: Expecte
   return failures
 }
 
-async function open(page: Page, route: string, width: number) {
-  await getOnly(page)
-  await page.emulateMedia({ reducedMotion: 'reduce' })
-  await page.setViewportSize({ width, height: 900 })
-  await page.goto(route)
-  await page.waitForLoadState('networkidle')
-  expect(await settleLayout(page), `${route} at ${width}px: layout did not settle`).toBe(true)
-}
-
-for (const width of WIDTHS) {
-  for (const { route, expected } of ROUTES) {
-    test(`${route} at ${width}px: standalone links have 44px hit areas (HDR-03)`, async ({
-      page,
-    }) => {
-      await open(page, route, width)
-      expect(await sweep(page, route, width, expected)).toEqual([])
-    })
-  }
-
-  test(`first blog post at ${width}px: standalone links have 44px hit areas (HDR-03)`, async ({
+for (let index = 0; index < GROUPS; index += 1) {
+  test(`standalone links have 44px hit areas that take the click @${WIDTHS.join('/')}px, group ${index + 1}/${GROUPS} (HDR-03)`, async ({
     page,
   }) => {
-    test.skip(!(await databaseAvailable(page.request)), NEEDS_DATABASE)
-    const post = await firstPostHref(page)
-    await open(page, post, width)
-    const expected = [{ selector: 'main a[href="/blog"]', count: 2 }]
-    expect(await sweep(page, post, width, expected)).toEqual([])
-  })
+    test.setTimeout(240_000)
+    await getOnly(page)
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    const routes = routeGroup(await allRoutes(page), index, GROUPS)
+    expect(routes.length).toBeGreaterThan(0)
 
-  test(`first blog category at ${width}px: standalone links have 44px hit areas (HDR-03)`, async ({
-    page,
-  }) => {
-    test.skip(!(await databaseAvailable(page.request)), NEEDS_DATABASE)
-    const post = await firstPostHref(page)
-    await page.goto(post)
-    const category = await page.locator('main a[href^="/blog/category/"]').first().getAttribute('href')
-    expect(category, `${post} links no category`).toBeTruthy()
-    await open(page, category as string, width)
-    const expected = [{ selector: 'main a[href="/blog"]', count: 1 }]
-    expect(await sweep(page, category as string, width, expected)).toEqual([])
+    const failures: string[] = []
+    for (const route of routes) {
+      await page.setViewportSize({ width: WIDTHS[0], height: 900 })
+      const response = await page.goto(route)
+      const want = NOT_FOUND_ROUTES.has(route) ? 404 : 200
+      if (response?.status() !== want) {
+        failures.push(`${route}: status ${response?.status()} (want ${want})`)
+      }
+      await page.waitForLoadState('networkidle')
+      for (const width of WIDTHS) {
+        if (width !== WIDTHS[0]) await page.setViewportSize({ width, height: 900 })
+        if (!(await settleLayout(page))) {
+          failures.push(`${route} at ${width}px: layout did not settle`)
+          continue
+        }
+        failures.push(...(await sweep(page, route, width, expectedOn(route))))
+      }
+    }
+    expect(failures, `every standalone link in group ${index + 1}`).toEqual([])
   })
 }
