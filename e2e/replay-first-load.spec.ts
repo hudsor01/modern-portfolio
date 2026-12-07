@@ -127,13 +127,14 @@ test.describe('replay stays out of first-load JS', () => {
     expect(upFront, `chunks the HTML of / loads that carry ${REPLAY_MARKER}`).toEqual([])
   })
 
-  test('positive control: a chunk loaded after idle carries the replay marker', async ({
+  test('a DSN build served on localhost never loads replay (D-10 guard)', async ({
     page,
     request,
   }) => {
-    // Replay only loads when the browser SDK is enabled, i.e. the build inlined
-    // NEXT_PUBLIC_SENTRY_DSN. CI builds without Sentry secrets have none, so
-    // there is nothing to load; with a DSN present the chunk must arrive.
+    // The browser SDK is disabled on localhost (`isLocalHostname`), replay included, so a
+    // build that inlined NEXT_PUBLIC_SENTRY_DSN still loads no replay chunk here. Without
+    // a DSN there is nothing to guard; the lazily-referenced-chunk control above covers
+    // the marker itself.
     let hasDsn = false
     for (const src of await initialScripts(request, '/')) {
       if (INLINED_DSN.test(await (await request.get(src)).text())) {
@@ -151,18 +152,13 @@ test.describe('replay stays out of first-load JS', () => {
     })
     await page.goto('/')
     await page.waitForLoadState('networkidle')
-    // Replay is added from its own chunk once the browser is idle, so poll until it has loaded.
-    await expect
-      .poll(
-        async () => {
-          for (const url of chunks) {
-            const response = await request.get(url)
-            if (response.ok() && (await response.text()).includes(REPLAY_MARKER)) return true
-          }
-          return false
-        },
-        { message: `no loaded /_next/static chunk contains ${REPLAY_MARKER}`, timeout: 30_000 },
-      )
-      .toBe(true)
+    // Replay would be added once the browser is idle (<= 2 s); wait past that window.
+    await page.waitForTimeout(4_000)
+    const carriers: string[] = []
+    for (const url of chunks) {
+      const response = await request.get(url)
+      if (response.ok() && (await response.text()).includes(REPLAY_MARKER)) carriers.push(url)
+    }
+    expect(carriers, `chunks loaded on localhost that carry ${REPLAY_MARKER}`).toEqual([])
   })
 })
