@@ -19,7 +19,7 @@ interface Rect {
   height: number
 }
 
-export interface LinkBox {
+interface LinkBox {
   index: number
   label: string
   href: string
