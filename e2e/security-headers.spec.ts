@@ -227,9 +227,12 @@ test.describe('Security Headers', () => {
     // Chrome serve day-old RSC payloads from its own cache and revalidate them
     // in a background request networkidle waited ~30 s on. Requested as both
     // the document and the RSC prefetch the nav links issue.
-    // revenue-kpi is the ISR route; a local standalone server always lets the rule
-    // win, so this guards the rule. The Vercel HIT is guarded by the expireTime pin
-    // in growth.test.ts plus the post-merge production curl.
+    // revenue-kpi is the ISR route. A local standalone server always lets the
+    // next.config.js rule win, so these cases only show the rule covers that
+    // route; they pass with or without `expireTime` and cannot see the Vercel
+    // cache-HIT header (AUD-03). That is guarded by `bun run check:isr-expire`
+    // (CI build job: expire equals revalidate in the prerender manifest) and the
+    // post-merge production curl.
     for (const path of ['/blog', '/projects', '/projects/revenue-kpi', '/tools', '/blog?q=revenue']) {
       for (const rsc of [false, true]) {
         test(`${path}${rsc ? ' (RSC prefetch)' : ''} is fresh-only in the browser`, async ({
