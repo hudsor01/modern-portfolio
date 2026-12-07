@@ -110,7 +110,7 @@ export function ExpertiseNarrative({ className = '' }: ExpertiseNarrativeProps) 
             style={{ animationDelay: '400ms' }}
           >
             <p className="italic">
-              "Every company says they're data-driven. Most are just spreadsheet-driven. I've spent
+              "Every company says they're data-driven. Most are just spreadsheet-driven. I've spent{' '}
               {YEARS_EXPERIENCE} years learning the difference."
             </p>
           </div>

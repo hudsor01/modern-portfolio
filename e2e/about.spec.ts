@@ -66,6 +66,10 @@ test.describe('/about page', () => {
     const main = page.locator('main')
     await expect(main).toContainText(`${YEARS_EXPERIENCE} years working the messy middle`)
     await expect(main).toContainText(`${YEARS_EXPERIENCE} years solving the same problem`)
+    // The whole sentence, space included ("I've spent10+ years" once shipped).
+    await expect(main).toContainText(
+      `I've spent ${YEARS_EXPERIENCE} years learning the difference.`
+    )
     await expect(main).not.toContainText('Ten years')
   })
 

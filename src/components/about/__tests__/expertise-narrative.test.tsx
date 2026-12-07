@@ -48,7 +48,9 @@ describe('ExpertiseNarrative', () => {
     const { container } = render(<ExpertiseNarrative />)
     const text = container.textContent ?? ''
     expect(text).toContain(`${YEARS_EXPERIENCE} years solving the same problem`)
-    expect(text).toContain(`${YEARS_EXPERIENCE} years learning the difference`)
+    // Whole boundary, space included: a JSX line break before {YEARS_EXPERIENCE}
+    // once rendered "I've spent10+ years" and a bare substring still matched.
+    expect(text).toContain(`I've spent ${YEARS_EXPERIENCE} years learning the difference`)
     expect(text).not.toContain('Ten years')
     expect(text).not.toContain('10 years')
   })
