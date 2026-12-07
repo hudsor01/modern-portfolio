@@ -517,11 +517,14 @@ test.describe('Blog post layout (UI-10)', () => {
     expect(box).not.toBeNull()
     // The top block is SECTION_RHYTHM.top: 112px of padding at >=1024px (was pt-24 = 84px),
     // so the link starts at ~112px: below the fixed header, and a revert to 84px fails.
+    // The link's box is the 44px LINK_HIT_AREA (11.5px above and below its 21px line, HDR-03), so the
+    // rhythm is read from the text line: the box centre minus half a line.
+    const lineTop = (box?.y ?? -Infinity) + (box?.height ?? 0) / 2 - 10.5
     const header = await page.getByRole('banner').boundingBox()
     expect(header).not.toBeNull()
-    expect(box?.y ?? -Infinity).toBeGreaterThanOrEqual((header?.y ?? 0) + (header?.height ?? 0))
-    expect(box?.y ?? -Infinity).toBeGreaterThanOrEqual(108)
-    expect(box?.y ?? Infinity).toBeLessThanOrEqual(114)
+    expect(lineTop).toBeGreaterThanOrEqual((header?.y ?? 0) + (header?.height ?? 0))
+    expect(lineTop).toBeGreaterThanOrEqual(108)
+    expect(lineTop).toBeLessThanOrEqual(114)
 
     const aside = page.locator('article aside')
     await expect(aside.getByText('Published')).toHaveCount(0)
