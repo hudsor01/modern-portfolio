@@ -22,7 +22,7 @@ describe('e2e Sentry isolation scripts', () => {
   })
 
   it('e2e:serve starts the server with blank DSNs and the e2e environment', () => {
-    const serve = scripts['e2e:serve']
+    const serve = scripts['e2e:serve'] ?? ''
     expect(serve).toContain('test -d .next/standalone')
     expect(serve).toContain('cp -r .next/static')
     expect(serve).toContain('cp -r public')
