@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { HeroHeader } from '../HeroHeader'
+import { HeroHeader, RESUME_PDF_PREVIEW_ID } from '../HeroHeader'
 
 vi.mock('@/components/ui/availability-badge', () => ({ AvailabilityBadge: () => null }))
 
@@ -33,18 +33,21 @@ describe('HeroHeader', () => {
     expect((btn as HTMLButtonElement).disabled).toBe(true)
   })
 
-  it('renders Preview PDF as an outline toggle', () => {
+  it('renders Preview PDF as a disclosure (HDR-02, D-04, D-05)', () => {
     const { rerender } = render(<HeroHeader {...base} />)
     const btn = screen.getByRole('button', { name: 'Preview PDF' })
-    expect(btn.className).toContain('border')
     expect(btn.className).toContain('bg-background')
-    expect(btn.getAttribute('aria-pressed')).toBe('false')
+    expect(btn.className).toContain('aria-expanded:bg-primary')
+    expect(btn.getAttribute('aria-expanded')).toBe('false')
+    expect(btn.getAttribute('aria-controls')).toBe(RESUME_PDF_PREVIEW_ID)
+    expect(btn.hasAttribute('aria-pressed')).toBe(false)
+    expect(btn.hasAttribute('aria-label')).toBe(false)
     rerender(<HeroHeader {...base} showPdf />)
-    // Toggle pattern: the accessible name stays constant, only aria-pressed flips.
-    expect(screen.queryByRole('button', { name: 'Hide preview' })).toBeNull()
-    expect(screen.getByRole('button', { name: 'Preview PDF' }).getAttribute('aria-pressed')).toBe(
-      'true'
-    )
+    // The visible label is the accessible name and changes with state (WCAG 2.5.3).
+    expect(screen.queryByRole('button', { name: 'Preview PDF' })).toBeNull()
+    const open = screen.getByRole('button', { name: 'Hide preview' })
+    expect(open.getAttribute('aria-expanded')).toBe('true')
+    expect(open.hasAttribute('aria-pressed')).toBe(false)
   })
 
   it("links Let's Connect to /contact", () => {

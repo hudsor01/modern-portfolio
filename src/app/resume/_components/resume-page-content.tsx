@@ -10,7 +10,7 @@ import { Navbar } from '@/components/layout/navbar'
 import { Card } from '@/components/ui/card'
 import { PdfViewer } from './pdf-viewer'
 import { createContextLogger } from '@/lib/logger'
-import { HeroHeader } from './HeroHeader'
+import { HeroHeader, RESUME_PDF_PREVIEW_ID } from './HeroHeader'
 import { AboutSection } from './AboutSection'
 import { ExperienceSection } from './ExperienceSection'
 import { EducationCertifications } from './EducationCertifications'
@@ -87,25 +87,30 @@ export default function ResumePageContent() {
             />
           </div>
 
-          {/* Resume content. Always rendered so printing with the preview open
-              still prints the résumé: the preview hides it on screen only. */}
-          <div className={`space-y-16 print:space-y-5${showPdf ? ' hidden print:block' : ''}`}>
-            <AboutSection />
-            <ExperienceSection />
-            <EducationCertifications />
-            <SkillsSection />
-          </div>
+          <div>
+            {/* Resume content. Always rendered so printing with the preview open
+                still prints the résumé: the preview hides it on screen only. */}
+            <div className={`space-y-16 print:space-y-5${showPdf ? ' hidden print:block' : ''}`}>
+              <AboutSection />
+              <ExperienceSection />
+              <EducationCertifications />
+              <SkillsSection />
+            </div>
 
-          {showPdf && (
-            // PDF viewer: screen only, an embedded PDF prints blank or clipped
-            <Card
-              data-resume-preview
-              padding="none"
-              className="overflow-hidden animate-fade-in-up print:hidden"
-            >
-              <PdfViewer location="resume-preview" />
-            </Card>
-          )}
+            {/* Always present so the toggle's aria-controls resolves; empty while closed. */}
+            <div id={RESUME_PDF_PREVIEW_ID} className="empty:hidden">
+              {showPdf && (
+                // PDF viewer: screen only, an embedded PDF prints blank or clipped
+                <Card
+                  data-resume-preview
+                  padding="none"
+                  className="overflow-hidden animate-fade-in-up print:hidden"
+                >
+                  <PdfViewer location="resume-preview" />
+                </Card>
+              )}
+            </div>
+          </div>
         </div>
       </main>
     </>

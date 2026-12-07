@@ -7,12 +7,16 @@ import { RESUME_PDF_PATH } from '@/lib/resume-pdf'
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
 import { CONTROL_HOVER } from '@/components/ui/control'
-import { FileDown, Mail, Globe, Eye } from 'lucide-react'
+import { FileDown, Mail, Globe, Eye, EyeOff } from 'lucide-react'
 import { Github, Linkedin } from '@/components/ui/brand-icons'
 import { AvailabilityBadge } from '@/components/ui/availability-badge'
 import { SITE_ORIGIN } from '@/lib/absolute-url'
 import { CONTACT, mailtoHref, telHref } from '@/lib/contact-info'
+import { cn } from '@/lib/utils'
 import { headline } from '../data/constants'
+
+/** Id of the always-present region the Preview PDF disclosure controls. */
+export const RESUME_PDF_PREVIEW_ID = 'resume-pdf-preview'
 
 const socials = [
   { label: 'Email', href: mailtoHref, external: false, Icon: Mail },
@@ -94,15 +98,20 @@ export function HeroHeader({
         <Button
           variant="outline"
           size="lg"
-          className="px-6 w-full sm:w-auto aria-pressed:bg-muted"
-          aria-pressed={showPdf}
+          className={cn('px-6 w-full sm:w-auto', CONTROL_HOVER.expanded)}
+          aria-expanded={showPdf}
+          aria-controls={RESUME_PDF_PREVIEW_ID}
           data-track="Resume Preview"
           data-track-location="resume-hero"
           data-track-target={showPdf ? 'close' : 'open'}
           onClick={onToggleView}
         >
-          <Eye className="w-5 h-5" aria-hidden="true" />
-          Preview PDF
+          {showPdf ? (
+            <EyeOff className="w-5 h-5" aria-hidden="true" />
+          ) : (
+            <Eye className="w-5 h-5" aria-hidden="true" />
+          )}
+          {showPdf ? 'Hide preview' : 'Preview PDF'}
         </Button>
         <Button asChild variant="ghost" size="lg" className="px-6 w-full sm:w-auto">
           <Link data-track="CTA Click" data-track-location="resume-hero" href="/contact">
