@@ -114,6 +114,22 @@ test.describe('Blog search (server-side full text)', () => {
   const cardTitles = (page: import('@playwright/test').Page) =>
     cards(page).locator('[data-slot="card-title"]')
 
+  test('search renders are noindex, follow; blank and absent q stay indexable (HDR-04)', async ({
+    page,
+  }) => {
+    test.skip(!(await databaseAvailable(page.request)), NEEDS_DATABASE)
+    const canonical = 'https://richardwhudsonjr.com/blog'
+    await page.goto('/blog?q=revenue')
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex, follow')
+    await expect(page.locator('meta[name="googlebot"]')).toHaveCount(0)
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', canonical)
+    for (const url of ['/blog?q=%20%20', '/blog']) {
+      await page.goto(url)
+      await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /^index, follow/)
+      await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', canonical)
+    }
+  })
+
   test('a body-only term returns posts the old client filter could not find', async ({ page }) => {
     test.skip(!(await databaseAvailable(page.request)), NEEDS_DATABASE)
 
