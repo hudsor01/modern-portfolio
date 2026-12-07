@@ -4,9 +4,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 const captureException = vi.hoisted(() => vi.fn())
 vi.mock('@sentry/nextjs', () => ({ captureException }))
+const reloadPage = vi.hoisted(() => vi.fn())
 const reportChunkFailure = vi.hoisted(() => vi.fn())
 const resolveChunkRecovery = vi.hoisted(() => vi.fn())
-const reloadPage = vi.hoisted(() => vi.fn())
 vi.mock('@/lib/chunk-recovery', () => ({ reportChunkFailure, resolveChunkRecovery, reloadPage }))
 
 function chunkError() {
