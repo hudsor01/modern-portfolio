@@ -10,6 +10,7 @@ import {
 } from './_helpers/link-hit-areas'
 import { getOnly, settleLayout } from './_helpers/settle'
 import {
+  checkedRouteGroups,
   EXTRA_ROUTES,
   MISSING_ROUTE,
   routeGroup,
@@ -86,13 +87,7 @@ test.beforeEach(({}, testInfo) => {
 
 test('route groups cover every sitemap URL and extra route exactly once', async ({ page }) => {
   const routes = await allRoutes(page)
-  const groups = Array.from({ length: GROUPS }, (_, i) => routeGroup(routes, i, GROUPS))
-  for (const [i, g] of groups.entries()) {
-    expect(g.length, `group ${i + 1} is non-empty`).toBeGreaterThan(0)
-    expect(g.length, `group ${i + 1} stays within ${MAX_PER_GROUP}`).toBeLessThanOrEqual(
-      MAX_PER_GROUP
-    )
-  }
+  const groups = checkedRouteGroups(routes, GROUPS, MAX_PER_GROUP)
   const { rawPaths } = await sitemapListing(page.request)
   for (const route of [...rawPaths, ...EXTRA]) {
     expect(groups.filter((g) => g.includes(route)).length, `${route} runs once`).toBe(1)

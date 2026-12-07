@@ -5,6 +5,7 @@ import { CHART_PAGES } from './_helpers/chart-pages'
 import { databaseAvailable, NEEDS_DATABASE } from './_helpers/database'
 import { getOnly, settleLayout } from './_helpers/settle'
 import {
+  checkedRouteGroups,
   EXTRA_ROUTES,
   MISSING_ROUTE,
   routeGroup,
@@ -100,16 +101,7 @@ test.describe.configure({ mode: 'parallel' })
 
 test('route groups cover every URL exactly once', async ({ request }) => {
   const paths = await allPaths(request)
-  expect(paths.length, 'raise GROUPS: too many URLs for the groups').toBeLessThanOrEqual(
-    GROUPS * MAX_PER_GROUP,
-  )
-  const groups = Array.from({ length: GROUPS }, (_, i) => group(paths, i))
-  for (const [i, g] of groups.entries()) {
-    expect(g.length, `group ${i + 1} is non-empty`).toBeGreaterThan(0)
-    expect(g.length, `group ${i + 1} stays within ${MAX_PER_GROUP}`).toBeLessThanOrEqual(
-      MAX_PER_GROUP,
-    )
-  }
+  const groups = checkedRouteGroups(paths, GROUPS, MAX_PER_GROUP)
 
   // Checked against the sitemap read independently of the parser the groups use, so a
   // <loc> the parse drops or a path no group runs fails here.

@@ -12,7 +12,7 @@ export const MISSING_ROUTE = '/this-page-does-not-exist'
 /** Pages a whole-site sweep visits beyond the sitemap (noindex or not-found pages). */
 export const EXTRA_ROUTES = ['/resume/view', '/contact/sent', MISSING_ROUTE] as const
 
-export interface SitemapListing {
+interface SitemapListing {
   /** Pathnames from the `<loc>` parse every sweep uses. */
   paths: string[]
   /** Pathnames read a second, independent way (string splitting, no regex), for coverage tests. */
@@ -57,4 +57,20 @@ export async function sweptSitemapPaths(request: APIRequestContext): Promise<str
  */
 export function routeGroup(paths: string[], index: number, groups: number): string[] {
   return paths.filter((_, i) => i % groups === index)
+}
+
+/**
+ * Every round-robin group of `paths`, failing the test unless there are at most
+ * `groups * maxPerGroup` paths and every group holds between 1 and `maxPerGroup`.
+ */
+export function checkedRouteGroups(paths: string[], groups: number, maxPerGroup: number): string[][] {
+  expect(paths.length, 'raise the group count: too many URLs for the groups').toBeLessThanOrEqual(
+    groups * maxPerGroup,
+  )
+  const all = Array.from({ length: groups }, (_, i) => routeGroup(paths, i, groups))
+  for (const [i, g] of all.entries()) {
+    expect(g.length, `group ${i + 1} is non-empty`).toBeGreaterThan(0)
+    expect(g.length, `group ${i + 1} stays within ${maxPerGroup}`).toBeLessThanOrEqual(maxPerGroup)
+  }
+  return all
 }
