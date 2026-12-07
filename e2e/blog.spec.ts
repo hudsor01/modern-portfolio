@@ -513,13 +513,16 @@ test.describe('Blog post layout (UI-10)', () => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await openFirstPost(page)
 
-    const box = await page.getByRole('link', { name: 'Back to Blog' }).boundingBox()
+    const backLink = page.getByRole('link', { name: 'Back to Blog' })
+    const box = await backLink.boundingBox()
     expect(box).not.toBeNull()
+    // The hit box's top padding (LINK_HIT_AREA) is the distance from the box to the text line.
+    const hitPadTop = await backLink.evaluate((el) => Number.parseFloat(getComputedStyle(el).paddingTop))
     // The top block is SECTION_RHYTHM.top: 112px of padding at >=1024px (was pt-24 = 84px),
     // so the link starts at ~112px: below the fixed header, and a revert to 84px fails.
-    // The link's box is the 44px LINK_HIT_AREA (11.5px above and below its 21px line, HDR-03), so the
-    // rhythm is read from the text line: the box centre minus half a line.
-    const lineTop = (box?.y ?? -Infinity) + (box?.height ?? 0) / 2 - 10.5
+    // The link's box is the 44px LINK_HIT_AREA (HDR-03), so the rhythm is read from the text line:
+    // the box top plus its measured top padding.
+    const lineTop = (box?.y ?? -Infinity) + hitPadTop
     const header = await page.getByRole('banner').boundingBox()
     expect(header).not.toBeNull()
     expect(lineTop).toBeGreaterThanOrEqual((header?.y ?? 0) + (header?.height ?? 0))
