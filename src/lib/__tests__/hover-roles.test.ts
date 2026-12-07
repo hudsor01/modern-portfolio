@@ -345,6 +345,12 @@ const BACK_LINKS: Array<{ file: string; label: string }> = [
   { file: 'src/components/navigation/back-button.tsx', label: 'data-testid="back-button"' },
 ]
 
+/** The class tokens an opening tag writes in its own `className` (constants not resolved). */
+const ownClassTokens = (open: string) =>
+  classRegions(`className=${jsxAttributes(open).get('className') ?? '""'}`).flatMap((r) =>
+    classTokenList(r.literals)
+  )
+
 const BACK_ROLES = new Set(['navText', 'nudge'])
 
 /** Problems with the back link labelled `label` in `source`. */
@@ -361,10 +367,7 @@ function backLinkProblems(file: string, source: string, label: string): string[]
   for (const role of roles) {
     if (!BACK_ROLES.has(role)) out.push(`${file}: "${label}" uses CONTROL_HOVER.${role}`)
   }
-  const attrs = jsxAttributes(open)
-  const own = classRegions(`className=${attrs.get('className') ?? '""'}`).flatMap((r) =>
-    classTokenList(r.literals)
-  )
+  const own = ownClassTokens(open)
   for (const t of own) {
     if (isOwnHover(splitVariants(t).variants)) out.push(`${file}: "${label}" writes hover ${t}`)
   }
@@ -447,10 +450,7 @@ function hitAreaProblems(file: string, source: string, label: string, tag: strin
   const open = openingTags(code.slice(start), tag)[0] ?? ''
   const out: string[] = []
   if (!/\bLINK_HIT_AREA\b/.test(open)) out.push(`${file}: "${label}" does not use LINK_HIT_AREA`)
-  const attrs = jsxAttributes(open)
-  const own = classRegions(`className=${attrs.get('className') ?? '""'}`).flatMap((r) =>
-    classTokenList(r.literals)
-  )
+  const own = ownClassTokens(open)
   for (const t of new Set(own)) {
     if (OWN_BOX_UTILITY.test(splitVariants(t).utility))
       out.push(`${file}: "${label}" writes its own box utility ${t} beside LINK_HIT_AREA`)

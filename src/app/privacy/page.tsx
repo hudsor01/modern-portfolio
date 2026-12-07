@@ -1,4 +1,5 @@
 import { SECTION_RHYTHM } from '@/lib/section-rhythm'
+import { LINK_HIT_AREA } from '@/components/ui/control'
 import { cn } from '@/lib/utils'
 import Link from 'next/link'
 import type { ReactNode } from 'react'
@@ -261,7 +262,7 @@ export default function PrivacyPage() {
           </Section>
 
           <p className="mt-12">
-            <Link href="/contact" className="text-link">
+            <Link href="/contact" className={cn('text-link', LINK_HIT_AREA)}>
               Back to contact
             </Link>
           </p>

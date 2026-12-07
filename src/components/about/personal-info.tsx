@@ -1,5 +1,7 @@
 'use client'
 
+import { cn } from '@/lib/utils'
+import { LINK_HIT_AREA } from '@/components/ui/control'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Mail, MapPin, Eye, Briefcase } from 'lucide-react'
@@ -81,7 +83,7 @@ function ContactInfo({ personalInfo }: ContactInfoProps) {
           data-track="Email Click"
           data-track-location="about-hero"
           href={`mailto:${personalInfo.email}`}
-          className="hover:text-primary"
+          className={cn('hover:text-primary', LINK_HIT_AREA)}
         >
           {personalInfo.email}
         </a>
