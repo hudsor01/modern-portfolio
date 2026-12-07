@@ -73,6 +73,8 @@ export const LINK_HIT_AREA =
  * The one hover string per role (D-H1). Every literal sits here verbatim so the
  * Tailwind scanner emits it; consumers compose with `cn(...)`. Hover utilities are
  * wrapped in `@media (hover: hover)` by Tailwind, so touch devices never stick.
+ * Every role is hover-only except `expanded`, which also carries its open (rest)
+ * state: `aria-expanded:` fill, border and text apply without hover (D-07).
  *
  * - primary: primary fills (Button default, both navbar Let's Talk CTAs, tool-card
  *   CTA, case-study CTA, contact Send, résumé Open PDF, scroll-to-top); no shadow change
@@ -92,7 +94,10 @@ export const LINK_HIT_AREA =
  * - card: Card interactive variant
  * - row: table row reading aid
  * - nudge: back button motion nudge
- * - expanded: a disclosure button while aria-expanded="true" (résumé Preview PDF): primary fill and border with primary-foreground text, primary-hover on hover; outranks the outline role's copper hover by variant specificity
+ * - expanded: a disclosure button while aria-expanded="true" (résumé Preview PDF). Not
+ *   hover-only: it carries the open state itself (primary fill and border with
+ *   primary-foreground text, no hover needed), and primary-hover on hover; outranks the
+ *   outline role's copper hover by variant specificity
  */
 export const CONTROL_HOVER = {
   primary: 'hover:bg-primary-hover',
