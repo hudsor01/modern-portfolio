@@ -2,6 +2,7 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { render, screen, cleanup } from '@testing-library/react'
 import { ExpertiseNarrative } from '../expertise-narrative'
+import { YEARS_EXPERIENCE } from '@/lib/stats'
 
 describe('ExpertiseNarrative', () => {
   beforeEach(() => {
@@ -41,6 +42,15 @@ describe('ExpertiseNarrative', () => {
   it('renders the closing pull quote', () => {
     render(<ExpertiseNarrative />)
     expect(screen.getByText(/every company says they're data-driven/i)).toBeTruthy()
+  })
+
+  it('derives its years copy from stats.ts (HDR-05, D-15)', () => {
+    const { container } = render(<ExpertiseNarrative />)
+    const text = container.textContent ?? ''
+    expect(text).toContain(`${YEARS_EXPERIENCE} years solving the same problem`)
+    expect(text).toContain(`${YEARS_EXPERIENCE} years learning the difference`)
+    expect(text).not.toContain('Ten years')
+    expect(text).not.toContain('10 years')
   })
 
   it('forwards a custom className to the section root', () => {

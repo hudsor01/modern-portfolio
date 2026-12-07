@@ -1,4 +1,5 @@
 import { Badge } from '@/components/ui/badge'
+import { YEARS_EXPERIENCE } from '@/lib/stats'
 
 interface ExpertiseNarrativeProps {
   className?: string
@@ -70,8 +71,8 @@ export function ExpertiseNarrative({ className = '' }: ExpertiseNarrativeProps) 
             I don't just use tools. <br />I build systems.
           </h2>
           <p>
-            Ten years solving the same problem: turning messy data into decisions people actually
-            trust.
+            {YEARS_EXPERIENCE} years solving the same problem: turning messy data into decisions
+            people actually trust.
           </p>
         </div>
 
@@ -110,7 +111,7 @@ export function ExpertiseNarrative({ className = '' }: ExpertiseNarrativeProps) 
           >
             <p className="italic">
               "Every company says they're data-driven. Most are just spreadsheet-driven. I've spent
-              10 years learning the difference."
+              {YEARS_EXPERIENCE} years learning the difference."
             </p>
           </div>
         </div>

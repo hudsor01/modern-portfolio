@@ -29,7 +29,7 @@ export function PersonalInfo({ personalInfo, className = '' }: PersonalInfoProps
             <AvailabilityBadge className="mb-6" />
             <h1 className="mb-4">About {personalInfo.name}</h1>
 
-            <h2 className="mb-6">{personalInfo.title}</h2>
+            <p className="look-h2 mb-6">{personalInfo.title}</p>
 
             <ContactInfo personalInfo={personalInfo} />
           </div>
