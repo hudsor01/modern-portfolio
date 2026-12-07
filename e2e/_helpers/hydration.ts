@@ -6,7 +6,7 @@ import { getOnly } from './settle'
  * Not a spec: Playwright only collects `*.spec.ts`.
  */
 
-const SENTRY_INGEST = /^https:\/\/[^/]+\.ingest\.(?:[a-z]+\.)?sentry\.io\//
+export const SENTRY_INGEST = /^https:\/\/[^/]+\.ingest\.(?:[a-z]+\.)?sentry\.io\//
 
 /**
  * The only console errors a local production server logs on these pages: Vercel Web
