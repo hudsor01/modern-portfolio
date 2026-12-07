@@ -4,16 +4,18 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 const captureException = vi.hoisted(() => vi.fn())
 vi.mock('@sentry/nextjs', () => ({ captureException }))
-const reloadPage = vi.hoisted(() => vi.fn())
-const reportChunkFailure = vi.hoisted(() => vi.fn())
-const resolveChunkRecovery = vi.hoisted(() => vi.fn())
-vi.mock('@/lib/chunk-recovery', () => ({ reportChunkFailure, resolveChunkRecovery, reloadPage }))
+vi.mock(
+  '@/lib/chunk-recovery',
+  async () => (await import('@/lib/__tests__/_shared/chunk-recovery-mocks')).chunkRecoveryMocks
+)
 
-function chunkError() {
-  const error = new Error('Failed to load chunk /_next/static/chunks/abc.js from module 1')
-  error.name = 'ChunkLoadError'
-  return error
-}
+import {
+  chunkError,
+  chunkRecoveryMocks,
+  resetChunkRecoveryMocks,
+} from '@/lib/__tests__/_shared/chunk-recovery-mocks'
+
+const { reportChunkFailure, resolveChunkRecovery, reloadPage } = chunkRecoveryMocks
 
 function renderGlobal(error: Error, reset = vi.fn()) {
   const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
@@ -32,9 +34,7 @@ describe('error boundaries', () => {
   afterEach(async () => {
     cleanup()
     captureException.mockClear()
-    reportChunkFailure.mockReset()
-    resolveChunkRecovery.mockReset()
-    reloadPage.mockReset()
+    resetChunkRecoveryMocks()
     // Let queued React scheduler tasks drain before the environment is torn down.
     await new Promise((resolve) => setTimeout(resolve, 0))
   })

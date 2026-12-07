@@ -2,26 +2,25 @@ import { render } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const toast = vi.hoisted(() => vi.fn())
-const resolveChunkRecovery = vi.hoisted(() => vi.fn())
-const reloadPage = vi.hoisted(() => vi.fn())
 
 vi.mock('sonner', () => ({ toast }))
 vi.mock('@sentry/nextjs', () => ({ captureMessage: vi.fn() }))
-vi.mock('@/lib/chunk-recovery', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/lib/chunk-recovery')>()),
-  resolveChunkRecovery,
-  reloadPage,
-}))
+// The real bus (`reportChunkFailure`) stays; only the decision and the reload are doubled.
+vi.mock('@/lib/chunk-recovery', async (importOriginal) => {
+  const { chunkRecoveryMocks } = await import('@/lib/__tests__/_shared/chunk-recovery-mocks')
+  return {
+    ...(await importOriginal<typeof import('@/lib/chunk-recovery')>()),
+    resolveChunkRecovery: chunkRecoveryMocks.resolveChunkRecovery,
+    reloadPage: chunkRecoveryMocks.reloadPage,
+  }
+})
 
 import { Button } from '@/components/ui/button'
+import { chunkError, chunkRecoveryMocks } from '@/lib/__tests__/_shared/chunk-recovery-mocks'
 import { reportChunkFailure } from '@/lib/chunk-recovery'
 import { ChunkRecoveryProvider } from '../chunk-recovery-provider'
 
-function chunkError() {
-  const error = new Error('Failed to load chunk /_next/static/chunks/abc.js from module 1')
-  error.name = 'ChunkLoadError'
-  return error
-}
+const { resolveChunkRecovery, reloadPage } = chunkRecoveryMocks
 
 function rejection(reason: unknown) {
   window.dispatchEvent(Object.assign(new Event('unhandledrejection'), { reason }))
