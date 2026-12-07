@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test'
+import { LINK_HIT_AREA } from '../../src/components/ui/control'
 
 /**
  * HDR-03 geometry helpers: find the standalone text links on a page and measure
@@ -139,38 +140,143 @@ export function otherTargets(page: Page): Promise<Array<{ label: string; overlap
 }
 
 /**
- * Proves the hit-area extension moves nothing: measures one tagged link's text box
- * and the document height, zeroes the link's vertical padding and margin inline,
- * re-measures, restores the inline style and returns the deltas.
+ * The display each LINK_HIT_AREA link had before Phase 37 (f117bb5e), where it was not
+ * the anchor's default `inline`. `extensionShift` restores it with the constant removed,
+ * so a shift caused by the display change (baseline, wrapping, centring) counts too.
+ */
+export const PRE_HIT_AREA_DISPLAY: Array<{
+  selector: string
+  display: 'inline-flex' | 'inline-block'
+}> = [
+  // home "View all projects" and the blog post's two back links: inline-flex items-center.
+  { selector: 'a[data-track-location="home-featured"][href="/projects"]', display: 'inline-flex' },
+  { selector: 'article a[href="/blog"]', display: 'inline-flex' },
+  // NotFoundShell's link: inline-block.
+  { selector: 'a[data-track-location="not-found"]', display: 'inline-block' },
+]
+
+/**
+ * Proves the hit-area extension moves nothing. Measures one tagged link's text line (a
+ * Range over its first text node), the tops of the nearest boxes before and after it (in
+ * a vertically centred layout a height change moves the boxes before it, not after), and
+ * the document height; then takes the extension away (the LINK_HIT_AREA classes removed
+ * and the pre-phase display restored from PRE_HIT_AREA_DISPLAY, else `inline`; a link
+ * without the constant has its vertical padding and margin zeroed), re-measures,
+ * restores the link and returns the deltas.
  */
 export function extensionShift(
   page: Page,
   index: number
-): Promise<{ top: number; left: number; scrollHeight: number }> {
+): Promise<{
+  top: number
+  left: number
+  prev: number
+  next: number
+  scrollHeight: number
+  constant: boolean
+}> {
+  return page.evaluate(
+    ({ i, tokens, baselines }) => {
+      const link = document.querySelector<HTMLElement>(`[data-hit-probe="${i}"]`)
+      if (!link) throw new Error(`no tagged link ${i}`)
+      const walker = document.createTreeWalker(link, NodeFilter.SHOW_TEXT)
+      let text: Node | null = walker.nextNode()
+      while (text && (text.textContent ?? '').trim() === '') text = walker.nextNode()
+      if (!text) throw new Error(`tagged link ${i} has no text`)
+      let prev: Element | null = null
+      let next: Element | null = null
+      for (let el: Element | null = link; el && el.tagName !== 'MAIN'; el = el.parentElement) {
+        prev ??= el.previousElementSibling
+        next ??= el.nextElementSibling
+      }
+      const topOf = (el: Element | null) => (el ? el.getBoundingClientRect().top + scrollY : 0)
+      const measure = () => {
+        const range = document.createRange()
+        range.selectNodeContents(text as Node)
+        const rect = range.getClientRects()[0] ?? range.getBoundingClientRect()
+        return {
+          top: rect.top + scrollY,
+          left: rect.left + scrollX,
+          prev: topOf(prev),
+          next: topOf(next),
+          scrollHeight: document.documentElement.scrollHeight,
+        }
+      }
+      const before = measure()
+      const savedStyle = link.getAttribute('style')
+      const savedClass = link.getAttribute('class')
+      const constant = tokens.every((t) => link.classList.contains(t))
+      if (constant) {
+        link.classList.remove(...tokens)
+        const display = baselines.find((b) => link.matches(b.selector))?.display ?? 'inline'
+        link.style.display = display
+        if (display === 'inline-flex') link.style.alignItems = 'center'
+      } else {
+        link.style.paddingBlock = '0px'
+        link.style.marginBlock = '0px'
+      }
+      const after = measure()
+      if (savedClass === null) link.removeAttribute('class')
+      else link.setAttribute('class', savedClass)
+      if (savedStyle === null) link.removeAttribute('style')
+      else link.setAttribute('style', savedStyle)
+      return {
+        top: Math.abs(after.top - before.top),
+        left: Math.abs(after.left - before.left),
+        prev: Math.abs(after.prev - before.prev),
+        next: Math.abs(after.next - before.next),
+        scrollHeight: Math.abs(after.scrollHeight - before.scrollHeight),
+        constant,
+      }
+    },
+    { i: index, tokens: LINK_HIT_AREA.split(/\s+/), baselines: PRE_HIT_AREA_DISPLAY }
+  )
+}
+
+/**
+ * Proves the extended box takes the click: scrolls the tagged link to the middle of the
+ * viewport, then hit-tests (`elementFromPoint`) points inside its box but outside its text
+ * line: 3px above and below the text line, and 2px inside the box's top and bottom edges,
+ * at the text's horizontal centre. Returns a description of each point that does not
+ * resolve to the link or a descendant (a sibling painted over the padding, say). A point
+ * outside the box is reported too: the extension is then too small to test.
+ */
+export function hitProbeMisses(page: Page, index: number): Promise<string[]> {
   return page.evaluate((i) => {
     const link = document.querySelector<HTMLElement>(`[data-hit-probe="${i}"]`)
     if (!link) throw new Error(`no tagged link ${i}`)
-    const measure = () => {
-      const range = document.createRange()
-      range.selectNodeContents(link)
-      const rect = range.getClientRects()[0] ?? range.getBoundingClientRect()
-      return {
-        top: rect.top + scrollY,
-        left: rect.left + scrollX,
-        scrollHeight: document.documentElement.scrollHeight,
+    link.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' })
+    const walker = document.createTreeWalker(link, NodeFilter.SHOW_TEXT)
+    let text: Node | null = walker.nextNode()
+    while (text && (text.textContent ?? '').trim() === '') text = walker.nextNode()
+    if (!text) throw new Error(`tagged link ${i} has no text`)
+    const range = document.createRange()
+    range.selectNodeContents(text)
+    const lines = [...range.getClientRects()].filter((r) => r.width > 0 && r.height > 0)
+    const box = link.getBoundingClientRect()
+    const first = lines[0] ?? range.getBoundingClientRect()
+    const last = lines.at(-1) ?? first
+    const x = (first.left + first.right) / 2
+    const points: Array<[string, number, number]> = [
+      ['3px above the text line', (first.left + first.right) / 2, first.top - 3],
+      ['3px below the text line', (last.left + last.right) / 2, last.bottom + 3],
+      ['2px inside the top edge', x, box.top + 2],
+      ['2px inside the bottom edge', (last.left + last.right) / 2, box.bottom - 2],
+    ]
+    const misses: string[] = []
+    for (const [where, px, py] of points) {
+      if (px < box.left || px > box.right || py < box.top || py > box.bottom) {
+        misses.push(`${where} (${px.toFixed(1)}, ${py.toFixed(1)}) is outside the link box`)
+        continue
+      }
+      const hit = document.elementFromPoint(px, py)
+      if (!hit || !link.contains(hit)) {
+        const what = hit
+          ? `${hit.tagName.toLowerCase()}${typeof hit.className === 'string' && hit.className ? `.${hit.className.trim().split(/\s+/).slice(0, 3).join('.')}` : ''}`
+          : 'nothing'
+        misses.push(`${where} hits ${what}`)
       }
     }
-    const before = measure()
-    const saved = link.getAttribute('style')
-    link.style.paddingBlock = '0px'
-    link.style.marginBlock = '0px'
-    const after = measure()
-    if (saved === null) link.removeAttribute('style')
-    else link.setAttribute('style', saved)
-    return {
-      top: Math.abs(after.top - before.top),
-      left: Math.abs(after.left - before.left),
-      scrollHeight: Math.abs(after.scrollHeight - before.scrollHeight),
-    }
+    return misses
   }, index)
 }

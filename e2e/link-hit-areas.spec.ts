@@ -5,6 +5,7 @@ import {
   extensionShift,
   FLOOR_PX,
   HIT_TARGET_PX,
+  hitProbeMisses,
   otherTargets,
   standaloneLinks,
 } from './_helpers/link-hit-areas'
@@ -12,8 +13,11 @@ import { getOnly, settleLayout } from './_helpers/settle'
 
 /**
  * HDR-03 (AUD-24, D-08..D-11): every standalone text link in <main> has a hit box
- * at least 44px tall at 390 and 320, overlaps no other target, shifts nothing when
- * its extension is removed and keeps its focus outline unclipped. Sized controls
+ * at least 44px tall at 390 and 320 that overlaps no other target, takes the click
+ * (elementFromPoint above and below the text line and inside both box edges resolves
+ * to the link), moves nothing when its extension is taken away (text line, the boxes
+ * before and after it and the page height, against the link's pre-phase display), and
+ * keeps its focus outline unclipped. Sized controls
  * (Button links, BackButton: fixed control heights) are measured against the 24px
  * floor only. Running-text links, nav, breadcrumbs, header and footer are out of
  * scope (D-10). GET-only; geometry is read at scroll position 0 without scrolling.
@@ -95,13 +99,26 @@ async function sweep(page: Page, route: string, width: number, expected: Expecte
     if (link.clipped) failures.push(`${label} focus outline clipped by ${link.clipped}`)
     if (!link.sized) {
       const shift = await extensionShift(page, link.index)
-      if (shift.top > TOLERANCE || shift.left > TOLERANCE || shift.scrollHeight !== 0) {
+      if (
+        shift.top > TOLERANCE ||
+        shift.left > TOLERANCE ||
+        shift.prev > TOLERANCE ||
+        shift.next > TOLERANCE ||
+        shift.scrollHeight !== 0
+      ) {
         failures.push(
-          `${label} extension moves text by ${shift.top.toFixed(1)}/${shift.left.toFixed(1)}px and the page by ${shift.scrollHeight}px`
+          `${label} extension moves its text by ${shift.top.toFixed(1)}/${shift.left.toFixed(1)}px, the boxes before/after it by ${shift.prev.toFixed(1)}/${shift.next.toFixed(1)}px and the page by ${shift.scrollHeight}px (LINK_HIT_AREA ${shift.constant ? 'removed' : 'absent'})`
         )
       }
     }
   }
+  // Last: hit-testing scrolls each link into view.
+  for (const link of links) {
+    for (const miss of await hitProbeMisses(page, link.index)) {
+      failures.push(`${where}: "${link.label}" (${link.selectorHint}) ${miss}`)
+    }
+  }
+  await page.evaluate(() => window.scrollTo({ top: 0, left: 0, behavior: 'instant' }))
   return failures
 }
 
