@@ -62,6 +62,9 @@ export const FOCUS_PROXY =
  * and colour stay in their CONTROL_HOVER roles. Never `-my-[...]` (inverts the sign)
  * and never `min-h-11` (the root is 14px). Neighbours need at least (44px - 1lh) of
  * gap between their line boxes (23px at a 21px line height) or real spacing (D-11).
+ * The constant owns the link's display, padding and margin: never compose a spacing,
+ * height or display utility beside it (put spacing on a wrapper); hover-roles.test.ts
+ * fails on one.
  */
 export const LINK_HIT_AREA =
   'inline-flex items-center py-[calc((var(--hit-target)-1lh)/2)] my-[calc((1lh-var(--hit-target))/2)]'

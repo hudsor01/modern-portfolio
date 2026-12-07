@@ -387,8 +387,13 @@ function backLinkProblems(file: string, source: string, label: string): string[]
  * D-10 (HDR-03): every standalone text link carries LINK_HIT_AREA, the one shared 44px
  * invisible hit box (src/components/ui/control.ts). BackButton and Button-asChild links are
  * sized controls (controlVariants heights) and are excluded, with evidence, in the 37-04 plan.
- * The constant owns the link's vertical padding and negative margin, so a link may not write
- * its own `py-*`, `my-*`, `min-h-*` or `h-*` beside it (tailwind-merge would drop or fight it).
+ * The constant owns the link's display, padding and negative margin, so no LINK_HIT_AREA site
+ * may write its own padding or margin (`p-*`, `pt-*`, `my-*`, `mb-*`, `mx-*`, ...), height
+ * (`h-*`, `min-h-*`, `max-h-*`, `size-*`) or display (`block`, `inline`, `flex`, `hidden`, ...)
+ * beside it, at any variant. tailwind-merge drops whichever comes first of a conflicting
+ * pair (`cn('mb-8', LINK_HIT_AREA)` silently loses the `mb-8`; `cn(LINK_HIT_AREA, 'block')`
+ * loses `inline-flex`), and a side utility it keeps (`mb-8` after `my-[…]`) overrides one
+ * half of the negative margin, so everything below the link moves.
  */
 const HIT_AREA_PINS: Array<{ file: string; count: number }> = [
   { file: 'src/components/layout/home-page-content.tsx', count: 1 },
@@ -430,7 +435,14 @@ const HIT_AREA_TOOL_PAGES = [
   'src/app/tools/revops-maturity-scorecard/page.tsx',
 ]
 
-const OWN_BOX_UTILITY = /^-?(?:py|my|min-h|h)-/
+const OWN_BOX_UTILITY =
+  /^-?(?:[pm][xytblrse]?|min-h|max-h|h|size)-|^(?:block|inline|inline-block|inline-flex|flex|grid|inline-grid|contents|hidden|table|inline-table|flow-root|list-item)$/
+
+/** Own spacing, height or display utilities in a LINK_HIT_AREA opening tag. */
+const ownBoxProblems = (file: string, label: string, open: string) =>
+  [...new Set(ownClassTokens(open))]
+    .filter((t) => OWN_BOX_UTILITY.test(splitVariants(t).utility))
+    .map((t) => `${file}: "${label}" writes its own box utility ${t} beside LINK_HIT_AREA`)
 
 /** `LINK_HIT_AREA` uses in `source`, imports and comments excluded. */
 const hitAreaUses = (source: string) =>
@@ -450,10 +462,32 @@ function hitAreaProblems(file: string, source: string, label: string, tag: strin
   const open = openingTags(code.slice(start), tag)[0] ?? ''
   const out: string[] = []
   if (!/\bLINK_HIT_AREA\b/.test(open)) out.push(`${file}: "${label}" does not use LINK_HIT_AREA`)
-  const own = ownClassTokens(open)
-  for (const t of new Set(own)) {
-    if (OWN_BOX_UTILITY.test(splitVariants(t).utility))
-      out.push(`${file}: "${label}" writes its own box utility ${t} beside LINK_HIT_AREA`)
+  return [...out, ...ownBoxProblems(file, label, open)]
+}
+
+/**
+ * Every LINK_HIT_AREA use in `source` must sit in the className of the nearest opening tag
+ * before it, and that tag may write no own spacing, height or display utility.
+ */
+function hitAreaSiteProblems(file: string, source: string): string[] {
+  const code = stripComments(source).replace(/^import[^;]*?from\s+['"][^'"]+['"]/gm, (m) =>
+    ' '.repeat(m.length)
+  )
+  const out: string[] = []
+  for (const use of code.matchAll(/\bLINK_HIT_AREA\b/g)) {
+    const before = code.slice(0, use.index)
+    const tags = [...before.matchAll(/<([A-Za-z][\w.]*)(?=[\s/>])/g)]
+    const last = tags.at(-1)
+    const open = last
+      ? (openingTags(code.slice(last.index), last[1]!.replace(/\./g, '\\.'))[0] ?? '')
+      : ''
+    const className = jsxAttributes(open).get('className') ?? ''
+    const line = before.split('\n').length
+    if (!last || last.index + open.length < use.index || !/\bLINK_HIT_AREA\b/.test(className)) {
+      out.push(`${file}:${line}: LINK_HIT_AREA outside a JSX className`)
+      continue
+    }
+    out.push(...ownBoxProblems(file, `<${last[1]}> at line ${line}`, open))
   }
   return out
 }
@@ -581,6 +615,13 @@ describe('hover roles (STATE-01, D-H1, D-H3)', () => {
     expect(problems.sort()).toEqual([])
   })
 
+  it('hit areas: no LINK_HIT_AREA site writes its own spacing, height or display', () => {
+    const problems = HIT_AREA_PINS.flatMap(({ file }) =>
+      hitAreaSiteProblems(file, readFileSync(file, 'utf8'))
+    )
+    expect(problems).toEqual([])
+  })
+
   it('hit areas: the audit links use LINK_HIT_AREA', () => {
     const problems = HIT_AREA_LINKS.flatMap(({ file, label, tag }) =>
       hitAreaProblems(file, readFileSync(file, 'utf8'), label, tag)
@@ -613,6 +654,44 @@ describe('hover roles (STATE-01, D-H1, D-H3)', () => {
         expect(hitAreaProblems(at, source, 'Back', 'Link').length).toBeGreaterThan(0)
       })
     }
+    // tailwind-merge cases: each loses a constant class, or keeps one that breaks the
+    // padding/margin cancellation or the inline-flex box.
+    const own = (cls: string) => link(`{cn(LINK_HIT_AREA, '${cls}')}`)
+    const ownBox: Array<[string, string]> = [
+      ['mb-8 after the constant (overrides the bottom negative margin)', own('mb-8')],
+      ['mb-8 before the constant (silently dropped)', link(`{cn('mb-8', LINK_HIT_AREA)}`)],
+      ['block (drops inline-flex)', own('block')],
+      ['pt-2', own('pt-2')],
+      ['pb-1', own('pb-1')],
+      ['mt-4', own('mt-4')],
+      ['p-2', own('p-2')],
+      ['m-0', own('m-0')],
+      ['mx-auto', own('mx-auto')],
+      ['h-11', own('h-11')],
+      ['max-h-8', own('max-h-8')],
+      ['size-11', own('size-11')],
+      ['inline', own('inline')],
+      ['inline-block', own('inline-block')],
+      ['flex', own('flex')],
+      ['grid', own('grid')],
+      ['hidden', own('hidden')],
+      ['md:block', own('md:block')],
+    ]
+    for (const [name, source] of ownBox) {
+      it(`own box utility: ${name}`, () => {
+        expect(hitAreaProblems(at, source, 'Back', 'Link')).toEqual([
+          expect.stringMatching(/writes its own box utility/),
+        ])
+        expect(hitAreaSiteProblems(at, source)).toEqual([
+          expect.stringMatching(/writes its own box utility/),
+        ])
+      })
+    }
+    it('the constant outside a className is reported', () => {
+      expect(hitAreaSiteProblems(at, `const x = LINK_HIT_AREA`)).toEqual([
+        `${at}:1: LINK_HIT_AREA outside a JSX className`,
+      ])
+    })
     it('a related-reading link without the constant', () => {
       const source = `<ToolRelatedReading heading="x"><li><Link href="/a" className="hover:underline">a</Link></li></ToolRelatedReading>`
       expect(relatedReadingProblems(at, source).problems.length).toBe(1)
