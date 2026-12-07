@@ -8,6 +8,7 @@ import {
   scanBuild,
   scanChunk,
 } from '../../../scripts/check-client-bundle.mjs'
+import { buildJobRuns, packageScript } from './_shared/ci-build-job'
 
 /**
  * scripts/check-client-bundle.mjs (CI build job, right after check:server-runtime)
@@ -17,7 +18,6 @@ import {
  * missing-output failure and the wiring (package script, CI step order).
  */
 
-const ROOT = process.cwd()
 const CLEAN =
   'function n(e){return e&&e.__esModule?e:{default:e}}var r=Symbol.for("react.element");'
 const LEAK = 'var a=Symbol.for("drizzle:entityKind");class o{static[a]="PgTable"}'
@@ -194,19 +194,11 @@ describe('scanBuild', () => {
 
 describe('wiring', () => {
   it('package.json runs the script as check:client-bundle', () => {
-    const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) as {
-      scripts: Record<string, string>
-    }
-    expect(pkg.scripts['check:client-bundle']).toBe('node scripts/check-client-bundle.mjs')
+    expect(packageScript('check:client-bundle')).toBe('node scripts/check-client-bundle.mjs')
   })
 
   it('the CI build job runs it right after check:server-runtime', () => {
-    const ci = readFileSync(join(ROOT, '.github/workflows/ci.yml'), 'utf8')
-    const start = ci.indexOf('\n  build:\n')
-    expect(start).toBeGreaterThan(-1)
-    const next = ci.slice(start + 1).search(/\n {2}[\w-]+:\n/)
-    const job = next < 0 ? ci.slice(start) : ci.slice(start, start + 1 + next)
-    const runs = [...job.matchAll(/^\s+run: (.+)$/gm)].map((m) => (m[1] as string).trim())
+    const runs = buildJobRuns()
     const i = runs.indexOf('bun run check:server-runtime')
     expect(i).toBeGreaterThan(-1)
     expect(runs[i + 1]).toBe('bun run check:client-bundle')

@@ -1,4 +1,6 @@
 import Link from 'next/link'
+import { cn } from '@/lib/utils'
+import { LINK_HIT_AREA } from '@/components/ui/control'
 import { type FaqItem, FAQPageJsonLd } from '@/components/seo/json-ld/faq-json-ld'
 import { BreadcrumbListJsonLd } from '@/components/seo/json-ld/breadcrumb-json-ld'
 import { getTool, toolTrail, trailJsonLdItems } from '@/data/tools'
@@ -123,7 +125,7 @@ export default function RevOpsMaturityScorecardPage() {
               data-track="Tool Click"
               data-track-location="tool-related"
               href="/tools/pipeline-coverage-calculator"
-              className="hover:underline"
+              className={cn('hover:underline', LINK_HIT_AREA)}
             >
               Pipeline Coverage Calculator — how much pipeline you really need
             </Link>
@@ -133,7 +135,7 @@ export default function RevOpsMaturityScorecardPage() {
               data-track="Post Click"
               data-track-location="tool-related"
               href="/blog/complete-guide-revenue-operations-strategy"
-              className="hover:underline"
+              className={cn('hover:underline', LINK_HIT_AREA)}
             >
               The complete guide to revenue operations strategy
             </Link>
@@ -143,7 +145,7 @@ export default function RevOpsMaturityScorecardPage() {
               data-track="Post Click"
               data-track-location="tool-related"
               href="/blog/stop-guessing-how-to-cut-sales-forecast-variance"
-              className="hover:underline"
+              className={cn('hover:underline', LINK_HIT_AREA)}
             >
               How to cut sales forecast variance
             </Link>
@@ -153,7 +155,7 @@ export default function RevOpsMaturityScorecardPage() {
               data-track="Project Click"
               data-track-location="tool-related"
               href="/projects/revenue-operations-center"
-              className="hover:underline"
+              className={cn('hover:underline', LINK_HIT_AREA)}
             >
               Case study: Revenue Operations Center
             </Link>

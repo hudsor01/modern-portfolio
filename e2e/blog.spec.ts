@@ -114,6 +114,22 @@ test.describe('Blog search (server-side full text)', () => {
   const cardTitles = (page: import('@playwright/test').Page) =>
     cards(page).locator('[data-slot="card-title"]')
 
+  test('search renders are noindex, follow; blank and absent q stay indexable (HDR-04)', async ({
+    page,
+  }) => {
+    test.skip(!(await databaseAvailable(page.request)), NEEDS_DATABASE)
+    const canonical = 'https://richardwhudsonjr.com/blog'
+    await page.goto('/blog?q=revenue')
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex, follow')
+    await expect(page.locator('meta[name="googlebot"]')).toHaveCount(0)
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', canonical)
+    for (const url of ['/blog?q=%20%20', '/blog']) {
+      await page.goto(url)
+      await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /^index, follow/)
+      await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', canonical)
+    }
+  })
+
   test('a body-only term returns posts the old client filter could not find', async ({ page }) => {
     test.skip(!(await databaseAvailable(page.request)), NEEDS_DATABASE)
 
@@ -497,15 +513,21 @@ test.describe('Blog post layout (UI-10)', () => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await openFirstPost(page)
 
-    const box = await page.getByRole('link', { name: 'Back to Blog' }).boundingBox()
+    const backLink = page.getByRole('link', { name: 'Back to Blog' })
+    const box = await backLink.boundingBox()
     expect(box).not.toBeNull()
+    // The hit box's top padding (LINK_HIT_AREA) is the distance from the box to the text line.
+    const hitPadTop = await backLink.evaluate((el) => Number.parseFloat(getComputedStyle(el).paddingTop))
     // The top block is SECTION_RHYTHM.top: 112px of padding at >=1024px (was pt-24 = 84px),
     // so the link starts at ~112px: below the fixed header, and a revert to 84px fails.
+    // The link's box is the 44px LINK_HIT_AREA (HDR-03), so the rhythm is read from the text line:
+    // the box top plus its measured top padding.
+    const lineTop = (box?.y ?? -Infinity) + hitPadTop
     const header = await page.getByRole('banner').boundingBox()
     expect(header).not.toBeNull()
-    expect(box?.y ?? -Infinity).toBeGreaterThanOrEqual((header?.y ?? 0) + (header?.height ?? 0))
-    expect(box?.y ?? -Infinity).toBeGreaterThanOrEqual(108)
-    expect(box?.y ?? Infinity).toBeLessThanOrEqual(114)
+    expect(lineTop).toBeGreaterThanOrEqual((header?.y ?? 0) + (header?.height ?? 0))
+    expect(lineTop).toBeGreaterThanOrEqual(108)
+    expect(lineTop).toBeLessThanOrEqual(114)
 
     const aside = page.locator('article aside')
     await expect(aside.getByText('Published')).toHaveCount(0)

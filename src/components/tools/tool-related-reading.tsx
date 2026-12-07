@@ -13,7 +13,9 @@ export function ToolRelatedReading({
   return (
     <section className="mt-12 pt-8 border-t border-border max-w-3xl">
       <h2 className="mb-4">{heading}</h2>
-      <ul className="space-y-2 text-primary">{children}</ul>
+      {/* Each link's hit box (LINK_HIT_AREA) extends 11.5px above and below its 21px line, so
+          stacked links need >= 23px between line boxes; space-y-7 is 24.5px (D-11). */}
+      <ul className="space-y-7 text-primary">{children}</ul>
     </section>
   )
 }

@@ -1,5 +1,6 @@
 'use client'
 
+import { LINK_HIT_AREA } from '@/components/ui/control'
 import { SECTION_RHYTHM } from '@/lib/section-rhythm'
 import { cn } from '@/lib/utils'
 import Image from 'next/image'
@@ -395,7 +396,7 @@ export default function HomePageContent({ featuredProjects }: { featuredProjects
                   data-track="CTA Click"
                   data-track-location="home-featured"
                   href="/projects"
-                  className="group inline-flex items-center gap-2 text-primary hover:underline"
+                  className={cn('group gap-2 text-primary hover:underline', LINK_HIT_AREA)}
                 >
                   View all projects
                   <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />

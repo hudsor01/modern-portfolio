@@ -1,0 +1,79 @@
+// @vitest-environment node
+import { describe, expect, it } from 'vitest'
+import { isrExpireProblems } from '../../../scripts/check-isr-expire.mjs'
+import { buildJobRuns, packageScript } from './_shared/ci-build-job'
+
+/**
+ * scripts/check-isr-expire.mjs (CI build job, right after check:client-bundle) fails
+ * unless every ISR route in .next/prerender-manifest.json expires when it revalidates.
+ * With Next's default expireTime, /projects/revenue-kpi's manifest entry read
+ * `initialExpireSeconds: 31536000` and Vercel served its cache HITs with browser
+ * stale-while-revalidate (AUD-03). These pin the rule on manifest fixtures and the wiring.
+ */
+
+const STATIC = { initialRevalidateSeconds: false, srcRoute: '/' }
+const KPI = { initialRevalidateSeconds: 3600, initialExpireSeconds: 3600 }
+
+describe('isrExpireProblems', () => {
+  it('passes when every ISR route expires when it revalidates, and names what it checked', () => {
+    expect(
+      isrExpireProblems({
+        routes: { '/': STATIC, '/projects/revenue-kpi': KPI },
+        dynamicRoutes: {},
+      })
+    ).toEqual({ problems: [], checked: ['/projects/revenue-kpi'] })
+  })
+
+  it('fails on the AUD-03 build output (default expireTime), naming the route', () => {
+    const { problems } = isrExpireProblems({
+      routes: { '/projects/revenue-kpi': { ...KPI, initialExpireSeconds: 31536000 } },
+    })
+    expect(problems).toHaveLength(1)
+    expect(problems[0]).toMatch(
+      /^\/projects\/revenue-kpi: initialRevalidateSeconds 3600 but initialExpireSeconds 31536000 /
+    )
+  })
+
+  it('fails on a second ISR route whose revalidate differs from the global expire', () => {
+    const { problems } = isrExpireProblems({
+      routes: {
+        '/projects/revenue-kpi': KPI,
+        '/blog/fresh': { initialRevalidateSeconds: 600, initialExpireSeconds: 3600 },
+        '/tools/slow': { initialRevalidateSeconds: 7200, initialExpireSeconds: 3600 },
+      },
+    })
+    expect(problems.map((p: string) => p.split(':')[0])).toEqual(['/blog/fresh', '/tools/slow'])
+  })
+
+  it('fails on a missing expire and on a dynamic route whose fallback expire differs', () => {
+    const { problems } = isrExpireProblems({
+      routes: { '/projects/revenue-kpi': { initialRevalidateSeconds: 3600 } },
+      dynamicRoutes: { '/blog/[slug]': { fallbackRevalidate: 3600, fallbackExpire: 31536000 } },
+    })
+    expect(problems).toEqual([
+      expect.stringMatching(/^\/projects\/revenue-kpi: .* initialExpireSeconds undefined /),
+      expect.stringMatching(
+        /^\/blog\/\[slug\]: fallbackRevalidate 3600 but fallbackExpire 31536000 /
+      ),
+    ])
+  })
+
+  it('fails when the manifest has no ISR route at all (a scan of nothing proves nothing)', () => {
+    expect(isrExpireProblems({ routes: { '/': STATIC } }).problems).toEqual([
+      expect.stringMatching(/^no ISR route in the prerender manifest /),
+    ])
+  })
+})
+
+describe('wiring', () => {
+  it('package.json runs the script as check:isr-expire', () => {
+    expect(packageScript('check:isr-expire')).toBe('node scripts/check-isr-expire.mjs')
+  })
+
+  it('the CI build job runs it right after check:client-bundle', () => {
+    const runs = buildJobRuns()
+    const i = runs.indexOf('bun run check:client-bundle')
+    expect(i).toBeGreaterThan(-1)
+    expect(runs[i + 1]).toBe('bun run check:isr-expire')
+  })
+})

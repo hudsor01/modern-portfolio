@@ -420,4 +420,32 @@ test.describe('focus states: forced colors', () => {
       expect(outline.outlineWidth).toBe('2px')
     })
   }
+
+  test('résumé Preview PDF keeps its state readable under forced colours (HDR-02, D-05)', async ({
+    page,
+  }, testInfo) => {
+    await getOnly(page)
+    await page.setViewportSize(DESKTOP)
+    await page.emulateMedia({ forcedColors: 'active' })
+    await page.goto('/resume')
+    await page.waitForLoadState('networkidle')
+    await settleTransitions(page)
+    const main = page.locator('main')
+    const closed = main.getByRole('button', { name: 'Preview PDF' })
+    await focusByKeyboard(page, testInfo.project.name, closed, false)
+    await page.keyboard.press('Enter')
+
+    const opened = main.getByRole('button', { name: 'Hide preview' })
+    await expect(opened).toHaveAttribute('aria-expanded', 'true')
+    await settleTransitions(page)
+    const outline = await readOutline(opened)
+    expect(outline.fv, ':focus-visible matches').toBe(true)
+    expect(outline.outlineStyle).toBe('solid')
+    expect(outline.outlineWidth).toBe('2px')
+    await expect(page.locator('#resume-pdf-preview [data-resume-preview]')).toHaveCount(1)
+
+    await page.keyboard.press('Enter')
+    const reclosed = main.getByRole('button', { name: 'Preview PDF' })
+    await expect(reclosed).toHaveAttribute('aria-expanded', 'false')
+  })
 })

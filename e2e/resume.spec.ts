@@ -7,7 +7,7 @@ import { expectDownloadOrFallback } from './_helpers/downloads'
  *
  * Tests the complete resume user journey:
  * - Resume content display
- * - PDF view toggle
+ * - PDF preview disclosure
  * - PDF download functionality
  * - Section navigation
  */
@@ -32,7 +32,7 @@ test.describe('Resume Page', () => {
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Richard Hudson')
   })
 
-  test('displays all resume sections when not in PDF view', async ({ page }) => {
+  test('displays all resume sections when the preview is closed', async ({ page }) => {
     // Sections are the page's H2s (About, Experience, Education, Certifications,
     // Skills by area); job titles are H3s. "Experience" is visually hidden, so
     // it is asserted attached rather than visible. The role pill is a tagline
@@ -52,53 +52,43 @@ test.describe('Resume Page', () => {
   })
 
   test('has view PDF toggle button', async ({ page }) => {
-    // Find the view toggle button (PDF View or Interactive View)
-    // Control exists in HeroHeader.tsx; it toggles between these two labels.
+    // Control exists in HeroHeader.tsx; it reads "Preview PDF" closed, "Hide preview" open.
     const toggleButton = page.getByRole('button', { name: /preview pdf|hide preview/i })
     await expect(toggleButton).toBeVisible()
   })
 
-  test('toggles between resume content and PDF view', async ({ page }) => {
-    // Initially should show resume content (not PDF): the About section's H2,
-    // scoped to <main> so the hidden mobile navbar "About" link is not matched.
+  test('toggles the PDF preview disclosure (HDR-02)', async ({ page }) => {
+    // Scoped to <main> so the hidden mobile navbar "About" link is not matched.
     const aboutSection = page.locator('main').getByRole('heading', { level: 2, name: 'About' })
     await expect(aboutSection).toBeVisible()
 
-    // Find and click the PDF View toggle
-    const toggleButton = page.getByRole('button', { name: /pdf view/i })
+    await page.getByRole('button', { name: 'Preview PDF' }).click()
+    const hide = page.getByRole('button', { name: 'Hide preview' })
+    await expect(hide).toHaveAttribute('aria-expanded', 'true')
+    await expect(hide).toHaveAttribute('aria-controls', 'resume-pdf-preview')
+    // <object>, not <iframe>: Chrome PDFium restricts framed PDFs.
+    await expect(page.locator('#resume-pdf-preview object[type="application/pdf"]')).toBeAttached()
+    await expect(aboutSection).toBeHidden()
 
-    if (await toggleButton.isVisible()) {
-      await toggleButton.click()
+    await hide.click()
+    await expect(
+      page.locator('main').getByRole('heading', { name: /skills by area/i })
+    ).toBeVisible()
+    await expect(page.locator('#resume-pdf-preview')).toBeEmpty()
+  })
 
-      // Wait for PDF viewer to appear
-      await page.waitForTimeout(500)
-
-      // PDF viewer must be an <object type="application/pdf"> — Chrome
-      // PDFium has been progressively restricting <iframe src=pdf>, so a
-      // regression to iframe should fail this test (not silently pass).
-      const pdfViewer = page.locator('object[type="application/pdf"]').first()
-
-      // If PDF viewer is present, the toggle worked
-      // If not visible, might be loading or the viewer renders differently
-      const viewResumeButton = page.getByRole('button', { name: /interactive view/i })
-
-      // Either PDF viewer is shown or the button text changed
-      const hasToggled = await pdfViewer.isVisible() || await viewResumeButton.isVisible()
-      expect(hasToggled).toBeTruthy()
-
-      // Toggle back
-      if (await viewResumeButton.isVisible()) {
-        await viewResumeButton.click()
-        await page.waitForTimeout(500)
-
-        // Should show resume content again — assert the visible Skills
-        // section heading rather than any text match (mobile navbar
-        // contains hidden links matching the same regex).
-        await expect(
-          page.locator('main').getByRole('heading', { name: /skills by area/i })
-        ).toBeVisible()
-      }
-    }
+  test('the closed preview region adds no space (HDR-02)', async ({ page }) => {
+    const region = page.locator('#resume-pdf-preview')
+    await expect(region).toHaveCount(1)
+    expect(await region.evaluate((el) => getComputedStyle(el).display)).toBe('none')
+    const margin = await page
+      .locator('main')
+      .getByRole('heading', { level: 2, name: 'About' })
+      .evaluate((h) => {
+        const content = h.closest('section')?.parentElement
+        return content ? getComputedStyle(content).marginBottom : 'missing'
+      })
+    expect(margin).toBe('0px')
   })
 
   test('download button triggers file download', async ({ page }) => {
@@ -180,7 +170,7 @@ test.describe('Resume Page', () => {
   })
 
   test('passes accessibility audit', async ({ page }) => {
-    // Excludes: decorative elements, and the PDF viewer object (may have issues).
+    // Excludes: decorative elements, and the embedded PDF object (may have issues).
     await expectNoAxeViolations(page, ['.blur-3xl', 'object[type="application/pdf"]'])
   })
 

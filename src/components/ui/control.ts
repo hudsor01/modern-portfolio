@@ -54,9 +54,27 @@ export const FOCUS_PROXY =
   'has-focus-visible:outline-2 has-focus-visible:outline-solid has-focus-visible:outline-ring has-focus-visible:outline-offset-2'
 
 /**
+ * The one hit-area string for standalone text links (HDR-03, D-08..D-10). Vertical
+ * padding of (44px - 1lh) / 2 grows the box to 44px for a one-line link, and the
+ * equal negative margin keeps the layout box at the text's own height, so nothing
+ * moves and the global focus outline follows the 44px box. Padding, not min-height,
+ * so a link that wraps keeps a layout box equal to its content. Classes only: hover
+ * and colour stay in their CONTROL_HOVER roles. Never `-my-[...]` (inverts the sign)
+ * and never `min-h-11` (the root is 14px). Neighbours need at least (44px - 1lh) of
+ * gap between their line boxes (23px at a 21px line height) or real spacing (D-11).
+ * The constant owns the link's display, padding and margin: never compose a spacing,
+ * height or display utility beside it (put spacing on a wrapper); hover-roles.test.ts
+ * fails on one.
+ */
+export const LINK_HIT_AREA =
+  'inline-flex items-center py-[calc((var(--hit-target)-1lh)/2)] my-[calc((1lh-var(--hit-target))/2)]'
+
+/**
  * The one hover string per role (D-H1). Every literal sits here verbatim so the
  * Tailwind scanner emits it; consumers compose with `cn(...)`. Hover utilities are
  * wrapped in `@media (hover: hover)` by Tailwind, so touch devices never stick.
+ * Every role is hover-only except `expanded`, which also carries its open (rest)
+ * state: `aria-expanded:` fill, border and text apply without hover (D-07).
  *
  * - primary: primary fills (Button default, both navbar Let's Talk CTAs, tool-card
  *   CTA, case-study CTA, contact Send, résumé Open PDF, scroll-to-top); no shadow change
@@ -76,6 +94,10 @@ export const FOCUS_PROXY =
  * - card: Card interactive variant
  * - row: table row reading aid
  * - nudge: back button motion nudge
+ * - expanded: a disclosure button while aria-expanded="true" (résumé Preview PDF). Not
+ *   hover-only: it carries the open state itself (primary fill and border with
+ *   primary-foreground text, no hover needed), and primary-hover on hover; outranks the
+ *   outline role's copper hover by variant specificity
  */
 export const CONTROL_HOVER = {
   primary: 'hover:bg-primary-hover',
@@ -95,4 +117,6 @@ export const CONTROL_HOVER = {
   card: 'hover:border-primary/40 hover:shadow-md',
   row: 'hover:bg-muted/50',
   nudge: 'hover:translate-x-[-2px]',
+  expanded:
+    'aria-expanded:bg-primary aria-expanded:text-primary-foreground aria-expanded:border-primary aria-expanded:hover:bg-primary-hover aria-expanded:hover:border-primary-hover aria-expanded:hover:text-primary-foreground',
 } as const

@@ -16,10 +16,13 @@ describe('PersonalInfo', () => {
     cleanup()
   })
 
-  it('renders "About <name>" as the h1 and title as h2', () => {
+  it('renders "About <name>" as the h1 and the title as a styled paragraph (HDR-05, D-14)', () => {
     render(<PersonalInfo personalInfo={fixture} />)
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(`About ${fixture.name}`)
-    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe(fixture.title)
+    expect(screen.queryByRole('heading', { level: 2 })).toBeNull()
+    const title = screen.getByText(fixture.title)
+    expect(title.tagName).toBe('P')
+    expect(title.className).toBe('look-h2 mb-6')
   })
 
   it('renders contact location and email link', () => {

@@ -323,7 +323,7 @@ function between(src: string, from: string, to: string): string {
 }
 
 describe('S3 hover role map', () => {
-  it('CONTROL_HOVER has exactly the 17 roles', () => {
+  it('CONTROL_HOVER has exactly the 18 roles', () => {
     expect(Object.keys(CONTROL_HOVER).sort()).toEqual(
       [
         'primary',
@@ -343,6 +343,7 @@ describe('S3 hover role map', () => {
         'card',
         'row',
         'nudge',
+        'expanded',
       ].sort()
     )
   })

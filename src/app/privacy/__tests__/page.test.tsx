@@ -82,7 +82,7 @@ describe('/privacy page', () => {
     const back = anchors.filter((a) => a.includes('href="/contact"'))
     expect(back).toHaveLength(1)
     for (const a of [...external, ...mailto, ...back]) {
-      expect(a).toMatch(/class="text-link"/)
+      expect(a).toMatch(/class="text-link[" ]/)
       expect(a).not.toContain('underline-offset-4')
       expect(a).not.toContain('hover:text-primary/80')
     }

@@ -238,6 +238,17 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: bun run check:client-bundle
 
+      # next.config.js `expireTime` is one global knob: Vercel serves an ISR route's
+      # cache HITs with Next's own `s-maxage=N, stale-while-revalidate=expire-N`,
+      # which beats the /(projects|blog|tools) header rule and sends browsers the
+      # stale-while-revalidate it forbids (AUD-03 on /projects/revenue-kpi). This
+      # fails unless every ISR route in .next/prerender-manifest.json expires when
+      # it revalidates. No local server can show the Vercel HIT header; the
+      # manifest is what Vercel reads.
+      - name: ISR routes expire when they revalidate
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: bun run check:isr-expire
+
   # Playwright. This job did not exist until PR #238, which is precisely why a
   # spec that asserted a production-only CSP invariant sat permanently red
   # against the old `bun run dev` webServer without anyone noticing.

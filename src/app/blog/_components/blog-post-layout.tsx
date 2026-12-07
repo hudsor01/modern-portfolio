@@ -12,7 +12,7 @@ import { CATEGORY_CHIP_CLASSES } from '@/lib/blog-list'
 import { normalizeTitle } from '@/lib/markdown'
 import { displayPostTitle } from '@/lib/brand'
 import { Card } from '@/components/ui/card'
-import { CONTROL_HOVER } from '@/components/ui/control'
+import { CONTROL_HOVER, LINK_HIT_AREA } from '@/components/ui/control'
 import { cn } from '@/lib/utils'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { ReadComplete } from '@/components/analytics/read-complete'
@@ -54,10 +54,7 @@ export function BlogPostLayout({ post }: PostLayoutProps) {
       {/* Back Link */}
       <Link
         href="/blog"
-        className={cn(
-          'inline-flex items-center gap-2 text-muted-foreground',
-          CONTROL_HOVER.navText
-        )}
+        className={cn('gap-2 text-muted-foreground', LINK_HIT_AREA, CONTROL_HOVER.navText)}
       >
         <ArrowLeft className="size-4" />
         Back to Blog
@@ -178,7 +175,7 @@ export function BlogPostLayout({ post }: PostLayoutProps) {
           <div className="mt-12 pt-8 border-t border-border">
             <Link
               href="/blog"
-              className={`inline-flex items-center gap-2 text-primary ${CONTROL_HOVER.primaryText}`}
+              className={cn('gap-2 text-primary', LINK_HIT_AREA, CONTROL_HOVER.primaryText)}
             >
               <ArrowLeft className="size-4" />
               Back to all posts

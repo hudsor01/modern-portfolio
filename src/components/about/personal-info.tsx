@@ -1,5 +1,7 @@
 'use client'
 
+import { cn } from '@/lib/utils'
+import { LINK_HIT_AREA } from '@/components/ui/control'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Mail, MapPin, Eye, Briefcase } from 'lucide-react'
@@ -29,7 +31,7 @@ export function PersonalInfo({ personalInfo, className = '' }: PersonalInfoProps
             <AvailabilityBadge className="mb-6" />
             <h1 className="mb-4">About {personalInfo.name}</h1>
 
-            <h2 className="mb-6">{personalInfo.title}</h2>
+            <p className="look-h2 mb-6">{personalInfo.title}</p>
 
             <ContactInfo personalInfo={personalInfo} />
           </div>
@@ -81,7 +83,7 @@ function ContactInfo({ personalInfo }: ContactInfoProps) {
           data-track="Email Click"
           data-track-location="about-hero"
           href={`mailto:${personalInfo.email}`}
-          className="hover:text-primary"
+          className={cn('hover:text-primary', LINK_HIT_AREA)}
         >
           {personalInfo.email}
         </a>

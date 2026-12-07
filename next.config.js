@@ -17,6 +17,15 @@ const HAND_WRITTEN_REDIRECTS = readJson('src/data/redirects.json')
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // Equals `revalidate` of /projects/revenue-kpi (the only ISR route; build output
+  // `1h 1h`). With the default (31536000) Vercel served that route's cache HITs with
+  // Next's own `s-maxage=3600, stale-while-revalidate=31532400`, overriding the
+  // /(projects|blog|tools) rule, while fresh renders carried the rule. With expire
+  // equal to revalidate, HITs carry the rule's `max-age=0, s-maxage=3600`
+  // (preview-verified 2026-12-07). One knob for every ISR route: the CI build job's
+  // `bun run check:isr-expire` fails unless each route in the prerender manifest
+  // expires when it revalidates; growth.test.ts pins this value to revenue-kpi's.
+  expireTime: 3600,
   output: 'standalone',
   reactStrictMode: true,
   poweredByHeader: false,
@@ -184,6 +193,8 @@ const nextConfig = {
       // documented mechanism for this — see the "Header, Cookie, and Query
       // Matching" section of the Next.js headers docs. This rule is declared
       // AFTER the general one because later matches win for the same key.
+      // The `has` match also fires for a blank `?q=` (D-13), which renders plain
+      // /blog with a 60 s edge TTL and its own cache key; same body, harmless.
       {
         source: '/blog',
         has: [{ type: 'query', key: 'q' }],

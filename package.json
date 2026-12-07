@@ -32,6 +32,7 @@
     "e2e:server": "bun run build && bun run e2e:serve",
     "check:server-runtime": "node scripts/check-server-runtime.mjs",
     "check:client-bundle": "node scripts/check-client-bundle.mjs",
+    "check:isr-expire": "node scripts/check-isr-expire.mjs",
     "db:generate": "bunx drizzle-kit generate",
     "db:push": "bunx drizzle-kit push",
     "db:migrate": "bunx drizzle-kit migrate",

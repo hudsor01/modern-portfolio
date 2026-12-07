@@ -10,6 +10,7 @@ import {
   scannedSources,
   stripComments,
 } from '../../lib/__tests__/source-scan'
+import { LINK_HIT_AREA } from '../../components/ui/control'
 import { stripCssComments, tailwindStylesheetLoader } from './css-rules'
 
 /**
@@ -403,6 +404,18 @@ const at = 'src/components/x.tsx'
 const one = (classes: string) => [{ path: at, source: `<i className="${classes}" />` }]
 
 describe('every class token generates CSS', () => {
+  it('LINK_HIT_AREA compiles to a padding extension cancelled by an equal negative margin (HDR-03, D-09)', () => {
+    expect(LINK_HIT_AREA).toBe(
+      'inline-flex items-center py-[calc((var(--hit-target)-1lh)/2)] my-[calc((1lh-var(--hit-target))/2)]'
+    )
+    const css = generates(LINK_HIT_AREA.split(' ')).join('\n')
+    // The sign is the contract: padding adds (target - 1lh) / 2, margin removes the same.
+    expect(css).toContain('padding-block: calc((var(--hit-target) - 1lh) / 2)')
+    expect(css).toContain('margin-block: calc((1lh - var(--hit-target)) / 2)')
+    expect(css).toContain('display: inline-flex')
+    expect(css).toContain('align-items: center')
+  })
+
   it('src has no dead class token', () => {
     expect(dead(scannedSources()), WHY).toEqual([])
   })

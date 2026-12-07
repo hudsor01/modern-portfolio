@@ -108,6 +108,13 @@ export async function generateMetadata({
       images: [BLOG_INDEX_OG_IMAGE_URL],
     },
     alternates: { canonical },
+    // Search renders are noindex, follow so crawlers follow result links without
+    // indexing query pages. Next merges `robots` shallowly, so this replaces the
+    // root robots/googleBot whole. A blank or whitespace `q` normalizes to no search
+    // and renders as plain /blog, indexable, with no redirect (D-13); the
+    // next.config.js `has q` rule still gives a blank `?q=` a 60 s edge TTL, which
+    // is harmless.
+    ...(searching ? { robots: { index: false, follow: true } } : {}),
   }
 }
 

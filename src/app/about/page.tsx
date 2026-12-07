@@ -16,7 +16,7 @@ import { CONTACT, SERVICE_METRO, SERVICE_REGION } from '@/lib/contact-info'
 import type { Metadata } from 'next'
 import { canonicalUrl, SITE_ORIGIN } from '@/lib/absolute-url'
 import { PROJECT_COUNT } from '@/data/projects'
-import { STAT_LABELS, STAT_VALUES, type StatKey } from '@/lib/stats'
+import { STAT_LABELS, STAT_VALUES, YEARS_EXPERIENCE, type StatKey } from '@/lib/stats'
 
 const EXPERIENCE_STATS: { statKey: StatKey; label: string; value: string; icon: string }[] = [
   { statKey: 'revenue', icon: 'dollar-sign' },
@@ -69,7 +69,7 @@ const PERSONAL_INFO = {
   email: CONTACT.email,
   bio: `Started my career untangling spreadsheet chaos at a 50-person startup. Built my first automated pipeline with zero engineering support—just Excel, determination, and 3 YouTube tutorials.
 
-Today, I architect revenue operations systems that transform data overwhelm into competitive advantage. Ten years working the messy middle—where sales meets marketing meets customer success—turning manual reporting nightmares into automated workflows that scale.
+Today, I architect revenue operations systems that transform data overwhelm into competitive advantage. ${YEARS_EXPERIENCE} years working the messy middle—where sales meets marketing meets customer success—turning manual reporting nightmares into automated workflows that scale.
 
 Salesloft Admin certified (Level 1 & 2), HubSpot Revenue Operations certified, and obsessed with making complex systems feel simple.`,
 }

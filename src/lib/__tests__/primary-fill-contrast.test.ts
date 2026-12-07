@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import { CONTROL_HOVER } from '../../components/ui/control'
 import { contrast, oklchToSrgb, over, readGlobalsCss, type RGB, tokenSpec } from './color-math'
 import {
   classRegions,
@@ -198,5 +199,21 @@ describe('primary fill foreground contrast', () => {
       clean(`<button className={cn('bg-destructive text-white', CONTROL_HOVER.destructive)} />`))
     it('a destructive tint is not the solid fill', () =>
       clean(`<div className="bg-destructive/20 text-destructive" />`))
+  })
+
+  it('the expanded role keeps primary-foreground text on its open and open-hover fills (HDR-02)', () => {
+    expect(CONTROL_HOVER.expanded.split(/\s+/).sort()).toEqual(
+      [
+        'aria-expanded:bg-primary',
+        'aria-expanded:text-primary-foreground',
+        'aria-expanded:border-primary',
+        'aria-expanded:hover:bg-primary-hover',
+        'aria-expanded:hover:border-primary-hover',
+        'aria-expanded:hover:text-primary-foreground',
+      ].sort()
+    )
+    const text = color('primary-foreground')
+    expect(contrast(text, color('primary'))).toBeGreaterThanOrEqual(MIN)
+    expect(contrast(text, color('primary-hover'))).toBeGreaterThanOrEqual(MIN)
   })
 })

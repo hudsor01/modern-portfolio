@@ -1,4 +1,5 @@
 import { NotFoundEvent, type NotFoundKind } from '@/components/analytics/not-found-event'
+import { LINK_HIT_AREA } from '@/components/ui/control'
 import { Navbar } from '@/components/layout/navbar'
 import { SECTION_RHYTHM } from '@/lib/section-rhythm'
 import { cn } from '@/lib/utils'
@@ -41,7 +42,7 @@ export function NotFoundShell({
             data-track="CTA Click"
             data-track-location="not-found"
             href={href}
-            className="inline-block text-primary hover:underline"
+            className={cn('text-primary hover:underline', LINK_HIT_AREA)}
           >
             {linkLabel}
           </Link>

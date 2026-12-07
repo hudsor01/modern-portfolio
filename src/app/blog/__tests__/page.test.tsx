@@ -290,6 +290,26 @@ describe('blog index canonical', () => {
     return meta.alternates?.canonical
   }
 
+  async function robotsFor(params: Record<string, string>) {
+    const { generateMetadata } = await import('../page')
+    const meta = await generateMetadata({ searchParams: Promise.resolve(params) })
+    return meta.robots
+  }
+
+  it('marks search renders noindex, follow and leaves blank or absent q indexable (HDR-04, D-12, D-13)', async () => {
+    const noindex = { index: false, follow: true }
+    expect(await robotsFor({ q: 'forecast' })).toEqual(noindex)
+    expect(await robotsFor({ q: 'forecast', category: 'Revenue Operations' })).toEqual(noindex)
+    expect(await robotsFor({ q: 'forecast', page: '2' })).toEqual(noindex)
+    expect(await robotsFor({ q: '' })).toBeUndefined()
+    expect(await robotsFor({ q: '   ' })).toBeUndefined()
+    expect(await robotsFor({})).toBeUndefined()
+    expect(await robotsFor({ page: '2' })).toBeUndefined()
+    expect(await robotsFor({ category: 'Revenue Operations' })).toBeUndefined()
+    expect(await canonicalFor({ q: 'forecast' })).toBe('https://richardwhudsonjr.com/blog')
+    expect(await canonicalFor({ q: '   ' })).toBe('https://richardwhudsonjr.com/blog')
+  })
+
   it('points a category filter at that category page, not /blog', async () => {
     expect(await canonicalFor({ category: 'Revenue Operations' })).toBe(
       'https://richardwhudsonjr.com/blog/category/revenue-operations'

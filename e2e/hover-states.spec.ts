@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { databaseAvailable, NEEDS_DATABASE } from './_helpers/database'
 import { getOnly, settleTransitions } from './_helpers/settle'
+import { foregroundContrasts } from './_helpers/contrast'
 import { resolveColor } from './_helpers/style-probes'
 
 /**
@@ -97,6 +98,45 @@ test.describe('hover states: one contract per role', () => {
       })
     })
   }
+
+  test('expanded (résumé Preview PDF): open is primary fill, open+hover primary-hover, primary-foreground text (HDR-02)', async ({
+    page,
+  }) => {
+    await open(page, '/resume')
+    const closed = page.locator('main').getByRole('button', { name: 'Preview PDF' })
+    const closedHover = await hoverOver(page, closed)
+    expectContract(closedHover.rest, closedHover.hovered, {
+      backgroundColor: await resolveColor(page, 'var(--color-accent)'),
+      color: await resolveColor(page, 'white'),
+    })
+
+    await closed.click()
+    await page.mouse.move(0, 0)
+    await settleTransitions(page)
+    const opened = page.locator('main').getByRole('button', { name: 'Hide preview' })
+    await expect(opened).toHaveAttribute('aria-expanded', 'true')
+    const primary = await resolveColor(page, 'var(--color-primary)')
+    const primaryHover = await resolveColor(page, 'var(--color-primary-hover)')
+    const foreground = await resolveColor(page, 'var(--color-primary-foreground)')
+
+    const rest = await snapshot(opened)
+    expect(rest.backgroundColor).toBe(primary)
+    expect(rest.color).toBe(foreground)
+    expect(rest.borderTopColor).toBe(primary)
+    for (const entry of await foregroundContrasts(opened, { ownTextOnly: true })) {
+      expect(entry.ratio, `open: ${entry.text}`).toBeGreaterThanOrEqual(4.5)
+    }
+
+    const hovered = await hoverOver(page, opened)
+    expectContract(hovered.rest, hovered.hovered, {
+      backgroundColor: primaryHover,
+      borderTopColor: primaryHover,
+    })
+    expect(hovered.hovered.color).toBe(foreground)
+    for (const entry of await foregroundContrasts(opened, { ownTextOnly: true })) {
+      expect(entry.ratio, `open+hover: ${entry.text}`).toBeGreaterThanOrEqual(4.5)
+    }
+  })
 
   test('outline (hero Resume CTA): accent fill, white text', async ({ page }) => {
     await open(page, '/')

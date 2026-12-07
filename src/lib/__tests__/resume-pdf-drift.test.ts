@@ -76,7 +76,7 @@ describe('résumé print-text hash', () => {
     for (const printed of ['Richard Hudson', 'About', 'Experience', 'Education', ' | ']) {
       expect(text).toContain(printed)
     }
-    for (const screenOnly of ['Download PDF', 'Preview PDF', "Let's Connect"]) {
+    for (const screenOnly of ['Download PDF', 'Preview PDF', 'Hide preview', "Let's Connect"]) {
       expect(text).not.toContain(screenOnly)
     }
   })

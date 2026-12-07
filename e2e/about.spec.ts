@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { expectHeadlineStats } from './_helpers/page-checks'
+import { YEARS_EXPERIENCE } from '../src/lib/stats'
 
 /**
  * About Page E2E Tests
@@ -31,6 +32,45 @@ test.describe('/about page', () => {
     await expect(page.getByRole('link', { name: /view case studies/i }).first()).toBeVisible()
     // CTA is labelled "View Resume" (links to /resume); there is no download CTA here.
     await expect(page.getByRole('link', { name: /view resume/i }).first()).toBeVisible()
+  })
+
+  test('the tagline is a styled paragraph and the first h2 is a section (HDR-05)', async ({
+    page,
+  }) => {
+    const main = page.locator('main')
+    await expect(
+      main.getByRole('heading', { name: 'Revenue Operations Professional' })
+    ).toHaveCount(0)
+    const tagline = main.locator('p.look-h2', { hasText: 'Revenue Operations Professional' })
+    await expect(tagline).toBeVisible()
+    const firstH2 = main.locator('h2').first()
+    await expect(firstH2).toHaveText('What I Bring to Your Team')
+    const read = (el: Element) => {
+      const s = getComputedStyle(el)
+      return {
+        fontFamily: s.fontFamily,
+        fontSize: s.fontSize,
+        fontWeight: s.fontWeight,
+        lineHeight: s.lineHeight,
+        letterSpacing: s.letterSpacing,
+        color: s.color,
+      }
+    }
+    const taglineStyle = await tagline.evaluate(read)
+    const h2Style = await firstH2.evaluate(read)
+    expect(taglineStyle).toEqual(h2Style)
+    expect(await tagline.evaluate((el) => getComputedStyle(el).marginBottom)).toBe('21px')
+  })
+
+  test('years copy reads 10+ years from stats.ts (HDR-05)', async ({ page }) => {
+    const main = page.locator('main')
+    await expect(main).toContainText(`${YEARS_EXPERIENCE} years working the messy middle`)
+    await expect(main).toContainText(`${YEARS_EXPERIENCE} years solving the same problem`)
+    // The whole sentence, space included ("I've spent10+ years" once shipped).
+    await expect(main).toContainText(
+      `I've spent ${YEARS_EXPERIENCE} years learning the difference.`
+    )
+    await expect(main).not.toContainText('Ten years')
   })
 
   test('count-up stats settle on the canonical figures after scrolling into view', async ({
