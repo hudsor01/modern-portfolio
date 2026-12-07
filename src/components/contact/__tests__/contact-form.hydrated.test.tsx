@@ -118,6 +118,40 @@ describe('ContactForm with the real hook', () => {
     expect(container.textContent).toContain('Please enter a valid phone number')
   })
 
+  it('typing in one field does not flag the untouched ones', async () => {
+    const { container } = render(<Harness />)
+    await act(async () => {
+      fireEvent.change(field(container, 'name'), { target: { value: 'Jane Doe' } })
+    })
+    for (const id of ['name', 'email', 'phone', 'message']) {
+      expect(field(container, id).getAttribute('aria-invalid'), id).toBe('false')
+    }
+    expect(container.textContent).not.toContain('Please enter a valid email address')
+    expect(container.textContent).not.toContain('Message must be at least')
+  })
+
+  it('a touched field shows its own error while untouched ones stay clean', async () => {
+    const { container } = render(<Harness />)
+    await act(async () => {
+      fireEvent.change(field(container, 'email'), { target: { value: 'not-an-email' } })
+    })
+    expect(field(container, 'email').getAttribute('aria-invalid')).toBe('true')
+    expect(container.textContent).toContain('Please enter a valid email address')
+    expect(field(container, 'message').getAttribute('aria-invalid')).toBe('false')
+  })
+
+  it('submitting reveals every invalid field and sends nothing', async () => {
+    const { container } = render(<Harness />)
+    await act(async () => {
+      fireEvent.change(field(container, 'name'), { target: { value: 'Jane Doe' } })
+    })
+    await submit(container)
+    expect(submitMock).not.toHaveBeenCalled()
+    expect(field(container, 'email').getAttribute('aria-invalid')).toBe('true')
+    expect(field(container, 'message').getAttribute('aria-invalid')).toBe('true')
+    expect(field(container, 'name').getAttribute('aria-invalid')).toBe('false')
+  })
+
   it('submits a honeypot set straight on the DOM, without input events (WR-02)', async () => {
     submitMock.mockResolvedValue({ success: true })
     const container = await renderFilled()

@@ -35,17 +35,20 @@ const PHONE_PATTERN = String.raw`[\d\s+\(\)\-]*`
 
 /**
  * Text for a field's FieldError. TanStack errors render as themselves when a
- * string, else their `message`; anything else is dropped. Falls back to the
- * server's (no-JS) field error only when TanStack has none and the user has not
- * changed the field since: the server judged the value it was sent, so once the
- * field is dirty that message no longer describes what the field holds.
+ * string, else their `message`; anything else is dropped. They show only once
+ * the field is touched: the form validates the whole schema on every change, so
+ * typing a name would otherwise flag the untouched email and message fields
+ * (submit marks every field touched, so nothing stays hidden then). Falls back
+ * to the server's (no-JS) field error only when TanStack shows none and the user
+ * has not changed the field since: the server judged the value it was sent, so
+ * once the field is dirty that message no longer describes what the field holds.
  */
 function fieldErrorText(
-  meta: { errors?: unknown[]; isDirty?: boolean },
+  meta: { errors?: unknown[]; isDirty?: boolean; isTouched?: boolean },
   serverError: string | undefined
 ): string {
   const texts: string[] = []
-  for (const err of meta.errors ?? []) {
+  for (const err of meta.isTouched ? (meta.errors ?? []) : []) {
     if (typeof err === 'string') texts.push(err)
     else if (
       typeof err === 'object' &&
