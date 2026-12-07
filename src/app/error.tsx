@@ -4,6 +4,8 @@ import { useEffect } from 'react'
 import * as Sentry from '@sentry/nextjs'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
+import { isChunkLoadError } from '@/lib/chunk-errors'
+import { reportChunkFailure } from '@/lib/chunk-recovery'
 import { RefreshCw, AlertTriangle } from 'lucide-react'
 
 export default function ErrorPage({
@@ -15,6 +17,9 @@ export default function ErrorPage({
 }>) {
   useEffect(() => {
     Sentry.captureException(error)
+    // A route-segment chunk that fails during a client navigation throws during render and lands
+    // here; ChunkRecoveryProvider in the root layout reloads once or shows the Reload toast.
+    if (isChunkLoadError(error)) reportChunkFailure(error, 'error-boundary')
   }, [error])
 
   return (
