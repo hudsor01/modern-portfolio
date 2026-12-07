@@ -115,6 +115,7 @@ at runtime, and CI's `build` job in [`.github/workflows/ci.yml`](.github/workflo
 │   │                        #   rate-limiter, email-service, data-service, …
 │   ├── proxy.ts             # Next.js 16 proxy (replaces middleware.ts): CSP + nonce, and
 │   │                        #   one-hop lowercase / trailing-slash / redirect-table 308s
+│   ├── instrumentation.ts   # Sentry server/edge bootstrap (Next reads it from src/ when src/app exists)
 │   ├── hooks/               # React hooks
 │   ├── types/               # Shared TypeScript types
 │   ├── data/                # Static catalog (project case-study data) + redirect
@@ -125,7 +126,6 @@ at runtime, and CI's `build` job in [`.github/workflows/ci.yml`](.github/workflo
 │   └── seed.ts              # Idempotent seed
 ├── e2e/                     # 36 Playwright specs
 ├── public/
-├── instrumentation.ts       # Next.js instrumentation (Sentry server bootstrap)
 ├── instrumentation-client.ts# Sentry client bootstrap
 ├── sentry.{server,edge}.config.ts, sentry.shared.ts
 ├── next.config.js

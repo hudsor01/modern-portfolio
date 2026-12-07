@@ -19,10 +19,27 @@ describe('Sentry wiring', () => {
     expect(stray.map(rel)).toEqual([])
   })
 
+  it('the server instrumentation hook sits where Next looks for it', () => {
+    // Next scans only path.join(appDir, '..') for `instrumentation.*`: with the app in
+    // src/app that is src/. A root instrumentation.ts is never registered, so the
+    // server and edge Sentry.init never runs (the case until Phase 38: no Node event
+    // reached Sentry in production). instrumentation-client.ts may stay at the root.
+    expect(existsSync(join(process.cwd(), 'src/app'))).toBe(true)
+    expect(existsSync(join(process.cwd(), 'src/instrumentation.ts'))).toBe(true)
+    for (const ext of ['ts', 'js', 'mjs']) {
+      expect(
+        existsSync(join(process.cwd(), `instrumentation.${ext}`)),
+        `root instrumentation.${ext}`
+      ).toBe(false)
+    }
+    const hook = read('src/instrumentation.ts')
+    expect(hook).toContain("import('../sentry.server.config')")
+    expect(hook).toContain("import('../sentry.edge.config')")
+  })
+
   it('never uses reactErrorHandler', () => {
     const files = [
       'instrumentation-client.ts',
-      'instrumentation.ts',
       'sentry.shared.ts',
       'sentry.server.config.ts',
       'sentry.edge.config.ts',

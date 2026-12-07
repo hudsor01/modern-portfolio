@@ -3,8 +3,8 @@
 // runtime SDK at bundle time (@sentry/node for server, @sentry/vercel-edge for
 // edge, browser for client):
 //
-//   server  -> sentry.server.config.ts   (loaded by instrumentation.ts register())
-//   edge    -> sentry.edge.config.ts     (loaded by instrumentation.ts register())
+//   server  -> sentry.server.config.ts   (loaded by src/instrumentation.ts register())
+//   edge    -> sentry.edge.config.ts     (loaded by src/instrumentation.ts register())
 //   browser -> instrumentation-client.ts (loaded by Next.js directly)
 //
 // The browser one is NOT `sentry.client.config.ts` — @sentry/nextjs no longer
