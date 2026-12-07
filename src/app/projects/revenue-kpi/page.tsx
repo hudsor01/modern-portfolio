@@ -10,14 +10,15 @@ import { generateMetadata as genMeta } from '@/app/shared-metadata'
 
 export const dynamic = 'force-static'
 // ISR (Node runtime): the revenue trend ends at the last completed quarter as of
-// render time (A11Y-07). Stale-while-revalidate: the first request that reaches
-// the origin more than an hour after the last render still receives the previous
-// window and triggers a background regeneration; later requests get the new one.
-// On Vercel the 1-hour CDN-Cache-Control TTL next.config.js sets on /projects/*
-// sits in front, so a request must also miss the CDN to reach the origin. No
-// freshness bound is guaranteed: it is traffic-driven, and no deploy is needed
-// to advance. Mirrored by REVENUE_KPI_REVALIDATE_SECONDS in
-// e2e/_helpers/quarters.ts.
+// render time (A11Y-07). `expireTime` in next.config.js equals this `revalidate`,
+// so there is no stale window: once the cached render is an hour old, the next
+// request that reaches the origin waits for a fresh render instead of receiving
+// the previous window. Vercel's CDN (CDN-Cache-Control max-age=3600 from
+// next.config.js) sits in front, so a request must also miss the CDN. The browser
+// always receives `max-age=0, s-maxage=3600` (no stale-while-revalidate).
+// Regeneration is traffic-driven with no guaranteed freshness bound and needs no
+// deploy. Mirrored by REVENUE_KPI_REVALIDATE_SECONDS in e2e/_helpers/quarters.ts
+// and pinned against `expireTime` by growth.test.ts.
 export const revalidate = 3600
 
 // Title ≤60 chars with the brand, description ≤160, so search results show them

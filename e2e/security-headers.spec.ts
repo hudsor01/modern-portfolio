@@ -227,7 +227,10 @@ test.describe('Security Headers', () => {
     // Chrome serve day-old RSC payloads from its own cache and revalidate them
     // in a background request networkidle waited ~30 s on. Requested as both
     // the document and the RSC prefetch the nav links issue.
-    for (const path of ['/blog', '/projects', '/tools', '/blog?q=revenue']) {
+    // revenue-kpi is the ISR route; a local standalone server always lets the rule
+    // win, so this guards the rule. The Vercel HIT is guarded by the expireTime pin
+    // in growth.test.ts plus the post-merge production curl.
+    for (const path of ['/blog', '/projects', '/projects/revenue-kpi', '/tools', '/blog?q=revenue']) {
       for (const rsc of [false, true]) {
         test(`${path}${rsc ? ' (RSC prefetch)' : ''} is fresh-only in the browser`, async ({
           request,

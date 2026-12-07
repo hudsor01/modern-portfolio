@@ -119,6 +119,13 @@ describe('revenue-kpi regeneration (WR-04)', () => {
     )
   })
 
+  it('next.config.js expireTime equals the page revalidate, so Vercel cache HITs carry no browser stale-while-revalidate (HDR-01)', () => {
+    const config = readFileSync(join(process.cwd(), 'next.config.js'), 'utf8')
+    const matches = [...config.matchAll(/^\s*expireTime:\s*(\d+),/gm)]
+    expect(matches).toHaveLength(1)
+    expect(Number(matches[0]?.[1])).toBe(REVENUE_KPI_REVALIDATE_SECONDS)
+  })
+
   it('the independent e2e oracle agrees with the generator', () => {
     for (const now of ['2026-11-25T18:00:00Z', '2027-01-01T03:00:00Z', '2027-01-01T07:00:00Z']) {
       const got = labels(now)
