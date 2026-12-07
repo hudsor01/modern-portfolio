@@ -144,7 +144,7 @@ export function otherTargets(page: Page): Promise<Array<{ label: string; overlap
  * the anchor's default `inline`. `extensionShift` restores it with the constant removed,
  * so a shift caused by the display change (baseline, wrapping, centring) counts too.
  */
-export const PRE_HIT_AREA_DISPLAY: Array<{
+const PRE_HIT_AREA_DISPLAY: Array<{
   selector: string
   display: 'inline-flex' | 'inline-block'
 }> = [
