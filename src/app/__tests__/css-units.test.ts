@@ -174,6 +174,10 @@ describe('MECH-02 U4: the swap kept every value', () => {
     expect(heights.get('--chart-height-xl')).toBe('calc(450rem / 14)')
   })
 
+  it('declares the link hit target in the unlayered :root (HDR-03)', () => {
+    expect(inRule(':root', null, '--hit-target')).toBe('calc(44rem / 14)')
+  })
+
   it('declares the two offsets in the unlayered :root and consumes them', () => {
     expect(inRule(':root', null, '--hover-lift-offset')).toBe('calc(-2rem / 14)')
     expect(inRule(':root', null, '--fade-in-up-offset')).toBe('calc(20rem / 14)')

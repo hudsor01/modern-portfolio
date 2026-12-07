@@ -477,12 +477,13 @@ label[for],
      tailwind-merge does not know. */
   --control-transition-property: color, background-color, border-color, border-radius, outline-color, outline-width, outline-offset, text-decoration-color, text-decoration-thickness, fill, stroke, opacity, box-shadow, transform, translate, scale, rotate;
 
-  /* Exact 2px and 20px at the 14px root. The calc lives in a custom property
+  /* Exact 2px, 20px and 44px (the link hit target) at the 14px root. The calc lives in a custom property
      because Lightning CSS keeps custom property values verbatim but rounds a calc
      inside an ordinary declaration (it emitted translateY(-.142857rem)). Pinned by
      src/app/__tests__/css-units.test.ts. */
   --hover-lift-offset: calc(-2rem / 14);
   --fade-in-up-offset: calc(20rem / 14);
+  --hit-target: calc(44rem / 14);
   /*
    * The one H1 size (SCALE-01, audit 25.1): 30px at 320, linear to 42px at 640
    * (18px + 3.75vw), 42px from 640 up. The floor fits the longest real title word

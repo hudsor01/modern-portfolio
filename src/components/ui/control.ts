@@ -54,6 +54,19 @@ export const FOCUS_PROXY =
   'has-focus-visible:outline-2 has-focus-visible:outline-solid has-focus-visible:outline-ring has-focus-visible:outline-offset-2'
 
 /**
+ * The one hit-area string for standalone text links (HDR-03, D-08..D-10). Vertical
+ * padding of (44px - 1lh) / 2 grows the box to 44px for a one-line link, and the
+ * equal negative margin keeps the layout box at the text's own height, so nothing
+ * moves and the global focus outline follows the 44px box. Padding, not min-height,
+ * so a link that wraps keeps a layout box equal to its content. Classes only: hover
+ * and colour stay in their CONTROL_HOVER roles. Never `-my-[...]` (inverts the sign)
+ * and never `min-h-11` (the root is 14px). Neighbours need at least (44px - 1lh) of
+ * gap between their line boxes (23px at a 21px line height) or real spacing (D-11).
+ */
+export const LINK_HIT_AREA =
+  'inline-flex items-center py-[calc((var(--hit-target)-1lh)/2)] my-[calc((1lh-var(--hit-target))/2)]'
+
+/**
  * The one hover string per role (D-H1). Every literal sits here verbatim so the
  * Tailwind scanner emits it; consumers compose with `cn(...)`. Hover utilities are
  * wrapped in `@media (hover: hover)` by Tailwind, so touch devices never stick.
