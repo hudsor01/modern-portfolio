@@ -380,6 +380,100 @@ function backLinkProblems(file: string, source: string, label: string): string[]
   return out
 }
 
+/**
+ * D-10 (HDR-03): every standalone text link carries LINK_HIT_AREA, the one shared 44px
+ * invisible hit box (src/components/ui/control.ts). BackButton and Button-asChild links are
+ * sized controls (controlVariants heights) and are excluded, with evidence, in the 37-04 plan.
+ * The constant owns the link's vertical padding and negative margin, so a link may not write
+ * its own `py-*`, `my-*`, `min-h-*` or `h-*` beside it (tailwind-merge would drop or fight it).
+ */
+const HIT_AREA_PINS: Array<{ file: string; count: number }> = [
+  { file: 'src/components/layout/home-page-content.tsx', count: 1 },
+  { file: 'src/components/error/not-found-shell.tsx', count: 1 },
+  { file: 'src/components/about/personal-info.tsx', count: 1 },
+  { file: 'src/app/privacy/page.tsx', count: 1 },
+  { file: 'src/app/blog/_components/blog-post-layout.tsx', count: 2 },
+  { file: 'src/app/blog/category/[slug]/page.tsx', count: 1 },
+  { file: 'src/app/projects/[slug]/_components/project-detail-client-boundary.tsx', count: 1 },
+  { file: 'src/app/tools/pipeline-coverage-calculator/page.tsx', count: 4 },
+  { file: 'src/app/tools/revops-maturity-scorecard/page.tsx', count: 4 },
+]
+
+const HIT_AREA_LINKS: Array<{ file: string; label: string; tag: string }> = [
+  { file: 'src/components/layout/home-page-content.tsx', label: 'View all projects', tag: 'Link' },
+  {
+    file: 'src/components/error/not-found-shell.tsx',
+    label: 'data-track-location="not-found"',
+    tag: 'Link',
+  },
+  { file: 'src/components/about/personal-info.tsx', label: 'data-track="Email Click"', tag: 'a' },
+  { file: 'src/app/privacy/page.tsx', label: 'Back to contact', tag: 'Link' },
+  { file: 'src/app/blog/_components/blog-post-layout.tsx', label: 'Back to Blog', tag: 'Link' },
+  {
+    file: 'src/app/blog/_components/blog-post-layout.tsx',
+    label: 'Back to all posts',
+    tag: 'Link',
+  },
+  { file: 'src/app/blog/category/[slug]/page.tsx', label: '← All articles', tag: 'Link' },
+  {
+    file: 'src/app/projects/[slug]/_components/project-detail-client-boundary.tsx',
+    label: 'Back to Projects',
+    tag: 'Link',
+  },
+]
+
+const HIT_AREA_TOOL_PAGES = [
+  'src/app/tools/pipeline-coverage-calculator/page.tsx',
+  'src/app/tools/revops-maturity-scorecard/page.tsx',
+]
+
+const OWN_BOX_UTILITY = /^-?(?:py|my|min-h|h)-/
+
+/** `LINK_HIT_AREA` uses in `source`, imports and comments excluded. */
+const hitAreaUses = (source: string) =>
+  [
+    ...stripComments(source)
+      .replace(/^import[^;]*?from\s+['"][^'"]+['"]/gm, '')
+      .matchAll(/\bLINK_HIT_AREA\b/g),
+  ].length
+
+/** Problems with the `tag` link located by `label` in `source`. */
+function hitAreaProblems(file: string, source: string, label: string, tag: string): string[] {
+  const code = stripComments(source)
+  const at = code.indexOf(label)
+  if (at < 0) return [`${file}: "${label}" not found`]
+  const start = code.lastIndexOf(`<${tag}`, at)
+  if (start < 0) return [`${file}: no <${tag} before "${label}"`]
+  const open = openingTags(code.slice(start), tag)[0] ?? ''
+  const out: string[] = []
+  if (!/\bLINK_HIT_AREA\b/.test(open)) out.push(`${file}: "${label}" does not use LINK_HIT_AREA`)
+  const attrs = jsxAttributes(open)
+  const own = classRegions(`className=${attrs.get('className') ?? '""'}`).flatMap((r) =>
+    classTokenList(r.literals)
+  )
+  for (const t of new Set(own)) {
+    if (OWN_BOX_UTILITY.test(splitVariants(t).utility))
+      out.push(`${file}: "${label}" writes its own box utility ${t} beside LINK_HIT_AREA`)
+  }
+  return out
+}
+
+/** Every `<Link` between `<ToolRelatedReading` and its close that skips LINK_HIT_AREA, plus the link count. */
+function relatedReadingProblems(
+  file: string,
+  source: string
+): { links: number; problems: string[] } {
+  const code = stripComments(source)
+  const from = code.indexOf('<ToolRelatedReading')
+  const to = code.indexOf('</ToolRelatedReading>')
+  if (from < 0 || to < 0) return { links: 0, problems: [`${file}: no <ToolRelatedReading> block`] }
+  const links = openingTags(code.slice(from, to), 'Link')
+  const problems = links
+    .filter((l) => !/\bLINK_HIT_AREA\b/.test(l))
+    .map((l) => `${file}: related-reading link without LINK_HIT_AREA: ${l.slice(0, 80)}`)
+  return { links: links.length, problems }
+}
+
 const sources = () => walk('src').map((f) => ({ path: rel(f), source: readFileSync(f, 'utf8') }))
 const scanned = () => sources().filter((s) => !/(?:__tests__\/|\.test\.tsx?$)/.test(s.path))
 
@@ -470,6 +564,62 @@ describe('hover roles (STATE-01, D-H1, D-H3)', () => {
     it('the shared role is clean', () => {
       const ok = `<Link href="/p" className={cn('text-muted-foreground', CONTROL_HOVER.navText)}>Back to Projects</Link>`
       expect(backLinkProblems(at, ok, 'Back to Projects')).toEqual([])
+    })
+  })
+
+  it('hit areas: pins match, and no other file uses LINK_HIT_AREA', () => {
+    const problems: string[] = []
+    const pinned = new Set(HIT_AREA_PINS.map((p) => p.file))
+    for (const p of HIT_AREA_PINS) {
+      const found = hitAreaUses(readFileSync(p.file, 'utf8'))
+      if (found !== p.count) problems.push(`${p.file} pinned ${p.count}, found ${found}`)
+    }
+    for (const s of scanned()) {
+      if (s.path === CONTROL || pinned.has(s.path)) continue
+      if (hitAreaUses(s.source) > 0) problems.push(`${s.path} uses LINK_HIT_AREA but has no pin`)
+    }
+    expect(problems.sort()).toEqual([])
+  })
+
+  it('hit areas: the audit links use LINK_HIT_AREA', () => {
+    const problems = HIT_AREA_LINKS.flatMap(({ file, label, tag }) =>
+      hitAreaProblems(file, readFileSync(file, 'utf8'), label, tag)
+    )
+    expect(problems).toEqual([])
+  })
+
+  it('hit areas: every related-reading link uses LINK_HIT_AREA', () => {
+    for (const file of HIT_AREA_TOOL_PAGES) {
+      const { links, problems } = relatedReadingProblems(file, readFileSync(file, 'utf8'))
+      expect(problems).toEqual([])
+      expect(links, `${file} related-reading links`).toBe(4)
+    }
+  })
+
+  describe('hit-area seeded negatives (each is reported)', () => {
+    const at = 'src/components/x.tsx'
+    const link = (className: string) => `<Link href="/p" className=${className}>Back</Link>`
+    const cases: Array<[string, string]> = [
+      ['a link without the constant', link(`{cn('text-muted-foreground', CONTROL_HOVER.navText)}`)],
+      ['min-h-[44px] instead of the constant', link(`"min-h-[44px] text-muted-foreground"`)],
+      ['the constant plus an own py-2', link(`{cn('py-2', LINK_HIT_AREA)}`)],
+      [
+        'the constant plus a negative margin',
+        link(`{cn(LINK_HIT_AREA, '-my-[calc((1lh-var(--hit-target))/2)]')}`),
+      ],
+    ]
+    for (const [name, source] of cases) {
+      it(name, () => {
+        expect(hitAreaProblems(at, source, 'Back', 'Link').length).toBeGreaterThan(0)
+      })
+    }
+    it('a related-reading link without the constant', () => {
+      const source = `<ToolRelatedReading heading="x"><li><Link href="/a" className="hover:underline">a</Link></li></ToolRelatedReading>`
+      expect(relatedReadingProblems(at, source).problems.length).toBe(1)
+    })
+    it('the constant beside a colour and a role is clean', () => {
+      const ok = link(`{cn('text-muted-foreground', LINK_HIT_AREA, CONTROL_HOVER.navText)}`)
+      expect(hitAreaProblems(at, ok, 'Back', 'Link')).toEqual([])
     })
   })
 
