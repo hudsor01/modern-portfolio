@@ -1,4 +1,6 @@
 import Link from 'next/link'
+import { cn } from '@/lib/utils'
+import { LINK_HIT_AREA } from '@/components/ui/control'
 import { type FaqItem, FAQPageJsonLd } from '@/components/seo/json-ld/faq-json-ld'
 import { BreadcrumbListJsonLd } from '@/components/seo/json-ld/breadcrumb-json-ld'
 import { getTool, toolTrail, trailJsonLdItems } from '@/data/tools'
@@ -114,7 +116,7 @@ export default function PipelineCoverageCalculatorPage() {
               data-track="Post Click"
               data-track-location="tool-related"
               href="/blog/stop-guessing-how-to-cut-sales-forecast-variance"
-              className="hover:underline"
+              className={cn('hover:underline', LINK_HIT_AREA)}
             >
               How to cut sales forecast variance
             </Link>
@@ -124,7 +126,7 @@ export default function PipelineCoverageCalculatorPage() {
               data-track="Post Click"
               data-track-location="tool-related"
               href="/blog/lead-scoring-models-that-actually-work"
-              className="hover:underline"
+              className={cn('hover:underline', LINK_HIT_AREA)}
             >
               Lead scoring models that actually work
             </Link>
@@ -134,7 +136,7 @@ export default function PipelineCoverageCalculatorPage() {
               data-track="Project Click"
               data-track-location="tool-related"
               href="/projects/forecast-pipeline-intelligence"
-              className="hover:underline"
+              className={cn('hover:underline', LINK_HIT_AREA)}
             >
               Case study: Forecast &amp; Pipeline Intelligence
             </Link>
@@ -144,7 +146,7 @@ export default function PipelineCoverageCalculatorPage() {
               data-track="Project Click"
               data-track-location="tool-related"
               href="/projects/deal-funnel"
-              className="hover:underline"
+              className={cn('hover:underline', LINK_HIT_AREA)}
             >
               Case study: Sales Funnel Optimization
             </Link>
