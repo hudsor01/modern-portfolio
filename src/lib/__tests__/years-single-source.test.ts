@@ -13,7 +13,7 @@ import { filesUnder, rel } from './source-scan'
  * `+` / `plus`, spaced, hyphenated, `&nbsp;`, `{' '}` JSX splits, `yrs`), plus
  * "decade(s)". A figure that is not the headline claim is allow-listed by exact phrase
  * and occurrence, with a reason. public/llms.txt cannot import stats.ts, so it is
- * scanned like the source.
+ * pinned to it instead: it states the figure, and only as `${YEARS_EXPERIENCE} years`.
  * Tests are excluded (they keep literals as an independent oracle).
  */
 
@@ -88,6 +88,15 @@ function findYearsClaims(text: string): string[] {
   return text.replace(/\s+/g, ' ').match(YEARS_CLAIM) ?? []
 }
 
+/** Why llms.txt disagrees with stats.ts; empty when it states the figure, only as stats.ts does. */
+function llmsYearsProblems(text: string): string[] {
+  const claims = findYearsClaims(text)
+  if (claims.length === 0) return [`no years figure (expected "${YEARS_EXPERIENCE} years")`]
+  return claims
+    .filter((claim) => claim !== `${YEARS_EXPERIENCE} years`)
+    .map((claim) => `"${claim}" (expected "${YEARS_EXPERIENCE} years")`)
+}
+
 const SKIP = (name: string) => ['__tests__', 'node_modules', '.next'].includes(name)
 const PATTERN = /\.(ts|tsx|js|mjs|json|css|md|txt)$/
 
@@ -95,7 +104,6 @@ function scannedFiles(): string[] {
   return ['src', 'drizzle', 'scripts']
     .flatMap((root) => filesUnder(root, PATTERN, SKIP))
     .filter((f) => !/\.test\.tsx?$/.test(f))
-    .concat(join(process.cwd(), LLMS))
     .map(rel)
     .filter((f) => f !== ALLOWED_FILE)
 }
@@ -222,9 +230,16 @@ describe('years single source (HDR-05, D-16)', () => {
     }
   })
 
-  it('public/llms.txt makes no years claim that disagrees with stats.ts', () => {
-    for (const claim of findYearsClaims(read(LLMS))) {
-      expect(claim.toLowerCase()).toBe(`${YEARS_EXPERIENCE} years`)
+  it('public/llms.txt states the years figure, only as stats.ts does', () => {
+    expect(llmsYearsProblems(read(LLMS))).toEqual([])
+  })
+
+  it('the llms.txt pin rejects a missing or different figure', () => {
+    const ok = `Revenue Operations Professional with ${YEARS_EXPERIENCE} years of experience.`
+    expect(llmsYearsProblems(ok)).toEqual([])
+    expect(llmsYearsProblems('Revenue Operations Professional.')).toHaveLength(1)
+    for (const bad of ['12 years', 'ten years', '10 years', '10-year', 'a decade', '11+ years']) {
+      expect(llmsYearsProblems(`${ok} ${bad}`), bad).toHaveLength(1)
     }
   })
 })
