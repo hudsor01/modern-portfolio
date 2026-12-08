@@ -93,17 +93,86 @@ describe('recomputeTaxonomyCounts', () => {
   })
 })
 
-describe('no incremental count writes in src', () => {
-  const sources = scannedSources()
+/** The argument text of each `<opener>(...)` call, balanced on parentheses. */
+function callArgs(source: string, opener: RegExp): string[] {
+  return [...source.matchAll(opener)].map((m) => {
+    let depth = 0
+    let i = (m.index ?? 0) + m[0].length - 1
+    const start = i
+    for (; i < source.length; i++) {
+      if (source[i] === '(') depth++
+      else if (source[i] === ')' && --depth === 0) break
+    }
+    return source.slice(start + 1, i)
+  })
+}
 
-  it('scans a plausible number of files', () => {
+/**
+ * Every way a file could write postCount other than the shared statements in
+ * src/lib/taxonomy-count-sql.ts (which names the column through the schema):
+ * a `+`/`-` on the column in a sql template, a `"postCount"` identifier in raw
+ * SQL, `postCount` anywhere in a `.set(...)` argument, and a categories/tags
+ * update whose `.set(...)` is not an object literal (`.set(stats)` hides what
+ * it writes).
+ */
+function postCountWrites(source: string): string[] {
+  const hits: string[] = []
+  if (/\.postCount\}\s*[-+]/.test(source)) hits.push('sql increment')
+  if (/"postCount"/.test(source)) hits.push('raw "postCount"')
+  if (callArgs(source, /\.set\(/g).some((arg) => /\bpostCount\b/.test(arg))) {
+    hits.push('postCount in .set()')
+  }
+  if (/\.update\(\s*(?:categories|tags)(?:Table)?\s*\)\s*\.set\(\s*(?!\{)/.test(source)) {
+    hits.push('opaque categories/tags .set()')
+  }
+  return hits
+}
+
+describe('no other postCount writes in src, drizzle or scripts', () => {
+  const sources = scannedSources(['src', 'drizzle', 'scripts'])
+  // A sql template hole, written without a literal template hole in a plain string.
+  const hole = (expr: string) => `$${'{'}${expr}}`
+
+  it('scans a plausible number of files, the seed included', () => {
     expect(sources.length).toBeGreaterThanOrEqual(100)
+    expect(sources.map((f) => f.path)).toContain('drizzle/seed.ts')
   })
 
-  it('has no +/- on a postCount column and no direct postCount .set', () => {
-    const offenders = sources.filter(
-      ({ source }) => /\.postCount\}\s*[-+]/.test(source) || /\.set\(\{\s*postCount\b/.test(source)
+  it.each([
+    ['a sql increment', `sql\`${hole('categories.postCount')} + 1\``, 'sql increment'],
+    ['a raw identifier', 'sql`update tags set "postCount" = "postCount" + 1`', 'raw "postCount"'],
+    ['postCount as the first set key', '.set({ postCount: 1 })', 'postCount in .set()'],
+    ['postCount after another key', '.set({ name, postCount: n })', 'postCount in .set()'],
+    [
+      'an opaque set on categories',
+      'db.update(categories).set(stats)',
+      'opaque categories/tags .set()',
+    ],
+    [
+      'an opaque set on an aliased tags table',
+      'db.update(tagsTable).set(row)',
+      'opaque categories/tags .set()',
+    ],
+  ])('flags %s', (_label, source, hit) => {
+    expect(postCountWrites(source)).toEqual([hit])
+  })
+
+  it('passes reads, inserts and other set() calls', () => {
+    for (const source of [
+      'orderBy(desc(categories.postCount))',
+      '.values({ name, postCount: 0 })',
+      'db.update(categories).set({ totalViews }).where(x)',
+      'searchParams.set("page", "2")',
+      `sql\`update ${hole('categories')} set ${hole('sql.identifier(categories.postCount.name)')} = 1\``,
+    ]) {
+      expect(postCountWrites(source), source).toEqual([])
+    }
+  })
+
+  it('has no postCount write outside the shared statements', () => {
+    const offenders = sources.flatMap(({ path, source }) =>
+      postCountWrites(source).map((hit) => `${path}: ${hit}`)
     )
-    expect(offenders.map((f) => f.path)).toEqual([])
+    expect(offenders).toEqual([])
   })
 })

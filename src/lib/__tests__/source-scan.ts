@@ -43,9 +43,15 @@ export function rel(file: string): string {
   return relative(process.cwd(), file)
 }
 
-/** Every production .ts/.tsx file under src as `{ path, source }` (tests and `__tests__` excluded). */
-export function scannedSources(): Array<{ path: string; source: string }> {
-  return walk('src')
+/**
+ * Every production .ts/.tsx file under the repo-relative `roots` (default `src`) as
+ * `{ path, source }`, tests and `__tests__` excluded.
+ */
+export function scannedSources(
+  roots: readonly string[] = ['src']
+): Array<{ path: string; source: string }> {
+  return roots
+    .flatMap(walk)
     .map((f) => ({ path: rel(f), source: readFileSync(f, 'utf8') }))
     .filter((s) => !/(?:__tests__\/|\.test\.tsx?$)/.test(s.path))
 }
