@@ -374,6 +374,98 @@ test.describe('Blog Post Reading', () => {
   })
 })
 
+type ApiPost = {
+  id: string
+  slug: string
+  categoryId?: string
+  publishedAt?: string
+  tags: { id: string }[]
+}
+
+/** Independent oracle for related reading: shared tags, same category, recency (nulls last), id. */
+function expectedRelated(current: ApiPost, all: ApiPost[]): string[] {
+  const currentTags = new Set(current.tags.map((t) => t.id))
+  const keys = (p: ApiPost): [number, number, number, string] => [
+    p.tags.filter((t) => currentTags.has(t.id)).length,
+    current.categoryId && p.categoryId === current.categoryId ? 1 : 0,
+    p.publishedAt ? Date.parse(p.publishedAt) : Number.NEGATIVE_INFINITY,
+    p.id,
+  ]
+  return all
+    .filter((p) => p.id !== current.id)
+    .sort((a, b) => {
+      const [sa, ca, ta, ia] = keys(a)
+      const [sb, cb, tb, ib] = keys(b)
+      if (sa !== sb) return sb - sa
+      if (ca !== cb) return cb - ca
+      if (ta !== tb) return ta < tb ? 1 : -1
+      return ia === ib ? 0 : ia < ib ? 1 : -1
+    })
+    .slice(0, 3)
+    .map((p) => p.slug)
+}
+
+test.describe('Related reading and list payload (BLOG-02, BLOG-03)', () => {
+  test('anonymous /api/blog carries no post body and caps pages at 50', async ({ page }) => {
+    test.skip(!(await databaseAvailable(page.request)), NEEDS_DATABASE)
+    const res = await page.request.get('/api/blog?limit=100')
+    expect(res.status()).toBe(200)
+    const text = await res.text()
+    expect(text).not.toContain('"content"')
+    const body = JSON.parse(text) as { data: object[]; pagination: { limit: number } }
+    expect(body.pagination.limit).toBe(50)
+    expect(body.data.length).toBeLessThanOrEqual(50)
+    for (const item of body.data) {
+      expect('content' in item).toBe(false)
+      expect('searchVector' in item).toBe(false)
+    }
+  })
+
+  test('related reading follows shared tags, then category, then recency', async ({ page }) => {
+    test.skip(!(await databaseAvailable(page.request)), NEEDS_DATABASE)
+    await page.route('**/api/blog/*/view', (route) => route.abort())
+
+    const all: ApiPost[] = []
+    for (let n = 1; n <= 20; n++) {
+      const res = await page.request.get(`/api/blog?limit=50&page=${n}`)
+      expect(res.status()).toBe(200)
+      const body = (await res.json()) as {
+        data: ApiPost[]
+        pagination: { hasNext: boolean }
+      }
+      all.push(...body.data)
+      if (!body.pagination.hasNext) break
+    }
+    expect(all.length).toBeGreaterThan(0)
+
+    const time = (p: ApiPost) => (p.publishedAt ? Date.parse(p.publishedAt) : Number.POSITIVE_INFINITY)
+    const categoryCount = (p: ApiPost) =>
+      p.categoryId ? all.filter((q) => q.categoryId === p.categoryId).length : 0
+    const samples = [
+      [...all].sort((a, b) => b.tags.length - a.tags.length)[0],
+      [...all].sort((a, b) => time(a) - time(b))[0],
+      all.find((p) => categoryCount(p) >= 2),
+      all.find((p) => !p.categoryId),
+    ].filter((p): p is ApiPost => p !== undefined)
+    const sampled = [...new Map(samples.map((p) => [p.id, p])).values()]
+
+    for (const post of sampled) {
+      await page.goto(`/blog/${post.slug}`)
+      await page.waitForLoadState('networkidle')
+      const links = page.locator(
+        'aside[aria-labelledby="related-posts-heading"] a[data-track-location="blog-related"]',
+      )
+      const hrefs = await links.evaluateAll((els) => els.map((el) => el.getAttribute('href') ?? ''))
+      const slugs = hrefs.map((h) => h.replace(/^\/blog\//, ''))
+      const expected = expectedRelated(post, all)
+      expect(slugs, `related for ${post.slug}`).toEqual(expected)
+      if (expected.length === 0) {
+        await expect(page.locator('aside[aria-labelledby="related-posts-heading"]')).toHaveCount(0)
+      }
+    }
+  })
+})
+
 test.describe('Blog Mobile Experience', () => {
   test.use({ viewport: { width: 375, height: 667 }, hasTouch: true })
 
