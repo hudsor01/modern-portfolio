@@ -317,7 +317,11 @@ describe('listBlogPosts', () => {
     expect(arg.columns).toEqual(BLOG_LIST_COLUMNS)
     expect(arg.columns).toEqual({ searchVector: false, content: false })
     expect(Object.keys(arg.extras)).toEqual(['contentHead'])
-    expect(arg.with).toEqual({ author: true, category: true, tags: { with: { tag: true } } })
+    expect(arg.with).toEqual({
+      author: { columns: { id: true, name: true, slug: true, avatar: true } },
+      category: true,
+      tags: { with: { tag: true } },
+    })
     expect(arg.where).toBe(where)
     expect(arg.orderBy).toBe(orderBy)
     expect(arg.offset).toBe(20)
@@ -333,7 +337,13 @@ describe('listBlogPosts', () => {
     const { content: _content, ...full } = transformToBlogPostData(
       base as unknown as BlogPostWithRelations
     )
-    expect(item).toEqual({ ...full, excerpt: 'Stored excerpt.' })
+    expect(item).toEqual({
+      ...full,
+      excerpt: 'Stored excerpt.',
+      author: { id: 'a1', name: 'Jane', slug: 'jane', avatar: undefined },
+    })
+    // Even when the row carries the whole author, the item keeps only its public profile.
+    expect(JSON.stringify(item)).not.toContain('j@x.com')
   })
 
   it('derives the excerpt from the body head when none is stored', async () => {

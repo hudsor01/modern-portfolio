@@ -36,10 +36,16 @@ export function expectWhereSql(where: unknown, expectedSql: string, expectedPara
   expect(params).toEqual(expectedParams)
 }
 
-// The findMany argument of an anonymous blog list read: no body or search index, bounded head only.
-export function expectAnonymousListQuery(arg: { columns: unknown; extras: object }) {
+// The findMany argument of an anonymous blog list read: no body or search index, bounded head
+// only, and the author's public profile columns (no email).
+export function expectAnonymousListQuery(arg: {
+  columns: unknown
+  extras: object
+  with: { author: unknown }
+}) {
   expect(arg.columns).toEqual({ searchVector: false, content: false })
   expect(Object.keys(arg.extras)).toEqual(['contentHead'])
+  expect(arg.with.author).toEqual({ columns: { id: true, name: true, slug: true, avatar: true } })
 }
 
 // A stored `metaDescription` that was trimmed to at most 160 characters and equals `expected`.

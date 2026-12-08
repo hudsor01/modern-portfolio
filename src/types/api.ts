@@ -89,8 +89,13 @@ export interface BlogPostData {
   commentCount: number
 }
 
-/** A post as anonymous list endpoints return it: no body (BLOG-02). */
-export type BlogPostListItem = Omit<BlogPostData, 'content'>
+/**
+ * A post as anonymous list endpoints return it (BLOG-02): no body, and an author
+ * with only its public profile fields (no email, bio, website or counters).
+ */
+export type BlogPostListItem = Omit<BlogPostData, 'content' | 'author'> & {
+  author?: Pick<BlogAuthorData, 'id' | 'name' | 'slug' | 'avatar'>
+}
 
 interface BlogAuthorData {
   id: string

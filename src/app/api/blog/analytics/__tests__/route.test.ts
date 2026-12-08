@@ -190,12 +190,13 @@ describe('GET /api/blog/analytics', () => {
       expectAnonymousListQuery(dbMocks.topPosts.mock.calls[0]?.[0])
     })
 
-    it('admin gets empty content, or the body with ?details=true', async () => {
+    it('admin selects the body only with ?details=true', async () => {
       vi.mocked(isAdminRequest).mockReturnValueOnce(true)
-      expect((await first('')).content).toBe('')
-      expect(dbMocks.topPosts.mock.calls[0]?.[0]?.columns).toEqual({ searchVector: false })
+      expect(await first('')).not.toHaveProperty('content')
+      expectAnonymousListQuery(dbMocks.topPosts.mock.calls[0]?.[0])
       vi.mocked(isAdminRequest).mockReturnValueOnce(true)
       expect((await first('?details=true')).content).toBe('body text')
+      expect(dbMocks.topPosts.mock.calls[1]?.[0]?.columns).toEqual({ searchVector: false })
     })
   })
 

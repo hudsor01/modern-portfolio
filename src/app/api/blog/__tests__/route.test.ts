@@ -330,10 +330,12 @@ describe('GET /api/blog', () => {
       const text = await res.text()
       expect(text).not.toContain('"content"')
       expect(text).not.toContain('searchVector')
+      expect(text).not.toContain(samplePost.author.email)
       expect(Buffer.byteLength(text, 'utf8')).toBeLessThan(BLOG_LIST_BYTE_LIMIT)
       const { data } = JSON.parse(text)
       expect(data).toHaveLength(50)
       for (const item of data) expect(item.excerpt).toBeTruthy()
+      expect(data[0].author).toEqual({ id: sampleAuthorId, name: 'R', slug: 'r' })
     })
 
     it('selects the bodyless columns and the bounded head', async () => {
@@ -357,7 +359,9 @@ describe('GET /api/blog', () => {
     expect(arg.limit).toBe(100)
     expect(arg.columns).toEqual({ searchVector: false })
     expect('extras' in arg).toBe(false)
-    expect((await res.json()).data[0].content).toBe(samplePost.content)
+    const [post] = (await res.json()).data
+    expect(post.content).toBe(samplePost.content)
+    expect(post.author.email).toBe(samplePost.author.email)
     expect(res.headers.get('Cache-Control')).toBe('private, no-store, max-age=0, must-revalidate')
   })
 })

@@ -64,7 +64,7 @@ export async function GET(request: NextRequest) {
       publishedPostsRows,
       draftPostsRows,
       viewsAndInteractionsRows,
-      topPostsRaw,
+      topPosts,
       topCategoriesRaw,
       topTagsRaw,
       monthlyViewsRaw,
@@ -82,7 +82,12 @@ export async function GET(request: NextRequest) {
           avgReadingTime: avg(blogPosts.readingTime).mapWith(Number),
         })
         .from(blogPosts),
-      listBlogPosts({ where: isPublicPost, orderBy: desc(blogPosts.viewCount), limit: 5 }, isAdmin),
+      // Bodies only for an admin asking for ?details=true; every other caller gets the lean list
+      // row, so no body crosses the Neon driver just to be dropped (BLOG-02).
+      listBlogPosts(
+        { where: isPublicPost, orderBy: desc(blogPosts.viewCount), limit: 5 },
+        isAdmin && includeDetails
+      ),
       db.select().from(categories).orderBy(desc(categories.totalViews)).limit(5),
       db.select().from(tags).orderBy(desc(tags.totalViews)).limit(5),
       db
@@ -98,12 +103,6 @@ export async function GET(request: NextRequest) {
     const publishedPosts = publishedPostsRows[0]?.value ?? 0
     const draftPosts = draftPostsRows[0]?.value ?? 0
     const aggregates = viewsAndInteractionsRows[0]
-
-    // Anonymous rows never carry a body (BLOG-02); admins get bodies only with
-    // ?details=true.
-    const topPosts = topPostsRaw.map((post) =>
-      'content' in post && !includeDetails ? { ...post, content: '' } : post
-    )
 
     const topCategories = topCategoriesRaw.map(transformToCategoryData)
     const topTags = topTagsRaw.map(transformToTagData)
