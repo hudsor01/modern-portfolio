@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   postsFindMany: vi.fn(),
   categoriesFindMany: vi.fn(),
   groupBy: vi.fn(),
+  countWhere: vi.fn(),
   search: vi.fn(),
   notFound: vi.fn(() => {
     throw new Error('NEXT_NOT_FOUND')
@@ -24,7 +25,14 @@ vi.mock('@/lib/db', () => ({
       blogPosts: { findMany: mocks.postsFindMany },
       categories: { findMany: mocks.categoriesFindMany },
     },
-    select: () => ({ from: () => ({ where: () => ({ groupBy: mocks.groupBy }) }) }),
+    select: () => ({
+      from: () => ({
+        where: (where: unknown) => {
+          mocks.countWhere(where)
+          return { groupBy: mocks.groupBy }
+        },
+      }),
+    }),
   },
 }))
 vi.mock('@/lib/search', () => ({ searchBlogPosts: mocks.search }))
@@ -337,38 +345,69 @@ describe('category chips (D-06)', () => {
     slug: name.toLowerCase().replace(/\s+/g, '-'),
     postCount,
   })
+  // Stored counters that disagree with the live counts below: the n8n pipeline
+  // writes postCount on its own, so it can drift either way.
+  const STORED = [
+    category('cat-revops', 'Revenue Operations', 0),
+    category('cat-empty', 'Empty Topic', 7),
+    category('cat-forecast', 'Forecasting', 2),
+  ]
+  const LIVE = [
+    { categoryId: 'cat-forecast', posts: 2 },
+    { categoryId: null, posts: 4 },
+    { categoryId: 'cat-revops', posts: 13 },
+  ]
 
   beforeEach(() => {
-    mocks.groupBy.mockResolvedValue([])
+    mocks.categoriesFindMany.mockResolvedValue(STORED)
+    mocks.groupBy.mockReset().mockResolvedValue(LIVE)
     mocks.postsFindMany.mockResolvedValue([])
+    mocks.search.mockReset()
   })
 
-  it('leaves out zero-count categories and keeps the stored order', async () => {
-    mocks.categoriesFindMany.mockResolvedValueOnce([
-      category('cat-revops', 'Revenue Operations', 13),
-      category('cat-empty', 'Empty Topic', 0),
-      category('cat-forecast', 'Forecasting', 2),
-    ])
+  it('follows the live published counts, not the stored counter, in stored order', async () => {
     const props = await renderPage()
     expect(props.categoryNames).toEqual(['Revenue Operations', 'Forecasting'])
+    // One grouped count per render, shared with the listing totals.
+    expect(mocks.groupBy).toHaveBeenCalledTimes(1)
+    expect(props.categoryCounts).toEqual({ All: 19, 'Revenue Operations': 13, Forecasting: 2 })
   })
 
-  it('passes no names when every category is empty', async () => {
-    mocks.categoriesFindMany.mockResolvedValueOnce([
-      category('cat-revops', 'Revenue Operations', 0),
-      category('cat-empty', 'Empty Topic', 0),
-    ])
+  it('counts only PUBLISHED, non-deleted posts', async () => {
+    await renderPage()
+    const { sql, params } = whereSql(mocks.countWhere.mock.calls.at(-1)?.[0])
+    expect(sql).toBe('("blog_posts"."status" = $1 and "blog_posts"."deletedAt" is null)')
+    expect(params).toEqual(['PUBLISHED'])
+  })
+
+  it('shows the same chips on a search render, whatever the hits', async () => {
+    mocks.search.mockResolvedValue([{ id: 'post-0' }])
+    mocks.postsFindMany.mockResolvedValue([{ ...cardRow(0), category: { name: 'Forecasting' } }])
+    const props = await renderPage({ q: 'forecast' })
+    expect(props.categoryNames).toEqual(['Revenue Operations', 'Forecasting'])
+    expect(mocks.groupBy).toHaveBeenCalledTimes(1)
+    // The chip badges still count the search hits.
+    expect(props.categoryCounts).toEqual({ All: 1, Forecasting: 1 })
+  })
+
+  it('passes no names when no category has a live published post', async () => {
+    mocks.groupBy.mockResolvedValue([{ categoryId: null, posts: 3 }])
     expect((await renderPage()).categoryNames).toEqual([])
   })
 
+  it('passes no names when the count query fails', async () => {
+    mocks.groupBy.mockRejectedValue(new Error('neon down'))
+    expect((await renderPage()).categoryNames).toEqual([])
+    mocks.search.mockResolvedValue([{ id: 'post-0' }])
+    mocks.postsFindMany.mockResolvedValue([cardRow(0)])
+    expect((await renderPage({ q: 'forecast' })).categoryNames).toEqual([])
+  })
+
   it('a deep link to a hidden category still filters by it', async () => {
-    mocks.categoriesFindMany.mockResolvedValueOnce([
-      category('cat-revops', 'Revenue Operations', 13),
-      category('cat-empty', 'Empty Topic', 0),
-    ])
     const props = await renderPage({ category: 'Empty Topic' })
     const where = mocks.postsFindMany.mock.calls.at(-1)?.[0].where as SQL
     expect(whereSql(where).params).toContain('cat-empty')
     expect(props.selectedCategory).toBe('Empty Topic')
+    expect(props.categoryNames).not.toContain('Empty Topic')
   })
 })

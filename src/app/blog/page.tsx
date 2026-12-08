@@ -178,6 +178,51 @@ interface Listing {
 
 const EMPTY_LISTING: Listing = { posts: [], total: 0, categoryCounts: { [ALL_CATEGORIES]: 0 } }
 
+/** PUBLISHED, non-deleted posts per category id (`null` for uncategorised posts). */
+type PublishedCounts = Array<{ categoryId: string | null; posts: number }>
+
+/**
+ * The live published-post count per category: one grouped query per render,
+ * shared by the index listing (its totals and chip counts) and the category
+ * chips. Never rejects: `null` when the query failed (logged here) or during
+ * `next build`, which skips the DB.
+ */
+async function loadPublishedCounts(): Promise<PublishedCounts | null> {
+  if (process.env.NEXT_PHASE === 'phase-production-build') return null
+  try {
+    return await withDbRetry(() =>
+      db
+        .select({ categoryId: blogPosts.categoryId, posts: count() })
+        .from(blogPosts)
+        .where(PUBLIC_POSTS)
+        .groupBy(blogPosts.categoryId)
+    )
+  } catch (error) {
+    logger.error(
+      'Blog category counts query failed',
+      error instanceof Error ? error : new Error(String(error))
+    )
+    return null
+  }
+}
+
+/**
+ * The category chips: every category with at least one live published post,
+ * in stored order. A chip never leads to an empty page and a category with
+ * posts is never hidden (D-06), whatever the stored `postCount` says: the n8n
+ * pipeline writes that counter on its own, and the app only recomputes it on
+ * its own writes. The chips do not depend on `?q=`. With no live count (the
+ * query failed) no category can be shown to have posts, so there are none.
+ */
+function chipCategoryNames(
+  categories: BlogCategoryData[],
+  counts: PublishedCounts | null
+): string[] {
+  if (!counts) return []
+  const live = new Map(counts.map((row) => [row.categoryId, row.posts]))
+  return categories.filter((c) => (live.get(c.id) ?? 0) > 0).map((c) => c.name)
+}
+
 /**
  * One page of the unfiltered (or category-filtered) index, paged in Postgres.
  *
@@ -188,7 +233,8 @@ const EMPTY_LISTING: Listing = { posts: [], total: 0, categoryCounts: { [ALL_CAT
 async function getIndexListing(
   categories: BlogCategoryData[],
   selectedCategory: string,
-  page: number
+  page: number,
+  publishedCounts: Promise<PublishedCounts | null>
 ): Promise<Listing> {
   if (process.env.NEXT_PHASE === 'phase-production-build') {
     return EMPTY_LISTING
@@ -202,13 +248,7 @@ async function getIndexListing(
     // An unknown ?category= matches nothing (as the old client filter did), so
     // its posts query is skipped.
     const [countRows, rows] = await Promise.all([
-      withDbRetry(() =>
-        db
-          .select({ categoryId: blogPosts.categoryId, posts: count() })
-          .from(blogPosts)
-          .where(PUBLIC_POSTS)
-          .groupBy(blogPosts.categoryId)
-      ),
+      publishedCounts,
       category === undefined
         ? Promise.resolve([])
         : withDbRetry(() =>
@@ -226,6 +266,8 @@ async function getIndexListing(
             })
           ),
     ])
+    // The count query failed (logged where it ran): no totals, so no listing.
+    if (!countRows) return EMPTY_LISTING
 
     const nameById = new Map(categories.map((c) => [c.id, c.name]))
     const categoryCounts: Record<string, number> = { [ALL_CATEGORIES]: 0 }
@@ -398,6 +440,8 @@ export default async function BlogHomePage({
   if (redirectTo) permanentRedirect(redirectTo)
 
   const { q, page: rawPage, category: rawCategory } = params
+  // Started first so it runs alongside the categories and the search.
+  const publishedCounts = loadPublishedCounts()
   const [categories, nonce] = await Promise.all([
     getCategories(),
     headers().then((h) => h.get('x-nonce')),
@@ -411,7 +455,8 @@ export default async function BlogHomePage({
   // real "no matches" result and must be preserved.
   const listing =
     (query ? await getSearchListing(query, selectedCategory, page) : null) ??
-    (await getIndexListing(categories, selectedCategory, page))
+    (await getIndexListing(categories, selectedCategory, page, publishedCounts))
+  const categoryNames = chipCategoryNames(categories, await publishedCounts)
 
   const totalPages = pageCount(listing.total)
   // A page past the end is a real 404, not an empty 200. Only when there are
@@ -459,10 +504,9 @@ export default async function BlogHomePage({
           <div className={cn('relative', SECTION_RHYTHM.top)} data-rhythm="top">
             <BlogList
               posts={listing.posts}
-              // A chip never leads to an empty page (D-06). Filter only here: `categories` also
-              // resolves ?category=, and a deep link to a now-empty category keeps today's behaviour.
-              // postCount is the stored count, recomputed after every write (BLOG-01).
-              categoryNames={categories.filter((c) => c.postCount > 0).map((c) => c.name)}
+              // Filtered only here: `categories` also resolves ?category=, so a deep link to
+              // a category with no published posts keeps today's behaviour.
+              categoryNames={categoryNames}
               categoryCounts={listing.categoryCounts}
               total={listing.total}
               page={page}
