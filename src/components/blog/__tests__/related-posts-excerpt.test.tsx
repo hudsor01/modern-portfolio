@@ -24,7 +24,6 @@ function row(slug: string, excerpt: string) {
     title: slug,
     excerpt,
     contentHead: `# H\n\n${PARAGRAPH}\n`,
-    publishedAt: new Date('2026-06-01T00:00:00Z'),
   }
 }
 

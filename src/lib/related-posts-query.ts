@@ -6,7 +6,8 @@ import { BLOG_CONTENT_HEAD_EXTRAS } from '@/lib/blog-content-head'
 /**
  * BLOG-03 / D-11..D-13. One statement ranks every published post (no candidate
  * cap) by shared tags, then same category, then recency, with the id as the
- * final tie-break.
+ * final tie-break. `publishedAt` orders the rows but is not selected: nothing
+ * renders it.
  *
  * Only the bounded content head is read, never `content` or `search_vector`
  * (Neon egress). Tag ids are expanded with `sql.join` (CLAUDE.md array rule: a
@@ -45,7 +46,6 @@ export async function getRelatedPostRows(input: {
       slug: blogPosts.slug,
       title: blogPosts.title,
       excerpt: blogPosts.excerpt,
-      publishedAt: blogPosts.publishedAt,
       contentHead: BLOG_CONTENT_HEAD_EXTRAS.contentHead,
     })
     .from(blogPosts)

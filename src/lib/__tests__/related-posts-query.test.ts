@@ -131,7 +131,6 @@ describe('getRelatedPostRows', () => {
       'slug',
       'title',
       'excerpt',
-      'publishedAt',
       'contentHead',
     ])
     expect(calls.limit).toHaveBeenCalledWith(3)
@@ -159,7 +158,7 @@ describe('getRelatedPostRows', () => {
     await getRelatedPostRows({ currentId: 'p1', categoryId: 'c1', tagIds: ['t1', 't2'], limit: 3 })
     const { sql, params } = statement()
     expect(sql).toBe(
-      'select "slug", "title", "excerpt", "publishedAt", left("content", 4000) as "content_head" from "blog_posts" ' +
+      'select "slug", "title", "excerpt", left("content", 4000) as "content_head" from "blog_posts" ' +
         'where ("blog_posts"."status" = $1 and "blog_posts"."deletedAt" is null and "blog_posts"."id" <> $2) ' +
         'order by (select count(*) from "post_tags" where "post_tags"."postId" = "blog_posts"."id" and "post_tags"."tagId" in ($3, $4)) desc, ' +
         'case when "blog_posts"."categoryId" = $5 then 1 else 0 end desc, ' +
