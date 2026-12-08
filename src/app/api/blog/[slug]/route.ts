@@ -1,15 +1,16 @@
 import { type NextRequest, NextResponse } from 'next/server'
-import { eq, inArray, sql } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import type { ApiResponse, BlogPostData } from '@/types/api'
 import { createContextLogger } from '@/lib/logger'
 import { db } from '@/lib/db'
-import { authors, blogPosts, categories, postTags, tags, type NewBlogPost } from '@/db/schema'
+import { authors, blogPosts, postTags, type NewBlogPost } from '@/db/schema'
 import { validateCSRFOrRespond } from '@/lib/api-csrf'
 import { isAdminRequest } from '@/lib/api-admin-auth'
 import { checkRateLimitOrRespond, RateLimitPresets } from '@/lib/api-rate-limit'
 import { transformToBlogPostData, createErrorResponse, invalidBodyMessage } from '@/lib/api-blog'
 import { updateBlogPostSchema } from '@/lib/schemas'
 import { BLOG_POST_COLUMNS } from '@/lib/blog-columns'
+import { recomputeTaxonomyCounts } from '@/lib/blog-counts'
 import { normalizeSeoTitle } from '@/lib/post-title'
 import {
   metaDescriptionNeedsDerivation,
@@ -278,6 +279,10 @@ export async function PUT(request: NextRequest, context: { params: Promise<{ slu
       }
     }
 
+    // Status, deletedAt, category and tags all feed the counts, so recompute after every update
+    // (D-01); a failure is logged inside and never fails the 200 (D-03).
+    await recomputeTaxonomyCounts()
+
     const updatedPost = await db.query.blogPosts.findFirst({
       where: eq(blogPosts.slug, slug),
       ...POST_WITH_RELATIONS,
@@ -337,8 +342,7 @@ export async function DELETE(request: NextRequest, context: { params: Promise<{ 
 
     const post = await db.query.blogPosts.findFirst({
       where: eq(blogPosts.slug, slug),
-      columns: { id: true, authorId: true, categoryId: true },
-      with: { tags: { columns: { tagId: true } } },
+      columns: { id: true, authorId: true },
     })
 
     if (!post) {
@@ -353,20 +357,8 @@ export async function DELETE(request: NextRequest, context: { params: Promise<{ 
       .set({ totalPosts: sql`${authors.totalPosts} - 1` })
       .where(eq(authors.id, post.authorId))
 
-    if (post.categoryId) {
-      await db
-        .update(categories)
-        .set({ postCount: sql`${categories.postCount} - 1` })
-        .where(eq(categories.id, post.categoryId))
-    }
-
-    const tagIds = post.tags.map((t) => t.tagId)
-    if (tagIds.length > 0) {
-      await db
-        .update(tags)
-        .set({ postCount: sql`${tags.postCount} - 1` })
-        .where(inArray(tags.id, tagIds))
-    }
+    // Counts are recomputed from published posts (D-01); a failure never fails the 200 (D-03).
+    await recomputeTaxonomyCounts()
 
     const response: ApiResponse<{ success: boolean }> = {
       data: { success: true },

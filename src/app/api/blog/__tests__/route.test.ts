@@ -64,17 +64,23 @@ vi.mock('@/lib/db', async () => {
   }
 })
 
+vi.mock('@/lib/blog-counts', async () =>
+  (await import('@/lib/__tests__/_shared/api-mocks')).blogCountsModule()
+)
+
 vi.mock('@/lib/logger', async () =>
   (await import('@/lib/__tests__/_shared/api-mocks')).contextLoggerModule()
 )
 
 import { GET, POST } from '@/app/api/blog/route'
+import { recomputeTaxonomyCounts } from '@/lib/blog-counts'
 import { validateCSRFOrRespond } from '@/lib/api-csrf'
 import { checkRateLimitOrRespond } from '@/lib/api-rate-limit'
 import { isAdminRequest } from '@/lib/api-admin-auth'
 import { expectStoppedByAdmin, expectStoppedByCsrf } from '@/lib/__tests__/_shared/admin-route'
 import {
   expectMetaCutToLimit,
+  expectRecomputedBeforeReadBack,
   expectSanitized500,
   expectStatusBody,
   expectTrimmedMeta,
@@ -161,6 +167,7 @@ function resetSharedMocks() {
   vi.mocked(checkRateLimitOrRespond).mockReset().mockReturnValue(null)
   vi.mocked(validateCSRFOrRespond).mockReset().mockResolvedValue(null)
   vi.mocked(isAdminRequest).mockReset().mockReturnValue(false)
+  vi.mocked(recomputeTaxonomyCounts).mockReset().mockResolvedValue(true)
   for (const mock of Object.values(dbMocks)) mock.mockReset()
 }
 
@@ -207,6 +214,7 @@ describe('GET /api/blog', () => {
     dbMocks.findMany.mockRejectedValueOnce(new Error('SELECT failed at /var/lib/postgres'))
     const res = await GET(reqGet())
     await expectSanitized500(res, ['/var/lib/postgres'], true)
+    expect(recomputeTaxonomyCounts).not.toHaveBeenCalled()
   })
 
   it('rejects an invalid status query param with 400 (not a 500 from the enum query)', async () => {
@@ -372,11 +380,17 @@ describe('POST /api/blog', () => {
   })
 
   it('returns 401 when admin token missing', async () => {
-    await expectStoppedByAdmin(() => POST(reqPost(validBody)), 401, [dbMocks.findFirst])
+    await expectStoppedByAdmin(() => POST(reqPost(validBody)), 401, [
+      dbMocks.findFirst,
+      vi.mocked(recomputeTaxonomyCounts),
+    ])
   })
 
   it('returns 403 when CSRF guard responds', async () => {
-    await expectStoppedByCsrf(() => POST(reqPost(validBody)), 403, [dbMocks.findFirst])
+    await expectStoppedByCsrf(() => POST(reqPost(validBody)), 403, [
+      dbMocks.findFirst,
+      vi.mocked(recomputeTaxonomyCounts),
+    ])
   })
 
   it('accepts a bio-opener meta and excerpt and stores ones derived from the body', async () => {
@@ -510,6 +524,29 @@ describe('POST /api/blog', () => {
     expect(res.status).toBe(409)
     const body = await res.json()
     expect(body.success).toBe(false)
+    expect(recomputeTaxonomyCounts).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['DRAFT, no taxonomy', {}],
+    ['with a category and tags', { categoryId: sampleCategoryId, tagIds: ['t1', 't2'] }],
+  ])('recomputes counts once before the read-back (%s)', async (_label, extra) => {
+    const res = await POST(reqPost({ ...validBody, ...extra }))
+    expect(res.status).toBe(201)
+    expect(recomputeTaxonomyCounts).toHaveBeenCalledTimes(1)
+    expectRecomputedBeforeReadBack(vi.mocked(recomputeTaxonomyCounts), dbMocks.findFirst)
+    // authors.totalPosts only: no categories/tags counter update.
+    expect(dbMocks.update).toHaveBeenCalledTimes(1)
+  })
+
+  it('still answers 201 when the recompute reports failure', async () => {
+    vi.mocked(recomputeTaxonomyCounts).mockResolvedValueOnce(false)
+    const res = await POST(reqPost(validBody))
+    expect(res.status).toBe(201)
+    expect(await res.json()).toMatchObject({
+      success: true,
+      message: 'Blog post created successfully',
+    })
   })
 
   it('returns 201 on happy path with computed reading-time', async () => {

@@ -1,9 +1,9 @@
 import { type NextRequest, NextResponse } from 'next/server'
-import { count, eq, inArray, sql } from 'drizzle-orm'
+import { count, eq, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { createContextLogger } from '@/lib/logger'
 import { db } from '@/lib/db'
-import { authors, blogPosts, categories, postTags, tags } from '@/db/schema'
+import { authors, blogPosts, postTags } from '@/db/schema'
 import type {
   PaginatedResponse,
   BlogPostData,
@@ -26,6 +26,7 @@ import {
 import { createBlogPostSchema, PostStatusSchema } from '@/lib/schemas'
 import { SITE_ORIGIN, canonicalUrl } from '@/lib/absolute-url'
 import { BLOG_POST_COLUMNS } from '@/lib/blog-columns'
+import { recomputeTaxonomyCounts } from '@/lib/blog-counts'
 import { normalizeSeoTitle } from '@/lib/post-title'
 import { fitStoredText, normalizeStoredSeoText, STORED_TEXT_LIMITS } from '@/lib/blog-excerpt'
 
@@ -308,6 +309,10 @@ export async function POST(request: NextRequest) {
       await db.insert(postTags).values(body.tagIds.map((tagId) => ({ postId: insertedId, tagId })))
     }
 
+    // Counts are recomputed from published posts (D-01); a failure is logged inside and never
+    // fails the 201 (D-03). Running it before the read-back makes the body's postCounts current.
+    await recomputeTaxonomyCounts()
+
     const newPost = await db.query.blogPosts.findFirst({
       where: eq(blogPosts.id, insertedId),
       columns: BLOG_POST_COLUMNS,
@@ -326,20 +331,6 @@ export async function POST(request: NextRequest) {
       .update(authors)
       .set({ totalPosts: sql`${authors.totalPosts} + 1` })
       .where(eq(authors.id, body.authorId))
-
-    if (body.categoryId) {
-      await db
-        .update(categories)
-        .set({ postCount: sql`${categories.postCount} + 1` })
-        .where(eq(categories.id, body.categoryId))
-    }
-
-    if (body.tagIds && body.tagIds.length > 0) {
-      await db
-        .update(tags)
-        .set({ postCount: sql`${tags.postCount} + 1` })
-        .where(inArray(tags.id, body.tagIds))
-    }
 
     // IndexNow: notify search engines of new published content (per D-01)
     // Fire-and-forget: do NOT await — must not delay the 201 response (per D-04)

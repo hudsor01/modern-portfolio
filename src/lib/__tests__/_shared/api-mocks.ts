@@ -33,6 +33,11 @@ export function adminAuthModule(admin: boolean) {
   return { isAdminRequest: vi.fn(() => admin) }
 }
 
+// `@/lib/blog-counts`: the recompute succeeds unless a test overrides the mock.
+export function blogCountsModule() {
+  return { recomputeTaxonomyCounts: vi.fn(async () => true) }
+}
+
 // The `then`/`catch` pair of a Drizzle query builder, which is awaitable as well as chainable.
 // `read` supplies the promise each time the builder is awaited.
 export function thenableFrom(read: () => Promise<unknown>) {

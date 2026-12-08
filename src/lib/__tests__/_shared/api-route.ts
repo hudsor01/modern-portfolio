@@ -49,3 +49,11 @@ export function expectMetaCutToLimit(insertValues: Mock) {
   expect(stored.length).toBeLessThanOrEqual(160)
   expect(stored.match(/…/g)?.length ?? 0).toBeLessThanOrEqual(1)
 }
+
+// The count recompute ran once, before the second `findFirst` (the read-back of the written post).
+export function expectRecomputedBeforeReadBack(recompute: Mock, findFirst: Mock) {
+  expect(recompute).toHaveBeenCalledTimes(1)
+  expect(recompute.mock.invocationCallOrder[0] ?? 0).toBeLessThan(
+    findFirst.mock.invocationCallOrder[1] ?? 0
+  )
+}
