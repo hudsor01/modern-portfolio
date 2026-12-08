@@ -7,12 +7,11 @@ import { db } from '@/lib/db'
 import { isAdminRequest } from '@/lib/api-admin-auth'
 import { blogPosts, categories, postViews, tags } from '@/db/schema'
 import {
-  transformToBlogPostData,
+  listBlogPosts,
   transformToCategoryData,
   transformToTagData,
   createErrorResponse,
 } from '@/lib/api-blog'
-import { BLOG_POST_COLUMNS } from '@/lib/blog-columns'
 
 // Enum must stay in lockstep with getStartDate's switch cases below.
 const timeRangeSchema = z.enum(['7d', '30d', '90d', '1y']).default('30d')
@@ -57,7 +56,7 @@ export async function GET(request: NextRequest) {
     const isAdmin = isAdminRequest(request)
     // The public gate every other blog surface applies. Without the deletedAt
     // half, a soft-deleted post would count as published and, once it ranked
-    // in the top 5, `?details=true` would return its full content.
+    // in the top 5, an admin's `?details=true` would return its full content.
     const isPublicPost = and(eq(blogPosts.status, 'PUBLISHED'), isNull(blogPosts.deletedAt))
 
     const [
@@ -83,17 +82,7 @@ export async function GET(request: NextRequest) {
           avgReadingTime: avg(blogPosts.readingTime).mapWith(Number),
         })
         .from(blogPosts),
-      db.query.blogPosts.findMany({
-        where: isPublicPost,
-        orderBy: desc(blogPosts.viewCount),
-        limit: 5,
-        columns: BLOG_POST_COLUMNS,
-        with: {
-          author: true,
-          category: true,
-          tags: { with: { tag: true } },
-        },
-      }),
+      listBlogPosts({ where: isPublicPost, orderBy: desc(blogPosts.viewCount), limit: 5 }, isAdmin),
       db.select().from(categories).orderBy(desc(categories.totalViews)).limit(5),
       db.select().from(tags).orderBy(desc(tags.totalViews)).limit(5),
       db
@@ -110,14 +99,11 @@ export async function GET(request: NextRequest) {
     const draftPosts = draftPostsRows[0]?.value ?? 0
     const aggregates = viewsAndInteractionsRows[0]
 
-    const topPosts = topPostsRaw.map((post) => {
-      const transformed = transformToBlogPostData(post)
-      // Optionally exclude content for summary views
-      if (!includeDetails) {
-        transformed.content = ''
-      }
-      return transformed
-    })
+    // Anonymous rows never carry a body (BLOG-02); admins get bodies only with
+    // ?details=true.
+    const topPosts = topPostsRaw.map((post) =>
+      'content' in post && !includeDetails ? { ...post, content: '' } : post
+    )
 
     const topCategories = topCategoriesRaw.map(transformToCategoryData)
     const topTags = topTagsRaw.map(transformToTagData)

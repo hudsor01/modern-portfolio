@@ -79,6 +79,7 @@ import { checkRateLimitOrRespond } from '@/lib/api-rate-limit'
 import { isAdminRequest } from '@/lib/api-admin-auth'
 import { expectStoppedByAdmin, expectStoppedByCsrf } from '@/lib/__tests__/_shared/admin-route'
 import {
+  expectAnonymousListQuery,
   expectMetaCutToLimit,
   expectRecomputedBeforeReadBack,
   expectSanitized500,
@@ -96,6 +97,7 @@ const samplePost = {
   slug: 'hello',
   excerpt: 'short',
   content: '# h',
+  contentHead: '# h',
   contentType: 'MARKDOWN' as const,
   status: 'PUBLISHED' as const,
   metaTitle: null,
@@ -177,6 +179,33 @@ function primeCreateMocks() {
   dbMocks.findFirst.mockResolvedValueOnce(undefined).mockResolvedValueOnce(samplePost)
   dbMocks.insertReturning.mockResolvedValue([{ id: samplePost.id }])
   dbMocks.insertVoid.mockResolvedValue(undefined)
+}
+
+// Anonymous limit=50 list of 10 KB bodies. Measured serialized size is
+// 52,847 bytes (excerpts only); with the bodies leaked it would be over 700 KB.
+const BLOG_LIST_BYTE_LIMIT = 100_000
+
+function listRow(n: number) {
+  return {
+    ...samplePost,
+    id: `post-${n}`,
+    slug: `post-${n}`,
+    excerpt: null,
+    content: 'x'.repeat(10_000),
+    contentHead: 'Forecast accuracy collapses when stages are seller-defined. '.repeat(70),
+    tags: [1, 2].map((t) => ({
+      tag: {
+        id: `tag-${t}`,
+        name: `tag ${t}`,
+        slug: `tag-${t}`,
+        description: null,
+        color: null,
+        postCount: 3,
+        totalViews: 9,
+        createdAt: new Date('2026-01-01T00:00:00Z'),
+      },
+    })),
+  }
 }
 
 describe('GET /api/blog', () => {
@@ -290,6 +319,46 @@ describe('GET /api/blog', () => {
   it('accepts a valid ISO date range', async () => {
     const res = await GET(reqGet('?dateFrom=2026-01-01&dateTo=2026-12-31'))
     expect(res.status).toBe(200)
+  })
+
+  // BLOG-02: anonymous list pages carry no post bodies and at most 50 posts.
+  describe('anonymous list payload', () => {
+    it('serializes 50 posts of 10 KB bodies under the byte limit with no content', async () => {
+      dbMocks.findMany.mockResolvedValue(Array.from({ length: 50 }, (_, n) => listRow(n)))
+      const res = await GET(reqGet('?limit=50'))
+      expect(res.status).toBe(200)
+      const text = await res.text()
+      expect(text).not.toContain('"content"')
+      expect(text).not.toContain('searchVector')
+      expect(Buffer.byteLength(text, 'utf8')).toBeLessThan(BLOG_LIST_BYTE_LIMIT)
+      const { data } = JSON.parse(text)
+      expect(data).toHaveLength(50)
+      for (const item of data) expect(item.excerpt).toBeTruthy()
+    })
+
+    it('selects the bodyless columns and the bounded head', async () => {
+      await GET(reqGet())
+      expectAnonymousListQuery(dbMocks.findMany.mock.calls[0]?.[0])
+    })
+
+    it('clamps limit=100 to 50 and passes smaller limits through', async () => {
+      const res = await GET(reqGet('?limit=100'))
+      expect(dbMocks.findMany.mock.calls[0]?.[0]?.limit).toBe(50)
+      expect((await res.json()).pagination.limit).toBe(50)
+      await GET(reqGet('?limit=7'))
+      expect(dbMocks.findMany.mock.calls[1]?.[0]?.limit).toBe(7)
+    })
+  })
+
+  it('admin keeps limit 100, full content and the private header', async () => {
+    vi.mocked(isAdminRequest).mockReturnValueOnce(true)
+    const res = await GET(reqGet('?limit=100'))
+    const arg = dbMocks.findMany.mock.calls[0]?.[0]
+    expect(arg.limit).toBe(100)
+    expect(arg.columns).toEqual({ searchVector: false })
+    expect('extras' in arg).toBe(false)
+    expect((await res.json()).data[0].content).toBe(samplePost.content)
+    expect(res.headers.get('Cache-Control')).toBe('private, no-store, max-age=0, must-revalidate')
   })
 })
 

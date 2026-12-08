@@ -36,6 +36,12 @@ export function expectWhereSql(where: unknown, expectedSql: string, expectedPara
   expect(params).toEqual(expectedParams)
 }
 
+// The findMany argument of an anonymous blog list read: no body or search index, bounded head only.
+export function expectAnonymousListQuery(arg: { columns: unknown; extras: object }) {
+  expect(arg.columns).toEqual({ searchVector: false, content: false })
+  expect(Object.keys(arg.extras)).toEqual(['contentHead'])
+}
+
 // A stored `metaDescription` that was trimmed to at most 160 characters and equals `expected`.
 export function expectTrimmedMeta(insertValues: Mock, expected: unknown) {
   const stored = insertedValues(insertValues)?.metaDescription as string

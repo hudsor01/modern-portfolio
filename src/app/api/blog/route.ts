@@ -7,6 +7,7 @@ import { authors, blogPosts, postTags } from '@/db/schema'
 import type {
   PaginatedResponse,
   BlogPostData,
+  BlogPostListItem,
   ApiResponse,
   BlogPostFilters,
   BlogPostSort,
@@ -17,6 +18,7 @@ import { isAdminRequest } from '@/lib/api-admin-auth'
 import { parsePaginationParams, createPaginationMeta } from '@/lib/api-pagination'
 import {
   transformToBlogPostData,
+  listBlogPosts,
   buildBlogWhereClause,
   buildBlogOrderBy,
   createErrorResponse,
@@ -63,12 +65,16 @@ export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url)
 
-    // Parse pagination using shared utility
-    const { page, limit, skip } = parsePaginationParams(searchParams)
+    const isAdmin = isAdminRequest(request)
+
+    // Parse pagination using shared utility. Anonymous list pages are capped
+    // at 50 posts, admin keeps 100 (BLOG-02).
+    const { page, limit, skip } = parsePaginationParams(searchParams, {
+      maxLimit: isAdmin ? 100 : 50,
+    })
 
     // Parse filters
     const filters: BlogPostFilters = {}
-    const isAdmin = isAdminRequest(request)
 
     const statusParam = searchParams.get('status')
     if (statusParam) {
@@ -151,26 +157,15 @@ export async function GET(request: NextRequest) {
     const orderBy = buildBlogOrderBy(sort)
 
     const [posts, totalRows] = await Promise.all([
-      db.query.blogPosts.findMany({
-        where,
-        orderBy,
-        offset: skip,
-        limit,
-        columns: BLOG_POST_COLUMNS,
-        with: {
-          author: true,
-          category: true,
-          tags: { with: { tag: true } },
-        },
-      }),
+      listBlogPosts({ where, orderBy, offset: skip, limit }, isAdmin),
       db.select({ value: count() }).from(blogPosts).where(where),
     ])
 
     const total = totalRows[0]?.value ?? 0
-    const data = posts.map(transformToBlogPostData)
+    const data = posts
     const pagination = createPaginationMeta(page, limit, total)
 
-    const response: PaginatedResponse<BlogPostData> = {
+    const response: PaginatedResponse<BlogPostData | BlogPostListItem> = {
       data,
       success: true,
       pagination,

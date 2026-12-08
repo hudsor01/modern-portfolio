@@ -63,7 +63,11 @@ vi.mock('@/lib/logger', async () =>
 
 import { GET } from '@/app/api/blog/analytics/route'
 import { isAdminRequest } from '@/lib/api-admin-auth'
-import { expectSanitized500, expectWhereSql } from '@/lib/__tests__/_shared/api-route'
+import {
+  expectAnonymousListQuery,
+  expectSanitized500,
+  expectWhereSql,
+} from '@/lib/__tests__/_shared/api-route'
 
 function req(query = '') {
   return new NextRequest(`http://localhost:3000/api/blog/analytics${query}`)
@@ -146,6 +150,52 @@ describe('GET /api/blog/analytics', () => {
         '("blog_posts"."status" = $1 and "blog_posts"."deletedAt" is null)',
         ['PUBLISHED']
       )
+    })
+  })
+
+  describe('topPosts body', () => {
+    const at = new Date('2026-01-01T00:00:00Z')
+    const row = {
+      id: 'p1',
+      title: 'T',
+      slug: 't',
+      excerpt: null,
+      content: 'body text',
+      contentHead: 'Forecast accuracy collapses when stages are seller-defined.',
+      contentType: 'MARKDOWN',
+      status: 'PUBLISHED',
+      keywords: [],
+      publishedAt: at,
+      createdAt: at,
+      updatedAt: at,
+      authorId: 'a1',
+      viewCount: 1,
+      likeCount: 0,
+      shareCount: 0,
+      commentCount: 0,
+      author: null,
+      category: null,
+      tags: [],
+    }
+    const first = async (query: string) => (await (await GET(req(query))).json()).data.topPosts[0]
+
+    beforeEach(() => {
+      dbMocks.topPosts.mockResolvedValue([row])
+    })
+
+    it.each(['', '?details=true'])('anonymous "%s" gets no content', async (query) => {
+      const post = await first(query)
+      expect(post).not.toHaveProperty('content')
+      expect(post.excerpt).toContain('Forecast accuracy')
+      expectAnonymousListQuery(dbMocks.topPosts.mock.calls[0]?.[0])
+    })
+
+    it('admin gets empty content, or the body with ?details=true', async () => {
+      vi.mocked(isAdminRequest).mockReturnValueOnce(true)
+      expect((await first('')).content).toBe('')
+      expect(dbMocks.topPosts.mock.calls[0]?.[0]?.columns).toEqual({ searchVector: false })
+      vi.mocked(isAdminRequest).mockReturnValueOnce(true)
+      expect((await first('?details=true')).content).toBe('body text')
     })
   })
 
