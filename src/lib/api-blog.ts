@@ -17,12 +17,16 @@ import { NextResponse } from 'next/server'
 import type { ZodError, ZodType } from 'zod'
 import { db } from '@/lib/db'
 import { blogPosts, postTags, type BlogPost } from '@/db/schema'
+import { BLOG_LIST_COLUMNS, BLOG_POST_COLUMNS } from '@/lib/blog-columns'
+import { BLOG_CONTENT_HEAD_EXTRAS } from '@/lib/blog-content-head'
+import { resolveExcerpt } from '@/lib/blog-excerpt'
 import type { BlogPostWithRelations } from '@/types/blog'
 import { generateSlug } from './slug'
 import type {
   BlogPostFilters,
   BlogPostSort,
   BlogPostData,
+  BlogPostListItem,
   BlogCategoryData,
   BlogTagData,
   ApiResponse,
@@ -223,13 +227,12 @@ export function buildBlogOrderBy(sort?: BlogPostSort): BlogOrderClause {
   }
 }
 
-export function transformToBlogPostData(post: BlogPostWithRelations): BlogPostData {
+function blogPostFields(post: Omit<BlogPostWithRelations, 'content'>): BlogPostListItem {
   return {
     id: post.id,
     title: post.title,
     slug: post.slug,
     excerpt: post.excerpt ?? undefined,
-    content: post.content,
     contentType: post.contentType,
     status: post.status,
     metaTitle: post.metaTitle ?? undefined,
@@ -288,4 +291,48 @@ export function transformToBlogPostData(post: BlogPostWithRelations): BlogPostDa
     shareCount: post.shareCount,
     commentCount: post.commentCount,
   }
+}
+
+export function transformToBlogPostData(post: BlogPostWithRelations): BlogPostData {
+  return { ...blogPostFields(post), content: post.content }
+}
+
+type BlogPostListRow = Omit<BlogPostWithRelations, 'content'> & { contentHead: string | null }
+
+function transformToBlogListItem(row: BlogPostListRow): BlogPostListItem {
+  return {
+    ...blogPostFields(row),
+    excerpt: resolveExcerpt({ excerpt: row.excerpt, content: row.contentHead }) || undefined,
+  }
+}
+
+const BLOG_POST_RELATIONS = {
+  author: true,
+  category: true,
+  tags: { with: { tag: true } },
+} as const
+
+/**
+ * The only place the admin/anonymous split for blog post lists lives. Admin
+ * rows carry the full content (admin GET /api/blog, private no-store).
+ * Anonymous rows never select the body or the search index; their excerpt is
+ * resolved from a bounded body prefix (BLOG-02, D-07; guard:
+ * blog-columns-guard.test.ts).
+ */
+export function listBlogPosts(
+  query: { where?: SQL; orderBy?: BlogOrderClause; offset?: number; limit: number },
+  isAdmin: boolean
+): Promise<BlogPostData[] | BlogPostListItem[]> {
+  return isAdmin
+    ? db.query.blogPosts
+        .findMany({ ...query, columns: BLOG_POST_COLUMNS, with: BLOG_POST_RELATIONS })
+        .then((rows) => rows.map(transformToBlogPostData))
+    : db.query.blogPosts
+        .findMany({
+          ...query,
+          columns: BLOG_LIST_COLUMNS,
+          extras: BLOG_CONTENT_HEAD_EXTRAS,
+          with: BLOG_POST_RELATIONS,
+        })
+        .then((rows) => rows.map(transformToBlogListItem))
 }
