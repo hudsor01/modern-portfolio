@@ -78,8 +78,26 @@ describe('ChunkRecoveryProvider', () => {
     const error = chunkError()
     window.dispatchEvent(new ErrorEvent('error', { error, message: error.message }))
     expect(resolveChunkRecovery).toHaveBeenCalledTimes(1)
-    window.dispatchEvent(new ErrorEvent('error', { message: 'Loading chunk 12 failed.' }))
+    window.dispatchEvent(
+      new ErrorEvent('error', { message: 'Loading chunk 12 failed. (/_next/static/chunks/12.js)' })
+    )
     expect(resolveChunkRecovery).toHaveBeenCalledTimes(2)
+  })
+
+  it("the window listeners ignore other scripts' import failures; the lazy hand-off does not", () => {
+    resolveChunkRecovery.mockReturnValue('reload')
+    render(<ChunkRecoveryProvider>x</ChunkRecoveryProvider>)
+    const thirdParty = () =>
+      new TypeError(
+        'Failed to fetch dynamically imported module: https://cdn.example.com/widget.mjs'
+      )
+    rejection(thirdParty())
+    window.dispatchEvent(new ErrorEvent('error', { message: 'Importing a module script failed.' }))
+    expect(resolveChunkRecovery).not.toHaveBeenCalled()
+    expect(reloadPage).not.toHaveBeenCalled()
+    const lazy = thirdParty()
+    reportChunkFailure(lazy, 'lazy', 'Chart')
+    expect(resolveChunkRecovery).toHaveBeenCalledWith(lazy, 'lazy', 'Chart')
   })
 
   it('handles the same error object once', () => {

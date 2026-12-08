@@ -56,6 +56,28 @@ export function isChunkLoadError(error: unknown): boolean {
   )
 }
 
+/** Our own static assets: every chunk this app loads is served from here. */
+const OWN_CHUNK_PATH = '/_next/static/'
+
+/**
+ * Stricter test for errors caught by the window listeners, which also see other
+ * scripts' failures (analytics, extensions, third-party ESM). Only the Turbopack
+ * runtime's own failures count there: a `ChunkLoadError`, the module-factory skew
+ * error, or any chunk wording that names one of our `/_next/static/` files.
+ * Turbopack loads chunks with script tags, so the browser's dynamic-import wording
+ * only reaches us through someone else's `import()`.
+ */
+export function isOwnChunkLoadError(error: unknown): boolean {
+  return matches(
+    error,
+    (name, message) =>
+      name === 'ChunkLoadError' ||
+      FACTORY_PATTERN.test(message) ||
+      (message.includes(OWN_CHUNK_PATH) &&
+        CHUNK_ERROR_PATTERNS.some((pattern) => pattern.test(message)))
+  )
+}
+
 /** True only for the Turbopack "module factory is not available" skew error. */
 export function isModuleFactoryMissing(error: unknown): boolean {
   return matches(error, (_name, message) => FACTORY_PATTERN.test(message))

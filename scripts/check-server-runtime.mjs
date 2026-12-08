@@ -93,6 +93,13 @@ function entryFiles(dir) {
   })
 }
 
+/** The client on the SDK's global carrier (`__SENTRY__[<version>].defaultCurrentScope`), if any. */
+function sentryClient() {
+  const carrier = globalThis.__SENTRY__
+  const version = carrier && Object.keys(carrier).find((key) => /^\d/.test(key))
+  return carrier?.[version]?.defaultCurrentScope?.getClient?.()
+}
+
 /**
  * Loads every entry, and evaluates each page's loader tree, in this process.
  * Used by the child, which must run with require(esm) off.
@@ -109,13 +116,11 @@ async function loadEntries(files) {
     try {
       const mod = require(file)
       if (file.endsWith(INSTRUMENTATION_HOOK)) {
+        // Loaded first, so a client present afterwards can only come from register().
+        if (sentryClient()) throw new Error('a Sentry client existed before register() ran')
         process.env.NEXT_RUNTIME = 'nodejs'
         await mod.register()
-        const carrier = globalThis.__SENTRY__
-        const version = carrier && Object.keys(carrier).find((key) => /^\d/.test(key))
-        if (!carrier?.[version]?.defaultCurrentScope?.getClient?.()) {
-          throw new Error('register() ran but created no Sentry client')
-        }
+        if (!sentryClient()) throw new Error('register() ran but created no Sentry client')
         continue
       }
       if (file.endsWith('route.js')) continue
@@ -168,8 +173,8 @@ function main(root) {
       '--no-experimental-require-module',
       fileURLToPath(import.meta.url),
       '--load-entries',
-      ...entries,
       ...(existsSync(hook) ? [hook] : []),
+      ...entries,
     ],
     {
       cwd: standalone,

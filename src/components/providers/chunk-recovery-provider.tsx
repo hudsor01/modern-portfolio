@@ -4,7 +4,7 @@ import type React from 'react'
 import { useEffect } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
-import { isChunkLoadError } from '@/lib/chunk-errors'
+import { isChunkLoadError, isOwnChunkLoadError } from '@/lib/chunk-errors'
 import {
   type ChunkFailureSource,
   onChunkFailure,
@@ -47,7 +47,10 @@ export function ChunkRecoveryProvider({ children }: { children: React.ReactNode 
 
     const handle = (error: unknown, source: ChunkFailureSource, label?: string) => {
       if (reloading) return
-      if (!isChunkLoadError(error)) return
+      // The window listeners also see other scripts' failures, so they accept only
+      // the runtime's own chunk errors; error.tsx and safeLazy pass ours already.
+      const isChunk = source === 'listener' ? isOwnChunkLoadError : isChunkLoadError
+      if (!isChunk(error)) return
       if (error !== null && typeof error === 'object') {
         if (handled.has(error)) return
         handled.add(error)

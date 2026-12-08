@@ -5,6 +5,7 @@ import {
   decideChunkRecovery,
   isChunkLoadError,
   isModuleFactoryMissing,
+  isOwnChunkLoadError,
   isStatefulPath,
   RELOAD_WINDOW_MS,
 } from '@/lib/chunk-errors'
@@ -64,6 +65,44 @@ describe('isChunkLoadError', () => {
     expect(isChunkLoadError({})).toBe(false)
     const deep = new Error('outer', { cause: new Error('mid', { cause: chunkError() }) })
     expect(isChunkLoadError(deep)).toBe(false)
+  })
+})
+
+describe('isOwnChunkLoadError', () => {
+  it('accepts the runtime ChunkLoadError and the factory skew error', () => {
+    const named = Object.assign(new Error('anything'), { name: 'ChunkLoadError' })
+    expect(isOwnChunkLoadError(named)).toBe(true)
+    expect(
+      isOwnChunkLoadError(
+        new Error(
+          'Module 1 was instantiated because it was required from module 2, but the module factory is not available.'
+        )
+      )
+    ).toBe(true)
+  })
+
+  it('accepts chunk wording only when it names one of our /_next/static/ files', () => {
+    expect(
+      isOwnChunkLoadError(
+        new TypeError(
+          'Failed to fetch dynamically imported module: https://example.com/_next/static/chunks/a.js'
+        )
+      )
+    ).toBe(true)
+    expect(isOwnChunkLoadError('Loading chunk 7 failed. (error: /_next/static/chunks/7.js)')).toBe(
+      true
+    )
+  })
+
+  it("ignores other scripts' dynamic-import failures that isChunkLoadError would match", () => {
+    const thirdParty = new TypeError(
+      'Failed to fetch dynamically imported module: https://cdn.example.com/widget.mjs'
+    )
+    expect(isChunkLoadError(thirdParty)).toBe(true)
+    expect(isOwnChunkLoadError(thirdParty)).toBe(false)
+    expect(isOwnChunkLoadError(new TypeError('Importing a module script failed.'))).toBe(false)
+    expect(isOwnChunkLoadError(new Error('Network down'))).toBe(false)
+    expect(isOwnChunkLoadError(undefined)).toBe(false)
   })
 })
 
