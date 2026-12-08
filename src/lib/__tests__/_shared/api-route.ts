@@ -56,10 +56,17 @@ export function expectMetaCutToLimit(insertValues: Mock) {
   expect(stored.match(/…/g)?.length ?? 0).toBeLessThanOrEqual(1)
 }
 
-// The count recompute ran once, before the second `findFirst` (the read-back of the written post).
-export function expectRecomputedBeforeReadBack(recompute: Mock, findFirst: Mock) {
+// The count recompute ran once, after the last call of `lastWrite` (the final write of the
+// mutation) and, when `readBack` is given, before its last call (the read-back of the written
+// post, which follows the existence check). Both bounds, so a recompute moved ahead of the write
+// fails as surely as one moved after the read-back.
+export function expectRecomputedBetween(recompute: Mock, lastWrite: Mock, readBack?: Mock) {
   expect(recompute).toHaveBeenCalledTimes(1)
-  expect(recompute.mock.invocationCallOrder[0] ?? 0).toBeLessThan(
-    findFirst.mock.invocationCallOrder[1] ?? 0
-  )
+  const at = recompute.mock.invocationCallOrder[0] ?? 0
+  expect(lastWrite).toHaveBeenCalled()
+  expect(at).toBeGreaterThan(lastWrite.mock.invocationCallOrder.at(-1) ?? Number.POSITIVE_INFINITY)
+  if (readBack) {
+    expect(readBack.mock.calls.length).toBeGreaterThanOrEqual(2)
+    expect(at).toBeLessThan(readBack.mock.invocationCallOrder.at(-1) ?? 0)
+  }
 }

@@ -300,13 +300,19 @@ export async function POST(request: NextRequest) {
     }
     const insertedId = insertedRow.id
 
-    if (body.tagIds && body.tagIds.length > 0) {
-      await db.insert(postTags).values(body.tagIds.map((tagId) => ({ postId: insertedId, tagId })))
+    // The post row is committed, so the counts must follow it even when the tag insert throws
+    // (an unknown tag id fails the post_tags FK); that error still reaches the 500 below. Counts
+    // are recomputed from published posts (D-01); a failure is logged inside and never fails
+    // the 201 (D-03). Running it before the read-back makes the body's postCounts current.
+    try {
+      if (body.tagIds && body.tagIds.length > 0) {
+        await db
+          .insert(postTags)
+          .values(body.tagIds.map((tagId) => ({ postId: insertedId, tagId })))
+      }
+    } finally {
+      await recomputeTaxonomyCounts()
     }
-
-    // Counts are recomputed from published posts (D-01); a failure is logged inside and never
-    // fails the 201 (D-03). Running it before the read-back makes the body's postCounts current.
-    await recomputeTaxonomyCounts()
 
     const newPost = await db.query.blogPosts.findFirst({
       where: eq(blogPosts.id, insertedId),

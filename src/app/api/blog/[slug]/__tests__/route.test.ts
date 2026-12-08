@@ -60,7 +60,7 @@ import { isAdminRequest } from '@/lib/api-admin-auth'
 import { recomputeTaxonomyCounts } from '@/lib/blog-counts'
 import { expectStoppedByAdmin, expectStoppedByCsrf } from '@/lib/__tests__/_shared/admin-route'
 import {
-  expectRecomputedBeforeReadBack,
+  expectRecomputedBetween,
   expectSanitized500,
   expectStatusBody,
 } from '@/lib/__tests__/_shared/api-route'
@@ -134,12 +134,23 @@ function expectStoredBodyRead() {
 }
 const putHello = (body: unknown) => PUT(reqPut('hello', body), ctx('hello'))
 
-// Admin and CSRF pass, the recompute succeeds, call history cleared.
+// Admin and CSRF pass, the recompute and every write succeed, call history and queued `…Once`
+// results cleared.
 function resetAdminMocks() {
   vi.clearAllMocks()
+  for (const mock of Object.values(dbMocks)) mock.mockReset()
+  dbMocks.update.mockResolvedValue(undefined)
+  dbMocks.delete.mockResolvedValue(undefined)
+  dbMocks.insertVoid.mockResolvedValue(undefined)
   vi.mocked(isAdminRequest).mockReturnValue(true)
   vi.mocked(validateCSRFOrRespond).mockResolvedValue(null)
   vi.mocked(recomputeTaxonomyCounts).mockReset().mockResolvedValue(true)
+}
+
+// DELETE of an existing post by the admin, every write resolving.
+function deleteHello() {
+  dbMocks.findFirst.mockResolvedValueOnce({ id: samplePost.id, authorId: samplePost.authorId })
+  return DELETE(reqDelete('hello'), ctx('hello'))
 }
 
 // An empty slug is answered 400 with this body.
@@ -259,17 +270,41 @@ describe('PUT /api/blog/[slug]', () => {
     expect(body).toMatchObject({ success: true, message: 'Blog post updated successfully' })
   })
 
+  // The last write is the post update, or the post_tags insert when tags are replaced.
   it.each([
-    ['category', { categoryId: 'cl9876543210abcdefghijkl' }],
-    ['tags', { tagIds: ['t1'] }],
-    ['status', { status: 'DRAFT' }],
-    ['title', { title: 'Updated' }],
-  ])('recomputes counts once before the read-back after a %s update', async (_label, body) => {
-    primeFindFirst(samplePost, samplePost)
-    const res = await putHello(body)
-    expect(res.status).toBe(200)
-    expect(recomputeTaxonomyCounts).toHaveBeenCalledTimes(1)
-    expectRecomputedBeforeReadBack(vi.mocked(recomputeTaxonomyCounts), dbMocks.findFirst)
+    ['category', { categoryId: 'cl9876543210abcdefghijkl' }, dbMocks.updateSet],
+    ['tags', { tagIds: ['t1'] }, dbMocks.insertVoid],
+    ['status', { status: 'DRAFT' }, dbMocks.updateSet],
+    ['title', { title: 'Updated' }, dbMocks.updateSet],
+  ])(
+    'recomputes counts once, after the writes and before the read-back, on a %s update',
+    async (_label, body, lastWrite) => {
+      primeFindFirst(samplePost, samplePost)
+      const res = await putHello(body)
+      expect(res.status).toBe(200)
+      expectRecomputedBetween(vi.mocked(recomputeTaxonomyCounts), lastWrite, dbMocks.findFirst)
+    }
+  )
+
+  // The update and the tag delete have committed, so the counts must follow them even when the
+  // re-insert fails; the request still answers 500.
+  it('recomputes once and answers 500 when the tag re-insert fails after the delete', async () => {
+    primeFindFirst(samplePost)
+    dbMocks.insertVoid.mockRejectedValueOnce(new Error('FK violation at /var/lib/postgres'))
+    const res = await putHello({ tagIds: ['t1'] })
+    await expectSanitized500(res, ['/var/lib/postgres'])
+    expect(dbMocks.delete).toHaveBeenCalledTimes(1)
+    expectRecomputedBetween(vi.mocked(recomputeTaxonomyCounts), dbMocks.insertVoid)
+    // No read-back after the failure.
+    expect(dbMocks.findFirst).toHaveBeenCalledTimes(1)
+  })
+
+  it('returns 500 and recomputes nothing when the post update itself throws', async () => {
+    dbMocks.findFirst.mockResolvedValueOnce(samplePost)
+    dbMocks.update.mockRejectedValueOnce(new Error('UPDATE failed at /var/lib/postgres'))
+    const res = await putHello({ title: 'Updated' })
+    await expectSanitized500(res, ['/var/lib/postgres'])
+    expect(recomputeTaxonomyCounts).not.toHaveBeenCalled()
   })
 
   it('accepts a bio-opener meta and stores one derived from the stored body', async () => {
@@ -534,11 +569,7 @@ describe('DELETE /api/blog/[slug]', () => {
   })
 
   it('returns 200 success with deletion confirmation on happy path', async () => {
-    dbMocks.findFirst.mockResolvedValueOnce({ id: samplePost.id, authorId: samplePost.authorId })
-    dbMocks.delete.mockResolvedValue(undefined)
-    dbMocks.update.mockResolvedValue(undefined)
-
-    const res = await DELETE(reqDelete('hello'), ctx('hello'))
+    const res = await deleteHello()
     expect(res.status).toBe(200)
     const body = await res.json()
     expect(body).toMatchObject({
@@ -552,9 +583,51 @@ describe('DELETE /api/blog/[slug]', () => {
     // authors.totalPosts only: category/tag counters are recomputed, not decremented.
     expect(dbMocks.updateSet).toHaveBeenCalledTimes(1)
     expect(Object.keys(dbMocks.updateSet.mock.calls[0]?.[0])).toEqual(['totalPosts'])
-    expect(recomputeTaxonomyCounts).toHaveBeenCalledTimes(1)
-    expect(vi.mocked(recomputeTaxonomyCounts).mock.invocationCallOrder[0] ?? 0).toBeGreaterThan(
-      dbMocks.delete.mock.invocationCallOrder[0] ?? Number.POSITIVE_INFINITY
+    // After the post delete and the author update that follows it.
+    expect(dbMocks.delete.mock.invocationCallOrder[0] ?? 0).toBeLessThan(
+      dbMocks.updateSet.mock.invocationCallOrder[0] ?? 0
     )
+    expectRecomputedBetween(vi.mocked(recomputeTaxonomyCounts), dbMocks.updateSet)
+  })
+
+  // The post is already gone, so the counts must follow even when the author update throws; the
+  // request still answers 500.
+  it('recomputes once and answers 500 when the author update throws after the delete', async () => {
+    dbMocks.update.mockRejectedValueOnce(new Error('UPDATE failed at /var/lib/postgres'))
+    const res = await deleteHello()
+    await expectSanitized500(res, ['/var/lib/postgres'])
+    expect(dbMocks.delete).toHaveBeenCalledTimes(1)
+    expectRecomputedBetween(vi.mocked(recomputeTaxonomyCounts), dbMocks.updateSet)
+  })
+
+  it('returns 500 and recomputes nothing when the delete itself throws', async () => {
+    dbMocks.delete.mockRejectedValueOnce(new Error('DELETE failed at /var/lib/postgres'))
+    const res = await deleteHello()
+    await expectSanitized500(res, ['/var/lib/postgres'])
+    expect(recomputeTaxonomyCounts).not.toHaveBeenCalled()
+  })
+})
+
+// D-03: the post write already succeeded, so a recompute that reports failure is logged and the
+// request still answers 200 with its success body.
+describe('a failed recompute still answers 200', () => {
+  beforeEach(() => {
+    resetAdminMocks()
+    vi.mocked(recomputeTaxonomyCounts).mockResolvedValueOnce(false)
+  })
+
+  it.each([
+    [
+      'PUT',
+      () => {
+        primeFindFirst(samplePost, { ...samplePost, title: 'Updated' })
+        return putHello({ title: 'Updated' })
+      },
+      'Blog post updated successfully',
+    ],
+    ['DELETE', deleteHello, 'Blog post deleted successfully'],
+  ])('%s', async (_method, call, message) => {
+    await expectStatusBody(await call(), 200, { success: true, message })
+    expect(recomputeTaxonomyCounts).toHaveBeenCalledTimes(1)
   })
 })

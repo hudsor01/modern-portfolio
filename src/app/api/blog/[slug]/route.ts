@@ -270,18 +270,22 @@ export async function PUT(request: NextRequest, context: { params: Promise<{ slu
 
     await db.update(blogPosts).set(updateData).where(eq(blogPosts.slug, slug))
 
-    if (body.tagIds !== undefined) {
-      await db.delete(postTags).where(eq(postTags.postId, existingPost.id))
-      if (body.tagIds.length > 0) {
-        await db
-          .insert(postTags)
-          .values(body.tagIds.map((tagId: string) => ({ postId: existingPost.id, tagId })))
-      }
-    }
-
     // Status, deletedAt, category and tags all feed the counts, so recompute after every update
-    // (D-01); a failure is logged inside and never fails the 200 (D-03).
-    await recomputeTaxonomyCounts()
+    // (D-01), and also when the tag replace throws after the update committed (the tags may
+    // already be deleted); that error still reaches the 500 below. A recompute failure is logged
+    // inside and never fails the 200 (D-03).
+    try {
+      if (body.tagIds !== undefined) {
+        await db.delete(postTags).where(eq(postTags.postId, existingPost.id))
+        if (body.tagIds.length > 0) {
+          await db
+            .insert(postTags)
+            .values(body.tagIds.map((tagId: string) => ({ postId: existingPost.id, tagId })))
+        }
+      }
+    } finally {
+      await recomputeTaxonomyCounts()
+    }
 
     const updatedPost = await db.query.blogPosts.findFirst({
       where: eq(blogPosts.slug, slug),
@@ -352,13 +356,17 @@ export async function DELETE(request: NextRequest, context: { params: Promise<{ 
     // Cascades to post_tags via schema FK
     await db.delete(blogPosts).where(eq(blogPosts.slug, slug))
 
-    await db
-      .update(authors)
-      .set({ totalPosts: sql`${authors.totalPosts} - 1` })
-      .where(eq(authors.id, post.authorId))
-
-    // Counts are recomputed from published posts (D-01); a failure never fails the 200 (D-03).
-    await recomputeTaxonomyCounts()
+    // The post is gone, so the counts must follow even when the author update throws; that error
+    // still reaches the 500 below. Counts are recomputed from published posts (D-01); a
+    // recompute failure never fails the 200 (D-03).
+    try {
+      await db
+        .update(authors)
+        .set({ totalPosts: sql`${authors.totalPosts} - 1` })
+        .where(eq(authors.id, post.authorId))
+    } finally {
+      await recomputeTaxonomyCounts()
+    }
 
     const response: ApiResponse<{ success: boolean }> = {
       data: { success: true },

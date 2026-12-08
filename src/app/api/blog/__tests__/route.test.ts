@@ -81,7 +81,7 @@ import { expectStoppedByAdmin, expectStoppedByCsrf } from '@/lib/__tests__/_shar
 import {
   expectAnonymousListQuery,
   expectMetaCutToLimit,
-  expectRecomputedBeforeReadBack,
+  expectRecomputedBetween,
   expectSanitized500,
   expectStatusBody,
   expectTrimmedMeta,
@@ -599,14 +599,21 @@ describe('POST /api/blog', () => {
   it.each([
     ['DRAFT, no taxonomy', {}],
     ['with a category and tags', { categoryId: sampleCategoryId, tagIds: ['t1', 't2'] }],
-  ])('recomputes counts once before the read-back (%s)', async (_label, extra) => {
-    const res = await POST(reqPost({ ...validBody, ...extra }))
-    expect(res.status).toBe(201)
-    expect(recomputeTaxonomyCounts).toHaveBeenCalledTimes(1)
-    expectRecomputedBeforeReadBack(vi.mocked(recomputeTaxonomyCounts), dbMocks.findFirst)
-    // authors.totalPosts only: no categories/tags counter update.
-    expect(dbMocks.update).toHaveBeenCalledTimes(1)
-  })
+  ])(
+    'recomputes counts once, after the inserts and before the read-back (%s)',
+    async (_label, extra) => {
+      const res = await POST(reqPost({ ...validBody, ...extra }))
+      expect(res.status).toBe(201)
+      // insertValues' last call is the post_tags insert when tags are sent, else the post insert.
+      expectRecomputedBetween(
+        vi.mocked(recomputeTaxonomyCounts),
+        dbMocks.insertValues,
+        dbMocks.findFirst
+      )
+      // authors.totalPosts only: no categories/tags counter update.
+      expect(dbMocks.update).toHaveBeenCalledTimes(1)
+    }
+  )
 
   it('still answers 201 when the recompute reports failure', async () => {
     vi.mocked(recomputeTaxonomyCounts).mockResolvedValueOnce(false)
@@ -629,11 +636,26 @@ describe('POST /api/blog', () => {
     expect(body.data).toMatchObject({ slug: 'hello' })
   })
 
-  it('returns 500 with sanitized error when insert throws', async () => {
+  it('returns 500 with sanitized error when insert throws, and recomputes nothing', async () => {
     dbMocks.findFirst.mockReset()
     dbMocks.findFirst.mockResolvedValueOnce(undefined)
     dbMocks.insertReturning.mockRejectedValueOnce(new Error('INSERT failed at /var/lib/postgres'))
     const res = await POST(reqPost(validBody))
     await expectSanitized500(res, ['/var/lib/postgres'], true)
+    expect(recomputeTaxonomyCounts).not.toHaveBeenCalled()
+  })
+
+  // The post row is committed before the tag insert, so its counts must follow even when the tag
+  // insert fails (an unknown tag id breaks the post_tags FK); the request still answers 500.
+  it('recomputes once and answers 500 when the tag insert fails after the post insert', async () => {
+    dbMocks.insertVoid
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(new Error('FK violation at /var/lib/postgres'))
+    const res = await POST(reqPost({ ...validBody, status: 'PUBLISHED', tagIds: ['t1'] }))
+    await expectSanitized500(res, ['/var/lib/postgres'], true)
+    expect(dbMocks.insertValues).toHaveBeenCalledTimes(2)
+    expectRecomputedBetween(vi.mocked(recomputeTaxonomyCounts), dbMocks.insertValues)
+    // No read-back after the failure.
+    expect(dbMocks.findFirst).toHaveBeenCalledTimes(1)
   })
 })
