@@ -1,6 +1,7 @@
 import { type NextRequest, NextResponse } from 'next/server'
-import { count, eq } from 'drizzle-orm'
+import { count } from 'drizzle-orm'
 import { db } from '@/lib/db'
+import { recomputeTaxonomyCounts } from '@/lib/blog-counts'
 import { authors, blogPosts, categories } from '@/db/schema'
 import { logger } from '@/lib/logger'
 import { env } from '@/lib/env-validation'
@@ -131,14 +132,8 @@ In the age of big data, making decisions based on intuition alone is no longer s
       },
     ])
 
-    for (const category of categoryRows) {
-      const rows = await db
-        .select({ value: count() })
-        .from(blogPosts)
-        .where(eq(blogPosts.categoryId, category.id))
-      const c = rows[0]?.value ?? 0
-      await db.update(categories).set({ postCount: c }).where(eq(categories.id, category.id))
-    }
+    // Counts come from the shared helper (PUBLISHED, non-deleted posts only).
+    await recomputeTaxonomyCounts()
 
     return NextResponse.json({
       success: true,

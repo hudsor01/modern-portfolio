@@ -12,6 +12,9 @@ vi.mock('@/lib/api-admin-auth', async () =>
 vi.mock('@/lib/api-rate-limit', async () =>
   (await import('@/lib/__tests__/_shared/api-mocks')).rateLimitModule()
 )
+vi.mock('@/lib/blog-counts', async () =>
+  (await import('@/lib/__tests__/_shared/api-mocks')).blogCountsModule()
+)
 
 const dbMocks = vi.hoisted(() => ({
   findFirst: vi.fn(),
@@ -54,8 +57,13 @@ vi.mock('@/lib/logger', async () =>
 import { GET, PUT, DELETE } from '@/app/api/blog/[slug]/route'
 import { validateCSRFOrRespond } from '@/lib/api-csrf'
 import { isAdminRequest } from '@/lib/api-admin-auth'
+import { recomputeTaxonomyCounts } from '@/lib/blog-counts'
 import { expectStoppedByAdmin, expectStoppedByCsrf } from '@/lib/__tests__/_shared/admin-route'
-import { expectSanitized500, expectStatusBody } from '@/lib/__tests__/_shared/api-route'
+import {
+  expectRecomputedBetween,
+  expectSanitized500,
+  expectStatusBody,
+} from '@/lib/__tests__/_shared/api-route'
 
 const sampleAuthorId = 'test-author-id-0000000000000000000001'
 const samplePost = {
@@ -125,6 +133,25 @@ function expectStoredBodyRead() {
   })
 }
 const putHello = (body: unknown) => PUT(reqPut('hello', body), ctx('hello'))
+
+// Admin and CSRF pass, the recompute and every write succeed, call history and queued `…Once`
+// results cleared.
+function resetAdminMocks() {
+  vi.clearAllMocks()
+  for (const mock of Object.values(dbMocks)) mock.mockReset()
+  dbMocks.update.mockResolvedValue(undefined)
+  dbMocks.delete.mockResolvedValue(undefined)
+  dbMocks.insertVoid.mockResolvedValue(undefined)
+  vi.mocked(isAdminRequest).mockReturnValue(true)
+  vi.mocked(validateCSRFOrRespond).mockResolvedValue(null)
+  vi.mocked(recomputeTaxonomyCounts).mockReset().mockResolvedValue(true)
+}
+
+// DELETE of an existing post by the admin, every write resolving.
+function deleteHello() {
+  dbMocks.findFirst.mockResolvedValueOnce({ id: samplePost.id, authorId: samplePost.authorId })
+  return DELETE(reqDelete('hello'), ctx('hello'))
+}
 
 // An empty slug is answered 400 with this body.
 const SLUG_REQUIRED = { success: false, error: 'Slug parameter is required' }
@@ -198,15 +225,13 @@ describe('GET /api/blog/[slug]', () => {
 
 describe('PUT /api/blog/[slug]', () => {
   beforeEach(() => {
-    vi.clearAllMocks()
-    vi.mocked(isAdminRequest).mockReturnValue(true)
-    vi.mocked(validateCSRFOrRespond).mockResolvedValue(null)
+    resetAdminMocks()
   })
 
   it('returns 400 for an empty slug after the admin and CSRF checks, without querying the db', async () => {
     await expectSlugRequiredAfterGates(
       () => PUT(reqPut('', { title: 'New title' }), ctx('')),
-      [dbMocks.findFirst, dbMocks.updateSet]
+      [dbMocks.findFirst, dbMocks.updateSet, vi.mocked(recomputeTaxonomyCounts)]
     )
   })
 
@@ -215,17 +240,24 @@ describe('PUT /api/blog/[slug]', () => {
   })
 
   it('returns 401 when admin token missing', async () => {
-    await expectStoppedByAdmin(() => putHello({ title: 'New' }), 401, [dbMocks.findFirst])
+    await expectStoppedByAdmin(() => putHello({ title: 'New' }), 401, [
+      dbMocks.findFirst,
+      vi.mocked(recomputeTaxonomyCounts),
+    ])
   })
 
   it('returns 403 when CSRF guard responds (CSRF required for mutation)', async () => {
-    await expectStoppedByCsrf(() => putHello({ title: 'New' }), 403, [dbMocks.findFirst])
+    await expectStoppedByCsrf(() => putHello({ title: 'New' }), 403, [
+      dbMocks.findFirst,
+      vi.mocked(recomputeTaxonomyCounts),
+    ])
   })
 
   it('returns 404 when post does not exist', async () => {
     dbMocks.findFirst.mockResolvedValueOnce(undefined)
     const res = await PUT(reqPut('missing', { title: 'New' }), ctx('missing'))
     expect(res.status).toBe(404)
+    expect(recomputeTaxonomyCounts).not.toHaveBeenCalled()
   })
 
   it('returns 200 on happy path with updated post', async () => {
@@ -236,6 +268,43 @@ describe('PUT /api/blog/[slug]', () => {
     expect(res.status).toBe(200)
     const body = await res.json()
     expect(body).toMatchObject({ success: true, message: 'Blog post updated successfully' })
+  })
+
+  // The last write is the post update, or the post_tags insert when tags are replaced.
+  it.each([
+    ['category', { categoryId: 'cl9876543210abcdefghijkl' }, dbMocks.updateSet],
+    ['tags', { tagIds: ['t1'] }, dbMocks.insertVoid],
+    ['status', { status: 'DRAFT' }, dbMocks.updateSet],
+    ['title', { title: 'Updated' }, dbMocks.updateSet],
+  ])(
+    'recomputes counts once, after the writes and before the read-back, on a %s update',
+    async (_label, body, lastWrite) => {
+      primeFindFirst(samplePost, samplePost)
+      const res = await putHello(body)
+      expect(res.status).toBe(200)
+      expectRecomputedBetween(vi.mocked(recomputeTaxonomyCounts), lastWrite, dbMocks.findFirst)
+    }
+  )
+
+  // The update and the tag delete have committed, so the counts must follow them even when the
+  // re-insert fails; the request still answers 500.
+  it('recomputes once and answers 500 when the tag re-insert fails after the delete', async () => {
+    primeFindFirst(samplePost)
+    dbMocks.insertVoid.mockRejectedValueOnce(new Error('FK violation at /var/lib/postgres'))
+    const res = await putHello({ tagIds: ['t1'] })
+    await expectSanitized500(res, ['/var/lib/postgres'])
+    expect(dbMocks.delete).toHaveBeenCalledTimes(1)
+    expectRecomputedBetween(vi.mocked(recomputeTaxonomyCounts), dbMocks.insertVoid)
+    // No read-back after the failure.
+    expect(dbMocks.findFirst).toHaveBeenCalledTimes(1)
+  })
+
+  it('returns 500 and recomputes nothing when the post update itself throws', async () => {
+    dbMocks.findFirst.mockResolvedValueOnce(samplePost)
+    dbMocks.update.mockRejectedValueOnce(new Error('UPDATE failed at /var/lib/postgres'))
+    const res = await putHello({ title: 'Updated' })
+    await expectSanitized500(res, ['/var/lib/postgres'])
+    expect(recomputeTaxonomyCounts).not.toHaveBeenCalled()
   })
 
   it('accepts a bio-opener meta and stores one derived from the stored body', async () => {
@@ -464,15 +533,13 @@ describe('PUT /api/blog/[slug]', () => {
 
 describe('DELETE /api/blog/[slug]', () => {
   beforeEach(() => {
-    vi.clearAllMocks()
-    vi.mocked(isAdminRequest).mockReturnValue(true)
-    vi.mocked(validateCSRFOrRespond).mockResolvedValue(null)
+    resetAdminMocks()
   })
 
   it('returns 400 for an empty slug after the admin and CSRF checks, without touching the db', async () => {
     await expectSlugRequiredAfterGates(
       () => DELETE(reqDelete(''), ctx('')),
-      [dbMocks.findFirst, dbMocks.delete]
+      [dbMocks.findFirst, dbMocks.delete, vi.mocked(recomputeTaxonomyCounts)]
     )
   })
 
@@ -483,12 +550,14 @@ describe('DELETE /api/blog/[slug]', () => {
   it('returns 401 when admin token missing', async () => {
     await expectStoppedByAdmin(() => DELETE(reqDelete('hello'), ctx('hello')), 401, [
       dbMocks.findFirst,
+      vi.mocked(recomputeTaxonomyCounts),
     ])
   })
 
   it('returns 403 when CSRF guard responds', async () => {
     await expectStoppedByCsrf(() => DELETE(reqDelete('hello'), ctx('hello')), 403, [
       dbMocks.findFirst,
+      vi.mocked(recomputeTaxonomyCounts),
     ])
   })
 
@@ -496,14 +565,11 @@ describe('DELETE /api/blog/[slug]', () => {
     dbMocks.findFirst.mockResolvedValueOnce(undefined)
     const res = await DELETE(reqDelete('nope'), ctx('nope'))
     expect(res.status).toBe(404)
+    expect(recomputeTaxonomyCounts).not.toHaveBeenCalled()
   })
 
   it('returns 200 success with deletion confirmation on happy path', async () => {
-    dbMocks.findFirst.mockResolvedValueOnce({ ...samplePost, tags: [] })
-    dbMocks.delete.mockResolvedValue(undefined)
-    dbMocks.update.mockResolvedValue(undefined)
-
-    const res = await DELETE(reqDelete('hello'), ctx('hello'))
+    const res = await deleteHello()
     expect(res.status).toBe(200)
     const body = await res.json()
     expect(body).toMatchObject({
@@ -511,5 +577,57 @@ describe('DELETE /api/blog/[slug]', () => {
       message: 'Blog post deleted successfully',
       data: { success: true },
     })
+    const findArg = dbMocks.findFirst.mock.calls[0]?.[0]
+    expect(findArg.columns).toEqual({ id: true, authorId: true })
+    expect(findArg).not.toHaveProperty('with')
+    // authors.totalPosts only: category/tag counters are recomputed, not decremented.
+    expect(dbMocks.updateSet).toHaveBeenCalledTimes(1)
+    expect(Object.keys(dbMocks.updateSet.mock.calls[0]?.[0])).toEqual(['totalPosts'])
+    // After the post delete and the author update that follows it.
+    expect(dbMocks.delete.mock.invocationCallOrder[0] ?? 0).toBeLessThan(
+      dbMocks.updateSet.mock.invocationCallOrder[0] ?? 0
+    )
+    expectRecomputedBetween(vi.mocked(recomputeTaxonomyCounts), dbMocks.updateSet)
+  })
+
+  // The post is already gone, so the counts must follow even when the author update throws; the
+  // request still answers 500.
+  it('recomputes once and answers 500 when the author update throws after the delete', async () => {
+    dbMocks.update.mockRejectedValueOnce(new Error('UPDATE failed at /var/lib/postgres'))
+    const res = await deleteHello()
+    await expectSanitized500(res, ['/var/lib/postgres'])
+    expect(dbMocks.delete).toHaveBeenCalledTimes(1)
+    expectRecomputedBetween(vi.mocked(recomputeTaxonomyCounts), dbMocks.updateSet)
+  })
+
+  it('returns 500 and recomputes nothing when the delete itself throws', async () => {
+    dbMocks.delete.mockRejectedValueOnce(new Error('DELETE failed at /var/lib/postgres'))
+    const res = await deleteHello()
+    await expectSanitized500(res, ['/var/lib/postgres'])
+    expect(recomputeTaxonomyCounts).not.toHaveBeenCalled()
+  })
+})
+
+// D-03: the post write already succeeded, so a recompute that reports failure is logged and the
+// request still answers 200 with its success body.
+describe('a failed recompute still answers 200', () => {
+  beforeEach(() => {
+    resetAdminMocks()
+    vi.mocked(recomputeTaxonomyCounts).mockResolvedValueOnce(false)
+  })
+
+  it.each([
+    [
+      'PUT',
+      () => {
+        primeFindFirst(samplePost, { ...samplePost, title: 'Updated' })
+        return putHello({ title: 'Updated' })
+      },
+      'Blog post updated successfully',
+    ],
+    ['DELETE', deleteHello, 'Blog post deleted successfully'],
+  ])('%s', async (_method, call, message) => {
+    await expectStatusBody(await call(), 200, { success: true, message })
+    expect(recomputeTaxonomyCounts).toHaveBeenCalledTimes(1)
   })
 })

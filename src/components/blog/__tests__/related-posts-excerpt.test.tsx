@@ -3,14 +3,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ReactElement, ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 
-const mocks = vi.hoisted(() => ({ findMany: vi.fn() }))
+const mocks = vi.hoisted(() => ({ rows: vi.fn(), errorMock: vi.fn() }))
 
-vi.mock('@/lib/db', async () =>
-  (await import('@/lib/__tests__/_shared/api-mocks')).blogPostsFindManyModule(mocks.findMany)
-)
-vi.mock('@/lib/logger', async () =>
-  (await import('@/lib/__tests__/_shared/api-mocks')).contextLoggerModule()
-)
+vi.mock('@/lib/related-posts-query', () => ({ getRelatedPostRows: mocks.rows }))
+vi.mock('@/lib/logger', () => {
+  const log = { error: mocks.errorMock, warn: vi.fn(), info: vi.fn(), debug: vi.fn() }
+  return { logger: log, createContextLogger: () => log }
+})
 
 import { RelatedPosts } from '../related-posts'
 
@@ -25,10 +24,10 @@ function row(slug: string, excerpt: string) {
     title: slug,
     excerpt,
     contentHead: `# H\n\n${PARAGRAPH}\n`,
-    publishedAt: new Date('2026-06-01T00:00:00Z'),
-    tags: [{ tag: { name: 'Forecasting' } }],
   }
 }
+
+const PROPS = { currentId: 'x', categoryId: 'c1', tagIds: ['t1'] }
 
 function texts(node: ReactNode, out: string[] = []): string[] {
   if (typeof node === 'string') out.push(node)
@@ -39,12 +38,14 @@ function texts(node: ReactNode, out: string[] = []): string[] {
 }
 
 describe('RelatedPosts excerpts', () => {
-  beforeEach(() => mocks.findMany.mockReset())
+  beforeEach(() => {
+    mocks.rows.mockReset()
+    mocks.errorMock.mockReset()
+  })
 
   it('derives excerpts for boilerplate and keeps normal ones', async () => {
-    mocks.findMany.mockResolvedValue([row('a', 'A normal excerpt.'), row('b', BOILERPLATE)])
-    const tree = await RelatedPosts({ currentSlug: 'x', currentTags: ['Forecasting'] })
-    expect(mocks.findMany.mock.calls[0]?.[0].extras).toHaveProperty('contentHead')
+    mocks.rows.mockResolvedValue([row('a', 'A normal excerpt.'), row('b', BOILERPLATE)])
+    const tree = await RelatedPosts(PROPS)
     const all = texts(tree)
     expect(all).toContain('A normal excerpt.')
     expect(all.some((t) => t.startsWith('Forecast accuracy collapses'))).toBe(true)
@@ -53,10 +54,10 @@ describe('RelatedPosts excerpts', () => {
   })
 
   it('shows a related title without a stored brand suffix', async () => {
-    mocks.findMany.mockResolvedValue([
+    mocks.rows.mockResolvedValue([
       { ...row('a', 'A normal excerpt.'), title: 'Pipeline Velocity | Richard Hudson' },
     ])
-    const tree = await RelatedPosts({ currentSlug: 'x', currentTags: ['Forecasting'] })
+    const tree = await RelatedPosts(PROPS)
     const all = texts(tree)
     expect(all).toContain('Pipeline Velocity')
     expect(all.join(' ')).not.toContain('Richard Hudson')
@@ -64,8 +65,8 @@ describe('RelatedPosts excerpts', () => {
 
   // Whole-card links lift (CONTEXT: interactive card hover), like the blog and project cards.
   it('renders each related post as a lifted Card link', async () => {
-    mocks.findMany.mockResolvedValue([row('a', 'One.'), row('b', 'Two.')])
-    const tree = await RelatedPosts({ currentSlug: 'x', currentTags: ['Forecasting'] })
+    mocks.rows.mockResolvedValue([row('a', 'One.'), row('b', 'Two.')])
+    const tree = await RelatedPosts(PROPS)
     const html = renderToStaticMarkup(tree as ReactElement)
     const links = [...html.matchAll(/<a [^>]*data-track-location="blog-related"[^>]*>/g)].map(
       (m) => m[0]
@@ -78,5 +79,40 @@ describe('RelatedPosts excerpts', () => {
         expect.arrayContaining(['rounded-card', 'hover-lift', 'hover:border-primary/40', 'p-6'])
       )
     }
+  })
+
+  it('passes the ids and a capped limit to the query', async () => {
+    mocks.rows.mockResolvedValue([])
+    await RelatedPosts(PROPS)
+    await RelatedPosts({ ...PROPS, limit: 5 })
+    await RelatedPosts({ ...PROPS, limit: 2 })
+    expect(mocks.rows.mock.calls.map((c) => c[0])).toEqual([
+      { currentId: 'x', categoryId: 'c1', tagIds: ['t1'], limit: 3 },
+      { currentId: 'x', categoryId: 'c1', tagIds: ['t1'], limit: 3 },
+      { currentId: 'x', categoryId: 'c1', tagIds: ['t1'], limit: 2 },
+    ])
+  })
+
+  it('keeps the order the query returned', async () => {
+    mocks.rows.mockResolvedValue([row('a', 'One.'), row('b', 'Two.'), row('c', 'Three.')])
+    const html = renderToStaticMarkup((await RelatedPosts(PROPS)) as ReactElement)
+    const hrefs = [...html.matchAll(/href="(\/blog\/[^"]+)"/g)].map((m) => m[1])
+    expect(hrefs).toEqual(['/blog/a', '/blog/b', '/blog/c'])
+  })
+
+  it('renders nothing for zero rows', async () => {
+    mocks.rows.mockResolvedValue([])
+    expect(await RelatedPosts(PROPS)).toBeNull()
+  })
+
+  it('renders nothing and logs when the query fails', async () => {
+    const failure = new Error('db down')
+    mocks.rows.mockRejectedValue(failure)
+    expect(await RelatedPosts(PROPS)).toBeNull()
+    expect(mocks.errorMock).toHaveBeenCalledWith(
+      'RelatedPosts DB query failed; rendering nothing',
+      failure,
+      { currentId: 'x' }
+    )
   })
 })

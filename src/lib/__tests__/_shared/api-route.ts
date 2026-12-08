@@ -36,6 +36,18 @@ export function expectWhereSql(where: unknown, expectedSql: string, expectedPara
   expect(params).toEqual(expectedParams)
 }
 
+// The findMany argument of an anonymous blog list read: no body or search index, bounded head
+// only, and the author's public profile columns (no email).
+export function expectAnonymousListQuery(arg: {
+  columns: unknown
+  extras: object
+  with: { author: unknown }
+}) {
+  expect(arg.columns).toEqual({ searchVector: false, content: false })
+  expect(Object.keys(arg.extras)).toEqual(['contentHead'])
+  expect(arg.with.author).toEqual({ columns: { id: true, name: true, slug: true, avatar: true } })
+}
+
 // A stored `metaDescription` that was trimmed to at most 160 characters and equals `expected`.
 export function expectTrimmedMeta(insertValues: Mock, expected: unknown) {
   const stored = insertedValues(insertValues)?.metaDescription as string
@@ -48,4 +60,19 @@ export function expectMetaCutToLimit(insertValues: Mock) {
   const stored = insertedValues(insertValues)?.metaDescription as string
   expect(stored.length).toBeLessThanOrEqual(160)
   expect(stored.match(/…/g)?.length ?? 0).toBeLessThanOrEqual(1)
+}
+
+// The count recompute ran once, after the last call of `lastWrite` (the final write of the
+// mutation) and, when `readBack` is given, before its last call (the read-back of the written
+// post, which follows the existence check). Both bounds, so a recompute moved ahead of the write
+// fails as surely as one moved after the read-back.
+export function expectRecomputedBetween(recompute: Mock, lastWrite: Mock, readBack?: Mock) {
+  expect(recompute).toHaveBeenCalledTimes(1)
+  const at = recompute.mock.invocationCallOrder[0] ?? 0
+  expect(lastWrite).toHaveBeenCalled()
+  expect(at).toBeGreaterThan(lastWrite.mock.invocationCallOrder.at(-1) ?? Number.POSITIVE_INFINITY)
+  if (readBack) {
+    expect(readBack.mock.calls.length).toBeGreaterThanOrEqual(2)
+    expect(at).toBeLessThan(readBack.mock.invocationCallOrder.at(-1) ?? 0)
+  }
 }

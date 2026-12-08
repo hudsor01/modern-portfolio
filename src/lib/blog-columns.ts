@@ -12,3 +12,11 @@
 
 /** Every `blogPosts` column except the search index. */
 export const BLOG_POST_COLUMNS = { searchVector: false } as const
+
+/**
+ * Anonymous list reads: no body either. List items carry an excerpt resolved
+ * from a bounded body prefix (BLOG_CONTENT_HEAD_EXTRAS) instead. `GET
+ * /api/blog?limit=50` was 584 KB on production, 516 KB of it post bodies
+ * (BLOG-02, AUD-12).
+ */
+export const BLOG_LIST_COLUMNS = { searchVector: false, content: false } as const

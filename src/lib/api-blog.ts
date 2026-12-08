@@ -17,12 +17,16 @@ import { NextResponse } from 'next/server'
 import type { ZodError, ZodType } from 'zod'
 import { db } from '@/lib/db'
 import { blogPosts, postTags, type BlogPost } from '@/db/schema'
+import { BLOG_LIST_COLUMNS, BLOG_POST_COLUMNS } from '@/lib/blog-columns'
+import { BLOG_CONTENT_HEAD_EXTRAS } from '@/lib/blog-content-head'
+import { resolveExcerpt } from '@/lib/blog-excerpt'
 import type { BlogPostWithRelations } from '@/types/blog'
 import { generateSlug } from './slug'
 import type {
   BlogPostFilters,
   BlogPostSort,
   BlogPostData,
+  BlogPostListItem,
   BlogCategoryData,
   BlogTagData,
   ApiResponse,
@@ -198,38 +202,52 @@ export function buildBlogWhereClause(filters?: BlogPostFilters): SQL | undefined
 
 type BlogOrderClause = SQL | ReturnType<typeof desc> | ReturnType<typeof asc>
 
-/**
- * Drizzle ORDER BY builder. Returns the column-direction expression to drop
- * into `orderBy:`.
- */
-export function buildBlogOrderBy(sort?: BlogPostSort): BlogOrderClause {
-  if (!sort) return desc(blogPosts.publishedAt)
-  const dir = sort.order === 'asc' ? asc : desc
-  switch (sort.field) {
+/** The column a sort field names, or undefined for none or an unknown field. */
+function sortColumn(field?: string) {
+  switch (field) {
     case 'title':
-      return dir(blogPosts.title)
+      return blogPosts.title
     case 'createdAt':
-      return dir(blogPosts.createdAt)
+      return blogPosts.createdAt
     case 'updatedAt':
-      return dir(blogPosts.updatedAt)
+      return blogPosts.updatedAt
     case 'publishedAt':
-      return dir(blogPosts.publishedAt)
+      return blogPosts.publishedAt
     case 'viewCount':
-      return dir(blogPosts.viewCount)
+      return blogPosts.viewCount
     case 'likeCount':
-      return dir(blogPosts.likeCount)
+      return blogPosts.likeCount
     default:
-      return desc(blogPosts.publishedAt)
+      return undefined
   }
 }
 
-export function transformToBlogPostData(post: BlogPostWithRelations): BlogPostData {
+/**
+ * Drizzle ORDER BY builder: the requested column (publishedAt desc when none or
+ * an unknown field is given), then `id` in the same direction. The `id`
+ * tie-break keeps LIMIT/OFFSET pages from overlapping or skipping posts that
+ * tie on the sort column, as posts stamped by the same pipeline run do.
+ */
+export function buildBlogOrderBy(sort?: BlogPostSort): BlogOrderClause[] {
+  const column = sortColumn(sort?.field)
+  const dir = column && sort?.order === 'asc' ? asc : desc
+  return [dir(column ?? blogPosts.publishedAt), dir(blogPosts.id)]
+}
+
+/**
+ * The fields every list or post response shares, with the caller's own view of
+ * the author (the full row for admin and single-post responses, the public
+ * profile for anonymous lists).
+ */
+function blogPostFields<Author>(
+  post: Omit<BlogPostWithRelations, 'content' | 'author'>,
+  author: Author
+) {
   return {
     id: post.id,
     title: post.title,
     slug: post.slug,
     excerpt: post.excerpt ?? undefined,
-    content: post.content,
     contentType: post.contentType,
     status: post.status,
     metaTitle: post.metaTitle ?? undefined,
@@ -245,20 +263,7 @@ export function transformToBlogPostData(post: BlogPostWithRelations): BlogPostDa
     createdAt: post.createdAt.toISOString(),
     updatedAt: post.updatedAt.toISOString(),
     authorId: post.authorId,
-    author: post.author
-      ? {
-          id: post.author.id,
-          name: post.author.name,
-          email: post.author.email,
-          slug: post.author.slug,
-          bio: post.author.bio ?? undefined,
-          avatar: post.author.avatar ?? undefined,
-          website: post.author.website ?? undefined,
-          totalPosts: post.author.totalPosts,
-          totalViews: post.author.totalViews,
-          createdAt: post.author.createdAt.toISOString(),
-        }
-      : undefined,
+    author,
     categoryId: post.categoryId ?? undefined,
     category: post.category
       ? {
@@ -288,4 +293,102 @@ export function transformToBlogPostData(post: BlogPostWithRelations): BlogPostDa
     shareCount: post.shareCount,
     commentCount: post.commentCount,
   }
+}
+
+export function transformToBlogPostData(post: BlogPostWithRelations): BlogPostData {
+  const { author } = post
+  return {
+    ...blogPostFields(
+      post,
+      author
+        ? {
+            id: author.id,
+            name: author.name,
+            email: author.email,
+            slug: author.slug,
+            bio: author.bio ?? undefined,
+            avatar: author.avatar ?? undefined,
+            website: author.website ?? undefined,
+            totalPosts: author.totalPosts,
+            totalViews: author.totalViews,
+            createdAt: author.createdAt.toISOString(),
+          }
+        : undefined
+    ),
+    content: post.content,
+  }
+}
+
+/** The author columns an anonymous list item carries (IN-04): the public profile only. */
+const PUBLIC_AUTHOR_COLUMNS = { id: true, name: true, slug: true, avatar: true } as const
+
+type PublicAuthorRow = Pick<
+  NonNullable<BlogPostWithRelations['author']>,
+  keyof typeof PUBLIC_AUTHOR_COLUMNS
+>
+
+type BlogPostListRow = Omit<BlogPostWithRelations, 'content' | 'author'> & {
+  author: PublicAuthorRow | null
+  contentHead: string | null
+}
+
+function transformToBlogListItem(row: BlogPostListRow): BlogPostListItem {
+  const { author } = row
+  return {
+    ...blogPostFields(
+      row,
+      author
+        ? {
+            id: author.id,
+            name: author.name,
+            slug: author.slug,
+            avatar: author.avatar ?? undefined,
+          }
+        : undefined
+    ),
+    excerpt: resolveExcerpt({ excerpt: row.excerpt, content: row.contentHead }) || undefined,
+  }
+}
+
+const BLOG_POST_RELATIONS = {
+  author: true,
+  category: true,
+  tags: { with: { tag: true } },
+} as const
+
+const BLOG_LIST_RELATIONS = {
+  ...BLOG_POST_RELATIONS,
+  author: { columns: PUBLIC_AUTHOR_COLUMNS },
+} as const
+
+/**
+ * The only place the admin/anonymous split for blog post lists lives. Admin
+ * rows carry the full content (admin GET /api/blog, private no-store).
+ * Anonymous rows never select the body or the search index; their excerpt is
+ * resolved from a bounded body prefix (BLOG-02, D-07; guard:
+ * blog-columns-guard.test.ts), and their author carries only its public
+ * profile, never the email. The excerpt differs on purpose: admin rows return
+ * the stored excerpt as written, anonymous rows the resolved card excerpt.
+ */
+export function listBlogPosts(
+  query: {
+    where?: SQL
+    orderBy?: BlogOrderClause | BlogOrderClause[]
+    offset?: number
+    limit: number
+  },
+  isAdmin: boolean
+): Promise<BlogPostData[] | BlogPostListItem[]> {
+  return isAdmin
+    ? db.query.blogPosts
+        .findMany({ ...query, columns: BLOG_POST_COLUMNS, with: BLOG_POST_RELATIONS })
+        .then((rows) => rows.map(transformToBlogPostData))
+    : db.query.blogPosts
+        .findMany({
+          ...query,
+          columns: BLOG_LIST_COLUMNS,
+          extras: BLOG_CONTENT_HEAD_EXTRAS,
+          with: BLOG_LIST_RELATIONS,
+        })
+        .then((rows) => rows.map(transformToBlogListItem))
 }

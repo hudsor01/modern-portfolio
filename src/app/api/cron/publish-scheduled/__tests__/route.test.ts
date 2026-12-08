@@ -32,6 +32,11 @@ vi.mock('@/lib/db', () => ({
   },
 }))
 
+vi.mock('@/lib/blog-counts', async () =>
+  (await import('@/lib/__tests__/_shared/api-mocks')).blogCountsModule()
+)
+
+import { recomputeTaxonomyCounts } from '@/lib/blog-counts'
 import {
   cronRequest,
   expectJsonResponse,
@@ -43,33 +48,42 @@ import { GET } from '../route'
 
 const SECRET = 'x'.repeat(48)
 const req = cronRequest('/api/cron/publish-scheduled')
+const TWO_DUE = [
+  { id: '1', slug: 'first-post' },
+  { id: '2', slug: 'second-post' },
+]
+const TWO_DUE_BODY = { published: 2, slugs: ['first-post', 'second-post'] }
 
 beforeEach(() => {
   envMock.CRON_SECRET = SECRET
   returningMock.mockReset().mockResolvedValue([])
   withMonitorMock.mockClear()
+  vi.mocked(recomputeTaxonomyCounts).mockReset().mockResolvedValue(true)
 })
 
 describe('GET /api/cron/publish-scheduled', () => {
-  it('publishes due posts and reports their slugs', async () => {
-    returningMock.mockResolvedValue([
-      { id: '1', slug: 'first-post' },
-      { id: '2', slug: 'second-post' },
-    ])
+  it.each([
+    ['publishes due posts and reports their slugs', true],
+    ['still answers 200 when the recompute reports failure', false],
+  ])('%s', async (_name, recomputeOk) => {
+    returningMock.mockResolvedValue(TWO_DUE)
+    vi.mocked(recomputeTaxonomyCounts).mockResolvedValue(recomputeOk)
 
     const response = await GET(req(`Bearer ${SECRET}`))
 
     expect(response.status).toBe(200)
-    await expect(response.json()).resolves.toEqual({
-      published: 2,
-      slugs: ['first-post', 'second-post'],
-    })
+    await expect(response.json()).resolves.toEqual(TWO_DUE_BODY)
+    expect(recomputeTaxonomyCounts).toHaveBeenCalledTimes(1)
+    expect(vi.mocked(recomputeTaxonomyCounts).mock.invocationCallOrder[0] ?? 0).toBeGreaterThan(
+      withMonitorMock.mock.invocationCallOrder[0] ?? Number.POSITIVE_INFINITY
+    )
   })
 
   it('is a no-op when nothing is due', async () => {
     const response = await GET(req(`Bearer ${SECRET}`))
     expect(response.status).toBe(200)
     await expect(response.json()).resolves.toEqual({ published: 0, slugs: [] })
+    expect(recomputeTaxonomyCounts).not.toHaveBeenCalled()
   })
 
   it('never caches — a cached 200 would make later runs edge no-ops', async () => {
@@ -81,6 +95,7 @@ describe('GET /api/cron/publish-scheduled', () => {
     const response = await GET(req())
     expect(response.status).toBe(401)
     expect(returningMock).not.toHaveBeenCalled()
+    expect(recomputeTaxonomyCounts).not.toHaveBeenCalled()
   })
 
   it('rejects a wrong token', async () => {
@@ -88,6 +103,7 @@ describe('GET /api/cron/publish-scheduled', () => {
     expect(response.status).toBe(401)
     expect(response.headers.get('cache-control')).toBe('no-store')
     expect(returningMock).not.toHaveBeenCalled()
+    expect(recomputeTaxonomyCounts).not.toHaveBeenCalled()
   })
 
   it('rejects a non-Bearer scheme', async () => {
@@ -111,6 +127,7 @@ describe('GET /api/cron/publish-scheduled', () => {
     returningMock.mockRejectedValue(new Error('connection refused'))
     const response = await GET(req(`Bearer ${SECRET}`))
     await expectJsonResponse(response, 500, { error: 'Internal Server Error' })
+    expect(recomputeTaxonomyCounts).not.toHaveBeenCalled()
   })
 
   it('runs inside a Sentry cron monitor whose schedule matches vercel.json', async () => {

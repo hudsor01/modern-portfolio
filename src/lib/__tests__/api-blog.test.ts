@@ -1,13 +1,17 @@
 // @vitest-environment node
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { PgDialect } from 'drizzle-orm/pg-core'
+import { BLOG_POST_COLUMNS, BLOG_LIST_COLUMNS } from '@/lib/blog-columns'
 
 // db is referenced inside buildBlogWhereClause when filters.tagIds is provided
 // (a non-correlated subquery against postTags). Stub out the chain to a sentinel
 // since we only assert that the WHERE clause is built (a SQL object), not its
 // execution. Other code paths don't touch db.
+const { findMany } = vi.hoisted(() => ({ findMany: vi.fn() }))
 vi.mock('@/lib/db', () => ({
   db: {
     select: () => ({ from: () => ({ where: () => ({}) }) }),
+    query: { blogPosts: { findMany } },
   },
 }))
 
@@ -17,6 +21,7 @@ import {
   transformToCategoryData,
   transformToTagData,
   transformToBlogPostData,
+  listBlogPosts,
   buildBlogWhereClause,
   buildBlogOrderBy,
   type BlogPostWithRelations,
@@ -229,6 +234,149 @@ describe('transformToBlogPostData', () => {
   })
 })
 
+describe('listBlogPosts', () => {
+  const BIO =
+    'I spent six years in the Texas Army National Guard learning leadership and discipline.'
+  const PARA = 'Forecast accuracy collapses when stages are seller-defined.'
+  const base = {
+    id: 'p1',
+    title: 'Hello',
+    slug: 'hello',
+    excerpt: null,
+    content: 'full body',
+    contentHead: null,
+    contentType: 'MARKDOWN',
+    status: 'PUBLISHED',
+    metaTitle: null,
+    metaDescription: null,
+    keywords: [],
+    canonicalUrl: null,
+    featuredImage: null,
+    featuredImageAlt: null,
+    readingTime: null,
+    wordCount: null,
+    publishedAt: new Date('2026-01-01T00:00:00Z'),
+    scheduledAt: null,
+    createdAt: new Date('2026-01-01T00:00:00Z'),
+    updatedAt: new Date('2026-01-02T00:00:00Z'),
+    authorId: 'a1',
+    categoryId: 'c1',
+    viewCount: 3,
+    likeCount: 1,
+    shareCount: 0,
+    commentCount: 0,
+    author: {
+      id: 'a1',
+      name: 'Jane',
+      email: 'j@x.com',
+      slug: 'jane',
+      bio: null,
+      avatar: null,
+      website: null,
+      totalPosts: 1,
+      totalViews: 5,
+      createdAt: new Date('2026-01-01T00:00:00Z'),
+    },
+    category: {
+      id: 'c1',
+      name: 'Ops',
+      slug: 'ops',
+      description: null,
+      color: null,
+      icon: null,
+      postCount: 4,
+      totalViews: 9,
+      createdAt: new Date('2026-01-01T00:00:00Z'),
+    },
+    tags: [
+      {
+        tag: {
+          id: 't1',
+          name: 'react',
+          slug: 'react',
+          description: null,
+          color: null,
+          postCount: 1,
+          totalViews: 1,
+          createdAt: new Date('2026-01-01T00:00:00Z'),
+        },
+      },
+    ],
+  }
+  const where = {} as never
+  const orderBy = {} as never
+
+  beforeEach(() => {
+    findMany.mockReset()
+  })
+
+  it('anonymous: bodyless columns, bounded head extras, query passed through', async () => {
+    findMany.mockResolvedValue([])
+    await listBlogPosts({ where, orderBy, offset: 20, limit: 50 }, false)
+    expect(findMany).toHaveBeenCalledTimes(1)
+    const arg = findMany.mock.calls[0]?.[0]
+    expect(arg.columns).toEqual(BLOG_LIST_COLUMNS)
+    expect(arg.columns).toEqual({ searchVector: false, content: false })
+    expect(Object.keys(arg.extras)).toEqual(['contentHead'])
+    expect(arg.with).toEqual({
+      author: { columns: { id: true, name: true, slug: true, avatar: true } },
+      category: true,
+      tags: { with: { tag: true } },
+    })
+    expect(arg.where).toBe(where)
+    expect(arg.orderBy).toBe(orderBy)
+    expect(arg.offset).toBe(20)
+    expect(arg.limit).toBe(50)
+  })
+
+  it('anonymous items carry no content or searchVector and match the full mapper otherwise', async () => {
+    findMany.mockResolvedValue([{ ...base, excerpt: 'Stored excerpt.' }])
+    const [item] = await listBlogPosts({ limit: 5 }, false)
+    expect(item).toBeDefined()
+    expect('content' in (item as object)).toBe(false)
+    expect('searchVector' in (item as object)).toBe(false)
+    const { content: _content, ...full } = transformToBlogPostData(
+      base as unknown as BlogPostWithRelations
+    )
+    expect(item).toEqual({
+      ...full,
+      excerpt: 'Stored excerpt.',
+      author: { id: 'a1', name: 'Jane', slug: 'jane', avatar: undefined },
+    })
+    // Even when the row carries the whole author, the item keeps only its public profile.
+    expect(JSON.stringify(item)).not.toContain('j@x.com')
+  })
+
+  it('derives the excerpt from the body head when none is stored', async () => {
+    findMany.mockResolvedValue([{ ...base, contentHead: `# H\n\n${PARA}` }])
+    const [item] = await listBlogPosts({ limit: 5 }, false)
+    expect(item?.excerpt?.startsWith('Forecast accuracy collapses')).toBe(true)
+  })
+
+  it('replaces a bio-opener stored excerpt with a body-derived one', async () => {
+    findMany.mockResolvedValue([{ ...base, excerpt: BIO, contentHead: PARA }])
+    const [item] = await listBlogPosts({ limit: 5 }, false)
+    expect(item?.excerpt).not.toContain('National Guard')
+    expect(item?.excerpt).toContain('Forecast accuracy')
+  })
+
+  it('leaves excerpt undefined when nothing resolves', async () => {
+    findMany.mockResolvedValue([{ ...base, contentHead: '' }])
+    const [item] = await listBlogPosts({ limit: 5 }, false)
+    expect(item?.excerpt).toBeUndefined()
+  })
+
+  it('admin: full columns, no extras, content kept', async () => {
+    findMany.mockResolvedValue([base])
+    const [item] = await listBlogPosts({ limit: 100 }, true)
+    const arg = findMany.mock.calls[0]?.[0]
+    expect(arg.columns).toEqual(BLOG_POST_COLUMNS)
+    expect('extras' in arg).toBe(false)
+    expect(item).toEqual(transformToBlogPostData(base as unknown as BlogPostWithRelations))
+    expect((item as { content: string }).content).toBe('full body')
+  })
+})
+
 describe('buildBlogWhereClause', () => {
   it('returns undefined when filters object is missing', () => {
     expect(buildBlogWhereClause()).toBeUndefined()
@@ -276,11 +424,14 @@ describe('buildBlogWhereClause', () => {
 })
 
 describe('buildBlogOrderBy', () => {
-  it('defaults to publishedAt desc when no sort given', () => {
-    expect(buildBlogOrderBy()).toBeDefined()
+  const compiled = (sort?: Parameters<typeof buildBlogOrderBy>[0]) =>
+    buildBlogOrderBy(sort).map((clause) => new PgDialect().sqlToQuery(clause).sql)
+
+  it('defaults to publishedAt desc, then id desc', () => {
+    expect(compiled()).toEqual(['"blog_posts"."publishedAt" desc', '"blog_posts"."id" desc'])
   })
 
-  it('handles every supported field', () => {
+  it('orders by every supported field, with the id tie-break in the same direction', () => {
     for (const field of [
       'title',
       'createdAt',
@@ -289,12 +440,16 @@ describe('buildBlogOrderBy', () => {
       'viewCount',
       'likeCount',
     ] as const) {
-      expect(buildBlogOrderBy({ field, order: 'asc' })).toBeDefined()
-      expect(buildBlogOrderBy({ field, order: 'desc' })).toBeDefined()
+      for (const order of ['asc', 'desc'] as const) {
+        expect(compiled({ field, order })).toEqual([
+          `"blog_posts"."${field}" ${order}`,
+          `"blog_posts"."id" ${order}`,
+        ])
+      }
     }
   })
 
-  it('falls through to default for unknown sort field', () => {
-    expect(buildBlogOrderBy({ field: 'wat' as 'title', order: 'asc' })).toBeDefined()
+  it('falls through to the default for an unknown sort field', () => {
+    expect(compiled({ field: 'wat' as 'title', order: 'asc' })).toEqual(compiled())
   })
 })

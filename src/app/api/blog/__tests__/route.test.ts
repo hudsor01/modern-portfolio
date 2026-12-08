@@ -2,6 +2,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { NextRequest, NextResponse } from 'next/server'
 import { PgDialect } from 'drizzle-orm/pg-core'
+import type { SQL } from 'drizzle-orm'
 import { normalizeStoredSeoText } from '@/lib/blog-excerpt'
 
 // Disable rate limiting and CSRF guards by default — exercise them via
@@ -64,17 +65,24 @@ vi.mock('@/lib/db', async () => {
   }
 })
 
+vi.mock('@/lib/blog-counts', async () =>
+  (await import('@/lib/__tests__/_shared/api-mocks')).blogCountsModule()
+)
+
 vi.mock('@/lib/logger', async () =>
   (await import('@/lib/__tests__/_shared/api-mocks')).contextLoggerModule()
 )
 
 import { GET, POST } from '@/app/api/blog/route'
+import { recomputeTaxonomyCounts } from '@/lib/blog-counts'
 import { validateCSRFOrRespond } from '@/lib/api-csrf'
 import { checkRateLimitOrRespond } from '@/lib/api-rate-limit'
 import { isAdminRequest } from '@/lib/api-admin-auth'
 import { expectStoppedByAdmin, expectStoppedByCsrf } from '@/lib/__tests__/_shared/admin-route'
 import {
+  expectAnonymousListQuery,
   expectMetaCutToLimit,
+  expectRecomputedBetween,
   expectSanitized500,
   expectStatusBody,
   expectTrimmedMeta,
@@ -90,6 +98,7 @@ const samplePost = {
   slug: 'hello',
   excerpt: 'short',
   content: '# h',
+  contentHead: '# h',
   contentType: 'MARKDOWN' as const,
   status: 'PUBLISHED' as const,
   metaTitle: null,
@@ -161,6 +170,7 @@ function resetSharedMocks() {
   vi.mocked(checkRateLimitOrRespond).mockReset().mockReturnValue(null)
   vi.mocked(validateCSRFOrRespond).mockReset().mockResolvedValue(null)
   vi.mocked(isAdminRequest).mockReset().mockReturnValue(false)
+  vi.mocked(recomputeTaxonomyCounts).mockReset().mockResolvedValue(true)
   for (const mock of Object.values(dbMocks)) mock.mockReset()
 }
 
@@ -170,6 +180,33 @@ function primeCreateMocks() {
   dbMocks.findFirst.mockResolvedValueOnce(undefined).mockResolvedValueOnce(samplePost)
   dbMocks.insertReturning.mockResolvedValue([{ id: samplePost.id }])
   dbMocks.insertVoid.mockResolvedValue(undefined)
+}
+
+// Anonymous limit=50 list of 10 KB bodies. Measured serialized size is
+// 52,847 bytes (excerpts only); with the bodies leaked it would be over 700 KB.
+const BLOG_LIST_BYTE_LIMIT = 100_000
+
+function listRow(n: number) {
+  return {
+    ...samplePost,
+    id: `post-${n}`,
+    slug: `post-${n}`,
+    excerpt: null,
+    content: 'x'.repeat(10_000),
+    contentHead: 'Forecast accuracy collapses when stages are seller-defined. '.repeat(70),
+    tags: [1, 2].map((t) => ({
+      tag: {
+        id: `tag-${t}`,
+        name: `tag ${t}`,
+        slug: `tag-${t}`,
+        description: null,
+        color: null,
+        postCount: 3,
+        totalViews: 9,
+        createdAt: new Date('2026-01-01T00:00:00Z'),
+      },
+    })),
+  }
 }
 
 describe('GET /api/blog', () => {
@@ -194,6 +231,23 @@ describe('GET /api/blog', () => {
     expect(res.headers.get('Cache-Control')).toBe('public, max-age=60, s-maxage=300')
   })
 
+  // Offset pages must never overlap: posts that tie on the sort column fall back to `id`.
+  it.each([
+    ['anonymous', false, ''],
+    ['admin', true, ''],
+    ['anonymous, sorted by title', false, '?sortBy=title&sortOrder=asc'],
+  ])('orders the %s list with an id tie-break', async (_label, admin, query) => {
+    vi.mocked(isAdminRequest).mockReturnValueOnce(admin)
+    await GET(reqGet(query))
+    const orderBy = dbMocks.findMany.mock.calls[0]?.[0]?.orderBy as SQL[]
+    const sqls = orderBy.map((clause) => new PgDialect().sqlToQuery(clause).sql)
+    expect(sqls).toEqual(
+      query
+        ? ['"blog_posts"."title" asc', '"blog_posts"."id" asc']
+        : ['"blog_posts"."publishedAt" desc', '"blog_posts"."id" desc']
+    )
+  })
+
   it('short-circuits with rate-limit response', async () => {
     vi.mocked(checkRateLimitOrRespond).mockReturnValueOnce(
       NextResponse.json({ success: false }, { status: 429 })
@@ -207,6 +261,7 @@ describe('GET /api/blog', () => {
     dbMocks.findMany.mockRejectedValueOnce(new Error('SELECT failed at /var/lib/postgres'))
     const res = await GET(reqGet())
     await expectSanitized500(res, ['/var/lib/postgres'], true)
+    expect(recomputeTaxonomyCounts).not.toHaveBeenCalled()
   })
 
   it('rejects an invalid status query param with 400 (not a 500 from the enum query)', async () => {
@@ -282,6 +337,50 @@ describe('GET /api/blog', () => {
   it('accepts a valid ISO date range', async () => {
     const res = await GET(reqGet('?dateFrom=2026-01-01&dateTo=2026-12-31'))
     expect(res.status).toBe(200)
+  })
+
+  // BLOG-02: anonymous list pages carry no post bodies and at most 50 posts.
+  describe('anonymous list payload', () => {
+    it('serializes 50 posts of 10 KB bodies under the byte limit with no content', async () => {
+      dbMocks.findMany.mockResolvedValue(Array.from({ length: 50 }, (_, n) => listRow(n)))
+      const res = await GET(reqGet('?limit=50'))
+      expect(res.status).toBe(200)
+      const text = await res.text()
+      expect(text).not.toContain('"content"')
+      expect(text).not.toContain('searchVector')
+      expect(text).not.toContain(samplePost.author.email)
+      expect(Buffer.byteLength(text, 'utf8')).toBeLessThan(BLOG_LIST_BYTE_LIMIT)
+      const { data } = JSON.parse(text)
+      expect(data).toHaveLength(50)
+      for (const item of data) expect(item.excerpt).toBeTruthy()
+      expect(data[0].author).toEqual({ id: sampleAuthorId, name: 'R', slug: 'r' })
+    })
+
+    it('selects the bodyless columns and the bounded head', async () => {
+      await GET(reqGet())
+      expectAnonymousListQuery(dbMocks.findMany.mock.calls[0]?.[0])
+    })
+
+    it('clamps limit=100 to 50 and passes smaller limits through', async () => {
+      const res = await GET(reqGet('?limit=100'))
+      expect(dbMocks.findMany.mock.calls[0]?.[0]?.limit).toBe(50)
+      expect((await res.json()).pagination.limit).toBe(50)
+      await GET(reqGet('?limit=7'))
+      expect(dbMocks.findMany.mock.calls[1]?.[0]?.limit).toBe(7)
+    })
+  })
+
+  it('admin keeps limit 100, full content and the private header', async () => {
+    vi.mocked(isAdminRequest).mockReturnValueOnce(true)
+    const res = await GET(reqGet('?limit=100'))
+    const arg = dbMocks.findMany.mock.calls[0]?.[0]
+    expect(arg.limit).toBe(100)
+    expect(arg.columns).toEqual({ searchVector: false })
+    expect('extras' in arg).toBe(false)
+    const [post] = (await res.json()).data
+    expect(post.content).toBe(samplePost.content)
+    expect(post.author.email).toBe(samplePost.author.email)
+    expect(res.headers.get('Cache-Control')).toBe('private, no-store, max-age=0, must-revalidate')
   })
 })
 
@@ -372,11 +471,17 @@ describe('POST /api/blog', () => {
   })
 
   it('returns 401 when admin token missing', async () => {
-    await expectStoppedByAdmin(() => POST(reqPost(validBody)), 401, [dbMocks.findFirst])
+    await expectStoppedByAdmin(() => POST(reqPost(validBody)), 401, [
+      dbMocks.findFirst,
+      vi.mocked(recomputeTaxonomyCounts),
+    ])
   })
 
   it('returns 403 when CSRF guard responds', async () => {
-    await expectStoppedByCsrf(() => POST(reqPost(validBody)), 403, [dbMocks.findFirst])
+    await expectStoppedByCsrf(() => POST(reqPost(validBody)), 403, [
+      dbMocks.findFirst,
+      vi.mocked(recomputeTaxonomyCounts),
+    ])
   })
 
   it('accepts a bio-opener meta and excerpt and stores ones derived from the body', async () => {
@@ -510,6 +615,36 @@ describe('POST /api/blog', () => {
     expect(res.status).toBe(409)
     const body = await res.json()
     expect(body.success).toBe(false)
+    expect(recomputeTaxonomyCounts).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['DRAFT, no taxonomy', {}],
+    ['with a category and tags', { categoryId: sampleCategoryId, tagIds: ['t1', 't2'] }],
+  ])(
+    'recomputes counts once, after the inserts and before the read-back (%s)',
+    async (_label, extra) => {
+      const res = await POST(reqPost({ ...validBody, ...extra }))
+      expect(res.status).toBe(201)
+      // insertValues' last call is the post_tags insert when tags are sent, else the post insert.
+      expectRecomputedBetween(
+        vi.mocked(recomputeTaxonomyCounts),
+        dbMocks.insertValues,
+        dbMocks.findFirst
+      )
+      // authors.totalPosts only: no categories/tags counter update.
+      expect(dbMocks.update).toHaveBeenCalledTimes(1)
+    }
+  )
+
+  it('still answers 201 when the recompute reports failure', async () => {
+    vi.mocked(recomputeTaxonomyCounts).mockResolvedValueOnce(false)
+    const res = await POST(reqPost(validBody))
+    expect(res.status).toBe(201)
+    expect(await res.json()).toMatchObject({
+      success: true,
+      message: 'Blog post created successfully',
+    })
   })
 
   it('returns 201 on happy path with computed reading-time', async () => {
@@ -523,11 +658,26 @@ describe('POST /api/blog', () => {
     expect(body.data).toMatchObject({ slug: 'hello' })
   })
 
-  it('returns 500 with sanitized error when insert throws', async () => {
+  it('returns 500 with sanitized error when insert throws, and recomputes nothing', async () => {
     dbMocks.findFirst.mockReset()
     dbMocks.findFirst.mockResolvedValueOnce(undefined)
     dbMocks.insertReturning.mockRejectedValueOnce(new Error('INSERT failed at /var/lib/postgres'))
     const res = await POST(reqPost(validBody))
     await expectSanitized500(res, ['/var/lib/postgres'], true)
+    expect(recomputeTaxonomyCounts).not.toHaveBeenCalled()
+  })
+
+  // The post row is committed before the tag insert, so its counts must follow even when the tag
+  // insert fails (an unknown tag id breaks the post_tags FK); the request still answers 500.
+  it('recomputes once and answers 500 when the tag insert fails after the post insert', async () => {
+    dbMocks.insertVoid
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(new Error('FK violation at /var/lib/postgres'))
+    const res = await POST(reqPost({ ...validBody, status: 'PUBLISHED', tagIds: ['t1'] }))
+    await expectSanitized500(res, ['/var/lib/postgres'], true)
+    expect(dbMocks.insertValues).toHaveBeenCalledTimes(2)
+    expectRecomputedBetween(vi.mocked(recomputeTaxonomyCounts), dbMocks.insertValues)
+    // No read-back after the failure.
+    expect(dbMocks.findFirst).toHaveBeenCalledTimes(1)
   })
 })

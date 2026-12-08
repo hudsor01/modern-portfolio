@@ -5,6 +5,7 @@ import { and, eq, isNull, lte } from 'drizzle-orm'
 import { db } from '@/lib/db'
 import { blogPosts } from '@/db/schema'
 import { authorizeCronRequest } from '@/lib/api-cron-auth'
+import { recomputeTaxonomyCounts } from '@/lib/blog-counts'
 import { createContextLogger } from '@/lib/logger'
 
 const logger = createContextLogger('CronPublishScheduled')
@@ -47,6 +48,10 @@ const MONITOR_CONFIG = {
  * running unauthenticated. The endpoint is a public URL — an open version would
  * let anyone force-publish scheduled drafts ahead of their embargo.
  *
+ * Publishing changes which posts count, so the taxonomy counts are recomputed after any post is
+ * published (BLOG-01, D-01); a recompute failure is logged inside the helper and the run still
+ * answers 200 (D-03).
+ *
  * The work runs inside `Sentry.withMonitor` only after auth, so unauthenticated
  * calls never create check-ins; it throws on failure so the check-in is `error`.
  * No-op without an initialised Sentry client (tests, no DSN).
@@ -81,6 +86,9 @@ export async function GET(request: Request): Promise<NextResponse> {
         count: published.length,
         slugs: published.map((p) => p.slug),
       })
+      // Outside the monitor: it times the publish, and a recompute failure must not mark the
+      // check-in as error. Failures are logged inside the helper (D-03).
+      await recomputeTaxonomyCounts()
     }
 
     return NextResponse.json(

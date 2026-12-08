@@ -1,15 +1,16 @@
 import { type NextRequest, NextResponse } from 'next/server'
-import { eq, inArray, sql } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import type { ApiResponse, BlogPostData } from '@/types/api'
 import { createContextLogger } from '@/lib/logger'
 import { db } from '@/lib/db'
-import { authors, blogPosts, categories, postTags, tags, type NewBlogPost } from '@/db/schema'
+import { authors, blogPosts, postTags, type NewBlogPost } from '@/db/schema'
 import { validateCSRFOrRespond } from '@/lib/api-csrf'
 import { isAdminRequest } from '@/lib/api-admin-auth'
 import { checkRateLimitOrRespond, RateLimitPresets } from '@/lib/api-rate-limit'
 import { transformToBlogPostData, createErrorResponse, invalidBodyMessage } from '@/lib/api-blog'
 import { updateBlogPostSchema } from '@/lib/schemas'
 import { BLOG_POST_COLUMNS } from '@/lib/blog-columns'
+import { recomputeTaxonomyCounts } from '@/lib/blog-counts'
 import { normalizeSeoTitle } from '@/lib/post-title'
 import {
   metaDescriptionNeedsDerivation,
@@ -269,13 +270,21 @@ export async function PUT(request: NextRequest, context: { params: Promise<{ slu
 
     await db.update(blogPosts).set(updateData).where(eq(blogPosts.slug, slug))
 
-    if (body.tagIds !== undefined) {
-      await db.delete(postTags).where(eq(postTags.postId, existingPost.id))
-      if (body.tagIds.length > 0) {
-        await db
-          .insert(postTags)
-          .values(body.tagIds.map((tagId: string) => ({ postId: existingPost.id, tagId })))
+    // Status, deletedAt, category and tags all feed the counts, so recompute after every update
+    // (D-01), and also when the tag replace throws after the update committed (the tags may
+    // already be deleted); that error still reaches the 500 below. A recompute failure is logged
+    // inside and never fails the 200 (D-03).
+    try {
+      if (body.tagIds !== undefined) {
+        await db.delete(postTags).where(eq(postTags.postId, existingPost.id))
+        if (body.tagIds.length > 0) {
+          await db
+            .insert(postTags)
+            .values(body.tagIds.map((tagId: string) => ({ postId: existingPost.id, tagId })))
+        }
       }
+    } finally {
+      await recomputeTaxonomyCounts()
     }
 
     const updatedPost = await db.query.blogPosts.findFirst({
@@ -337,8 +346,7 @@ export async function DELETE(request: NextRequest, context: { params: Promise<{ 
 
     const post = await db.query.blogPosts.findFirst({
       where: eq(blogPosts.slug, slug),
-      columns: { id: true, authorId: true, categoryId: true },
-      with: { tags: { columns: { tagId: true } } },
+      columns: { id: true, authorId: true },
     })
 
     if (!post) {
@@ -348,24 +356,16 @@ export async function DELETE(request: NextRequest, context: { params: Promise<{ 
     // Cascades to post_tags via schema FK
     await db.delete(blogPosts).where(eq(blogPosts.slug, slug))
 
-    await db
-      .update(authors)
-      .set({ totalPosts: sql`${authors.totalPosts} - 1` })
-      .where(eq(authors.id, post.authorId))
-
-    if (post.categoryId) {
+    // The post is gone, so the counts must follow even when the author update throws; that error
+    // still reaches the 500 below. Counts are recomputed from published posts (D-01); a
+    // recompute failure never fails the 200 (D-03).
+    try {
       await db
-        .update(categories)
-        .set({ postCount: sql`${categories.postCount} - 1` })
-        .where(eq(categories.id, post.categoryId))
-    }
-
-    const tagIds = post.tags.map((t) => t.tagId)
-    if (tagIds.length > 0) {
-      await db
-        .update(tags)
-        .set({ postCount: sql`${tags.postCount} - 1` })
-        .where(inArray(tags.id, tagIds))
+        .update(authors)
+        .set({ totalPosts: sql`${authors.totalPosts} - 1` })
+        .where(eq(authors.id, post.authorId))
+    } finally {
+      await recomputeTaxonomyCounts()
     }
 
     const response: ApiResponse<{ success: boolean }> = {

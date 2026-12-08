@@ -1,12 +1,13 @@
 import { type NextRequest, NextResponse } from 'next/server'
-import { count, eq, inArray, sql } from 'drizzle-orm'
+import { count, eq, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { createContextLogger } from '@/lib/logger'
 import { db } from '@/lib/db'
-import { authors, blogPosts, categories, postTags, tags } from '@/db/schema'
+import { authors, blogPosts, postTags } from '@/db/schema'
 import type {
   PaginatedResponse,
   BlogPostData,
+  BlogPostListItem,
   ApiResponse,
   BlogPostFilters,
   BlogPostSort,
@@ -17,6 +18,7 @@ import { isAdminRequest } from '@/lib/api-admin-auth'
 import { parsePaginationParams, createPaginationMeta } from '@/lib/api-pagination'
 import {
   transformToBlogPostData,
+  listBlogPosts,
   buildBlogWhereClause,
   buildBlogOrderBy,
   createErrorResponse,
@@ -26,6 +28,7 @@ import {
 import { createBlogPostSchema, PostStatusSchema } from '@/lib/schemas'
 import { SITE_ORIGIN, canonicalUrl } from '@/lib/absolute-url'
 import { BLOG_POST_COLUMNS } from '@/lib/blog-columns'
+import { recomputeTaxonomyCounts } from '@/lib/blog-counts'
 import { normalizeSeoTitle } from '@/lib/post-title'
 import { fitStoredText, normalizeStoredSeoText, STORED_TEXT_LIMITS } from '@/lib/blog-excerpt'
 
@@ -62,12 +65,16 @@ export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url)
 
-    // Parse pagination using shared utility
-    const { page, limit, skip } = parsePaginationParams(searchParams)
+    const isAdmin = isAdminRequest(request)
+
+    // Parse pagination using shared utility. Anonymous list pages are capped
+    // at 50 posts, admin keeps 100 (BLOG-02).
+    const { page, limit, skip } = parsePaginationParams(searchParams, {
+      maxLimit: isAdmin ? 100 : 50,
+    })
 
     // Parse filters
     const filters: BlogPostFilters = {}
-    const isAdmin = isAdminRequest(request)
 
     const statusParam = searchParams.get('status')
     if (statusParam) {
@@ -150,26 +157,15 @@ export async function GET(request: NextRequest) {
     const orderBy = buildBlogOrderBy(sort)
 
     const [posts, totalRows] = await Promise.all([
-      db.query.blogPosts.findMany({
-        where,
-        orderBy,
-        offset: skip,
-        limit,
-        columns: BLOG_POST_COLUMNS,
-        with: {
-          author: true,
-          category: true,
-          tags: { with: { tag: true } },
-        },
-      }),
+      listBlogPosts({ where, orderBy, offset: skip, limit }, isAdmin),
       db.select({ value: count() }).from(blogPosts).where(where),
     ])
 
     const total = totalRows[0]?.value ?? 0
-    const data = posts.map(transformToBlogPostData)
+    const data = posts
     const pagination = createPaginationMeta(page, limit, total)
 
-    const response: PaginatedResponse<BlogPostData> = {
+    const response: PaginatedResponse<BlogPostData | BlogPostListItem> = {
       data,
       success: true,
       pagination,
@@ -304,8 +300,18 @@ export async function POST(request: NextRequest) {
     }
     const insertedId = insertedRow.id
 
-    if (body.tagIds && body.tagIds.length > 0) {
-      await db.insert(postTags).values(body.tagIds.map((tagId) => ({ postId: insertedId, tagId })))
+    // The post row is committed, so the counts must follow it even when the tag insert throws
+    // (an unknown tag id fails the post_tags FK); that error still reaches the 500 below. Counts
+    // are recomputed from published posts (D-01); a failure is logged inside and never fails
+    // the 201 (D-03). Running it before the read-back makes the body's postCounts current.
+    try {
+      if (body.tagIds && body.tagIds.length > 0) {
+        await db
+          .insert(postTags)
+          .values(body.tagIds.map((tagId) => ({ postId: insertedId, tagId })))
+      }
+    } finally {
+      await recomputeTaxonomyCounts()
     }
 
     const newPost = await db.query.blogPosts.findFirst({
@@ -326,20 +332,6 @@ export async function POST(request: NextRequest) {
       .update(authors)
       .set({ totalPosts: sql`${authors.totalPosts} + 1` })
       .where(eq(authors.id, body.authorId))
-
-    if (body.categoryId) {
-      await db
-        .update(categories)
-        .set({ postCount: sql`${categories.postCount} + 1` })
-        .where(eq(categories.id, body.categoryId))
-    }
-
-    if (body.tagIds && body.tagIds.length > 0) {
-      await db
-        .update(tags)
-        .set({ postCount: sql`${tags.postCount} + 1` })
-        .where(inArray(tags.id, body.tagIds))
-    }
 
     // IndexNow: notify search engines of new published content (per D-01)
     // Fire-and-forget: do NOT await — must not delay the 201 response (per D-04)

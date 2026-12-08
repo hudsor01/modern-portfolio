@@ -6,7 +6,7 @@
  * semantics — only the calls changed.
  */
 
-import { and, count, eq, sum } from 'drizzle-orm'
+import { and, count, eq, isNull, sum } from 'drizzle-orm'
 import {
   authors,
   blogPosts,
@@ -29,6 +29,7 @@ import type {
 import { showcaseProjects } from '../src/data/projects'
 import { CONTACT } from '../src/lib/contact-info'
 import { featuredImageFor } from '../src/data/blog-featured-images'
+import { recomputePostCounts } from '../src/lib/taxonomy-count-sql'
 import { createScriptDb } from '../scripts/_db'
 
 const db = createScriptDb({
@@ -917,24 +918,27 @@ async function seedAnalyticsData(posts: SeededPost[]): Promise<void> {
   console.log(`Created ${totalViews} post views and ${totalInteractions} interactions`)
 }
 
+/** The posts the stats count: PUBLISHED and not soft-deleted, the app's own rule. */
+const LIVE_POSTS = and(eq(blogPosts.status, 'PUBLISHED'), isNull(blogPosts.deletedAt))
+
 /**
- * Count and total views of PUBLISHED posts whose `column` equals `id`; used for
- * the category and author stats.
+ * Count and total views of live posts whose `column` equals `id`; used for the
+ * category view totals and the author stats.
  */
 async function publishedPostStats(
   column: typeof blogPosts.categoryId | typeof blogPosts.authorId,
   id: string
-): Promise<{ postCount: number; totalViews: number }> {
+): Promise<{ posts: number; totalViews: number }> {
   const [stats] = await db
     .select({
       c: count(blogPosts.id),
       v: sum(blogPosts.viewCount).mapWith(Number),
     })
     .from(blogPosts)
-    .where(and(eq(column, id), eq(blogPosts.status, 'PUBLISHED')))
+    .where(and(eq(column, id), LIVE_POSTS))
 
   return {
-    postCount: Number(stats?.c ?? 0),
+    posts: Number(stats?.c ?? 0),
     totalViews: Number(stats?.v ?? 0),
   }
 }
@@ -971,38 +975,37 @@ async function main() {
     // Update stats after creating posts
     console.log('Updating entity statistics...')
 
-    // Update category stats
+    // Category and tag post counts: the app's own statements and rule (PUBLISHED, non-deleted),
+    // shared through src/lib/taxonomy-count-sql.ts so the seed can never count differently.
+    await recomputePostCounts(db, 'categories')
+    await recomputePostCounts(db, 'tags')
+
+    // Category view totals
     for (const category of categoryList) {
-      const stats = await publishedPostStats(blogPosts.categoryId, category.id)
-      await db.update(categories).set(stats).where(eq(categories.id, category.id))
+      const { totalViews } = await publishedPostStats(blogPosts.categoryId, category.id)
+      await db.update(categories).set({ totalViews }).where(eq(categories.id, category.id))
     }
 
-    // Update tag stats
+    // Tag view totals
     for (const tag of tagList) {
       const [stats] = await db
-        .select({
-          c: count(postTags.tagId),
-          v: sum(blogPosts.viewCount).mapWith(Number),
-        })
+        .select({ v: sum(blogPosts.viewCount).mapWith(Number) })
         .from(postTags)
         .innerJoin(blogPosts, eq(blogPosts.id, postTags.postId))
-        .where(and(eq(postTags.tagId, tag.id), eq(blogPosts.status, 'PUBLISHED')))
+        .where(and(eq(postTags.tagId, tag.id), LIVE_POSTS))
 
       await db
         .update(tags)
-        .set({
-          postCount: Number(stats?.c ?? 0),
-          totalViews: Number(stats?.v ?? 0),
-        })
+        .set({ totalViews: Number(stats?.v ?? 0) })
         .where(eq(tags.id, tag.id))
     }
 
     // Update author stats
     for (const author of authorList) {
-      const { postCount, totalViews } = await publishedPostStats(blogPosts.authorId, author.id)
+      const { posts, totalViews } = await publishedPostStats(blogPosts.authorId, author.id)
       await db
         .update(authors)
-        .set({ totalPosts: postCount, totalViews })
+        .set({ totalPosts: posts, totalViews })
         .where(eq(authors.id, author.id))
     }
 
