@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { PgDialect } from 'drizzle-orm/pg-core'
 import { BLOG_POST_COLUMNS, BLOG_LIST_COLUMNS } from '@/lib/blog-columns'
 
 // db is referenced inside buildBlogWhereClause when filters.tagIds is provided
@@ -423,11 +424,14 @@ describe('buildBlogWhereClause', () => {
 })
 
 describe('buildBlogOrderBy', () => {
-  it('defaults to publishedAt desc when no sort given', () => {
-    expect(buildBlogOrderBy()).toBeDefined()
+  const compiled = (sort?: Parameters<typeof buildBlogOrderBy>[0]) =>
+    buildBlogOrderBy(sort).map((clause) => new PgDialect().sqlToQuery(clause).sql)
+
+  it('defaults to publishedAt desc, then id desc', () => {
+    expect(compiled()).toEqual(['"blog_posts"."publishedAt" desc', '"blog_posts"."id" desc'])
   })
 
-  it('handles every supported field', () => {
+  it('orders by every supported field, with the id tie-break in the same direction', () => {
     for (const field of [
       'title',
       'createdAt',
@@ -436,12 +440,16 @@ describe('buildBlogOrderBy', () => {
       'viewCount',
       'likeCount',
     ] as const) {
-      expect(buildBlogOrderBy({ field, order: 'asc' })).toBeDefined()
-      expect(buildBlogOrderBy({ field, order: 'desc' })).toBeDefined()
+      for (const order of ['asc', 'desc'] as const) {
+        expect(compiled({ field, order })).toEqual([
+          `"blog_posts"."${field}" ${order}`,
+          `"blog_posts"."id" ${order}`,
+        ])
+      }
     }
   })
 
-  it('falls through to default for unknown sort field', () => {
-    expect(buildBlogOrderBy({ field: 'wat' as 'title', order: 'asc' })).toBeDefined()
+  it('falls through to the default for an unknown sort field', () => {
+    expect(compiled({ field: 'wat' as 'title', order: 'asc' })).toEqual(compiled())
   })
 })

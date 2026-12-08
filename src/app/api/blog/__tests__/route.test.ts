@@ -2,6 +2,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { NextRequest, NextResponse } from 'next/server'
 import { PgDialect } from 'drizzle-orm/pg-core'
+import type { SQL } from 'drizzle-orm'
 import { normalizeStoredSeoText } from '@/lib/blog-excerpt'
 
 // Disable rate limiting and CSRF guards by default — exercise them via
@@ -228,6 +229,23 @@ describe('GET /api/blog', () => {
   it('sets public-cacheable headers on the list', async () => {
     const res = await GET(reqGet())
     expect(res.headers.get('Cache-Control')).toBe('public, max-age=60, s-maxage=300')
+  })
+
+  // Offset pages must never overlap: posts that tie on the sort column fall back to `id`.
+  it.each([
+    ['anonymous', false, ''],
+    ['admin', true, ''],
+    ['anonymous, sorted by title', false, '?sortBy=title&sortOrder=asc'],
+  ])('orders the %s list with an id tie-break', async (_label, admin, query) => {
+    vi.mocked(isAdminRequest).mockReturnValueOnce(admin)
+    await GET(reqGet(query))
+    const orderBy = dbMocks.findMany.mock.calls[0]?.[0]?.orderBy as SQL[]
+    const sqls = orderBy.map((clause) => new PgDialect().sqlToQuery(clause).sql)
+    expect(sqls).toEqual(
+      query
+        ? ['"blog_posts"."title" asc', '"blog_posts"."id" asc']
+        : ['"blog_posts"."publishedAt" desc', '"blog_posts"."id" desc']
+    )
   })
 
   it('short-circuits with rate-limit response', async () => {

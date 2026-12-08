@@ -202,29 +202,36 @@ export function buildBlogWhereClause(filters?: BlogPostFilters): SQL | undefined
 
 type BlogOrderClause = SQL | ReturnType<typeof desc> | ReturnType<typeof asc>
 
-/**
- * Drizzle ORDER BY builder. Returns the column-direction expression to drop
- * into `orderBy:`.
- */
-export function buildBlogOrderBy(sort?: BlogPostSort): BlogOrderClause {
-  if (!sort) return desc(blogPosts.publishedAt)
-  const dir = sort.order === 'asc' ? asc : desc
-  switch (sort.field) {
+/** The column a sort field names, or undefined for none or an unknown field. */
+function sortColumn(field?: string) {
+  switch (field) {
     case 'title':
-      return dir(blogPosts.title)
+      return blogPosts.title
     case 'createdAt':
-      return dir(blogPosts.createdAt)
+      return blogPosts.createdAt
     case 'updatedAt':
-      return dir(blogPosts.updatedAt)
+      return blogPosts.updatedAt
     case 'publishedAt':
-      return dir(blogPosts.publishedAt)
+      return blogPosts.publishedAt
     case 'viewCount':
-      return dir(blogPosts.viewCount)
+      return blogPosts.viewCount
     case 'likeCount':
-      return dir(blogPosts.likeCount)
+      return blogPosts.likeCount
     default:
-      return desc(blogPosts.publishedAt)
+      return undefined
   }
+}
+
+/**
+ * Drizzle ORDER BY builder: the requested column (publishedAt desc when none or
+ * an unknown field is given), then `id` in the same direction. The `id`
+ * tie-break keeps LIMIT/OFFSET pages from overlapping or skipping posts that
+ * tie on the sort column, as posts stamped by the same pipeline run do.
+ */
+export function buildBlogOrderBy(sort?: BlogPostSort): BlogOrderClause[] {
+  const column = sortColumn(sort?.field)
+  const dir = column && sort?.order === 'asc' ? asc : desc
+  return [dir(column ?? blogPosts.publishedAt), dir(blogPosts.id)]
 }
 
 /**
@@ -364,7 +371,12 @@ const BLOG_LIST_RELATIONS = {
  * the stored excerpt as written, anonymous rows the resolved card excerpt.
  */
 export function listBlogPosts(
-  query: { where?: SQL; orderBy?: BlogOrderClause; offset?: number; limit: number },
+  query: {
+    where?: SQL
+    orderBy?: BlogOrderClause | BlogOrderClause[]
+    offset?: number
+    limit: number
+  },
   isAdmin: boolean
 ): Promise<BlogPostData[] | BlogPostListItem[]> {
   return isAdmin
