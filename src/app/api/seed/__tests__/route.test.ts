@@ -53,12 +53,17 @@ vi.mock('@/lib/api-admin-auth', async () =>
   (await import('@/lib/__tests__/_shared/api-mocks')).adminAuthModule(false)
 )
 
+vi.mock('@/lib/blog-counts', async () =>
+  (await import('@/lib/__tests__/_shared/api-mocks')).blogCountsModule()
+)
+
 vi.mock('@/lib/logger', async () =>
   (await import('@/lib/__tests__/_shared/api-mocks')).contextLoggerModule()
 )
 
 import { env } from '@/lib/env-validation'
 import { isAdminRequest } from '@/lib/api-admin-auth'
+import { recomputeTaxonomyCounts } from '@/lib/blog-counts'
 import { expectStatusBody } from '@/lib/__tests__/_shared/api-route'
 
 function req(headers: Record<string, string> = {}) {
@@ -86,6 +91,7 @@ describe('POST /api/seed', () => {
     ;(env as Record<string, unknown>).NODE_ENV = 'production'
     const res = await postSeed()
     await expectStatusBody(res, 404, { success: false, error: 'Not found' })
+    expect(recomputeTaxonomyCounts).not.toHaveBeenCalled()
   })
 
   it('returns 404 in production when ALLOW_SEED_IN_PRODUCTION is "false"', async () => {
@@ -100,6 +106,7 @@ describe('POST /api/seed', () => {
     vi.mocked(isAdminRequest).mockReturnValue(false)
     const res = await postSeed()
     await expectStatusBody(res, 401, { success: false, error: 'Unauthorized' })
+    expect(recomputeTaxonomyCounts).not.toHaveBeenCalled()
   })
 
   it('returns 200 success:false when posts already exist', async () => {
@@ -108,6 +115,7 @@ describe('POST /api/seed', () => {
 
     const res = await postSeed()
     await expectStatusBody(res, 200, { success: false, message: 'Database already has data' })
+    expect(recomputeTaxonomyCounts).not.toHaveBeenCalled()
   })
 
   it('returns 200 success on happy path with admin token', async () => {
@@ -126,5 +134,7 @@ describe('POST /api/seed', () => {
       message: 'Database seeded successfully',
       data: { author: 1, categories: 2, posts: 2 },
     })
+    expect(recomputeTaxonomyCounts).toHaveBeenCalledTimes(1)
+    expect(dbMocks.update).not.toHaveBeenCalled()
   })
 })

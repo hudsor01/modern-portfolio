@@ -213,8 +213,10 @@ interface BlogCategoryJsonLdProps {
     slug: string
     description?: string
   }
-  /** The posts the page lists, in order. The count comes from here, not from the
-   * categories.postCount counter, which can drift from the published list. */
+  /** The posts the page lists, in order. The count comes from here. categories.postCount is
+   * recomputed from PUBLISHED, non-deleted posts after every app write
+   * (recomputeTaxonomyCounts), so it can lag only after a write outside the app (such as the
+   * publishing pipeline's own insert) until the next app write. */
   posts: ReadonlyArray<{ title: string; slug: string }>
 }
 
