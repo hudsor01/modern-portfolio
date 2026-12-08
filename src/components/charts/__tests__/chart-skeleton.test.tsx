@@ -1,6 +1,9 @@
 // @vitest-environment jsdom
-import { describe, it, expect, beforeEach } from 'vitest'
-import { render, cleanup } from '@testing-library/react'
+import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { render, cleanup, fireEvent, screen } from '@testing-library/react'
+const reloadPage = vi.hoisted(() => vi.fn())
+vi.mock('@/lib/chunk-recovery', () => ({ reloadPage }))
+
 import { CHART_BOX, ChartSkeleton } from '../chart-skeleton'
 import { ChartLoadError } from '../chart-load-error'
 
@@ -34,7 +37,26 @@ describe('ChartSkeleton', () => {
 })
 
 describe('ChartLoadError', () => {
-  beforeEach(() => cleanup())
+  beforeEach(() => {
+    cleanup()
+    reloadPage.mockClear()
+  })
+
+  it('shows the message and one Reload button that reloads once', () => {
+    render(<ChartLoadError />)
+    expect(screen.getByText('Failed to load chart')).toBeTruthy()
+    expect(screen.getAllByRole('button')).toHaveLength(1)
+    fireEvent.click(screen.getByRole('button', { name: 'Reload' }))
+    expect(reloadPage).toHaveBeenCalledTimes(1)
+  })
+
+  it('stacks its content centred with padding', () => {
+    const { container } = render(<ChartLoadError />)
+    const root = container.firstElementChild as HTMLElement
+    for (const token of ['flex-col', 'gap-3', 'px-4', 'text-center']) {
+      expect(root.classList.contains(token)).toBe(true)
+    }
+  })
 
   it.each(['sm', 'md', 'lg'] as const)('uses the %s box', (size) => {
     const { container } = render(<ChartLoadError height={size} />)

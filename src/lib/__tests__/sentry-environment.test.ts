@@ -21,4 +21,14 @@ describe('resolveEnvironment', () => {
     expect(resolveEnvironment(undefined, undefined, 'development')).toBe('development')
     expect(resolveEnvironment(undefined, undefined, '')).toBe('development')
   })
+
+  it('ignores an explicit production label off Vercel (D-11) but keeps other explicit labels', () => {
+    expect(resolveEnvironment('production', undefined, 'production')).toBe('local')
+    expect(resolveEnvironment('production', '', 'production')).toBe('local')
+    expect(resolveEnvironment('production', 'production', 'production')).toBe('production')
+    expect(resolveEnvironment('production', 'preview', 'production')).toBe('production')
+    expect(resolveEnvironment('e2e', undefined, 'production')).toBe('e2e')
+    expect(resolveEnvironment('staging', 'production', 'production')).toBe('staging')
+    expect(resolveEnvironment('production', undefined, 'development')).toBe('development')
+  })
 })

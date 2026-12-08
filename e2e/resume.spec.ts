@@ -57,7 +57,7 @@ test.describe('Resume Page', () => {
     await expect(toggleButton).toBeVisible()
   })
 
-  test('toggles the PDF preview disclosure (HDR-02)', async ({ page }) => {
+  test('toggles the PDF preview disclosure (HDR-02)', async ({ page }, testInfo) => {
     // Scoped to <main> so the hidden mobile navbar "About" link is not matched.
     const aboutSection = page.locator('main').getByRole('heading', { level: 2, name: 'About' })
     await expect(aboutSection).toBeVisible()
@@ -66,8 +66,17 @@ test.describe('Resume Page', () => {
     const hide = page.getByRole('button', { name: 'Hide preview' })
     await expect(hide).toHaveAttribute('aria-expanded', 'true')
     await expect(hide).toHaveAttribute('aria-controls', 'resume-pdf-preview')
-    // <object>, not <iframe>: Chrome PDFium restricts framed PDFs.
-    await expect(page.locator('#resume-pdf-preview object[type="application/pdf"]')).toBeAttached()
+    const preview = page.locator('#resume-pdf-preview')
+    if (testInfo.project.name === 'mobile-chrome') {
+      // Phones get the Open/Download panel (PdfViewer swaps it in after mount).
+      await expect(
+        preview.getByRole('heading', { level: 3, name: 'View the résumé PDF' })
+      ).toBeVisible()
+      await expect(preview.locator('object[type="application/pdf"]')).toHaveCount(0)
+    } else {
+      // <object>, not <iframe>: Chrome PDFium restricts framed PDFs.
+      await expect(preview.locator('object[type="application/pdf"]')).toBeAttached()
+    }
     await expect(aboutSection).toBeHidden()
 
     await hide.click()

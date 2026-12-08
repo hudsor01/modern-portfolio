@@ -3,6 +3,8 @@
 import { useEffect } from 'react'
 import Link from 'next/link'
 import * as Sentry from '@sentry/nextjs'
+import { isChunkLoadError } from '@/lib/chunk-errors'
+import { reloadPage, resolveChunkRecovery } from '@/lib/chunk-recovery'
 
 interface GlobalErrorProps {
   error: Error & { digest?: string }
@@ -10,11 +12,15 @@ interface GlobalErrorProps {
 }
 
 export default function GlobalError({ error, reset }: GlobalErrorProps) {
+  const chunkError = isChunkLoadError(error)
+
   useEffect(() => {
     if (process.env.NEXT_PUBLIC_SENTRY_DSN) {
       Sentry.captureException(error)
     }
-  }, [error])
+    // No provider or Toaster here (this replaces the root layout): guarded hard reload.
+    if (chunkError && resolveChunkRecovery(error, 'global-error') === 'reload') reloadPage()
+  }, [error, chunkError])
 
   return (
     <html lang="en">
@@ -32,7 +38,8 @@ export default function GlobalError({ error, reset }: GlobalErrorProps) {
             <div className="flex flex-col gap-3 sm:flex-row sm:justify-center">
               <button
                 type="button"
-                onClick={() => reset()}
+                // A reset re-renders with the same missing chunk; a hard reload fetches the current deployment.
+                onClick={() => (chunkError ? reloadPage() : reset())}
                 className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"
               >
                 Try again

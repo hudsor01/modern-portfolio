@@ -9,6 +9,7 @@ import { CONTACT_LIMITS, CONTACT_MINIMUMS } from '@/lib/schemas'
 let stubValues: Record<string, string> = {}
 let stubErrors: Record<string, unknown[]> = {}
 let stubDirty: Record<string, boolean> = {}
+let stubTouched: Record<string, boolean> = {}
 
 function StubField({
   name,
@@ -17,7 +18,7 @@ function StubField({
   name: string
   children: (field: {
     name: string
-    state: { value: string; meta: { errors: unknown[]; isDirty: boolean } }
+    state: { value: string; meta: { errors: unknown[]; isDirty: boolean; isTouched: boolean } }
     handleChange: (v: string) => void
     handleBlur: () => void
   }) => React.ReactNode
@@ -26,7 +27,11 @@ function StubField({
     name,
     state: {
       value: stubValues[name] ?? '',
-      meta: { errors: stubErrors[name] ?? [], isDirty: stubDirty[name] ?? false },
+      meta: {
+        errors: stubErrors[name] ?? [],
+        isDirty: stubDirty[name] ?? false,
+        isTouched: stubTouched[name] ?? false,
+      },
     },
     handleChange: () => {},
     handleBlur: () => {},
@@ -43,6 +48,8 @@ function createFormStub(
   stubValues = values
   stubErrors = errors
   stubDirty = {}
+  // A field carrying client errors is one the user has changed (TanStack marks it touched).
+  stubTouched = Object.fromEntries(Object.keys(errors).map((key) => [key, true]))
   const handleSubmit = vi.fn()
   const setFieldValue = vi.fn()
   return { handleSubmit, setFieldValue, Field: StubField }
@@ -410,6 +417,24 @@ describe('ContactForm', () => {
     expect(container.querySelector('#phone')!.getAttribute('aria-invalid')).toBe('false')
     expect(container.textContent).toContain('Server name message')
     expect(container.querySelector('#name')!.getAttribute('aria-invalid')).toBe('true')
+  })
+
+  it('hides client errors on a field the user has not touched yet', () => {
+    const form = createFormStub({}, { email: ['Please enter a valid email address'] })
+    stubTouched = {}
+    const props = {
+      form,
+      formData: {},
+      errors: {},
+      submitStatus: 'idle',
+      isSubmitting: false,
+      error: null,
+      formAction: vi.fn(),
+      serverFieldErrors: {},
+    } as unknown as UseContactFormReturn
+    const { container } = render(<ContactForm form={props} />)
+    expect(container.textContent).not.toContain('Please enter a valid email address')
+    expect(container.querySelector('#email')!.getAttribute('aria-invalid')).toBe('false')
   })
 
   it('client error wins over the server error and never renders [object Object]', () => {

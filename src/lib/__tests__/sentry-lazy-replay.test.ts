@@ -382,7 +382,6 @@ describe('source guards', () => {
     expect(existsSync(join(root, 'sentry.client.config.js'))).toBe(false)
     const files: string[] = [
       'instrumentation-client.ts',
-      'instrumentation.ts',
       'sentry.shared.ts',
       'sentry.server.config.ts',
       'sentry.edge.config.ts',

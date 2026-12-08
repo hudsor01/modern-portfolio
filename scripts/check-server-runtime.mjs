@@ -24,6 +24,12 @@
  *    standalone server is loaded and its layouts/pages evaluated, and every
  *    route handler (api/**, sitemap, robots, …) is loaded, which runs every
  *    external require() they make. Any failure fails the check.
+ * 3. The standalone server carries the instrumentation hook
+ *    (.next/server/instrumentation.js), and calling its register() under
+ *    NEXT_RUNTIME=nodejs creates a Sentry client. Next only finds the hook next to
+ *    the app directory (src/instrumentation.ts here); a root instrumentation.ts
+ *    builds but is never registered, so server and edge Sentry stay silent. That
+ *    was the case until Phase 38: no Node event ever reached Sentry in production.
  *
  * Usage: node scripts/check-server-runtime.mjs [projectRoot]
  */
@@ -38,6 +44,9 @@ export const KNOWN_ALIASES = [
   { pattern: /^postcss-[0-9a-f]+$/, why: 'CommonJS; required by sanitize-html' },
   { pattern: /^prettier-[0-9a-f]+$/, why: 'loaded with import() by @react-email/render' },
 ]
+
+/** The compiled instrumentation hook, relative to the standalone `.next/server`. */
+const INSTRUMENTATION_HOOK = join('.next', 'server', 'instrumentation.js')
 
 /** Packages that must stay bundled (ESM-only in part, or depend on ESM-only packages). */
 export const MUST_BE_BUNDLED = [
@@ -84,6 +93,13 @@ function entryFiles(dir) {
   })
 }
 
+/** The client on the SDK's global carrier (`__SENTRY__[<version>].defaultCurrentScope`), if any. */
+function sentryClient() {
+  const carrier = globalThis.__SENTRY__
+  const version = carrier && Object.keys(carrier).find((key) => /^\d/.test(key))
+  return carrier?.[version]?.defaultCurrentScope?.getClient?.()
+}
+
 /**
  * Loads every entry, and evaluates each page's loader tree, in this process.
  * Used by the child, which must run with require(esm) off.
@@ -99,6 +115,14 @@ async function loadEntries(files) {
   for (const file of files) {
     try {
       const mod = require(file)
+      if (file.endsWith(INSTRUMENTATION_HOOK)) {
+        // Loaded first, so a client present afterwards can only come from register().
+        if (sentryClient()) throw new Error('a Sentry client existed before register() ran')
+        process.env.NEXT_RUNTIME = 'nodejs'
+        await mod.register()
+        if (!sentryClient()) throw new Error('register() ran but created no Sentry client')
+        continue
+      }
       if (file.endsWith('route.js')) continue
       const loaders = []
       const walk = (value, depth) => {
@@ -136,10 +160,22 @@ function main(root) {
   const blog = pages.find((p) => relative(appDir, p) === join('blog', '[slug]', 'page.js'))
   if (!blog) problems.push('the standalone build has no blog/[slug]/page.js')
   if (routes === 0) problems.push('the standalone build has no route handlers')
+  const hook = join(standalone, INSTRUMENTATION_HOOK)
+  if (!existsSync(hook)) {
+    problems.push(
+      'the standalone build has no .next/server/instrumentation.js: Next registers the hook only from next to the app directory (src/instrumentation.ts), so server Sentry would never initialise'
+    )
+  }
 
   const child = spawnSync(
     process.execPath,
-    ['--no-experimental-require-module', fileURLToPath(import.meta.url), '--load-entries', ...entries],
+    [
+      '--no-experimental-require-module',
+      fileURLToPath(import.meta.url),
+      '--load-entries',
+      ...(existsSync(hook) ? [hook] : []),
+      ...entries,
+    ],
     {
       cwd: standalone,
       encoding: 'utf8',
@@ -157,7 +193,7 @@ function main(root) {
     return 1
   }
   console.log(
-    `check-server-runtime: ${pages.length} pages and ${routes} route handlers load without require(esm); server externals: ${
+    `check-server-runtime: ${pages.length} pages and ${routes} route handlers load without require(esm); instrumentation hook registers a Sentry client; server externals: ${
       listAliases(join(nextDir, 'node_modules')).join(', ') || 'none'
     }`
   )

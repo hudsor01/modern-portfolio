@@ -1,12 +1,13 @@
 'use client'
 
 import type React from 'react'
+import { ChunkRecoveryProvider } from './chunk-recovery-provider'
 
 /**
  * Client Components Provider
- * Placeholder for future client-side providers (e.g., theme, toast, etc.)
- * Currently just passes through children - no TanStack Query needed.
+ * Mounts client-only providers for the root layout, currently chunk-failure
+ * recovery (MON-03).
  */
 export function ClientComponentsProvider({ children }: { children: React.ReactNode }) {
-  return <>{children}</>
+  return <ChunkRecoveryProvider>{children}</ChunkRecoveryProvider>
 }

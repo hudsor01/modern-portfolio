@@ -14,6 +14,13 @@ production build, the two copy steps `output: 'standalone'` requires, then
 suite across chromium / firefox / webkit / mobile-chrome, then tears down. The
 `e2e` job in `.github/workflows/ci.yml` uses this same path.
 
+`e2e:server` blanks `NEXT_PUBLIC_SENTRY_DSN`, `SENTRY_DSN` and `SENTRY_AUTH_TOKEN`
+and sets the Sentry environment to `e2e` for the build, and `e2e:serve` blanks
+the DSNs for the server, so local e2e runs never report to Sentry (the browser
+SDK is also off on localhost). When typing such a prefix by hand, run
+`~/.bun/bin/bun`, because the interactive `bun` wrapper drops empty inline
+variables.
+
 **Never point this suite at `next dev`.** `src/lib/csp-edge.ts` adds
 `'unsafe-eval'` to `script-src` in development for HMR, and
 `security-headers.spec.ts` asserts it is absent — so a dev server makes that

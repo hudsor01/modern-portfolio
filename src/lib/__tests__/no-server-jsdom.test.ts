@@ -21,7 +21,7 @@ import {
  * so only this guard catches a repeat before a deploy.
  *
  * Walks the static import graph from every non-test module under src/app and
- * src/lib plus the server entry points (src/proxy.ts, instrumentation.ts, the
+ * src/lib plus the server entry points (src/proxy.ts, src/instrumentation.ts, the
  * Sentry server/edge configs), following `@/` and relative imports through the
  * whole tree, and fails on any reachable module that imports `jsdom` (or
  * `isomorphic-dompurify`, which bundles it). `'use client'` modules are walked
@@ -32,7 +32,7 @@ import {
 const FORBIDDEN = /^(?:jsdom|isomorphic-dompurify)(?:\/|$)/
 const SERVER_ENTRIES = [
   'src/proxy.ts',
-  'instrumentation.ts',
+  'src/instrumentation.ts',
   'sentry.server.config.ts',
   'sentry.edge.config.ts',
 ]
