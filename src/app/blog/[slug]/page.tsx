@@ -205,8 +205,9 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
             <BlogPostLayout post={post} />
             <div className="portfolio-container">
               <RelatedPosts
-                currentSlug={post.slug}
-                currentTags={post.tags?.map((t) => t.name) ?? []}
+                currentId={post.id}
+                categoryId={post.categoryId}
+                tagIds={post.tags?.map((t) => t.id) ?? []}
               />
             </div>
           </div>

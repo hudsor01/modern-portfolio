@@ -1,83 +1,45 @@
 import Link from 'next/link'
-import { and, desc, eq, isNull, ne } from 'drizzle-orm'
-import { db } from '@/lib/db'
-import { blogPosts } from '@/db/schema'
-import { BLOG_CONTENT_HEAD_EXTRAS } from '@/lib/blog-content-head'
 import { resolveExcerpt } from '@/lib/blog-excerpt'
 import { displayPostTitle } from '@/lib/brand'
 import { createContextLogger } from '@/lib/logger'
+import { getRelatedPostRows } from '@/lib/related-posts-query'
 import { Card } from '@/components/ui/card'
-import { selectRelatedPosts, type RelatedPostInput } from './related-posts-utils'
 
 const logger = createContextLogger('RelatedPosts')
 
 interface RelatedPostsProps {
-  currentSlug: string
-  currentTags: string[]
+  currentId: string
+  categoryId?: string | null
+  tagIds: readonly string[]
   limit?: number
 }
 
-export async function RelatedPosts({ currentSlug, currentTags, limit = 3 }: RelatedPostsProps) {
+export async function RelatedPosts({
+  currentId,
+  categoryId,
+  tagIds,
+  limit = 3,
+}: RelatedPostsProps) {
   const safeLimit = Math.min(limit, 3)
 
-  type PostRow = {
-    slug: string
-    title: string
-    excerpt: string | null
-    publishedAt: Date | null
-    contentHead?: string | null
-    tags: { tag: { name: string } }[]
-  }
-  let posts: PostRow[]
+  let rows: Awaited<ReturnType<typeof getRelatedPostRows>>
   try {
-    posts = await db.query.blogPosts.findMany({
-      where: and(
-        eq(blogPosts.status, 'PUBLISHED'),
-        isNull(blogPosts.deletedAt),
-        ne(blogPosts.slug, currentSlug)
-      ),
-      extras: BLOG_CONTENT_HEAD_EXTRAS,
-      columns: {
-        slug: true,
-        title: true,
-        excerpt: true,
-        publishedAt: true,
-      },
-      with: {
-        tags: {
-          columns: {},
-          with: { tag: { columns: { name: true } } },
-        },
-      },
-      orderBy: desc(blogPosts.publishedAt),
-      limit: 50,
-    })
+    rows = await getRelatedPostRows({ currentId, categoryId, tagIds, limit: safeLimit })
   } catch (error) {
     logger.error(
       'RelatedPosts DB query failed; rendering nothing',
       error instanceof Error ? error : new Error(String(error)),
-      { currentSlug }
+      { currentId }
     )
     return null
   }
 
-  const candidates: (RelatedPostInput & { excerpt: string | null })[] = posts.map((p) => ({
+  const related = rows.map((p) => ({
     slug: p.slug,
     // A stored brand suffix never shows on a visible title.
     title: displayPostTitle(p.title),
-    tags: (p.tags ?? []).map((t) => t?.tag?.name).filter((n): n is string => !!n),
-    publishedAt: p.publishedAt?.toISOString() ?? '1970-01-01',
     excerpt: resolveExcerpt({ excerpt: p.excerpt, content: p.contentHead }) || null,
   }))
-
-  const current: RelatedPostInput & { excerpt: string | null } = {
-    slug: currentSlug,
-    title: '',
-    tags: currentTags,
-    publishedAt: '',
-    excerpt: null,
-  }
-  const related = selectRelatedPosts(candidates, current, safeLimit)
 
   if (related.length === 0) return null
 
