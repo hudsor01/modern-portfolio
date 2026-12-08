@@ -459,7 +459,10 @@ export default async function BlogHomePage({
           <div className={cn('relative', SECTION_RHYTHM.top)} data-rhythm="top">
             <BlogList
               posts={listing.posts}
-              categoryNames={categories.map((c) => c.name)}
+              // A chip never leads to an empty page (D-06). Filter only here: `categories` also
+              // resolves ?category=, and a deep link to a now-empty category keeps today's behaviour.
+              // postCount is the stored count, recomputed after every write (BLOG-01).
+              categoryNames={categories.filter((c) => c.postCount > 0).map((c) => c.name)}
               categoryCounts={listing.categoryCounts}
               total={listing.total}
               page={page}

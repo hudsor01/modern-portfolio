@@ -328,3 +328,47 @@ describe('blog index canonical', () => {
     expect(await canonicalFor({ category: 'Nope' })).toBe('https://richardwhudsonjr.com/blog')
   })
 })
+
+describe('category chips (D-06)', () => {
+  const category = (id: string, name: string, postCount: number) => ({
+    ...CATEGORIES[0],
+    id,
+    name,
+    slug: name.toLowerCase().replace(/\s+/g, '-'),
+    postCount,
+  })
+
+  beforeEach(() => {
+    mocks.groupBy.mockResolvedValue([])
+    mocks.postsFindMany.mockResolvedValue([])
+  })
+
+  it('leaves out zero-count categories and keeps the stored order', async () => {
+    mocks.categoriesFindMany.mockResolvedValueOnce([
+      category('cat-revops', 'Revenue Operations', 13),
+      category('cat-empty', 'Empty Topic', 0),
+      category('cat-forecast', 'Forecasting', 2),
+    ])
+    const props = await renderPage()
+    expect(props.categoryNames).toEqual(['Revenue Operations', 'Forecasting'])
+  })
+
+  it('passes no names when every category is empty', async () => {
+    mocks.categoriesFindMany.mockResolvedValueOnce([
+      category('cat-revops', 'Revenue Operations', 0),
+      category('cat-empty', 'Empty Topic', 0),
+    ])
+    expect((await renderPage()).categoryNames).toEqual([])
+  })
+
+  it('a deep link to a hidden category still filters by it', async () => {
+    mocks.categoriesFindMany.mockResolvedValueOnce([
+      category('cat-revops', 'Revenue Operations', 13),
+      category('cat-empty', 'Empty Topic', 0),
+    ])
+    const props = await renderPage({ category: 'Empty Topic' })
+    const where = mocks.postsFindMany.mock.calls.at(-1)?.[0].where as SQL
+    expect(whereSql(where).params).toContain('cat-empty')
+    expect(props.selectedCategory).toBe('Empty Topic')
+  })
+})
