@@ -9,9 +9,20 @@ import { NextRequest } from 'next/server'
 // (regular Response). Returning a plain function from vi.fn() doesn't satisfy
 // the `new` operator — we hand back an actual class wrapping a Response.
 const imageResponseCtor = vi.fn()
+const { loadOgFontsMock } = vi.hoisted(() => ({
+  loadOgFontsMock: vi.fn(async () => [
+    { name: 'Playfair Display', data: Buffer.from([0, 1, 0, 0]), weight: 600, style: 'normal' },
+    { name: 'Spline Sans', data: Buffer.from([0, 1, 0, 0]), weight: 600, style: 'normal' },
+  ]),
+}))
+vi.mock('server-only', () => ({}))
+vi.mock('@/lib/og-fonts', () => ({ loadOgFonts: loadOgFontsMock }))
 vi.mock('next/og', () => ({
   ImageResponse: class MockImageResponse extends Response {
-    constructor(element: unknown, opts: { headers?: Record<string, string> } = {}) {
+    constructor(
+      element: unknown,
+      opts: { headers?: Record<string, string>; fonts?: unknown } = {}
+    ) {
       super('PNG_BYTES', {
         status: 200,
         headers: {
@@ -26,6 +37,23 @@ vi.mock('next/og', () => ({
 
 import { GET } from '@/app/api/og/route'
 import { showcaseProjects } from '@/data/projects'
+
+interface Node {
+  props?: { style?: Record<string, unknown>; children?: unknown }
+}
+
+/** The element whose children equal `text`, found by walking the JSX tree. */
+function nodeWithText(node: unknown, text: string): Node | undefined {
+  if (!node || typeof node !== 'object') return undefined
+  const el = node as Node
+  const children = el.props?.children
+  if (children === text) return el
+  for (const child of Array.isArray(children) ? children : [children]) {
+    const found = nodeWithText(child, text)
+    if (found) return found
+  }
+  return undefined
+}
 
 function req(query = '') {
   return new NextRequest(`http://localhost:3000/api/og${query}`)
@@ -102,6 +130,60 @@ describe('GET /api/og', () => {
       expect(Math.min(...sizes)).toBeGreaterThanOrEqual(48)
     })
 
+    it('registers the brand faces and sets them on every text node', async () => {
+      await GET(req('?title=Hello&category=Sales&variant=card'))
+      const [element, opts] = imageResponseCtor.mock.calls[0] as [
+        unknown,
+        { fonts?: { name: string; weight: number; style: string }[] },
+      ]
+      expect(opts.fonts).toHaveLength(2)
+      expect(opts.fonts?.map(({ name, weight, style }) => ({ name, weight, style }))).toEqual([
+        { name: 'Playfair Display', weight: 600, style: 'normal' },
+        { name: 'Spline Sans', weight: 600, style: 'normal' },
+      ])
+      expect(nodeWithText(element, 'Hello')?.props?.style).toMatchObject({
+        fontFamily: 'Playfair Display',
+        fontSize: '88px',
+        fontWeight: 600,
+        lineHeight: 1.12,
+        WebkitLineClamp: 4,
+      })
+      expect(nodeWithText(element, 'Sales')?.props?.style).toMatchObject({
+        fontFamily: 'Spline Sans',
+        fontSize: '56px',
+        fontWeight: 600,
+        lineHeight: 1.2,
+        whiteSpace: 'nowrap',
+        overflow: 'hidden',
+        textOverflow: 'ellipsis',
+        display: 'block',
+        textTransform: 'uppercase',
+        letterSpacing: '0.08em',
+      })
+      expect(nodeWithText(element, 'Richard Hudson')?.props?.style).toMatchObject({
+        fontFamily: 'Spline Sans',
+        fontSize: '56px',
+        fontWeight: 600,
+        lineHeight: 1.2,
+      })
+      const json = JSON.stringify(element)
+      expect(json).not.toContain('system-ui')
+      expect(json).not.toContain('"fontWeight":700')
+    })
+
+    it('renders no category node without a category', async () => {
+      await GET(req('?title=Hello&variant=card'))
+      const json = JSON.stringify(imageResponseCtor.mock.calls[0]![0])
+      expect(json).not.toContain('textOverflow')
+    })
+
+    it('fails the request when a font cannot load, but not the default card', async () => {
+      loadOgFontsMock.mockRejectedValueOnce(new Error('font missing'))
+      await expect(GET(req('?title=Hello&variant=card'))).rejects.toThrow('font missing')
+      const res = await GET(req('?title=Hello'))
+      expect(res.status).toBe(200)
+    })
+
     it('caches the cover at the CDN for a day, with a week of stale-while-revalidate', async () => {
       const res = await GET(req('?title=Hello&category=Sales&variant=card'))
       const cacheControl = res.headers.get('Cache-Control') ?? ''
@@ -127,6 +209,15 @@ describe('GET /api/og', () => {
       expect(json).toContain('A'.repeat(120))
       expect(json).not.toContain('A'.repeat(121))
     })
+  })
+
+  it('registers no fonts on the default card or the project card', async () => {
+    await GET(req('?title=Hello'))
+    await GET(req(`?project=${showcaseProjects[0]!.slug}`))
+    for (const call of imageResponseCtor.mock.calls) {
+      expect((call[1] as { fonts?: unknown }).fonts).toBeUndefined()
+    }
+    expect(loadOgFontsMock).not.toHaveBeenCalled()
   })
 
   describe('project branch', () => {
