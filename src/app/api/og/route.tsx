@@ -1,6 +1,7 @@
 import { ImageResponse } from 'next/og'
 import type { NextRequest } from 'next/server'
 import { palette } from '@/lib/palette'
+import { loadOgFonts } from '@/lib/og-fonts'
 import { OG_CARD_BACKGROUND } from '@/lib/og-card'
 import { type ShowcaseProject, showcaseProjects } from '@/data/projects'
 import { buildProjectPreview } from '@/lib/project-preview'
@@ -58,11 +59,14 @@ export async function GET(request: NextRequest) {
   // Blog-card cover (`variant=card`): drawn at the 16:10 frame of a /blog card, in
   // type sized for a ~340px-wide thumbnail. The default card below is built for
   // 1200px social shares and shrinks to ~8px text in a card, so it stays as it is
-  // and this is a separate layout. Social-share URLs never carry `variant`.
+  // and this is a separate layout. Social-share URLs never carry `variant`. It registers the
+  // brand faces (Playfair title, Spline Sans label/byline); the other cards stay on Satori's
+  // default face until Phase 41.
   if (searchParams.get('variant') === 'card') {
     return new ImageResponse(blogCoverCard({ title, category }), {
       width: COVER_WIDTH_PX,
       height: COVER_HEIGHT_PX,
+      fonts: await loadOgFonts(),
       headers: {
         'Cache-Control': COVER_CACHE_CONTROL,
       },
@@ -397,7 +401,6 @@ function blogCoverCard({ title, category }: { title: string; category: string })
         width: `${COVER_WIDTH_PX}px`,
         height: `${COVER_HEIGHT_PX}px`,
         backgroundColor: OG_CARD_BACKGROUND,
-        fontFamily: 'system-ui, -apple-system, sans-serif',
       }}
     >
       <div
@@ -421,8 +424,13 @@ function blogCoverCard({ title, category }: { title: string; category: string })
           <div
             style={{
               display: 'block',
-              fontSize: '48px',
-              fontWeight: 700,
+              fontFamily: 'Spline Sans',
+              fontSize: '56px',
+              fontWeight: 600,
+              lineHeight: 1.2,
+              whiteSpace: 'nowrap',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
               color: palette.accentText,
               textTransform: 'uppercase',
               letterSpacing: '0.08em',
@@ -435,12 +443,15 @@ function blogCoverCard({ title, category }: { title: string; category: string })
         <div
           style={{
             display: '-webkit-box',
-            fontSize: '96px',
-            fontWeight: 700,
+            fontFamily: 'Playfair Display',
+            fontSize: '88px',
+            fontWeight: 600,
             color: palette.foreground,
             lineHeight: 1.12,
             WebkitLineClamp: 4,
             WebkitBoxOrient: 'vertical',
+            // Satori only applies the line clamp together with `textOverflow: 'ellipsis'`.
+            textOverflow: 'ellipsis',
             overflow: 'hidden',
           }}
         >
@@ -449,8 +460,10 @@ function blogCoverCard({ title, category }: { title: string; category: string })
         <div
           style={{
             display: 'flex',
-            fontSize: '48px',
+            fontFamily: 'Spline Sans',
+            fontSize: '56px',
             fontWeight: 600,
+            lineHeight: 1.2,
             color: palette.mutedForeground,
             marginTop: 'auto',
           }}

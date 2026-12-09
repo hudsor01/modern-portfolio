@@ -22,7 +22,6 @@ import type {
   BlogPost,
   Category,
   ContentType,
-  InteractionType,
   PostStatus,
   Tag,
 } from '../src/db/schema'
@@ -836,10 +835,10 @@ async function seedBlogPosts(
         wordCount,
         readingTime,
         publishedAt,
-        viewCount: postData.status === 'PUBLISHED' ? Math.floor(Math.random() * 1000) + 100 : 0,
-        likeCount: postData.status === 'PUBLISHED' ? Math.floor(Math.random() * 50) + 5 : 0,
-        shareCount: postData.status === 'PUBLISHED' ? Math.floor(Math.random() * 25) + 2 : 0,
-        commentCount: postData.status === 'PUBLISHED' ? Math.floor(Math.random() * 15) + 1 : 0,
+        viewCount: 0,
+        likeCount: 0,
+        shareCount: 0,
+        commentCount: 0,
         contentType: 'MARKDOWN' as ContentType,
       })
       .returning({ id: blogPosts.id, status: blogPosts.status })
@@ -864,58 +863,6 @@ async function seedBlogPosts(
 
   console.log(`Created ${createdPosts.length} blog posts`)
   return createdPosts
-}
-
-async function seedAnalyticsData(posts: SeededPost[]): Promise<void> {
-  console.log('Seeding analytics data...')
-
-  let totalViews = 0
-  let totalInteractions = 0
-
-  for (const post of posts) {
-    if (post.status !== 'PUBLISHED') continue
-
-    // Generate view data
-    const numViews = Math.floor(Math.random() * 50) + 10
-    for (let i = 0; i < numViews; i++) {
-      const daysAgo = Math.floor(Math.random() * 30)
-      const viewedAt = new Date(Date.now() - daysAgo * 24 * 60 * 60 * 1000)
-
-      await db.insert(postViews).values({
-        postId: post.id,
-        visitorId: `visitor_${Math.random().toString(36).substring(7)}`,
-        sessionId: `session_${Math.random().toString(36).substring(7)}`,
-        ipAddress: `192.168.1.${Math.floor(Math.random() * 254) + 1}`,
-        country: ['US', 'CA', 'UK', 'DE', 'FR', 'AU', 'JP'][Math.floor(Math.random() * 7)] ?? 'US',
-        readingTime: Math.floor(Math.random() * 600) + 60, // 1-10 minutes
-        scrollDepth: Math.random(),
-        viewedAt,
-      })
-      totalViews++
-    }
-
-    // Generate interaction data
-    const interactionTypes: InteractionType[] = ['LIKE', 'SHARE', 'COMMENT', 'BOOKMARK']
-    const numInteractions = Math.floor(Math.random() * 20) + 5
-
-    for (let i = 0; i < numInteractions; i++) {
-      const daysAgo = Math.floor(Math.random() * 30)
-      const createdAt = new Date(Date.now() - daysAgo * 24 * 60 * 60 * 1000)
-      const type =
-        interactionTypes[Math.floor(Math.random() * interactionTypes.length)] ?? 'LIKE'
-
-      await db.insert(postInteractions).values({
-        postId: post.id,
-        type,
-        visitorId: `visitor_${Math.random().toString(36).substring(7)}`,
-        sessionId: `session_${Math.random().toString(36).substring(7)}`,
-        createdAt,
-      })
-      totalInteractions++
-    }
-  }
-
-  console.log(`Created ${totalViews} post views and ${totalInteractions} interactions`)
 }
 
 /** The posts the stats count: PUBLISHED and not soft-deleted, the app's own rule. */
@@ -970,7 +917,7 @@ async function main() {
     const categoryList = await seedCategories()
     const tagList = await seedTags()
     await seedProjects()
-    const posts = await seedBlogPosts(authorList, categoryList, tagList)
+    await seedBlogPosts(authorList, categoryList, tagList)
 
     // Update stats after creating posts
     console.log('Updating entity statistics...')
@@ -1009,9 +956,6 @@ async function main() {
         .where(eq(authors.id, author.id))
     }
 
-    // Seed analytics data
-    await seedAnalyticsData(posts)
-
     console.log('Database seeding completed successfully!')
 
     // Print summary
@@ -1021,8 +965,6 @@ async function main() {
       db.select({ c: count() }).from(tags),
       db.select({ c: count() }).from(projects),
       db.select({ c: count() }).from(blogPosts),
-      db.select({ c: count() }).from(postViews),
-      db.select({ c: count() }).from(postInteractions),
     ])
 
     const counts = summary.map((rows) => Number(rows[0]?.c ?? 0))
@@ -1033,8 +975,6 @@ async function main() {
     console.log(`Tags: ${counts[2]}`)
     console.log(`Projects: ${counts[3]}`)
     console.log(`Blog Posts: ${counts[4]}`)
-    console.log(`Post Views: ${counts[5]}`)
-    console.log(`Interactions: ${counts[6]}`)
   } catch (error) {
     console.error('Error during seeding:', error)
     throw error
