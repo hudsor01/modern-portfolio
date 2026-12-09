@@ -450,6 +450,8 @@ function blogCoverCard({ title, category }: { title: string; category: string })
             lineHeight: 1.12,
             WebkitLineClamp: 4,
             WebkitBoxOrient: 'vertical',
+            // Satori only applies the line clamp together with `textOverflow: 'ellipsis'`.
+            textOverflow: 'ellipsis',
             overflow: 'hidden',
           }}
         >

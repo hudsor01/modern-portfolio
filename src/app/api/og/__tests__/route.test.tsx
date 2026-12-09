@@ -147,6 +147,8 @@ describe('GET /api/og', () => {
         fontWeight: 600,
         lineHeight: 1.12,
         WebkitLineClamp: 4,
+        WebkitBoxOrient: 'vertical',
+        textOverflow: 'ellipsis',
       })
       expect(nodeWithText(element, 'Sales')?.props?.style).toMatchObject({
         fontFamily: 'Spline Sans',
@@ -173,8 +175,9 @@ describe('GET /api/og', () => {
 
     it('renders no category node without a category', async () => {
       await GET(req('?title=Hello&variant=card'))
-      const json = JSON.stringify(imageResponseCtor.mock.calls[0]![0])
-      expect(json).not.toContain('textOverflow')
+      const element = imageResponseCtor.mock.calls[0]![0]
+      expect(nodeWithText(element, 'Hello')).toBeDefined()
+      expect(JSON.stringify(element)).not.toContain('"textTransform":"uppercase"')
     })
 
     it('fails the request when a font cannot load, but not the default card', async () => {
