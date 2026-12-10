@@ -29,6 +29,32 @@ describe('isBioBoilerplate', () => {
     )
   })
 
+  it('flags the live career-summary openers (first sentence states a tenure)', () => {
+    for (const text of [
+      'I’ve spent eight years at Thryv and currently work as a Data Analyst at HomeVestors of America. Along the way, I’ve handled Salesforce integration and automation.',
+      'I’ve spent 10+ years in revenue operations and business systems. I’ve seen what happens when you let data enter a CRM without a filter.',
+      'When I was at Thryv, I managed Salesforce integration and automation for eight years. Later, as a Revenue Operations Consultant, I dealt with data quality.',
+      "I've spent the last nine years fixing broken systems.",
+      'I have worked in RevOps for 12 years.',
+      '**I’ve spent eight years at Thryv.**',
+    ]) {
+      expect(isBioBoilerplate(text)).toBe(true)
+    }
+  })
+
+  it('does not flag first-person text without a tenure, or a tenure after the first sentence', () => {
+    for (const text of [
+      'When I look at a pipeline, I don’t just see opportunities. I see noise.',
+      'I see too many sales organizations treat "closed-lost" deals as final.',
+      'Forecasts slip every quarter. I’ve spent eight years fixing them.',
+      'Most companies accept a 90 to 120 day ramp for new SDRs. I think that is a mistake.',
+      'Teams that ran the same cadence for two years saw replies fall.',
+      'I spent two weeks rebuilding the stage map.',
+    ]) {
+      expect(isBioBoilerplate(text)).toBe(false)
+    }
+  })
+
   it('treats empty input as replaceable', () => {
     for (const v of ['', null, undefined, '   ']) expect(isBioBoilerplate(v)).toBe(true)
   })
