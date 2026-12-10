@@ -107,6 +107,24 @@ describe('resolveExcerpt', () => {
     expect(out.startsWith('I see too many sales organizations')).toBe(true)
   })
 
+  it('skips a career-summary excerpt and body paragraphs (live data-quality post)', () => {
+    const content = [
+      '# Data Quality at Scale',
+      'I spent six years in the Texas Army National Guard as an Information Technology Specialist, including a deployment to Iraq.',
+      'I’ve spent eight years at Thryv and currently work as a Data Analyst at HomeVestors of America. Along the way, I’ve handled Salesforce integration and automation.',
+      'Managing data at scale isn’t about having the biggest database. It’s about having the cleanest one.',
+    ].join('\n\n')
+    expect(
+      resolveExcerpt({
+        excerpt:
+          'I’ve spent eight years at Thryv and currently work as a Data Analyst at HomeVestors of America.',
+        content,
+      })
+    ).toBe(
+      'Managing data at scale isn’t about having the biggest database. It’s about having the cleanest one.'
+    )
+  })
+
   it('returns empty when the only prose is bio boilerplate', () => {
     const content = `# Title\n\n${BIO} That service included a deployment to Iraq.`
     expect(resolveExcerpt({ excerpt: BIO, content })).toBe('')
