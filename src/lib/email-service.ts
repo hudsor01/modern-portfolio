@@ -90,6 +90,15 @@ function describeSendError(e: unknown): string {
   return (parts.join(' ') || 'unknown').slice(0, 100)
 }
 
+// Field name -> messages, for the form to show under each input.
+function fieldErrorsOf(error: z.ZodError): Record<string, string[]> {
+  const validationErrors: Record<string, string[]> = {}
+  for (const [key, messages] of Object.entries(z.flattenError(error).fieldErrors)) {
+    if (Array.isArray(messages) && messages.length > 0) validationErrors[key] = messages
+  }
+  return validationErrors
+}
+
 // Email service class
 export class EmailService {
   private resend: Resend | null = null
@@ -101,10 +110,6 @@ export class EmailService {
     if (RESEND_API_KEY && RESEND_API_KEY !== 'mock_api_key_for_development') {
       this.resend = new Resend(RESEND_API_KEY)
     }
-  }
-
-  async validateData(data: unknown): Promise<ContactFormData> {
-    return contactFormSchema.parse(data)
   }
 
   async sendContactEmail(
@@ -132,15 +137,26 @@ export class EmailService {
         }
       }
 
-      // Validate data
-      const validatedData = await this.validateData(data)
+      // Invalid input is the visitor's to fix, not a server fault: it returns the
+      // field errors and reports nothing (Sentry MODERN-PORTFOLIO-12 was one
+      // malformed email logged as an error).
+      const parsed = contactFormSchema.safeParse(data)
+      if (!parsed.success) {
+        return {
+          success: false,
+          error: 'Validation error',
+          validationErrors: fieldErrorsOf(parsed.error),
+        }
+      }
+      const validatedData = parsed.data
 
       // Honeypot: a filled trap field means a bot. The success response gives it no signal;
       // nothing is sent or stored. This sits on the single canonical send path so the server
       // action, the progressive action and POST /api/contact share it. The rate limit runs
-      // first, so a bot still spends its allowance.
+      // first, so a bot still spends its allowance. Logged at info (a breadcrumb): the trap
+      // working as designed is not an incident (Sentry MODERN-PORTFOLIO-S).
       if (typeof validatedData.honeypot === 'string' && validatedData.honeypot.length > 0) {
-        emailLogger.warn('Contact form honeypot tripped; submission discarded')
+        emailLogger.info('Contact form honeypot tripped; submission discarded')
         return { success: true }
       }
 
@@ -246,26 +262,6 @@ export class EmailService {
         'Email service error',
         error instanceof Error ? error : new Error(String(error))
       )
-
-      if (error instanceof z.ZodError) {
-        const rawFieldErrors = z.flattenError(error).fieldErrors
-        const validationErrors: Record<string, string[]> = {}
-
-        for (const key in rawFieldErrors) {
-          if (Object.hasOwn(rawFieldErrors, key)) {
-            const errorMessages = rawFieldErrors[key as keyof typeof rawFieldErrors]
-            if (errorMessages && Array.isArray(errorMessages)) {
-              validationErrors[key] = errorMessages
-            }
-          }
-        }
-
-        return {
-          success: false,
-          error: 'Validation error',
-          validationErrors,
-        }
-      }
 
       return {
         success: false,

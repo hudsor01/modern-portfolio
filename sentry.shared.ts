@@ -57,6 +57,22 @@ export const resolveEnvironment = (
   return nodeEnv === 'production' ? 'local' : nodeEnv || 'development'
 }
 
+/**
+ * Whether the server/edge SDK may send anything.
+ *
+ * Only a Vercel deployment (`VERCEL_ENV` set at runtime) reports. A server on a
+ * developer machine or CI never does — the server-side twin of the browser's
+ * localhost guard (D-10). Blanking `SENTRY_DSN` at runtime is not enough there:
+ * Next inlines `NEXT_PUBLIC_SENTRY_DSN` into the server bundle at build time, so a
+ * plain `bun run build` served by `e2e:serve` still reported its local DB-less
+ * failures (issues T, V, W, X, Y, Z, 10, 11: ~1,000 `e2e` events, 2026-12-08/09).
+ */
+export const serverSentryEnabled = (
+  dsn: string | undefined,
+  vercelEnv: string | undefined,
+  nodeEnv: string | undefined = process.env.NODE_ENV
+): boolean => Boolean(dsn) && Boolean(vercelEnv) && nodeEnv !== 'test'
+
 // Headers whose values identify the client (IPs, proxies, auth'd user). Mirrors
 // the deny list Sentry documents for reproducing the v10 `sendDefaultPii: false`
 // behaviour under v11's `dataCollection`.
@@ -112,7 +128,7 @@ export const serverRuntimeSentryOptions = () => {
 
   return {
     dsn,
-    enabled: Boolean(dsn) && process.env.NODE_ENV !== 'test',
+    enabled: serverSentryEnabled(dsn, process.env.VERCEL_ENV),
     environment: resolveEnvironment(process.env.SENTRY_ENVIRONMENT, process.env.VERCEL_ENV),
     // Full tracing — span quota is separate from the error quota, so sampling at
     // 1 cannot cause errors to be dropped. Dial down via env if span volume ever

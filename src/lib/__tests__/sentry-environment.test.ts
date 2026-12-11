@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
-import { resolveEnvironment } from '../../../sentry.shared'
+import { resolveEnvironment, serverSentryEnabled } from '../../../sentry.shared'
 
 describe('resolveEnvironment', () => {
   it('prefers the explicit override', () => {
@@ -30,5 +30,26 @@ describe('resolveEnvironment', () => {
     expect(resolveEnvironment('e2e', undefined, 'production')).toBe('e2e')
     expect(resolveEnvironment('staging', 'production', 'production')).toBe('staging')
     expect(resolveEnvironment('production', undefined, 'development')).toBe('development')
+  })
+})
+
+describe('serverSentryEnabled', () => {
+  const dsn = 'https://key@o0.ingest.us.sentry.io/0'
+
+  it('reports from a Vercel deployment with a DSN', () => {
+    expect(serverSentryEnabled(dsn, 'production', 'production')).toBe(true)
+    expect(serverSentryEnabled(dsn, 'preview', 'production')).toBe(true)
+  })
+
+  it('never reports from a server off Vercel, even when the DSN was inlined at build', () => {
+    expect(serverSentryEnabled(dsn, undefined, 'production')).toBe(false)
+    expect(serverSentryEnabled(dsn, '', 'production')).toBe(false)
+    expect(serverSentryEnabled(dsn, undefined, 'development')).toBe(false)
+  })
+
+  it('stays off without a DSN or under test', () => {
+    expect(serverSentryEnabled(undefined, 'production', 'production')).toBe(false)
+    expect(serverSentryEnabled('', 'production', 'production')).toBe(false)
+    expect(serverSentryEnabled(dsn, 'production', 'test')).toBe(false)
   })
 })
