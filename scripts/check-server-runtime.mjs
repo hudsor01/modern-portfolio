@@ -30,12 +30,18 @@
  *    the app directory (src/instrumentation.ts here); a root instrumentation.ts
  *    builds but is never registered, so server and edge Sentry stay silent. That
  *    was the case until Phase 38: no Node event ever reached Sentry in production.
+ * 4. No server file trace (a .nft.json under .next/server) carries project files from
+ *    public/ or src/, except the folders a route reads at runtime
+ *    (TRACED_PROJECT_DIRS). A filesystem read whose path Turbopack cannot scope
+ *    (join(process.cwd(), file)) traces the whole project into the function: #294's
+ *    og-fonts.ts put 892 files, the whole of src/ and public/, into /api/og, and the
+ *    build only printed a warning.
  *
  * Usage: node scripts/check-server-runtime.mjs [projectRoot]
  */
 import { spawnSync } from 'node:child_process'
-import { existsSync, readdirSync, statSync } from 'node:fs'
-import { join, relative } from 'node:path'
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import { dirname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 /** Server externals Turbopack may create aliases for: name pattern and why it is safe. */
@@ -144,6 +150,38 @@ async function loadEntries(files) {
   return failures
 }
 
+/** Project folders a server route reads at runtime, so its trace may carry them. */
+const TRACED_PROJECT_DIRS = ['src/lib/og-fonts/']
+
+function traceFiles(dir) {
+  if (!existsSync(dir)) return []
+  return readdirSync(dir).flatMap((name) => {
+    const path = join(dir, name)
+    if (statSync(path).isDirectory()) return traceFiles(path)
+    return name.endsWith('.nft.json') ? [path] : []
+  })
+}
+
+/** Traced project files outside TRACED_PROJECT_DIRS, as `<trace>: <file>` lines. */
+function traceProblems(root) {
+  const serverDir = join(root, '.next', 'server')
+  const traces = traceFiles(serverDir)
+  const problems = traces.length === 0 ? ['no .nft.json traces under .next/server'] : []
+  for (const trace of traces) {
+    const { files } = JSON.parse(readFileSync(trace, 'utf8'))
+    const stray = files
+      .map((f) => relative(root, resolve(dirname(trace), f)).split(sep).join('/'))
+      .filter((f) => /^(src|public)\//.test(f))
+      .filter((f) => !TRACED_PROJECT_DIRS.some((d) => f.startsWith(d)))
+    if (stray.length > 0) {
+      problems.push(
+        `${relative(root, trace)} traces ${stray.length} project file(s) outside ${TRACED_PROJECT_DIRS.join(', ')} (a filesystem read Turbopack cannot scope?), e.g. ${stray.slice(0, 3).join(', ')}`
+      )
+    }
+  }
+  return problems
+}
+
 function main(root) {
   const nextDir = join(root, '.next')
   const standalone = join(nextDir, 'standalone')
@@ -152,6 +190,7 @@ function main(root) {
     return 1
   }
   const problems = aliasProblems(listAliases(join(nextDir, 'node_modules')))
+  problems.push(...traceProblems(root))
 
   const appDir = join(standalone, '.next', 'server', 'app')
   const entries = entryFiles(appDir)
@@ -193,7 +232,7 @@ function main(root) {
     return 1
   }
   console.log(
-    `check-server-runtime: ${pages.length} pages and ${routes} route handlers load without require(esm); instrumentation hook registers a Sentry client; server externals: ${
+    `check-server-runtime: ${pages.length} pages and ${routes} route handlers load without require(esm); instrumentation hook registers a Sentry client; no server trace carries project files outside ${TRACED_PROJECT_DIRS.join(', ')}; server externals: ${
       listAliases(join(nextDir, 'node_modules')).join(', ') || 'none'
     }`
   )
