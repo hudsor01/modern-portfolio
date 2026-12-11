@@ -9,18 +9,27 @@ interface OgFont {
   style: 'normal'
 }
 
+// Every read below is a literal path, so Turbopack traces exactly that file. A dynamic
+// path (`join(process.cwd(), file)`) makes it trace the whole project, src/ and public/
+// included, into the /api/og function (check:server-runtime fails the build on that).
+const readPlayfair = () =>
+  readFile(join(process.cwd(), 'src/lib/og-fonts', 'PlayfairDisplay-SemiBold.ttf'))
+const readSplineSans = () =>
+  readFile(join(process.cwd(), 'src/lib/og-fonts', 'SplineSans-SemiBold.ttf'))
+
 /**
  * next/og's own bundled fallback face. Passing `fonts` to `ImageResponse` replaces its
  * default list, so without this a glyph outside the Latin-subset brand faces (arrows,
  * ≥/≤, Latin Extended-A) would make Satori fetch a Google font mid-render. Registered
  * last, it only fills glyphs the brand faces lack: the coverage `/api/og` had before.
  */
-const OG_FALLBACK_FONT_PATH = 'node_modules/next/dist/compiled/@vercel/og/Geist-Regular.ttf'
+const readFallbackFont = () =>
+  readFile(join(process.cwd(), 'node_modules/next/dist/compiled/@vercel/og', 'Geist-Regular.ttf'))
 
-const FILES = [
-  ['Playfair Display', 'src/lib/og-fonts/PlayfairDisplay-SemiBold.ttf', 600],
-  ['Spline Sans', 'src/lib/og-fonts/SplineSans-SemiBold.ttf', 600],
-  ['Geist', OG_FALLBACK_FONT_PATH, 400],
+const FONTS = [
+  ['Playfair Display', 600, readPlayfair],
+  ['Spline Sans', 600, readSplineSans],
+  ['Geist', 400, readFallbackFont],
 ] as const
 
 let fonts: Promise<OgFont[]> | undefined
@@ -34,9 +43,9 @@ let fonts: Promise<OgFont[]> | undefined
  */
 export function loadOgFonts(): Promise<OgFont[]> {
   fonts ??= Promise.all(
-    FILES.map(async ([name, file, weight]) => ({
+    FONTS.map(async ([name, weight, read]) => ({
       name,
-      data: await readFile(join(process.cwd(), file)),
+      data: await read(),
       weight,
       style: 'normal' as const,
     }))
