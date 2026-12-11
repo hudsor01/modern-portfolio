@@ -2,15 +2,18 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import type { EmailService } from '@/lib/email-service'
 
-const { valuesMock, insertMock, loggerErrorMock, loggerWarnMock } = vi.hoisted(() => {
-  const valuesMock = vi.fn()
-  return {
-    valuesMock,
-    insertMock: vi.fn(() => ({ values: valuesMock })),
-    loggerErrorMock: vi.fn(),
-    loggerWarnMock: vi.fn(),
+const { valuesMock, insertMock, loggerErrorMock, loggerWarnMock, loggerInfoMock } = vi.hoisted(
+  () => {
+    const valuesMock = vi.fn()
+    return {
+      valuesMock,
+      insertMock: vi.fn(() => ({ values: valuesMock })),
+      loggerErrorMock: vi.fn(),
+      loggerWarnMock: vi.fn(),
+      loggerInfoMock: vi.fn(),
+    }
   }
-})
+)
 vi.mock('@/lib/db', () => ({ db: { insert: insertMock } }))
 
 vi.mock('@/lib/logger', () => ({
@@ -23,7 +26,7 @@ vi.mock('@/lib/logger', () => ({
   },
   createContextLogger: () => ({
     debug: vi.fn(),
-    info: vi.fn(),
+    info: loggerInfoMock,
     warn: loggerWarnMock,
     error: loggerErrorMock,
   }),
@@ -91,6 +94,7 @@ beforeEach(() => {
   insertMock.mockClear()
   loggerErrorMock.mockClear()
   loggerWarnMock.mockClear()
+  loggerInfoMock.mockClear()
   // Reset env between tests
   envMock.RESEND_API_KEY = 're_real_key'
   envMock.NODE_ENV = 'production'
@@ -177,6 +181,26 @@ describe('EmailService.sendContactEmail — validation', () => {
     expect(r.validationErrors).toBeDefined()
     expect(Object.keys(r.validationErrors!).length).toBeGreaterThan(0)
     expect(insertMock).not.toHaveBeenCalled()
+  })
+
+  // MODERN-PORTFOLIO-12: one malformed email from a visitor became an error issue.
+  it('maps each invalid field to its messages and reports nothing to Sentry', async () => {
+    const r = await sendContact({ ...validData, email: 'jane@example' })
+    expect(r).toEqual({
+      success: false,
+      error: 'Validation error',
+      validationErrors: { email: ['Please enter a valid email address'] },
+    })
+    expect(sendMock).not.toHaveBeenCalled()
+    expect(loggerErrorMock).not.toHaveBeenCalled()
+    expect(loggerWarnMock).not.toHaveBeenCalled()
+  })
+
+  it('keeps the rate limit ahead of validation', async () => {
+    rateCheckMock.mockReturnValue({ allowed: false, blocked: false, retryAfter: 1_000 })
+    const r = await sendContact({ name: 'A', email: 'nope', message: 'short' })
+    expect(r.error).toBe('Rate limit exceeded')
+    expect(r.validationErrors).toBeUndefined()
   })
 })
 
@@ -429,21 +453,6 @@ describe('contact submission storage privacy', () => {
   })
 })
 
-describe('EmailService.validateData', () => {
-  it('throws ZodError on invalid data', async () => {
-    const { EmailService } = await import('@/lib/email-service')
-    const svc = new EmailService()
-    await expect(svc.validateData({ name: 'A', email: 'x', message: '1' })).rejects.toThrow()
-  })
-
-  it('returns parsed data on valid input', async () => {
-    const { EmailService } = await import('@/lib/email-service')
-    const svc = new EmailService()
-    const r = await svc.validateData(validData)
-    expect(r.email).toBe(validData.email)
-  })
-})
-
 describe('emailService singleton', () => {
   it('module exposes a default singleton instance', async () => {
     const { emailService, EmailService } = await import('@/lib/email-service')
@@ -454,9 +463,13 @@ describe('emailService singleton', () => {
 describe('EmailService.sendContactEmail — honeypot', () => {
   const botData = { ...validData, honeypot: 'bot-filled' }
 
+  // Info (a breadcrumb), never warn/error: a tripped trap is the defence working,
+  // not an incident (MODERN-PORTFOLIO-S).
   function expectNoPii() {
-    expect(loggerWarnMock).toHaveBeenCalledTimes(1)
-    const args = loggerWarnMock.mock.calls[0] ?? []
+    expect(loggerInfoMock).toHaveBeenCalledTimes(1)
+    expect(loggerWarnMock).not.toHaveBeenCalled()
+    expect(loggerErrorMock).not.toHaveBeenCalled()
+    const args = loggerInfoMock.mock.calls[0] ?? []
     expect(String(args[0])).toContain('honeypot')
     const dump = JSON.stringify(args)
     expect(dump).not.toContain(validData.email)
