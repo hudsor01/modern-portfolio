@@ -27,8 +27,11 @@ const nextConfig = {
   // expires when it revalidates; growth.test.ts pins this value to revenue-kpi's.
   expireTime: 3600,
   output: 'standalone',
-  // /api/og reads its TTFs from disk at request time, so they must be traced into the function.
-  outputFileTracingIncludes: { '/api/og': ['./src/lib/og-fonts/**'] },
+  // /api/og reads its TTFs from disk at request time, so they must be traced into the function:
+  // the brand faces and next/og's Geist, registered last as the glyph fallback (og-fonts.ts).
+  outputFileTracingIncludes: {
+    '/api/og': ['./src/lib/og-fonts/**', './node_modules/next/dist/compiled/@vercel/og/Geist-Regular.ttf'],
+  },
   reactStrictMode: true,
   poweredByHeader: false,
   // Next 16.4+ `next dev` manages its agent-rules block only in AGENTS.md (which

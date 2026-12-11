@@ -13,6 +13,7 @@ const { loadOgFontsMock } = vi.hoisted(() => ({
   loadOgFontsMock: vi.fn(async () => [
     { name: 'Playfair Display', data: Buffer.from([0, 1, 0, 0]), weight: 600, style: 'normal' },
     { name: 'Spline Sans', data: Buffer.from([0, 1, 0, 0]), weight: 600, style: 'normal' },
+    { name: 'Geist', data: Buffer.from([0, 1, 0, 0]), weight: 400, style: 'normal' },
   ]),
 }))
 vi.mock('server-only', () => ({}))
@@ -136,10 +137,11 @@ describe('GET /api/og', () => {
         unknown,
         { fonts?: { name: string; weight: number; style: string }[] },
       ]
-      expect(opts.fonts).toHaveLength(2)
+      expect(opts.fonts).toHaveLength(3)
       expect(opts.fonts?.map(({ name, weight, style }) => ({ name, weight, style }))).toEqual([
         { name: 'Playfair Display', weight: 600, style: 'normal' },
         { name: 'Spline Sans', weight: 600, style: 'normal' },
+        { name: 'Geist', weight: 400, style: 'normal' },
       ])
       expect(nodeWithText(element, 'Hello')?.props?.style).toMatchObject({
         fontFamily: 'Playfair Display',

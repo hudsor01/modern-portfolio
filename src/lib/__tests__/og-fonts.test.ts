@@ -9,6 +9,22 @@ vi.mock('server-only', () => ({}))
 const FONT_DIR = join(process.cwd(), 'src', 'lib', 'og-fonts')
 const FILES = ['PlayfairDisplay-SemiBold.ttf', 'SplineSans-SemiBold.ttf']
 const FACES = ['Playfair Display', 'Spline Sans']
+const GEIST = join(process.cwd(), 'node_modules/next/dist/compiled/@vercel/og/Geist-Regular.ttf')
+const range = (from: number, to: number) =>
+  Array.from({ length: to - from + 1 }, (_, i) => from + i)
+// What a cover title can use without Satori fetching a Google font mid-render: every
+// code point here is mapped by a brand face or by next/og's Geist, registered last.
+const FALLBACK_CODE_POINTS = [
+  ...range(0xa0, 0xff), // Latin-1
+  ...range(0x100, 0x17f), // Latin Extended-A, minus GEIST_GAPS
+  0x2010, 0x2013, 0x2014, 0x2018, 0x2019, 0x201a, 0x201c, 0x201d, 0x201e, 0x2020, 0x2021,
+  0x2022, 0x2026, 0x2030, 0x2039, 0x203a, 0x20ac, 0x2116, 0x2122,
+  ...range(0x2190, 0x2195), // arrows
+  0x00b1, 0x2212, 0x221e, 0x2248, 0x2260, 0x2264, 0x2265,
+] // biome-ignore format: dense list
+// Latin Extended-A letters no registered face maps (Geist lacked them before the brand
+// faces too): Ĕĕ Ĭĭ ĸ Ŀŀ ŉ Ŏŏ ſ.
+const GEIST_GAPS = [0x114, 0x115, 0x12c, 0x12d, 0x138, 0x13f, 0x140, 0x149, 0x14e, 0x14f, 0x17f]
 
 const REQUIRED_CODE_POINTS = [
   ...Array.from({ length: 0x7e - 0x20 + 1 }, (_, i) => 0x20 + i),
@@ -69,12 +85,14 @@ afterEach(() => {
 })
 
 describe('loadOgFonts', () => {
-  it('resolves to the two 600 faces in order, as TrueType/OpenType data', async () => {
+  it('resolves to the two 600 brand faces, then Geist 400, as TrueType/OpenType data', async () => {
     const { loadOgFonts } = await import('@/lib/og-fonts')
     const fonts = await loadOgFonts()
-    expect(fonts.map(({ name, weight, style }) => ({ name, weight, style }))).toEqual(
-      FACES.map((name) => ({ name, weight: 600, style: 'normal' }))
-    )
+    expect(fonts.map(({ name, weight, style }) => ({ name, weight, style }))).toEqual([
+      ...FACES.map((name) => ({ name, weight: 600, style: 'normal' })),
+      { name: 'Geist', weight: 400, style: 'normal' },
+    ])
+    expect(fonts[2]?.data.equals(readFileSync(GEIST))).toBe(true)
     for (const font of fonts) {
       const magic = font.data.subarray(0, 4)
       const tag = magic.toString('latin1')
@@ -97,6 +115,14 @@ describe('loadOgFonts', () => {
     }
   })
 
+  it('maps every fallback code point in some registered face, except the known Geist gaps', () => {
+    const maps = [...FILES.map((f) => join(FONT_DIR, f)), GEIST].map((f) =>
+      mappedCodePoints(readFileSync(f))
+    )
+    const unmapped = FALLBACK_CODE_POINTS.filter((c) => !maps.some((m) => m.has(c)))
+    expect(unmapped).toEqual(GEIST_GAPS)
+  })
+
   it('keeps each TTF under 60 KB and the pair under 120 KB, with OFL licences beside them', () => {
     const sizes = FILES.map((f) => statSync(join(FONT_DIR, f)).size)
     for (const size of sizes) expect(size).toBeLessThanOrEqual(61_440)
@@ -115,7 +141,7 @@ describe('loadOgFonts', () => {
     const first = loadOgFonts()
     expect(loadOgFonts()).toBe(first)
     await first
-    expect(readFile).toHaveBeenCalledTimes(2)
+    expect(readFile).toHaveBeenCalledTimes(3)
   })
 
   it('clears the cache when a read fails, so a later call retries', async () => {
@@ -131,12 +157,15 @@ describe('loadOgFonts', () => {
     })
     const { loadOgFonts } = await import('@/lib/og-fonts')
     await expect(loadOgFonts()).rejects.toThrow('ENOENT')
-    await expect(loadOgFonts()).resolves.toHaveLength(2)
+    await expect(loadOgFonts()).resolves.toHaveLength(3)
   })
 })
 
 describe('next.config.js', () => {
   it('traces the og fonts into the /api/og function', () => {
-    expect(nextConfig.outputFileTracingIncludes?.['/api/og']).toEqual(['./src/lib/og-fonts/**'])
+    expect(nextConfig.outputFileTracingIncludes?.['/api/og']).toEqual([
+      './src/lib/og-fonts/**',
+      './node_modules/next/dist/compiled/@vercel/og/Geist-Regular.ttf',
+    ])
   })
 })

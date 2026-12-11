@@ -37,6 +37,11 @@ describe('isBioBoilerplate', () => {
       "I've spent the last nine years fixing broken systems.",
       'I have worked in RevOps for 12 years.',
       '**I’ve spent eight years at Thryv.**',
+      'When I was at Thryv Inc. I managed Salesforce for eight years.',
+      'I spent nearly eight years running RevOps at Thryv.',
+      'I’ve spent over a decade in revenue operations.',
+      'I have been in RevOps for thirteen years.',
+      'I’ve worked in sales ops for eight-plus years.',
     ]) {
       expect(isBioBoilerplate(text)).toBe(true)
     }
@@ -50,6 +55,18 @@ describe('isBioBoilerplate', () => {
       'Most companies accept a 90 to 120 day ramp for new SDRs. I think that is a mistake.',
       'Teams that ran the same cadence for two years saw replies fall.',
       'I spent two weeks rebuilding the stage map.',
+      'I spent the afternoon with a team. They had run it for five years.',
+    ]) {
+      expect(isBioBoilerplate(text)).toBe(false)
+    }
+  })
+
+  it('does not flag a tenure whose subject is not the author opening the sentence', () => {
+    for (const text of [
+      'Most teams I work with have run the same pipeline review for five years.',
+      'For ten years I believed forecast accuracy was a data problem. It is a behavior problem.',
+      'Type I errors in lead scoring have cost my clients for over 10 years.',
+      'I/O limits throttled Salesforce syncs for two years at most companies.',
     ]) {
       expect(isBioBoilerplate(text)).toBe(false)
     }
