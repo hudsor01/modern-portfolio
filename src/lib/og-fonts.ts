@@ -9,10 +9,13 @@ interface OgFont {
   style: 'normal'
 }
 
-// Every read below names its folder as a literal, so Turbopack's file tracing stays
-// scoped to that folder. A wholly dynamic path (`join(process.cwd(), file)`) makes it
-// trace the whole project, src/ and public/ included, into the /api/og function.
-const readBrandFont = (file: string) => readFile(join(process.cwd(), 'src/lib/og-fonts', file))
+// Every read below is a literal path, so Turbopack traces exactly that file. A dynamic
+// path (`join(process.cwd(), file)`) makes it trace the whole project, src/ and public/
+// included, into the /api/og function (check:server-runtime fails the build on that).
+const readPlayfair = () =>
+  readFile(join(process.cwd(), 'src/lib/og-fonts', 'PlayfairDisplay-SemiBold.ttf'))
+const readSplineSans = () =>
+  readFile(join(process.cwd(), 'src/lib/og-fonts', 'SplineSans-SemiBold.ttf'))
 
 /**
  * next/og's own bundled fallback face. Passing `fonts` to `ImageResponse` replaces its
@@ -24,8 +27,8 @@ const readFallbackFont = () =>
   readFile(join(process.cwd(), 'node_modules/next/dist/compiled/@vercel/og', 'Geist-Regular.ttf'))
 
 const FONTS = [
-  ['Playfair Display', 600, () => readBrandFont('PlayfairDisplay-SemiBold.ttf')],
-  ['Spline Sans', 600, () => readBrandFont('SplineSans-SemiBold.ttf')],
+  ['Playfair Display', 600, readPlayfair],
+  ['Spline Sans', 600, readSplineSans],
   ['Geist', 400, readFallbackFont],
 ] as const
 
