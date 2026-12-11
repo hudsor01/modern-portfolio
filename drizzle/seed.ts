@@ -2,8 +2,10 @@
  * Database Seeding Script for Blog System
  * Creates sample data for development and testing
  *
- * Drizzle ORM port of the original prisma/seed.ts. Same data, same idempotency
- * semantics — only the calls changed.
+ * Drizzle ORM port of the original prisma/seed.ts, same idempotency semantics.
+ * Posts carry no fabricated engagement: every counter starts at 0 and no
+ * post_views/post_interactions rows are inserted (guard:
+ * src/lib/__tests__/seed-no-fabricated-engagement.test.ts).
  */
 
 import { and, count, eq, isNull, sum } from 'drizzle-orm'
@@ -19,7 +21,6 @@ import {
 } from '../src/db/schema'
 import type {
   Author,
-  BlogPost,
   Category,
   ContentType,
   PostStatus,
@@ -694,14 +695,12 @@ Success with sales technology requires strategic planning, careful implementatio
   return { content, excerpt }
 }
 
-/** The two columns the analytics seed reads; never a whole row (see src/lib/blog-columns.ts). */
-type SeededPost = Pick<BlogPost, 'id' | 'status'>
-
+/** Inserts the sample posts and their tags. */
 async function seedBlogPosts(
   authorList: Author[],
   categoryList: Category[],
   tagList: Tag[]
-): Promise<SeededPost[]> {
+): Promise<void> {
   console.log('Seeding blog posts...')
 
   const blogPostsData = [
@@ -805,7 +804,7 @@ async function seedBlogPosts(
     },
   ]
 
-  const createdPosts: SeededPost[] = []
+  let created = 0
   for (let i = 0; i < blogPostsData.length; i++) {
     const postData = blogPostsData[i]
     if (!postData) continue
@@ -841,7 +840,7 @@ async function seedBlogPosts(
         commentCount: 0,
         contentType: 'MARKDOWN' as ContentType,
       })
-      .returning({ id: blogPosts.id, status: blogPosts.status })
+      .returning({ id: blogPosts.id })
 
     if (!post) continue
 
@@ -858,11 +857,10 @@ async function seedBlogPosts(
       }
     }
 
-    createdPosts.push(post)
+    created++
   }
 
-  console.log(`Created ${createdPosts.length} blog posts`)
-  return createdPosts
+  console.log(`Created ${created} blog posts`)
 }
 
 /** The posts the stats count: PUBLISHED and not soft-deleted, the app's own rule. */

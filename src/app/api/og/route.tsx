@@ -60,8 +60,8 @@ export async function GET(request: NextRequest) {
   // type sized for a ~340px-wide thumbnail. The default card below is built for
   // 1200px social shares and shrinks to ~8px text in a card, so it stays as it is
   // and this is a separate layout. Social-share URLs never carry `variant`. It registers the
-  // brand faces (Playfair title, Spline Sans label/byline); the other cards stay on Satori's
-  // default face until Phase 41.
+  // brand faces (Playfair title, Spline Sans label/byline) plus next/og's Geist as the glyph
+  // fallback (`loadOgFonts`); the other cards stay on Satori's default face until Phase 41.
   if (searchParams.get('variant') === 'card') {
     return new ImageResponse(blogCoverCard({ title, category }), {
       width: COVER_WIDTH_PX,

@@ -39,6 +39,12 @@ const YEARS_CLAIM = new RegExp(
 /** Each entry excuses one occurrence of `phrase` (the exact matched text) in `file`. */
 const ALLOWLIST = [
   {
+    file: 'src/lib/bio-boilerplate.ts',
+    phrase: 'decades',
+    reason:
+      'TENURE regex in the career-summary detector (matches an author opener stating "a decade" / "two decades"); detection code, not a claim',
+  },
+  {
     file: 'src/lib/resume-print-text.ts',
     phrase: '10+Years',
     reason: 'doc comment showing the broken render "10+Years" the print extractor avoids',

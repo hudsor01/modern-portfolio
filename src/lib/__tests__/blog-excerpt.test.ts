@@ -4,6 +4,7 @@ import {
   CONTENT_HEAD_CHARS,
   contentHeadOf,
   fitKeywords,
+  fitMetaDescription,
   fitStoredText,
   isBioBoilerplate,
   LEDE_MAX,
@@ -318,5 +319,26 @@ describe('normalizeStoredSeoText excerpt fit', () => {
     })
     expect((out.excerpt as string).length).toBeLessThanOrEqual(STORED_TEXT_LIMITS.excerpt)
     expect(out.excerpt).toBe(fitStoredText(excerpt, STORED_TEXT_LIMITS.excerpt))
+  })
+
+  it('keeps a topical first-person excerpt that mentions years (not a career summary)', () => {
+    const excerpt =
+      'For ten years I believed forecast accuracy was a data problem. It is a behavior problem.'
+    const out = normalizeStoredSeoText({
+      excerpt,
+      metaDescription: undefined,
+      content: `# T\n\n${excerpt}\n\nShort.`,
+    })
+    expect(out.excerpt).toBe(excerpt)
+  })
+})
+
+describe('fitMetaDescription keeps a topical first-person meta', () => {
+  it('trims an over-long meta that mentions years instead of dropping it', () => {
+    const meta = `Most teams I work with have run the same pipeline review for five years. ${'Here is what changes outcomes. '.repeat(8)}`
+    const out = fitMetaDescription(meta)
+    expect(typeof out).toBe('string')
+    expect((out as string).length).toBeLessThanOrEqual(160)
+    expect(out).toMatch(/^Most teams I work with/)
   })
 })
