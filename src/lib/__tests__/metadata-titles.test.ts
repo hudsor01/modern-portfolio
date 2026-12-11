@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { describe, it, expect, vi } from 'vitest'
+import { beforeAll, describe, it, expect, vi } from 'vitest'
 import type { Metadata } from 'next'
 import { baseMetadata, generateMetadata } from '@/app/shared-metadata'
 import { BRAND, brandTitle, stripBrandSuffix } from '@/lib/brand'
@@ -241,6 +241,14 @@ describe('every route', () => {
     '/src/app/**/not-found.tsx',
   ])
   const keys = Object.keys(modules).sort()
+  const loaded = new Map<string, RouteModule | undefined>()
+
+  // Importing every page module is the slow part (4.6-4.9 s on CI, against the 5 s
+  // per-test default). Load them once here, under a budget of their own, so the
+  // tests below time only their checks.
+  beforeAll(async () => {
+    for (const key of keys) loaded.set(key, await modules[key]?.())
+  }, 60_000)
 
   it('discovers every page and not-found module', () => {
     expect(keys.length).toBeGreaterThanOrEqual(31)
@@ -249,7 +257,7 @@ describe('every route', () => {
   it('brands every title exactly once with a single separator', async () => {
     const failures: string[] = []
     for (const key of keys) {
-      const mod = await modules[key]?.()
+      const mod = loaded.get(key)
       let meta: Metadata | undefined = mod?.metadata
       if (!meta && mod?.generateMetadata) {
         meta = await mod.generateMetadata({
