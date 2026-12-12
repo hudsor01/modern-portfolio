@@ -4,6 +4,7 @@ import {
   type PreviewSource,
   type ProjectPreviewModel,
   previewAriaLabel,
+  previewRowValue,
 } from '@/lib/project-preview'
 
 /**
@@ -72,8 +73,19 @@ export function ProjectPreviewLegend({ variant }: { variant: 'card' | 'caption' 
   )
 }
 
-function rowValue(row: PreviewRow): string {
-  return row.kind === 'paired' ? `${row.before} → ${row.after}` : `${row.improvement} improvement`
+/**
+ * The figures of `previewRowValue`, each an unbreakable unit: at a narrow width the line can
+ * only wrap at the arrow, never inside "15 hours/week". Same text content as `previewRowValue`.
+ */
+function rowFigures(row: PreviewRow) {
+  if (row.kind !== 'paired') return previewRowValue(row)
+  return (
+    <>
+      <span className="whitespace-nowrap">{row.before}</span>
+      {' → '}
+      <span className="whitespace-nowrap">{row.after}</span>
+    </>
+  )
 }
 
 function RowBars({ row, className }: { row: PreviewRow; className: string }) {
@@ -253,11 +265,11 @@ export function ProjectPreview({ project, size, model: given, id }: ProjectPrevi
         <span
           className={
             hero
-              ? 'shrink-0 text-lg font-semibold leading-snug tabular-nums text-foreground'
-              : 'shrink-0 font-semibold tabular-nums text-foreground'
+              ? 'max-w-2/3 shrink-0 text-right text-lg font-semibold leading-snug tabular-nums text-foreground'
+              : 'max-w-2/3 shrink-0 text-right font-semibold tabular-nums text-foreground'
           }
         >
-          {rowValue(row)}
+          {rowFigures(row)}
         </span>
       </div>
       <RowBars row={row} className={hero ? 'h-4 md:h-5 w-full' : 'h-4 w-full'} />
