@@ -117,7 +117,7 @@ describe('answersUrlParser', () => {
 
   it('round-trips and serialises empty', () => {
     expect(answersUrlParser.serialize({})).toBe('-'.repeat(16))
-    const x = '2-2-1111-5555333-'
+    const x = '2-2-1111-555533-'
     const parsed = answersUrlParser.parse(x)
     expect(parsed).not.toBeNull()
     expect(answersUrlParser.serialize(parsed ?? {})).toBe(x)
