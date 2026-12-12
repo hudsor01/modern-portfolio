@@ -151,6 +151,8 @@ describe('ContactForm with the real hook', () => {
     expect(field(container, 'email').getAttribute('aria-invalid')).toBe('true')
     expect(field(container, 'message').getAttribute('aria-invalid')).toBe('true')
     expect(field(container, 'name').getAttribute('aria-invalid')).toBe('false')
+    // First invalid field takes focus.
+    expect(document.activeElement?.id).toBe('email')
   })
 
   it('submits a honeypot set straight on the DOM, without input events (WR-02)', async () => {
@@ -240,16 +242,6 @@ describe('ContactForm with the real hook', () => {
     expect(submitMock).not.toHaveBeenCalled()
     expect(document.activeElement?.id).toBe('name')
     expect(container.querySelectorAll('[data-slot="field-error"]')).toHaveLength(3)
-  })
-
-  it('focuses Email when only Name is valid', async () => {
-    const { container } = render(<Harness />)
-    await act(async () => {
-      fireEvent.change(field(container, 'name'), { target: { value: 'Jane Doe' } })
-    })
-    await submit(container)
-    expect(document.activeElement?.id).toBe('email')
-    expect(submitMock).not.toHaveBeenCalled()
   })
 
   it('never prints a thrown network message', async () => {
