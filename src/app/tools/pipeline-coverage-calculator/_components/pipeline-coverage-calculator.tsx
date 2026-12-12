@@ -15,8 +15,9 @@ import {
   formatMoney,
   formatMultiple,
   formatPercent,
+  isShorthandAmount,
   percentFieldError,
-  sanitizeAmount,
+  resolveAmount,
   targetFieldError,
 } from '@/lib/pipeline-coverage'
 
@@ -24,7 +25,7 @@ import {
 function parse(v: string, kind: AmountKind): number | undefined {
   if (v.trim() === '') return undefined
   if (amountInputError(v, kind) !== null) return Number.NaN
-  const n = Number(sanitizeAmount(v))
+  const n = Number(resolveAmount(v))
   return Number.isFinite(n) ? n : Number.NaN
 }
 
@@ -324,7 +325,9 @@ export function PipelineCoverageCalculator() {
 
 /**
  * Money input that shows grouped digits, keeps the caret on the same digit when a
- * grouping comma is inserted, and shows `error` (computed by the parent, so a
+ * grouping comma is inserted, keeps a valid k/M/B shorthand as typed while the field
+ * is focused (results already use its expansion) and expands it to grouped digits on
+ * blur, and shows `error` (computed by the parent, so a
  * required field can also flag an empty or zero value). A disallowed value
  * (letters, a sign, a repeated decimal point or an amount over $10B) is kept as
  * typed instead of being silently rewritten.
@@ -349,7 +352,9 @@ function MoneyField({
   const inputRef = useRef<HTMLInputElement>(null)
   const pendingCaret = useRef<number | null>(null)
   const errorId = `${id}-error`
-  const display = amountInputError(value, kind) === null ? formatGrouped(value) : value
+  const valid = amountInputError(value, kind) === null
+  const shorthand = valid && isShorthandAmount(value)
+  const display = valid && !shorthand ? formatGrouped(value) : value
 
   // No dependency list on purpose: restore the caret after every render that re-grouped the digits.
   useLayoutEffect(() => {
@@ -373,7 +378,7 @@ function MoneyField({
         aria-describedby={error !== null ? errorId : undefined}
         onChange={(e) => {
           const typed = e.target.value
-          if (amountInputError(typed, kind) !== null) {
+          if (amountInputError(typed, kind) !== null || isShorthandAmount(typed)) {
             onValueChange(typed)
             return
           }
@@ -383,7 +388,10 @@ function MoneyField({
             e.target.selectionStart ?? typed.length,
             next
           )
-          onValueChange(sanitizeAmount(typed))
+          onValueChange(resolveAmount(typed))
+        }}
+        onBlur={() => {
+          if (shorthand) onValueChange(resolveAmount(value))
         }}
         className={`${inputClass} pl-8`}
         placeholder={placeholder}
