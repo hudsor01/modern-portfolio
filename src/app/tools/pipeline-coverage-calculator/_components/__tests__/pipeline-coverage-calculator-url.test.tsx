@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { NuqsTestingAdapter } from 'nuqs/adapters/testing'
-import { prerender } from 'react-dom/static'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { CALCULATOR_DEFAULTS } from '@/lib/pipeline-coverage'
+import { prerenderWithQuery } from '../../../__tests__/_prerender'
 import { PipelineCoverageCalculator } from '../pipeline-coverage-calculator'
 import { PipelineCoverageCalculatorUrl } from '../pipeline-coverage-calculator-url'
 
@@ -28,14 +28,10 @@ afterEach(() => {
 
 describe('calculator prerender', () => {
   it('is the defaults with no Copy link whatever the query says', async () => {
-    const errors: unknown[] = []
-    const { prelude } = await prerender(
-      <NuqsTestingAdapter searchParams="?target=2500000&win=40">
-        <PipelineCoverageCalculatorUrl />
-      </NuqsTestingAdapter>,
-      { onError: (e) => void errors.push(e) }
+    const { html, errors } = await prerenderWithQuery(
+      '?target=2500000&win=40',
+      <PipelineCoverageCalculatorUrl />
     )
-    const html = await new Response(prelude).text()
     expect(errors).toEqual([])
     expect(html).toMatch(/<!--\$!--><template data-dgst=""/)
     expect(html).toContain('value="1,000,000"')

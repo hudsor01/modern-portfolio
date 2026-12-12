@@ -1,6 +1,7 @@
 'use client'
 
-import { useId, useMemo, useState } from 'react'
+import { useEffect, useId, useMemo, useState } from 'react'
+import { CopyLinkButton } from '@/components/tools/copy-link-button'
 import { Card } from '@/components/ui/card'
 import { CONTROL_HOVER, FOCUS_PROXY } from '@/components/ui/control'
 import { PILLARS, QUESTIONS, scoreMaturity, TIERS, type PillarId } from '@/lib/revops-maturity'
@@ -33,9 +34,26 @@ function badgeColor(score: number): string {
   return 'text-muted-foreground'
 }
 
-export function RevOpsMaturityScorecard() {
+/**
+ * `initialAnswers` seeds the answers (the URL wrapper passes validated ones),
+ * `onAnswersChange` reports them after every change, and `shareable` shows Copy link once
+ * at least one question is answered. With no props it is the plain empty scorecard.
+ */
+export function RevOpsMaturityScorecard({
+  initialAnswers,
+  onAnswersChange,
+  shareable = false,
+}: {
+  initialAnswers?: Record<string, number>
+  onAnswersChange?: (answers: Record<string, number>) => void
+  shareable?: boolean
+} = {}) {
   const groupName = useId()
-  const [answers, setAnswers] = useState<Record<string, number>>({})
+  const [answers, setAnswers] = useState<Record<string, number>>(initialAnswers ?? {})
+
+  useEffect(() => {
+    onAnswersChange?.(answers)
+  }, [answers, onAnswersChange])
 
   const result = useMemo(() => scoreMaturity(answers), [answers])
 
@@ -208,6 +226,7 @@ export function RevOpsMaturityScorecard() {
               </div>
             )}
           </div>
+          {shareable && result.answered > 0 && <CopyLinkButton />}
         </Card>
       </div>
     </div>
