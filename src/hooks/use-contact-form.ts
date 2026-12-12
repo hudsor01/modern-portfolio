@@ -4,11 +4,11 @@
  */
 
 import type { SubmitEvent } from 'react'
-import { useActionState, useCallback, useMemo, useState } from 'react'
+import { useActionState, useCallback, useEffect, useMemo, useState } from 'react'
 import { useForm } from '@tanstack/react-form'
 import { track } from '@vercel/analytics'
 import { z } from 'zod'
-import { contactFormSchema } from '@/lib/contact-schemas'
+import { contactFormSchema, SUBMISSION_FAILED } from '@/lib/contact-schemas'
 import { handleHookError } from '@/lib/error-handling'
 import { submitContactForm, submitContactFormAction } from '@/app/contact/actions'
 import type { ContactFormData } from '@/types/api'
@@ -42,6 +42,12 @@ export function useContactForm(): UseContactFormReturn {
   )
   const [localStatus, setLocalStatus] = useState<SubmitStatus>('idle')
   const [localError, setLocalError] = useState<Error | null>(null)
+  // False on the server and the first client render, so SSR markup carries no
+  // `novalidate` and a no-JS or pre-hydration submit keeps native validation.
+  const [mounted, setMounted] = useState(false)
+  useEffect(() => {
+    setMounted(true)
+  }, [])
   const [actionStateDismissed, setActionStateDismissed] = useState(false)
   // useForm re-applies defaultValues on every render, so values seeded from a
   // progressive result live in state and are cleared together with form.reset.
@@ -54,6 +60,13 @@ export function useContactForm(): UseContactFormReturn {
     defaultValues: defaults,
     validators: {
       onChange: contactFormSchema,
+    },
+    onSubmitInvalid: ({ value }) => {
+      const result = contactFormSchema.safeParse(value)
+      if (result.success) return
+      const fieldErrors = z.flattenError(result.error).fieldErrors as Record<string, string[]>
+      const first = FIELD_KEYS.find((key) => (fieldErrors[key]?.length ?? 0) > 0)
+      if (first) document.getElementById(first)?.focus()
     },
     onSubmit: async ({ value }) => {
       setActionStateDismissed(true)
@@ -72,13 +85,15 @@ export function useContactForm(): UseContactFormReturn {
           form.reset(initialFormData)
         } else {
           setLocalStatus('error')
-          setLocalError(new Error(result.error || 'Submission failed'))
+          setLocalError(new Error(result.error || SUBMISSION_FAILED))
         }
       } catch (err) {
         handleHookError(
           err,
           { operation: 'submitContactForm', component: 'useContactForm' },
-          setLocalError
+          // Log the real error, but keep only the fixed sentinel in state so a
+          // thrown message ("Failed to fetch") can never reach the UI.
+          (thrown) => setLocalError(thrown ? new Error(SUBMISSION_FAILED) : null)
         )
         setLocalStatus('error')
       }
@@ -112,7 +127,7 @@ export function useContactForm(): UseContactFormReturn {
   const error = useMemo<Error | null>(() => {
     if (localError) return localError
     if (showActionState && actionState.status === 'error') {
-      return new Error(actionState.error ?? 'Submission failed')
+      return new Error(actionState.error ?? SUBMISSION_FAILED)
     }
     return null
   }, [localError, showActionState, actionState.status, actionState.error])
@@ -177,6 +192,7 @@ export function useContactForm(): UseContactFormReturn {
     formAction,
     serverFieldErrors,
     fromAction,
+    noValidate: mounted,
   }
 }
 

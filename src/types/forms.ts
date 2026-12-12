@@ -114,4 +114,9 @@ export interface UseContactFormReturn {
    * redirects to /contact/sent instead.)
    */
   fromAction: boolean
+  /**
+   * True only after mount. Bind to `<form noValidate>` so no-JS and pre-hydration
+   * submits keep native validation while the hydrated form shows only schema errors.
+   */
+  noValidate: boolean
 }
