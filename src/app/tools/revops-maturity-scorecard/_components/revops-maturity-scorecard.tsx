@@ -3,14 +3,7 @@
 import { useId, useMemo, useState } from 'react'
 import { Card } from '@/components/ui/card'
 import { CONTROL_HOVER, FOCUS_PROXY } from '@/components/ui/control'
-import {
-  PILLARS,
-  QUESTIONS,
-  scoreMaturity,
-  TIERS,
-  tierForScore,
-  type PillarId,
-} from '@/lib/revops-maturity'
+import { PILLARS, QUESTIONS, scoreMaturity, TIERS, type PillarId } from '@/lib/revops-maturity'
 
 const SCALE = [
   { value: 1, label: 'Not at all' },
@@ -45,7 +38,6 @@ export function RevOpsMaturityScorecard() {
   const [answers, setAnswers] = useState<Record<string, number>>({})
 
   const result = useMemo(() => scoreMaturity(answers), [answers])
-  const tier = tierForScore(result.overallScore)
 
   const setAnswer = (id: string, value: number) => setAnswers((prev) => ({ ...prev, [id]: value }))
 
@@ -152,7 +144,7 @@ export function RevOpsMaturityScorecard() {
           {result.everyPillarAnswered && (
             <>
               <p className="mt-1">Overall score {result.overallScore.toFixed(1)} / 5</p>
-              {tier && <p className="mt-3">{tier.blurb}</p>}
+              <p className="mt-3">{result.blurb}</p>
             </>
           )}
 
