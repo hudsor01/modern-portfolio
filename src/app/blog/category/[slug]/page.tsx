@@ -6,7 +6,7 @@ import { headers } from 'next/headers'
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
 import { Navbar } from '@/components/layout/navbar'
-import { BlogFeaturedImage } from '@/components/blog/blog-featured-image'
+import { BlogCardCover } from '@/components/blog/blog-card-cover'
 import { BlogCategoryJsonLd } from '@/components/seo/blog-json-ld'
 import { BreadcrumbListJsonLd } from '@/components/seo/json-ld/breadcrumb-json-ld'
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card'
@@ -236,20 +236,10 @@ export default async function BlogCategoryPage({ params }: BlogCategoryPageProps
                     >
                       <Card lift className="h-full overflow-hidden">
                         {post.featuredImage && (
-                          <div className="relative aspect-16/10 overflow-hidden">
-                            <BlogFeaturedImage
-                              src={post.featuredImage}
-                              alt={post.title}
-                              postSlug={post.slug}
-                              fallbackVariant="card"
-                              fill
-                              // First row (3 columns on desktop) holds the LCP candidate.
-                              loading={index < 3 ? 'eager' : 'lazy'}
-                              fetchPriority={index === 0 ? 'high' : undefined}
-                              className="object-cover transition-transform duration-300 ease-out group-hover:scale-105"
-                              sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
-                            />
-                          </div>
+                          <BlogCardCover
+                            post={{ ...post, featuredImage: post.featuredImage }}
+                            index={index}
+                          />
                         )}
                         <CardHeader>
                           <span className={`${CATEGORY_CHIP_CLASSES} mb-2`}>{category.name}</span>

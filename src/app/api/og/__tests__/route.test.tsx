@@ -104,6 +104,14 @@ function walk(node: unknown, visit: (n: any) => void) {
 
 const lastCall = () => imageResponseCtor.mock.calls.at(-1)! as [unknown, any]
 
+/** Asserts the last render was the 1200x750 cover with the day-long cache; returns its element tree. */
+function expectCover(res: Response) {
+  const [element, opts] = lastCall()
+  expect(opts).toMatchObject({ width: 1200, height: 750 })
+  expect(res.headers.get('Cache-Control')).toBe(PAGE_CACHE)
+  return element
+}
+
 describe('GET /api/og', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -221,10 +229,7 @@ describe('GET /api/og', () => {
 
   describe('blog cover variant (B-18)', () => {
     it('draws the home heading at 1200x750 with no category when no post is given', async () => {
-      const res = await GET(req('?variant=card'))
-      const [element, opts] = lastCall()
-      expect(opts).toMatchObject({ width: 1200, height: 750 })
-      expect(res.headers.get('Cache-Control')).toBe(PAGE_CACHE)
+      const element = expectCover(await GET(req('?variant=card')))
       expect(nodeWithText(element, OG_PAGES.home.heading)).toBeDefined()
       expect(JSON.stringify(element)).not.toContain('"textTransform":"uppercase"')
       const sizes = [...JSON.stringify(element).matchAll(/"fontSize":"(\d+)px"/g)].map((m) =>
@@ -288,10 +293,7 @@ describe('GET /api/og', () => {
 
     it('draws a found post as the 1200x750 cover with variant=card', async () => {
       findFirstMock.mockResolvedValue(found)
-      const res = await GET(req('?post=pipeline-hygiene&variant=card'))
-      const [element, opts] = lastCall()
-      expect(opts).toMatchObject({ width: 1200, height: 750 })
-      expect(res.headers.get('Cache-Control')).toBe(PAGE_CACHE)
+      const element = expectCover(await GET(req('?post=pipeline-hygiene&variant=card')))
       expect(nodeWithText(element, 'Pipeline Hygiene')).toBeDefined()
       expect(nodeWithText(element, 'Revenue Operations')).toBeDefined()
     })

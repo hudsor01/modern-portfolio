@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { mockCountingReadFile, mockReadFileFailingOnce } from './_shared/og-readfile-mocks'
 
 vi.mock('server-only', () => ({}))
 
@@ -24,11 +25,7 @@ describe('loadOgHeadshot', () => {
   })
 
   it('returns the same promise on a second call and reads once', async () => {
-    const readFile = vi.fn(async (...args: unknown[]) => {
-      const real = await vi.importActual<typeof import('node:fs/promises')>('node:fs/promises')
-      return real.readFile(args[0] as string)
-    })
-    vi.doMock('node:fs/promises', () => ({ readFile }))
+    const readFile = mockCountingReadFile()
     const { loadOgHeadshot } = await import('@/lib/og-headshot')
     const first = loadOgHeadshot()
     expect(loadOgHeadshot()).toBe(first)
@@ -37,16 +34,7 @@ describe('loadOgHeadshot', () => {
   })
 
   it('rejects when the read fails and retries on the next call', async () => {
-    let calls = 0
-    vi.doMock('node:fs/promises', async () => {
-      const real = await vi.importActual<typeof import('node:fs/promises')>('node:fs/promises')
-      return {
-        readFile: (path: string) => {
-          calls++
-          return calls === 1 ? Promise.reject(new Error('ENOENT')) : real.readFile(path)
-        },
-      }
-    })
+    mockReadFileFailingOnce()
     const { loadOgHeadshot } = await import('@/lib/og-headshot')
     await expect(loadOgHeadshot()).rejects.toThrow('ENOENT')
     await expect(loadOgHeadshot()).resolves.toMatch(/^data:image\/jpeg;base64,/)

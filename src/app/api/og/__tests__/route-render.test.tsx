@@ -49,14 +49,18 @@ function pngSize(png: Buffer) {
   return { width: png.readUInt32BE(16), height: png.readUInt32BE(20) }
 }
 
+async function expectCard630(res: Response) {
+  expect(pngSize(Buffer.from(await res.arrayBuffer()))).toEqual({ width: 1200, height: 630 })
+  expect(networkCalls).toEqual([])
+}
+
 describe('/api/og real render of every card', () => {
   it.each(Object.keys(OG_PAGES))(
     'renders ?page=%s as a 1200x630 PNG with no fetch',
     async (key) => {
       const res = await GET(new NextRequest(`http://localhost/api/og?page=${key}`))
       expect(res.status).toBe(200)
-      expect(pngSize(Buffer.from(await res.arrayBuffer()))).toEqual({ width: 1200, height: 630 })
-      expect(networkCalls).toEqual([])
+      await expectCard630(res)
     },
     30_000
   )
@@ -66,15 +70,11 @@ describe('/api/og real render of every card', () => {
       title: 'MQL → SQL handoffs: win rate ≥ 30% in Łódź',
       category: { name: 'Revenue Operations' },
     })
-    const res = await GET(new NextRequest('http://localhost/api/og?post=probe'))
-    expect(pngSize(Buffer.from(await res.arrayBuffer()))).toEqual({ width: 1200, height: 630 })
-    expect(networkCalls).toEqual([])
+    await expectCard630(await GET(new NextRequest('http://localhost/api/og?post=probe')))
   }, 30_000)
 
   it('renders ?project=revenue-kpi as a 1200x630 PNG with no fetch', async () => {
-    const res = await GET(new NextRequest('http://localhost/api/og?project=revenue-kpi'))
-    expect(pngSize(Buffer.from(await res.arrayBuffer()))).toEqual({ width: 1200, height: 630 })
-    expect(networkCalls).toEqual([])
+    await expectCard630(await GET(new NextRequest('http://localhost/api/og?project=revenue-kpi')))
   }, 30_000)
 })
 

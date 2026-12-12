@@ -33,6 +33,7 @@ vi.mock('@/components/seo/json-ld/breadcrumb-json-ld', async () =>
 
 import BlogCategoryPage from '../page'
 import { BlogFeaturedImage } from '@/components/blog/blog-featured-image'
+import { BlogCardCover } from '@/components/blog/blog-card-cover'
 
 const BOILERPLATE =
   'I spent six years in the Texas Army National Guard learning leadership and discipline.'
@@ -92,7 +93,10 @@ describe('category page cards', () => {
     const descriptions: string[] = []
     const titleClasses: string[] = []
     let hasBadge = false
-    walk(tree, (el) => {
+    const visit = (el: Parameters<Parameters<typeof walk>[1]>[0]) => {
+      // The card cover is a plain wrapper: expand it so its BlogFeaturedImage is seen.
+      if (el.type === BlogCardCover)
+        walk(BlogCardCover(el.props as Parameters<typeof BlogCardCover>[0]), visit)
       if (el.type === BlogFeaturedImage) {
         images.push(String(el.props.src))
         variants.push(el.props.fallbackVariant)
@@ -106,7 +110,8 @@ describe('category page cards', () => {
       if (typeof el.type === 'function' && el.type.name === 'CardDescription')
         descriptions.push(String(el.props.children))
       if (typeof el.type === 'function' && el.type.name === 'Badge') hasBadge = true
-    })
+    }
+    walk(tree, visit)
     expect(images).toEqual([COVER, ogPostUrl('p2', 'card')])
     expect(chips).toEqual(['Revenue Operations', 'Revenue Operations'])
     // Same 16:10 card cover and chip look as the /blog cards.

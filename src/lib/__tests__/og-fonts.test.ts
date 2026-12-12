@@ -3,6 +3,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import nextConfig from '../../../next.config.js'
+import { mockCountingReadFile, mockReadFileFailingOnce } from './_shared/og-readfile-mocks'
 
 vi.mock('server-only', () => ({}))
 
@@ -132,11 +133,7 @@ describe('loadOgFonts', () => {
   })
 
   it('returns the same promise on a second call and reads each file once', async () => {
-    const readFile = vi.fn(async (...args: unknown[]) => {
-      const real = await vi.importActual<typeof import('node:fs/promises')>('node:fs/promises')
-      return real.readFile(args[0] as string)
-    })
-    vi.doMock('node:fs/promises', () => ({ readFile }))
+    const readFile = mockCountingReadFile()
     const { loadOgFonts } = await import('@/lib/og-fonts')
     const first = loadOgFonts()
     expect(loadOgFonts()).toBe(first)
@@ -145,16 +142,7 @@ describe('loadOgFonts', () => {
   })
 
   it('clears the cache when a read fails, so a later call retries', async () => {
-    let calls = 0
-    vi.doMock('node:fs/promises', async () => {
-      const real = await vi.importActual<typeof import('node:fs/promises')>('node:fs/promises')
-      return {
-        readFile: (path: string) => {
-          calls++
-          return calls === 1 ? Promise.reject(new Error('ENOENT')) : real.readFile(path)
-        },
-      }
-    })
+    mockReadFileFailingOnce()
     const { loadOgFonts } = await import('@/lib/og-fonts')
     await expect(loadOgFonts()).rejects.toThrow('ENOENT')
     await expect(loadOgFonts()).resolves.toHaveLength(3)
