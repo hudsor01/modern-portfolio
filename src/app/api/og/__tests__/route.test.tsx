@@ -338,11 +338,11 @@ describe('GET /api/og', () => {
       expect(bordered).toBe(0)
     })
 
-    it('renders metric tiles', async () => {
+    it('draws the Partnership onboarding pair', async () => {
       const t = JSON.stringify(await tree('?project=partnership-program-implementation'))
-      expect(t).toContain('90%+')
-      expect(t).toContain('35%')
-      expect(t).not.toContain('→')
+      expect(t).toContain('6+ weeks → 15 days')
+      expect(t).toContain('Before')
+      expect(t).toContain('After')
     })
 
     it.each(['nope', '../x', 'REVENUE-KPI', 'a'.repeat(101), ''])(

@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { buildProjectPreview, type PreviewSource } from '@/lib/project-preview'
+import { REVENUE_IMPACT, REVENUE_IMPACT_LABEL } from '@/lib/stats'
 import { showcaseProjects } from '../projects'
 
 type P = { metric: string; before: string; after: string }
@@ -24,10 +25,10 @@ const EXPECTED: Record<string, Expected> = {
     rows: [
       p('Forecast Accuracy', '82%', '94%'),
       p('Forecast Variance', '18%', '6%'),
-      i('Manual Reporting Time', '67%'),
+      p('Manual Reporting Time', '15 hours/week', '5 hours/week'),
     ],
     displayMetrics: [
-      ['Revenue Increase', '$4.2M'],
+      [REVENUE_IMPACT_LABEL, REVENUE_IMPACT],
       ['Manual Reporting Cut', '67%'],
       ['Forecast Accuracy', '94%'],
     ],
@@ -133,12 +134,7 @@ const EXPECTED: Record<string, Expected> = {
     ],
   },
   'partnership-program-implementation': {
-    rows: [],
-    metrics: [
-      { label: 'Active Partners', value: '47' },
-      { label: 'Automation', value: '90%+' },
-      { label: 'Revenue from Partners', value: '35%' },
-    ],
+    rows: [p('Partner Onboarding', '6+ weeks', '15 days')],
     displayMetrics: [
       ['Active Partners', '47'],
       ['Automation', '90%+'],
@@ -294,12 +290,9 @@ describe('preview catalog (top level)', () => {
   it('the table covers exactly the showcase slugs', () => {
     expect(Object.keys(EXPECTED).sort()).toEqual(showcaseProjects.map((s) => s.slug).sort())
   })
-  it('partnership-program-implementation is the only metrics-fallback project and none is empty', () => {
+  it('every project draws result rows; none falls back to metrics or is empty', () => {
     const kinds = showcaseProjects.map((s) => [s.slug, buildProjectPreview(s).kind] as const)
-    expect(kinds.filter(([, k]) => k === 'metrics').map(([s]) => s)).toEqual([
-      'partnership-program-implementation',
-    ])
-    expect(kinds.filter(([, k]) => k === 'empty')).toEqual([])
+    expect(kinds.filter(([, k]) => k !== 'rows')).toEqual([])
   })
 })
 
