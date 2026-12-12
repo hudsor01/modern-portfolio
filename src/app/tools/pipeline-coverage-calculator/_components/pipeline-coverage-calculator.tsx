@@ -53,17 +53,17 @@ const inputClass = cn(
 
 /**
  * `initial` seeds the six fields (the URL wrapper passes validated values), `onShareChange`
- * reports their current texts after every render that changed them, and `shareable` shows
- * Copy link once the result is valid. With no props it is the plain tool at its defaults.
+ * reports their current texts after every render that changed them, and `shareUrl` (which
+ * builds the link for the current inputs) shows Copy link once the result is valid. With no props it is the plain tool at its defaults.
  */
 export function PipelineCoverageCalculator({
   initial,
   onShareChange,
-  shareable = false,
+  shareUrl,
 }: {
   initial?: CalculatorInputs
   onShareChange?: (values: CalculatorInputs) => void
-  shareable?: boolean
+  shareUrl?: () => string
 } = {}) {
   const ids = {
     target: useId(),
@@ -354,7 +354,7 @@ export function PipelineCoverageCalculator({
             </div>
           )}
         </div>
-        {shareable && !firstInvalid && <CopyLinkButton />}
+        {shareUrl && !firstInvalid && <CopyLinkButton getUrl={shareUrl} />}
       </Card>
     </div>
   )

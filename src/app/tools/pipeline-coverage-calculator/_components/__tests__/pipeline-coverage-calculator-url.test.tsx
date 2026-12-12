@@ -85,6 +85,28 @@ describe('PipelineCoverageCalculatorUrl (live)', () => {
   })
 })
 
+describe('Copy link right after an edit', () => {
+  it('copies the new inputs before the address bar has them', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    try {
+      renderLive('')
+      fireEvent.change(target(), { target: { value: '3000000' } })
+      // The testing adapter never touches window.location, so this proves the copied URL
+      // comes from the reported record and not from the (lagging) address bar.
+      expect(window.location.search).toBe('')
+      fireEvent.click(screen.getByRole('button', { name: 'Copy link' }))
+      await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1))
+      const copied = new URL(writeText.mock.calls[0]![0] as string)
+      expect(copied.pathname).toBe('/tools/pipeline-coverage-calculator')
+      expect(copied.searchParams.get('target')).toBe('3000000')
+      expect(copied.searchParams.has('win')).toBe(false)
+    } finally {
+      Reflect.deleteProperty(navigator, 'clipboard')
+    }
+  })
+})
+
 describe('PipelineCoverageCalculator share props', () => {
   it('seeds from initial and reports its texts', () => {
     const onShareChange = vi.fn()
@@ -92,7 +114,7 @@ describe('PipelineCoverageCalculator share props', () => {
       <PipelineCoverageCalculator
         initial={{ ...CALCULATOR_DEFAULTS, target: '2500000', win: '40' }}
         onShareChange={onShareChange}
-        shareable
+        shareUrl={() => 'http://localhost/'}
       />
     )
     expect(target().value).toBe('2,500,000')

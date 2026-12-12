@@ -4,7 +4,7 @@
  * nuqs falls back to the default, and nothing invalid is ever read or written. Defaults
  * serialise to no param (clearOnDefault). Values are rendered only as React text.
  */
-import { createParser } from 'nuqs'
+import { createParser, createSerializer } from 'nuqs'
 import {
   type AmountKind,
   amountInputError,
@@ -22,13 +22,15 @@ const MAX_URL_VALUE = 64
 function moneyUrlValue(raw: string, kind: AmountKind): string | null {
   if (raw.trim() === '' || raw.length > MAX_URL_VALUE) return null
   const error = kind === 'target' ? targetFieldError(raw) : amountInputError(raw, 'amount')
-  return error === null ? resolveAmount(raw) : null
+  // Leading zeros are dropped so "007k" and "7k" share one URL ("7000").
+  return error === null ? resolveAmount(raw).replace(/^0+(?=\d)/, '') : null
 }
 
 function percentUrlValue(raw: string, field: 'win' | 'qualified' | 'safety'): string | null {
-  if (raw === '' || raw.length > MAX_URL_VALUE) return null
-  if (!/^\d+(\.\d+)?$/.test(raw)) return null
-  return percentFieldError(raw, false, field) === null ? raw : null
+  if (raw.trim() === '' || raw.length > MAX_URL_VALUE) return null
+  // The same check the field runs, then one canonical spelling: every value the number
+  // input accepts (".5", "1e1", "-0") round-trips as the number it means ("0.5", "10", "0").
+  return percentFieldError(raw, false, field) === null ? String(Number(raw)) : null
 }
 
 const CALCULATOR_URL_FIELDS: Record<keyof CalculatorInputs, (raw: string) => string | null> = {
@@ -56,6 +58,12 @@ export const calculatorUrlParsers = {
   safety: calculatorParser('safety'),
 }
 
+/**
+ * The full URL for a calculator record, built from the record itself rather than read
+ * from the address bar, so Copy link never lags nuqs' throttled write.
+ */
+export const calculatorShareUrl = createSerializer(calculatorUrlParsers)
+
 /** The URL record for the calculator's current field texts; null drops the param. */
 export function calculatorUrlRecord(
   values: CalculatorInputs
@@ -77,10 +85,15 @@ function serializeAnswers(answers: Record<string, number>): string {
   }).join('')
 }
 
-/** Scorecard answers: one character per question in order, 1-5 or '-' (unanswered). */
+const ANSWERS_CODE = new RegExp(`^[1-5-]{${QUESTIONS.length}}$`)
+
+/**
+ * Scorecard answers: one character per question in order, 1-5 or '-' (unanswered).
+ * Anything else (wrong length, any other character) is not a code and reads as null.
+ */
 export const answersUrlParser = createParser<Record<string, number>>({
   parse(value) {
-    if (value.length !== QUESTIONS.length) return null
+    if (!ANSWERS_CODE.test(value)) return null
     const answers: Record<string, number> = {}
     QUESTIONS.forEach((q, i) => {
       const char = value[i] ?? ''
@@ -91,6 +104,12 @@ export const answersUrlParser = createParser<Record<string, number>>({
   serialize: serializeAnswers,
   eq: (a, b) => serializeAnswers(a) === serializeAnswers(b),
 }).withDefault({})
+
+/** The scorecard's `a` param name, shared by the wrapper and its share URL. */
+export const ANSWERS_PARAM = 'a'
+
+/** The full URL for a set of answers (see calculatorShareUrl). */
+export const answersShareUrl = createSerializer({ [ANSWERS_PARAM]: answersUrlParser })
 
 /** Reason string for TabStateBoundary (see src/components/projects/tab-state-boundary.tsx). */
 export const TOOL_URL_STATE_REASON =

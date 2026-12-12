@@ -36,17 +36,17 @@ function badgeColor(score: number): string {
 
 /**
  * `initialAnswers` seeds the answers (the URL wrapper passes validated ones),
- * `onAnswersChange` reports them after every change, and `shareable` shows Copy link once
- * at least one question is answered. With no props it is the plain empty scorecard.
+ * `onAnswersChange` reports them after every change, and `shareUrl` (which builds the link
+ * for the current answers) shows Copy link once at least one question is answered. With no props it is the plain empty scorecard.
  */
 export function RevOpsMaturityScorecard({
   initialAnswers,
   onAnswersChange,
-  shareable = false,
+  shareUrl,
 }: {
   initialAnswers?: Record<string, number>
   onAnswersChange?: (answers: Record<string, number>) => void
-  shareable?: boolean
+  shareUrl?: () => string
 } = {}) {
   const groupName = useId()
   const [answers, setAnswers] = useState<Record<string, number>>(initialAnswers ?? {})
@@ -226,7 +226,7 @@ export function RevOpsMaturityScorecard({
               </div>
             )}
           </div>
-          {shareable && result.answered > 0 && <CopyLinkButton />}
+          {shareUrl && result.answered > 0 && <CopyLinkButton getUrl={shareUrl} />}
         </Card>
       </div>
     </div>

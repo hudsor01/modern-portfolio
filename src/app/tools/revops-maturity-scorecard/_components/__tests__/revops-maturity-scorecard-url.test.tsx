@@ -75,7 +75,7 @@ describe('RevOpsMaturityScorecard share props', () => {
       <RevOpsMaturityScorecard
         initialAnswers={initial}
         onAnswersChange={onAnswersChange}
-        shareable
+        shareUrl={() => 'http://localhost/'}
       />
     )
     expect(onAnswersChange).toHaveBeenCalledWith(initial)
@@ -86,8 +86,8 @@ describe('RevOpsMaturityScorecard share props', () => {
       expect(live.contains(button)).toBe(false)
   })
 
-  it('has no Copy link without answers or without shareable', () => {
-    const { unmount } = render(<RevOpsMaturityScorecard shareable />)
+  it('has no Copy link without answers or without shareUrl', () => {
+    const { unmount } = render(<RevOpsMaturityScorecard shareUrl={() => 'http://localhost/'} />)
     expect(screen.queryByRole('button', { name: 'Copy link' })).toBeNull()
     unmount()
     render(<RevOpsMaturityScorecard initialAnswers={{ [QUESTIONS[0]!.id]: 3 }} />)

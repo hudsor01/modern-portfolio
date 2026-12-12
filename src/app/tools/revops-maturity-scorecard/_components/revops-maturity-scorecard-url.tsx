@@ -3,10 +3,13 @@
 import { useCallback, useRef } from 'react'
 import { useQueryState } from 'nuqs'
 import { TabStateBoundary } from '@/components/projects/tab-state-boundary'
-import { answersUrlParser, TOOL_URL_STATE_REASON } from '@/lib/tool-url-state'
+import {
+  ANSWERS_PARAM,
+  answersShareUrl,
+  answersUrlParser,
+  TOOL_URL_STATE_REASON,
+} from '@/lib/tool-url-state'
 import { RevOpsMaturityScorecard } from './revops-maturity-scorecard'
-
-const ANSWERS_PARAM = 'a'
 
 /**
  * The only reader of the scorecard's `a` param. The page is force-static, so its prerender
@@ -20,9 +23,11 @@ function ScorecardFromUrl() {
     answersUrlParser.withOptions({ history: 'replace' })
   )
   const written = useRef<string | null>(null)
+  const latest = useRef(answers)
 
   const onAnswersChange = useCallback(
     (next: Record<string, number>) => {
+      latest.current = next
       const code = answersUrlParser.serialize(next)
       if (code === written.current) return
       written.current = code
@@ -31,8 +36,21 @@ function ScorecardFromUrl() {
     [setAnswers]
   )
 
+  // Built from the answers just reported (see the calculator wrapper).
+  const shareUrl = useCallback(
+    () =>
+      answersShareUrl(window.location.href, {
+        [ANSWERS_PARAM]: Object.keys(latest.current).length > 0 ? latest.current : null,
+      }),
+    []
+  )
+
   return (
-    <RevOpsMaturityScorecard initialAnswers={answers} onAnswersChange={onAnswersChange} shareable />
+    <RevOpsMaturityScorecard
+      initialAnswers={answers}
+      onAnswersChange={onAnswersChange}
+      shareUrl={shareUrl}
+    />
   )
 }
 

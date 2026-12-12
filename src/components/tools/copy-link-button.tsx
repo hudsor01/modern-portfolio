@@ -7,11 +7,11 @@ import { useToast } from '@/hooks/use-sonner-toast'
 const COPY_FAILED = "Couldn't copy the link. Copy it from the address bar instead."
 
 /**
- * Shared by both tools. Reads the URL at click time, after nuqs has replaced it with the
- * current inputs. The Sonner toast is the only announcement (no live region here), and
+ * Shared by both tools. `getUrl` builds the link from the tool's current state at click
+ * time (never `location.href`, which lags nuqs' throttled URL write). The Sonner toast is the only announcement (no live region here), and
  * the label never changes. Rendered only when there is something to share: callers decide.
  */
-export function CopyLinkButton() {
+export function CopyLinkButton({ getUrl }: { getUrl: () => string }) {
   const { success, error } = useToast()
 
   async function copy() {
@@ -22,7 +22,7 @@ export function CopyLinkButton() {
       return
     }
     try {
-      await clipboard.writeText(window.location.href)
+      await clipboard.writeText(getUrl())
       success('Link copied')
     } catch {
       error(COPY_FAILED)

@@ -4,7 +4,10 @@ import { TAB_STATE_REASON } from '@/components/projects/tab-state-boundary'
 import { CALCULATOR_DEFAULTS } from '@/lib/pipeline-coverage'
 import { QUESTIONS } from '@/lib/revops-maturity'
 import {
+  ANSWERS_PARAM,
+  answersShareUrl,
   answersUrlParser,
+  calculatorShareUrl,
   calculatorUrlParsers,
   calculatorUrlRecord,
   TOOL_URL_STATE_REASON,
@@ -37,6 +40,14 @@ describe('calculatorUrlParsers', () => {
     expect(P.pipe.parse(raw)).toBe(out)
   })
 
+  it.each([
+    ['007', '7'],
+    ['007k', '7000'],
+    ['0.5k', '500'],
+  ])('deal/pipe drop leading zeros: %s -> %s', (raw, out) => {
+    expect(P.deal.parse(raw)).toBe(out)
+  })
+
   it.each(['abc', '-1', '10.1b', ''])('deal/pipe rejects %j', (raw) => {
     expect(P.deal.parse(raw)).toBeNull()
     expect(P.pipe.parse(raw)).toBeNull()
@@ -45,7 +56,20 @@ describe('calculatorUrlParsers', () => {
   it.each(['25', '40.5'])('win accepts %s', (raw) => {
     expect(P.win.parse(raw)).toBe(raw)
   })
-  it.each(['0', '150', '-5', '1e1', 'abc', ''])('win rejects %j', (raw) => {
+  // Every spelling the number input accepts round-trips as the number it means.
+  it.each([
+    ['.5', '0.5'],
+    ['1e1', '10'],
+    ['2.5e1', '25'],
+    ['040', '40'],
+  ])('win %s -> %s', (raw, out) => {
+    expect(P.win.parse(raw)).toBe(out)
+  })
+  it('qualified and safety read -0 as 0', () => {
+    expect(P.qual.parse('-0')).toBe('0')
+    expect(P.safety.parse('-0')).toBe('0')
+  })
+  it.each(['0', '150', '-5', '1e3', 'abc', '', 'Infinity'])('win rejects %j', (raw) => {
     expect(P.win.parse(raw)).toBeNull()
   })
 
@@ -107,11 +131,9 @@ describe('answersUrlParser', () => {
     expect(answersUrlParser.parse(raw)).toBeNull()
   })
 
-  it('treats out-of-range characters as unanswered', () => {
-    for (const bad of ['7', '0', 'x']) {
-      const a = answersUrlParser.parse(bad + '3'.repeat(15))
-      expect(Object.keys(a ?? {})).toHaveLength(15)
-      expect(a?.p1).toBeUndefined()
+  it('rejects a code with any character other than 1-5 or -', () => {
+    for (const bad of ['7', '0', 'x', ' ']) {
+      expect(answersUrlParser.parse(bad + '3'.repeat(15))).toBeNull()
     }
   })
 
@@ -128,6 +150,31 @@ describe('answersUrlParser', () => {
     expect(answersUrlParser.eq({ p1: 1, p2: 2 }, { p2: 2, p1: 1 })).toBe(true)
     expect(answersUrlParser.eq({ p1: 1 }, { p1: 2 })).toBe(false)
     expect(answersUrlParser.defaultValue).toEqual({})
+  })
+})
+
+describe('share URLs', () => {
+  it('calculatorShareUrl writes the record and clears defaults and nulls', () => {
+    const url = calculatorShareUrl('http://localhost/tools/pipeline-coverage-calculator?target=1', {
+      target: '2500000',
+      win: CALCULATOR_DEFAULTS.win,
+      deal: null,
+      pipe: '50000',
+      qual: CALCULATOR_DEFAULTS.qual,
+      safety: CALCULATOR_DEFAULTS.safety,
+    })
+    const parsed = new URL(url)
+    expect(parsed.pathname).toBe('/tools/pipeline-coverage-calculator')
+    expect([...parsed.searchParams.keys()].sort()).toEqual(['pipe', 'target'])
+    expect(parsed.searchParams.get('target')).toBe('2500000')
+  })
+
+  it('answersShareUrl writes the code, and null removes it', () => {
+    const base = 'http://localhost/tools/revops-maturity-scorecard'
+    expect(
+      new URL(answersShareUrl(base, { [ANSWERS_PARAM]: { p1: 3 } })).searchParams.get('a')
+    ).toBe(`3${'-'.repeat(15)}`)
+    expect(new URL(answersShareUrl(`${base}?a=x`, { [ANSWERS_PARAM]: null })).search).toBe('')
   })
 })
 

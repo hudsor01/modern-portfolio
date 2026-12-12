@@ -113,12 +113,13 @@ test.describe('revops maturity scorecard URL state', () => {
     await open(page, `${CARD}?a=3---------------`)
     await answered(page, '1 of 16 answered')
 
-    await open(page, `${CARD}?a=33`)
-    await answered(page, '0 of 16 answered')
-    await expect.poll(() => new URL(page.url()).searchParams.has('a')).toBe(false)
-
-    await open(page, `${CARD}?a=7333333333333333`)
-    await answered(page, '15 of 16 answered')
+    // A wrong length or any character other than 1-5 or '-' is not a code: no answers,
+    // and the param is dropped from the URL.
+    for (const bad of ['33', '7333333333333333']) {
+      await open(page, `${CARD}?a=${bad}`)
+      await answered(page, '0 of 16 answered')
+      await expect.poll(() => new URL(page.url()).searchParams.has('a')).toBe(false)
+    }
   })
 
   test('answers replace the URL, survive a reload and Reset clears the param', async ({
