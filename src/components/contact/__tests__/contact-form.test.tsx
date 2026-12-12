@@ -5,6 +5,8 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { ContactForm } from '../contact-form'
 import type { UseContactFormReturn } from '@/types/forms'
 import { CONTACT_LIMITS, CONTACT_MINIMUMS } from '@/lib/schemas'
+import { SUBMISSION_FAILED } from '@/lib/contact-schemas'
+import { CONTACT, mailtoHref } from '@/lib/contact-info'
 
 let stubValues: Record<string, string> = {}
 let stubErrors: Record<string, unknown[]> = {}
@@ -74,10 +76,30 @@ function renderForm(
     formAction: vi.fn(),
     serverFieldErrors: {},
     fromAction: false,
+    noValidate: false,
     ...overrides,
   } as UseContactFormReturn
   const utils = render(<ContactForm form={props} />)
   return { ...utils, form }
+}
+
+function formProps(overrides: Partial<UseContactFormReturn>): UseContactFormReturn {
+  return {
+    form: createFormStub(),
+    formData: {},
+    errors: {},
+    handleSubmit: vi.fn(),
+    submitStatus: 'idle',
+    progress: 0,
+    isSubmitting: false,
+    resetForm: vi.fn(),
+    error: null,
+    formAction: vi.fn(),
+    serverFieldErrors: {},
+    fromAction: false,
+    noValidate: false,
+    ...overrides,
+  } as unknown as UseContactFormReturn
 }
 
 describe('ContactForm', () => {
@@ -208,7 +230,9 @@ describe('ContactForm', () => {
     const alerts = screen.getAllByRole('alert')
     expect(alerts).toHaveLength(1)
     const msg = alerts[0]!
-    expect(msg.textContent).toMatch(/failed to send message\. rate limit exceeded/i)
+    expect(msg.textContent).toBe(
+      `Rate limit exceeded. You can also email me directly at ${CONTACT.email}.`
+    )
     const btn = screen.getByRole('button', { name: /send message/i })
     const notice = screen.getByRole('link', { name: /privacy policy/i }).closest('p')!
     expect(btn.compareDocumentPosition(msg) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
@@ -267,12 +291,45 @@ describe('ContactForm', () => {
     expect(banner).not.toContain('data-focus-target')
   })
 
-  it('falls back to a generic retry message when no specific reason exists', () => {
-    renderForm({ submitStatus: 'error' })
-    expect(screen.getAllByRole('alert')).toHaveLength(1)
-    expect(screen.getByRole('alert').textContent).toMatch(
-      /failed to send message\. please try again/i
+  it.each([
+    ['no error', {}],
+    ['the sentinel', { error: new Error(SUBMISSION_FAILED) }],
+  ] as const)('shows the friendly failure copy with a mailto link for %s', (_label, extra) => {
+    renderForm({ submitStatus: 'error', ...extra })
+    const alerts = screen.getAllByRole('alert')
+    expect(alerts).toHaveLength(1)
+    expect(alerts[0]!.textContent).toBe(
+      `Your message didn't send. Check your connection and try again, or email me directly at ${CONTACT.email}.`
     )
+    expect(alerts[0]!.textContent).not.toContain('Failed to send message')
+    expect(alerts[0]!.textContent).not.toContain(SUBMISSION_FAILED)
+    const link = screen.getByRole('link', { name: CONTACT.email })
+    expect(link.getAttribute('href')).toBe(mailtoHref)
+    expect(link.className).toBe('text-link')
+  })
+
+  it('does not double the period of a server message', () => {
+    renderForm({ submitStatus: 'error', error: new Error('Please check your form and try again.') })
+    expect(screen.getByRole('alert').textContent).toBe(
+      `Please check your form and try again. You can also email me directly at ${CONTACT.email}.`
+    )
+  })
+
+  it('binds noValidate only when the hook says so', () => {
+    expect(
+      renderToStaticMarkup(<ContactForm form={formProps({ noValidate: false })} />)
+    ).not.toMatch(/novalidate/i)
+    const { container } = renderForm({ noValidate: true })
+    expect(container.querySelector('form')!.noValidate).toBe(true)
+  })
+
+  it('shows only the first message of a field and describes the control with it', () => {
+    const { container } = renderForm({}, {}, { name: ['first', 'second'] })
+    const err = container.querySelector('#name-error')!
+    expect(err.textContent).toBe('first')
+    expect(err.getAttribute('data-slot')).toBe('field-error')
+    expect(container.querySelector('#name')!.getAttribute('aria-describedby')).toBe('name-error')
+    expect(container.querySelector('#email')!.hasAttribute('aria-describedby')).toBe(false)
   })
 
   it('keeps the notice readable (privacy link present, no bold weight)', () => {
