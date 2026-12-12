@@ -162,10 +162,16 @@ describe('loadOgFonts', () => {
 })
 
 describe('next.config.js', () => {
-  it('traces the og fonts into the /api/og function', () => {
-    expect(nextConfig.outputFileTracingIncludes?.['/api/og']).toEqual([
+  it('traces the og fonts and the headshot into the /api/og function', () => {
+    const includes = nextConfig.outputFileTracingIncludes?.['/api/og']
+    expect(includes).toEqual([
       './src/lib/og-fonts/**',
       './node_modules/next/dist/compiled/@vercel/og/Geist-Regular.ttf',
+      './public/images/richard.jpg',
     ])
+    for (const entry of includes ?? []) {
+      expect(entry).not.toContain('public/**')
+      expect(entry).not.toContain('public/images/**')
+    }
   })
 })
