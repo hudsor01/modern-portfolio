@@ -6,6 +6,10 @@
  * Source strings are never reformatted or rounded for display; only the bar
  * widths are derived numbers. A row that is not a real measurement is omitted
  * rather than drawn, so no number is ever fabricated.
+ *
+ * Rows are ordered paired-first; pair-less (improvement-only) rows follow as a
+ * separate group, and `pairedCount` is the length of the paired prefix. Only
+ * that prefix sits under the Before/After legend.
  */
 
 /**
@@ -13,13 +17,17 @@
  * measure everywhere or nowhere. Word units tolerate one optional space ("8.4mo",
  * "14.2 mo", "8.5 hours", "+28 pts").
  */
-const UNIT = '%|x|:1|\\s?mo|\\s?days|\\s?hours?|\\s?pts'
+const UNIT = '%|x|:1|\\s?mo|\\s?days|\\s?weeks?|\\s?hours?|\\s?pts'
+/** Only the literal "/week" rate suffix is accepted ("15 hours/week"), never "/wk" or "per week". */
+const PER_WEEK = '(?:/week)?'
 const NUMBER = '\\d[\\d,]*(?:\\.\\d+)?'
 
-export const PAIR_RE = new RegExp(`^\\$?${NUMBER}(?:K|M)?(?:${UNIT})?\\+?$`)
+export const PAIR_RE = new RegExp(`^\\$?${NUMBER}(?:K|M)?(?:\\+?(?:${UNIT})${PER_WEEK})?\\+?$`)
 export const IMPROVEMENT_RE = /^\d+(\.\d+)?%$/
-export const METRIC_RE = new RegExp(`^[+-]?\\$?${NUMBER}(?:K|M)?(?:${UNIT})?\\+?$`)
-const MEASURE_RE = new RegExp(`^\\$?(${NUMBER})(K|M)?(${UNIT})?\\+?$`)
+export const METRIC_RE = new RegExp(
+  `^[+-]?\\$?${NUMBER}(?:K|M)?(?:\\+?(?:${UNIT})${PER_WEEK})?\\+?$`
+)
+const MEASURE_RE = new RegExp(`^\\$?(${NUMBER})(K|M)?(?:\\+?(${UNIT})${PER_WEEK})?\\+?$`)
 
 type UnitKey = '%' | 'x' | ':1' | '$' | 'mo' | 'days' | 'hours' | 'pts' | 'count'
 
@@ -52,7 +60,7 @@ interface PreviewMetric {
 }
 
 export type ProjectPreviewModel =
-  | { kind: 'rows'; rows: PreviewRow[]; hasPaired: boolean }
+  | { kind: 'rows'; rows: PreviewRow[]; pairedCount: number }
   | { kind: 'metrics'; items: PreviewMetric[] }
   | { kind: 'empty' }
 
@@ -76,11 +84,15 @@ export function parseMeasure(value: string): { value: number; unit: UnitKey } | 
   if (!m) return null
   const num = Number((m[1] as string).replace(/,/g, ''))
   if (!Number.isFinite(num)) return null
-  const mult = m[2] === 'K' ? 1e3 : m[2] === 'M' ? 1e6 : 1
+  let mult = m[2] === 'K' ? 1e3 : m[2] === 'M' ? 1e6 : 1
   const suffix = m[3]?.trim()
   let unit: UnitKey
   if (dollar) unit = '$'
-  else if (suffix === undefined) unit = 'count'
+  else if (suffix === 'week' || suffix === 'weeks') {
+    // Weeks share the days unit so "6+ weeks" pairs with "15 days".
+    unit = 'days'
+    mult *= 7
+  } else if (suffix === undefined) unit = 'count'
   else if (suffix === 'mo' || suffix === 'days' || suffix === 'pts') unit = suffix
   else if (suffix === '%' || suffix === 'x' || suffix === ':1') unit = suffix
   else unit = 'hours'
@@ -125,7 +137,9 @@ export function buildProjectPreview(source: PreviewSource): ProjectPreviewModel 
     if (rows.length === MAX_ITEMS) break
   }
   if (rows.length > 0) {
-    return { kind: 'rows', rows, hasPaired: rows.some((r) => r.kind === 'paired') }
+    const paired = rows.filter((r) => r.kind === 'paired')
+    const plain = rows.filter((r) => r.kind !== 'paired')
+    return { kind: 'rows', rows: [...paired, ...plain], pairedCount: paired.length }
   }
   const items: PreviewMetric[] = []
   for (const m of source.displayMetrics ?? []) {
