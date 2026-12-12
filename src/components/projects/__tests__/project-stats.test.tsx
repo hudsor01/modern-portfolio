@@ -19,7 +19,7 @@ describe('ProjectStats', () => {
 
   it('renders the static stats and shows the exact totalProjects in the last card', () => {
     render(<ProjectStats totalProjects={13} />)
-    expect(screen.getByText('Revenue Impact')).toBeTruthy()
+    expect(screen.getByText('Partner Revenue Managed')).toBeTruthy()
     expect(screen.getByText('Transaction Growth')).toBeTruthy()
     expect(screen.getByText('Network Growth')).toBeTruthy()
     expect(screen.getByText('Case Studies')).toBeTruthy()

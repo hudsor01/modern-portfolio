@@ -56,8 +56,7 @@ export const metadata = genMeta({
   title: TITLE,
   description: DESCRIPTION,
   path: PATH,
-  ogTitle: 'RevOps Maturity Scorecard',
-  subtitle: 'Score your revenue operations in 2 minutes',
+  ogPage: 'revops-maturity-scorecard',
   ogAlt: 'RevOps Maturity Scorecard',
 })
 

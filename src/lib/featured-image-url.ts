@@ -1,10 +1,10 @@
-import { canonicalUrl } from '@/lib/absolute-url'
+import { canonicalUrl, ogImageUrl } from '@/lib/absolute-url'
 import { featuredImageSchema } from '@/lib/schemas'
 
 interface SafeFeaturedImage {
   url: string
   /**
-   * `true` when the returned URL is the branded `/api/og?title=…` card
+   * `true` when the returned URL is the post card `/api/og?post=<slug>`
    * (the stored value was null/empty or failed re-validation). Callers
    * use this to decide whether to emit the URL into Google's image
    * sitemap (`<image:loc>`) — fallback cards are placeholders, not
@@ -17,30 +17,20 @@ interface SafeFeaturedImage {
 }
 
 /**
- * Options for the OG fallback card when the stored featuredImage is
- * missing/invalid. All three params flow into the `/api/og` route's
- * query string and drive its visual layout:
- *   - `title`: required, rendered as the card headline (truncated 120ch)
- *   - `subtitle`: optional, rendered as gray body text (truncated 80ch)
- *   - `category`: optional, rendered as a bronze uppercase badge above
- *     the title (truncated 40ch)
- *
- * Required signature (no defaulted `subtitle`) so the call site
- * documents intent. A previous version defaulted subtitle to
- * `'Blog Post'`, which silently leaked blog-domain copy into the
- * project-OG path when callers forgot to override.
+ * The fallback card is keyed by the post slug alone (D-06): `/api/og?post=<slug>`
+ * draws the post's own title and category from the database, so no request text
+ * reaches the card.
  */
 interface FallbackOgParams {
-  title: string
-  subtitle?: string
-  category?: string
+  slug: string
 }
 
 /**
  * Re-validate a stored `featuredImage` value against `featuredImageSchema`
  * and return either its canonical URL (`isFallback: false`) or a
- * branded `/api/og?title=…[&subtitle=…][&category=…]` fallback
- * (`isFallback: true`).
+ * slug-keyed `/api/og?post=<slug>` card (`isFallback: true`).
+ * A stored `/api/og?…` cover fails re-validation (the schema rejects a relative value
+ * with a query string), so it lands on the post's own card too (D-08).
  *
  * Used by sitemap + BlogPostJsonLd + per-page generateMetadata + any
  * future surface that emits a featured image. Lives in its own module
@@ -62,8 +52,5 @@ export function safeFeaturedImageUrl(
   if (parsed?.success && parsed.data) {
     return { url: canonicalUrl(parsed.data), isFallback: false }
   }
-  const params = new URLSearchParams({ title: fallback.title })
-  if (fallback.subtitle) params.set('subtitle', fallback.subtitle)
-  if (fallback.category) params.set('category', fallback.category)
-  return { url: canonicalUrl(`/api/og?${params.toString()}`), isFallback: true }
+  return { url: ogImageUrl({ post: fallback.slug }), isFallback: true }
 }

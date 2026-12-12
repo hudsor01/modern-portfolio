@@ -3,6 +3,8 @@ import { beforeAll, describe, it, expect, vi } from 'vitest'
 import type { Metadata } from 'next'
 import { baseMetadata, generateMetadata } from '@/app/shared-metadata'
 import { BRAND, brandTitle, stripBrandSuffix } from '@/lib/brand'
+import { ogImageUrl } from '@/lib/absolute-url'
+import { OG_PAGES } from '@/data/og-pages'
 
 function countBrand(s: string): number {
   return s.split(BRAND).length - 1
@@ -77,7 +79,7 @@ describe('title builder', () => {
     expect(m.openGraph?.title).toBe('X | Richard Hudson')
     expect(m.twitter?.title).toBe('X | Richard Hudson')
     const images = m.openGraph?.images as { alt?: string }[]
-    expect(images[0]?.alt).toBe('X')
+    expect(images[0]?.alt).toBe(brandTitle(OG_PAGES.home.heading))
   })
 
   it('ogProject switches the card to the generated project preview', () => {
@@ -103,10 +105,39 @@ describe('title builder', () => {
     expect(ci[0]?.alt).toBe('Y')
   })
 
-  it('ogImageUrl omits project unless given', async () => {
-    const { ogImageUrl } = await import('@/lib/absolute-url')
-    expect(ogImageUrl({ title: 't' })).not.toContain('project=')
-    expect(ogImageUrl({ title: 't', project: 'revenue-kpi' })).toContain('project=revenue-kpi')
+  it('ogImageUrl takes only a page, project or post key', async () => {
+    const origin = 'https://richardwhudsonjr.com'
+    expect(ogImageUrl({ page: 'tools' })).toBe(`${origin}/api/og?page=tools`)
+    expect(ogImageUrl({ project: 'revenue-kpi' })).toBe(`${origin}/api/og?project=revenue-kpi`)
+    expect(ogImageUrl({ post: 'a-b' })).toBe(`${origin}/api/og?post=a-b`)
+    for (const url of [ogImageUrl({ page: 'blog' }), ogImageUrl({ project: 'x' })]) {
+      expect(url).not.toMatch(/title=|subtitle=|category=/)
+    }
+  })
+
+  it('defaults the share card to the home page card with a registry alt', () => {
+    const m = generateMetadata({ title: 'X', description: 'd', path: '/x' })
+    const home = ogImageUrl({ page: 'home' })
+    expect(m.openGraph?.images).toEqual([
+      { url: home, width: 1200, height: 630, alt: brandTitle(OG_PAGES.home.heading) },
+    ])
+    expect(m.twitter?.images).toEqual([home])
+  })
+
+  it('ogPage picks the registry card and its alt', () => {
+    const m = generateMetadata({ title: 'X', description: 'd', path: '/x', ogPage: 'about' })
+    const images = m.openGraph?.images as { url: string; alt?: string }[]
+    expect(images[0]?.url).toMatch(/\/api\/og\?page=about$/)
+    expect(images[0]?.alt).toBe('About Richard Hudson | Richard Hudson')
+    expect(m.twitter?.images).toEqual([images[0]?.url])
+  })
+
+  it('the root default share image is the home card at 1200x630', () => {
+    const home = ogImageUrl({ page: 'home' })
+    expect(baseMetadata.openGraph?.images).toEqual([
+      { url: home, width: 1200, height: 630, alt: brandTitle(OG_PAGES.home.heading) },
+    ])
+    expect(baseMetadata.twitter?.images).toEqual([home])
   })
 
   it('absoluteTitle bypasses the template', () => {

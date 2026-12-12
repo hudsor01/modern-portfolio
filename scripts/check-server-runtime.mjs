@@ -31,8 +31,8 @@
  *    builds but is never registered, so server and edge Sentry stay silent. That
  *    was the case until Phase 38: no Node event ever reached Sentry in production.
  * 4. No server file trace (a .nft.json under .next/server) carries project files from
- *    public/ or src/, except the folders a route reads at runtime
- *    (TRACED_PROJECT_DIRS). A filesystem read whose path Turbopack cannot scope
+ *    public/ or src/, except the og fonts folder and the one headshot file a route
+ *    reads at runtime (TRACED_PROJECT_DIRS: folder prefixes or exact files). A filesystem read whose path Turbopack cannot scope
  *    (join(process.cwd(), file)) traces the whole project into the function: #294's
  *    og-fonts.ts put 892 files, the whole of src/ and public/, into /api/og, and the
  *    build only printed a warning.
@@ -150,8 +150,8 @@ async function loadEntries(files) {
   return failures
 }
 
-/** Project folders a server route reads at runtime, so its trace may carry them. */
-const TRACED_PROJECT_DIRS = ['src/lib/og-fonts/']
+/** Project folders and exact files a server route reads at runtime, so its trace may carry them. */
+const TRACED_PROJECT_DIRS = ['src/lib/og-fonts/', 'public/images/richard.jpg']
 
 function traceFiles(dir) {
   if (!existsSync(dir)) return []

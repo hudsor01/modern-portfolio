@@ -24,7 +24,7 @@ describe('ExperienceStats', () => {
     const { container } = render(<ExperienceStats stats={stats} />)
     const labels = [...container.querySelectorAll('[data-stat-label]')].map((e) => e.textContent)
     expect(labels).toEqual([
-      'Revenue Impact',
+      'Partner Revenue Managed',
       'Transaction Growth',
       'Network Growth',
       'Years Experience',

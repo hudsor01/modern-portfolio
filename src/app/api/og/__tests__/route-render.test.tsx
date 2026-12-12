@@ -5,8 +5,11 @@
 // network (next/og fetches a Google font for any glyph no registered face maps).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { NextRequest } from 'next/server'
+import { OG_PAGES } from '@/data/og-pages'
 
+const { findFirstMock } = vi.hoisted(() => ({ findFirstMock: vi.fn() }))
 vi.mock('server-only', () => ({}))
+vi.mock('@/lib/db', () => ({ db: { query: { blogPosts: { findFirst: findFirstMock } } } }))
 
 import { GET } from '@/app/api/og/route'
 
@@ -33,7 +36,8 @@ afterEach(() => {
 })
 
 async function renderCover(title: string, category: string) {
-  const query = new URLSearchParams({ variant: 'card', title, category })
+  findFirstMock.mockResolvedValue({ title, category: { name: category } })
+  const query = new URLSearchParams({ variant: 'card', post: 'probe' })
   const res = await GET(new NextRequest(`http://localhost/api/og?${query.toString()}`))
   const png = Buffer.from(await res.arrayBuffer())
   return { res, png }
@@ -44,6 +48,35 @@ function pngSize(png: Buffer) {
   expect(png.toString('latin1', 12, 16)).toBe('IHDR')
   return { width: png.readUInt32BE(16), height: png.readUInt32BE(20) }
 }
+
+async function expectCard630(res: Response) {
+  expect(pngSize(Buffer.from(await res.arrayBuffer()))).toEqual({ width: 1200, height: 630 })
+  expect(networkCalls).toEqual([])
+}
+
+describe('/api/og real render of every card', () => {
+  it.each(Object.keys(OG_PAGES))(
+    'renders ?page=%s as a 1200x630 PNG with no fetch',
+    async (key) => {
+      const res = await GET(new NextRequest(`http://localhost/api/og?page=${key}`))
+      expect(res.status).toBe(200)
+      await expectCard630(res)
+    },
+    30_000
+  )
+
+  it('renders ?post= as a 1200x630 PNG with no fetch', async () => {
+    findFirstMock.mockResolvedValue({
+      title: 'MQL → SQL handoffs: win rate ≥ 30% in Łódź',
+      category: { name: 'Revenue Operations' },
+    })
+    await expectCard630(await GET(new NextRequest('http://localhost/api/og?post=probe')))
+  }, 30_000)
+
+  it('renders ?project=revenue-kpi as a 1200x630 PNG with no fetch', async () => {
+    await expectCard630(await GET(new NextRequest('http://localhost/api/og?project=revenue-kpi')))
+  }, 30_000)
+})
 
 describe('/api/og?variant=card real render', () => {
   it('renders a 1200x750 PNG for arrows, ≥, Latin-1 and Latin Extended-A with no network fetch', async () => {
@@ -76,21 +109,37 @@ describe('/api/og?variant=card real render', () => {
 describe('/api/og?variant=card face registration', () => {
   afterEach(() => {
     vi.doUnmock('@/lib/og-fonts')
+    vi.doUnmock('@/lib/og-text-fit')
     vi.resetModules()
   })
 
   /** The route with `loadOgFonts()` narrowed to the faces `keep` accepts. */
   async function routeWithFaces(keep: (name: string) => boolean) {
     vi.resetModules()
-    vi.doMock('@/lib/og-fonts', async () => {
-      const real = await vi.importActual<typeof import('@/lib/og-fonts')>('@/lib/og-fonts')
-      return { loadOgFonts: async () => (await real.loadOgFonts()).filter((f) => keep(f.name)) }
+    const real = await vi.importActual<typeof import('@/lib/og-fonts')>('@/lib/og-fonts')
+    vi.doMock('@/lib/og-fonts', () => ({
+      loadOgFonts: async () => (await real.loadOgFonts()).filter((f) => keep(f.name)),
+    }))
+    // Text fitting measures every face, whatever Satori is given: it keeps the full set.
+    const fit = await vi.importActual<typeof import('@/lib/og-text-fit')>('@/lib/og-text-fit')
+    vi.doMock('@/lib/og-text-fit', async () => {
+      const faces = await real.loadOgFonts()
+      const data = (name: string) => faces.find((f) => f.name === name)!.data
+      const geist = fit.parseFontMetrics(data('Geist'))
+      return {
+        fitLines: fit.fitLines,
+        loadOgMetrics: async () => ({
+          display: fit.parseFontMetrics(data('Playfair Display'), geist),
+          sans: fit.parseFontMetrics(data('Spline Sans'), geist),
+        }),
+      }
     })
     return (await import('@/app/api/og/route')).GET
   }
 
   async function render(get: typeof GET, title: string) {
-    const query = new URLSearchParams({ variant: 'card', title, category: 'Revenue Operations' })
+    findFirstMock.mockResolvedValue({ title, category: { name: 'Revenue Operations' } })
+    const query = new URLSearchParams({ variant: 'card', post: 'probe' })
     return Buffer.from(
       await (await get(new NextRequest(`http://localhost/api/og?${query}`))).arrayBuffer()
     )

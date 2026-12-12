@@ -131,8 +131,7 @@ export function BlogPostLayout({ post }: PostLayoutProps) {
               <BlogFeaturedImage
                 src={post.featuredImage}
                 alt={post.featuredImageAlt || title}
-                postTitle={title}
-                postCategory={post.category?.name}
+                postSlug={post.slug}
                 fill
                 className="object-cover"
                 fetchPriority="high"

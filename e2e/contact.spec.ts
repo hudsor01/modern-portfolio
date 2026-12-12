@@ -74,7 +74,7 @@ test('contact shows one canonical revenue data-stat and no other', async ({ page
   await page.goto('/contact')
   await page.waitForLoadState('networkidle')
   await expect(page.locator('[data-stat="revenue"]')).toHaveCount(1)
-  await expect(page.locator('[data-stat-label="revenue"]')).toHaveText('Revenue Impact')
+  await expect(page.locator('[data-stat-label="revenue"]')).toHaveText('Partner Revenue Managed')
   await expect(page.locator('[data-stat]')).toHaveCount(1)
 })
 
@@ -98,6 +98,8 @@ test('contact Featured Work lists three previews as aria-hidden thumbnails', asy
   const previews = container.locator('[data-slot="project-preview"]')
   await expect(previews).toHaveCount(3)
   for (let i = 0; i < 3; i += 1) await expect(previews.nth(i)).toHaveAttribute('aria-hidden', 'true')
+  // The Partnership thumbnail draws the onboarding pair, not a bare '47'.
+  await expect(previews.nth(2)).toHaveAttribute('data-kind', 'rows')
   await expect(page.getByText('$240K')).toHaveCount(0)
   expect(hits.serverActions, 'no server action may reach the network').toBe(0)
 })

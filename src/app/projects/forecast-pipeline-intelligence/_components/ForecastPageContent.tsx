@@ -97,11 +97,7 @@ export default function ForecastPipelineIntelligenceProject() {
   return (
     <>
       <ProjectJsonLd
-        image={ogImageUrl({
-          title: 'Forecast & Pipeline Intelligence Case Study',
-          subtitle: 'Revenue Operations Project',
-          project: 'forecast-pipeline-intelligence',
-        })}
+        image={ogImageUrl({ project: 'forecast-pipeline-intelligence' })}
         title="Forecast & Pipeline Intelligence"
         description="Forecast and pipeline case study: predictive deal-health monitoring that raised forecast accuracy from 63% to 94% and cut deal slippage from 26% to 19%."
         slug="forecast-pipeline-intelligence"

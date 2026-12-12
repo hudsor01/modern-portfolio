@@ -22,6 +22,7 @@ const RETIRED = [
   'Growth Achieved',
   'Average Growth',
   'Network Expansion',
+  'Revenue Impact',
   "'Transaction Growth'",
   '"Transaction Growth"',
 ]
@@ -43,7 +44,8 @@ describe('findRetired detector', () => {
     expect(findRetired('label: "Transaction Growth"')).toEqual(['"Transaction Growth"'])
   })
   it('passes canonical copy', () => {
-    expect(findRetired('<p>Revenue Impact</p>')).toEqual([])
+    expect(findRetired('<p>Partner Revenue Managed</p>')).toEqual([])
+    expect(findRetired('<p>Revenue Impact</p>')).toEqual(['Revenue Impact'])
   })
 })
 

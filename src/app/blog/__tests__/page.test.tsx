@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import type { ReactElement, ReactNode } from 'react'
 import { PgDialect } from 'drizzle-orm/pg-core'
 import type { SQL } from 'drizzle-orm'
-import { buildOgCoverUrl } from '@/lib/blog-list'
+import { ogPostUrl } from '@/lib/blog-cover-url'
 
 const mocks = vi.hoisted(() => ({
   postsFindMany: vi.fn(),
@@ -258,7 +258,7 @@ describe('/blog index', () => {
     ])
     const props = await renderPage()
     expect(props.posts[0]?.featuredImage).toBe(img)
-    expect(props.posts[1]?.featuredImage).toBe(buildOgCoverUrl('Post 1', 'Revenue Operations'))
+    expect(props.posts[1]?.featuredImage).toBe(ogPostUrl('post-1', 'card'))
   })
 
   it('de-duplicates covers on the relevance-sorted search slice', async () => {
@@ -271,7 +271,7 @@ describe('/blog index', () => {
     const props = await renderPage({ q: 'forecast' })
     expect(props.posts.map((p) => p.id)).toEqual(['post-1', 'post-0'])
     expect(props.posts[0]?.featuredImage).toBe(img)
-    expect(props.posts[1]?.featuredImage).toBe(buildOgCoverUrl('Post 0', 'Revenue Operations'))
+    expect(props.posts[1]?.featuredImage).toBe(ogPostUrl('post-0', 'card'))
   })
 })
 

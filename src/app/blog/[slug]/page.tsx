@@ -119,16 +119,11 @@ export async function generateMetadata({ params }: BlogPostPageProps): Promise<M
   // brand placeholder on Twitter/LinkedIn — three SEO surfaces
   // disagreed about the canonical image for the same URL.
   //
-  // `category` flows through to /api/og when isFallback so the card
-  // still renders the bronze category badge (the same `?category=…`
-  // param that the pre-helper hand-rolled URL passed).
+  // The fallback card is keyed by slug: /api/og draws the post's own DB title
+  // and category.
   // Full title without a stored brand suffix: the card is not a search title.
   const cardTitle = displayPostTitle(post.title)
-  const ogImage = safeFeaturedImageUrl(post.featuredImage, {
-    title: cardTitle,
-    subtitle: 'Blog Post',
-    category: post.category?.name,
-  })
+  const ogImage = safeFeaturedImageUrl(post.featuredImage, { slug: post.slug })
   // Alt-text contract: when ogImage.url IS the fallback card, the
   // stored featuredImageAlt describes the absent hero (not the card),
   // so it's a misleading alt for screen readers / unfurlers. Use the

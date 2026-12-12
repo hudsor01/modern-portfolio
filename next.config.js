@@ -28,9 +28,14 @@ const nextConfig = {
   expireTime: 3600,
   output: 'standalone',
   // /api/og reads its TTFs from disk at request time, so they must be traced into the function:
-  // the brand faces and next/og's Geist, registered last as the glyph fallback (og-fonts.ts).
+  // the brand faces and next/og's Geist, registered last as the glyph fallback (og-fonts.ts),
+  // plus the one headshot file (og-headshot.ts), never the rest of public/.
   outputFileTracingIncludes: {
-    '/api/og': ['./src/lib/og-fonts/**', './node_modules/next/dist/compiled/@vercel/og/Geist-Regular.ttf'],
+    '/api/og': [
+      './src/lib/og-fonts/**',
+      './node_modules/next/dist/compiled/@vercel/og/Geist-Regular.ttf',
+      './public/images/richard.jpg',
+    ],
   },
   reactStrictMode: true,
   poweredByHeader: false,

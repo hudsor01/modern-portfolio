@@ -395,6 +395,44 @@ test.describe('Projects showcase (UI-05, UI-06)', () => {
   }
 })
 
+test.describe('Partnership card preview (D-13)', () => {
+  test.beforeEach(async ({}, testInfo) => {
+    test.skip(testInfo.project.name !== 'chromium', 'checked once, on chromium')
+  })
+
+  test('Partnership card shows a metrics row and a paired preview (D-13)', async ({ page }) => {
+    await page.goto('/projects')
+    await page.waitForLoadState('networkidle')
+
+    const card = page
+      .locator('main article')
+      .filter({ has: page.locator('xpath=ancestor::a[@href="/projects/partnership-program-implementation"]') })
+    await expect(card).toHaveCount(1)
+    const row = card.locator('[data-slot="metrics-row"]')
+    await expect(row).toHaveCount(1)
+    await expect(row.locator(':scope > *')).toHaveCount(3)
+    const text = (await row.textContent()) ?? ''
+    for (const figure of ['47', '90%+', '35%']) expect(text).toContain(figure)
+    await expect(card.locator('[data-slot="project-preview"][data-kind="rows"]')).toHaveCount(1)
+    await expect(card.locator('[data-slot="preview-legend"]')).toHaveCount(1)
+  })
+
+  test('a legend only sits over paired rows: the plain group comes last', async ({ page }) => {
+    await page.goto('/projects')
+    await page.waitForLoadState('networkidle')
+    const groups = page.locator('main article [data-slot="preview-plain-rows"]')
+    const count = await groups.count()
+    for (let i = 0; i < count; i += 1) {
+      const plain = groups.nth(i)
+      await expect(plain.locator('xpath=following-sibling::*')).toHaveCount(0)
+      await expect(plain.locator('xpath=preceding-sibling::*[@data-slot="preview-row"]')).not.toHaveCount(0)
+      await expect(
+        plain.locator('xpath=ancestor::article//*[@data-slot="preview-legend"]')
+      ).toHaveCount(1)
+    }
+  })
+})
+
 test.describe('Project OG cards (UI-06)', () => {
   test.beforeEach(async ({}, testInfo) => {
     test.skip(testInfo.project.name !== 'chromium', 'checked once, on chromium')
@@ -403,7 +441,7 @@ test.describe('Project OG cards (UI-06)', () => {
   test('all project cards render as 1200x630 PNG', async ({ request }) => {
     expect(ALL_PROJECT_SLUGS.length).toBeGreaterThan(0)
     for (const slug of ALL_PROJECT_SLUGS) {
-      const res = await request.get(`/api/og?project=${slug}&title=Fixture`)
+      const res = await request.get(`/api/og?project=${slug}`)
       expect(res.status(), slug).toBe(200)
       expect(res.headers()['content-type'], slug).toMatch(/^image\/png/)
       const body = await res.body()

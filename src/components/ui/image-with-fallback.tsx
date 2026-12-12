@@ -8,7 +8,7 @@ interface ImageWithFallbackProps extends Omit<ImageProps, 'src' | 'onError'> {
   src: string
   /**
    * URL to swap to if the primary `src` fails to load. Typically a
-   * branded fallback like `/api/og?title=…`. If the fallback itself
+   * branded fallback like `/api/og?post=<slug>`. If the fallback itself
    * errors, the component stops swapping (no loop).
    */
   fallbackSrc: string

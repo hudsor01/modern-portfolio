@@ -114,7 +114,7 @@ export function NarrativeSections() {
           spaced
           items={[
             'Created new revenue stream that now accounts for 35% of total company revenue',
-            'Reduced partner onboarding time from 6+ weeks to 15 days through automation',
+            'Reduced partner onboarding time from 6+ weeks to 15 days through automation, reducing it by at least 64%',
             'Established scalable infrastructure that can support 200+ partners',
             'Built partner satisfaction tracking with 4.7/5 average rating',
             'Eliminated manual commission disputes through transparent calculation engine',

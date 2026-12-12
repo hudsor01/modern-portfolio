@@ -14,7 +14,6 @@ export const metadata = genMeta({
   description:
     'Quota and territory case study: data-driven territory design raised forecast accuracy from 64% to 92% and cut quota attainment variance from 32% to 11%.',
   path: '/projects/quota-territory-management',
-  subtitle: 'Revenue Operations Project',
   ogType: 'article',
   ogProject: 'quota-territory-management',
 })

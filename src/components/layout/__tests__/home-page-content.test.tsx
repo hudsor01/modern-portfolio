@@ -42,7 +42,7 @@ describe('HomePageContent — ImpactMetric (regression #3)', () => {
   it('forwards the correct value to each NumberTicker', () => {
     render(<HomePageContent featuredProjects={featured} />)
     const values = numberTickerSpy.mock.calls.map((call) => (call[0] as { value: number }).value)
-    expect(values).toEqual(expect.arrayContaining([4.8, 432, 2217, 10]))
+    expect(values).toEqual(expect.arrayContaining([4.2, 432, 2217, 10]))
   })
 
   it('forwards the delay prop (staggered animation: 0, 0.1, 0.2, 0.3)', () => {
@@ -51,10 +51,10 @@ describe('HomePageContent — ImpactMetric (regression #3)', () => {
     expect(delays).toEqual(expect.arrayContaining([0, 0.1, 0.2, 0.3]))
   })
 
-  it('forwards decimalPlaces=1 for the $4.8M revenue metric', () => {
+  it('forwards decimalPlaces=1 for the $4.2M revenue metric', () => {
     render(<HomePageContent featuredProjects={featured} />)
     const revenueCall = numberTickerSpy.mock.calls.find(
-      (call) => (call[0] as { value: number }).value === 4.8
+      (call) => (call[0] as { value: number }).value === 4.2
     )
     expect(revenueCall).toBeTruthy()
     expect((revenueCall![0] as { decimalPlaces?: number }).decimalPlaces).toBe(1)

@@ -14,7 +14,6 @@ export const metadata = genMeta({
   description:
     'Commission optimization case study: automated commission tracking cut weekly processing from 8.5 to 2.3 hours and disputes 68%, with 99.8% calculation accuracy.',
   path: '/projects/commission-optimization',
-  subtitle: 'Revenue Operations Project',
   ogType: 'article',
   ogProject: 'commission-optimization',
 })
