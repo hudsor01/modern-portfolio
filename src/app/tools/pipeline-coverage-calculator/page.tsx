@@ -51,8 +51,7 @@ export const metadata = genMeta({
   title: TITLE,
   description: DESCRIPTION,
   path: PATH,
-  ogTitle: 'Pipeline Coverage Calculator',
-  subtitle: 'Win-rate-driven, not the 3× rule',
+  ogPage: 'pipeline-coverage-calculator',
   ogAlt: 'Pipeline Coverage Calculator',
 })
 

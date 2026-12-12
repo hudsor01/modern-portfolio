@@ -74,13 +74,14 @@ Salesloft Admin certified (Level 1 & 2), HubSpot Revenue Operations certified, a
 }
 
 export const dynamic = 'force-static'
-export const metadata: Metadata = generateMetadata(
-  'About: Revenue Operations Professional',
+export const metadata: Metadata = generateMetadata({
+  title: 'About: Revenue Operations Professional',
   // ~155 characters: Google truncates snippets beyond that, so the old 424-character
   // description lost everything after the first sentence.
-  `Revenue operations professional in ${SERVICE_METRO} with ${STAT_VALUES.years} years of experience. Salesloft and HubSpot certified; ${STAT_VALUES.revenue} in partner revenue managed.`,
-  '/about'
-)
+  description: `Revenue operations professional in ${SERVICE_METRO} with ${STAT_VALUES.years} years of experience. Salesloft and HubSpot certified; ${STAT_VALUES.revenue} in partner revenue managed.`,
+  path: '/about',
+  ogPage: 'about',
+})
 
 export default function AboutPage() {
   return (

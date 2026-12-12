@@ -67,11 +67,7 @@ export default function MultiChannelAttribution() {
   return (
     <>
       <ProjectJsonLd
-        image={ogImageUrl({
-          title: 'Multi-Channel Attribution Analytics',
-          subtitle: 'Revenue Operations Project',
-          project: 'multi-channel-attribution',
-        })}
+        image={ogImageUrl({ project: 'multi-channel-attribution' })}
         title="Multi-Channel Attribution Analytics"
         description="Multi-channel attribution case study: ML models across 12 channels raised ROI prediction accuracy from 67% to 92.4%, cut CAC 31% and saved $640K a year."
         slug="multi-channel-attribution"

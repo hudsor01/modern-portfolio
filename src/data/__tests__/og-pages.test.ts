@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { OG_PAGES, type OgPageKey, resolveOgPage } from '@/data/og-pages'
 import { tools } from '@/data/tools'
 import { CONTACT } from '@/lib/contact-info'
+import { scannedSources, stripComments } from '@/lib/__tests__/source-scan'
 import { REVENUE_IMPACT, REVENUE_IMPACT_LABEL } from '@/lib/stats'
 
 const EXPECTED_KEYS = [
@@ -73,5 +74,28 @@ describe('resolveOgPage', () => {
     'tools ',
   ])('falls back to home for %j', (key) => {
     expect(resolveOgPage(key)).toBe(OG_PAGES.home)
+  })
+})
+
+describe('page references in src/app', () => {
+  const sources = scannedSources(['src/app'])
+  const literals: string[] = []
+  for (const { source } of sources) {
+    const src = stripComments(source)
+    for (const m of src.matchAll(/\bogPage:\s*'([^']*)'|ogImageUrl\(\{\s*page:\s*'([^']*)'/g)) {
+      literals.push((m[1] ?? m[2]) as string)
+    }
+  }
+
+  it('finds the references (non-vacuity)', () => {
+    expect(literals.length).toBeGreaterThanOrEqual(10)
+  })
+
+  it('references only registered keys', () => {
+    expect(literals.filter((key) => !Object.hasOwn(OG_PAGES, key))).toEqual([])
+  })
+
+  it('references every registered key at least once', () => {
+    expect(EXPECTED_KEYS.filter((key) => !literals.includes(key))).toEqual([])
   })
 })

@@ -65,11 +65,7 @@ export default function CACUnitEconomics() {
         title="Customer Acquisition Cost Optimization"
         description="CAC optimization case study: acquisition cost cut 32% through partner-channel and unit-economics work, with a 3.6:1 LTV:CAC ratio and 8.4-month payback."
         slug="cac-unit-economics"
-        image={ogImageUrl({
-          title: 'Customer Acquisition Cost Optimization',
-          subtitle: 'Revenue Operations Project',
-          project: 'cac-unit-economics',
-        })}
+        image={ogImageUrl({ project: 'cac-unit-economics' })}
         category="Revenue Operations"
         datePublished="2025-11-19T00:00:00-06:00"
         dateModified="2026-05-06T00:00:00-06:00"

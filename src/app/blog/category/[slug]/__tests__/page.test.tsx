@@ -135,7 +135,7 @@ describe('category page metadata', () => {
     const meta = await generateMetadata({ params: Promise.resolve({ slug: 'revenue-operations' }) })
     expect(meta.description).toBe('Strategies for revenue processes. 2 articles by Richard Hudson.')
     const og = meta.openGraph?.images as Array<{ url: string }>
-    expect(og[0]?.url).toContain('/api/og?title=Revenue+Operations+Articles')
+    expect(og[0]?.url).toMatch(/\/api\/og\?page=blog$/)
     expect(meta.twitter?.images).toEqual([og[0]?.url])
   })
 

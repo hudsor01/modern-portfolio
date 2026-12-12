@@ -8,11 +8,13 @@ import './print-fonts.css'
 
 export const dynamic = 'force-static'
 
-export const metadata = generateMetadata(
-  'Resume: Revenue Operations Professional',
-  'Richard Hudson resume: Data Analyst at HomeVestors, over eight years in revenue operations and business systems at Thryv and six years as an Army IT specialist.',
-  '/resume'
-)
+export const metadata = generateMetadata({
+  title: 'Resume: Revenue Operations Professional',
+  description:
+    'Richard Hudson resume: Data Analyst at HomeVestors, over eight years in revenue operations and business systems at Thryv and six years as an Army IT specialist.',
+  path: '/resume',
+  ogPage: 'resume',
+})
 
 export default async function ResumePage() {
   const nonce = (await headers()).get('x-nonce')

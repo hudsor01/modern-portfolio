@@ -11,8 +11,7 @@ export const metadata = genMeta({
   absoluteTitle: true,
   description: `Richard Hudson — Revenue Operations Professional in ${SERVICE_METRO}. Salesloft Admin (L1/L2) and HubSpot RevOps certified. ${REVENUE_IMPACT} in partner revenue managed.`,
   path: '/',
-  ogTitle: 'Richard Hudson',
-  subtitle: 'Revenue Operations Professional',
+  ogPage: 'home',
   ogAlt: 'Richard Hudson - Revenue Operations Professional',
 })
 

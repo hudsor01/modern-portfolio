@@ -3,6 +3,7 @@ import { canonicalUrl, SITE_ORIGIN, OG_IMAGE_SIZE, ogImageUrl } from '@/lib/abso
 import { PROJECT_COUNT } from '@/data/projects'
 import { REVENUE_IMPACT } from '@/lib/stats'
 import { brandTitle } from '@/lib/brand'
+import { OG_PAGES, type OgPageKey } from '@/data/og-pages'
 import { SERVICE_METRO } from '@/lib/contact-info'
 
 const SITE_DESCRIPTION = `Revenue Operations Professional in ${SERVICE_METRO}. Salesloft Admin (L1/L2) and HubSpot RevOps certified. ${REVENUE_IMPACT} in partner revenue managed; ${PROJECT_COUNT} case studies.`
@@ -31,10 +32,9 @@ export const baseMetadata: Metadata = {
     url: SITE_ORIGIN,
     images: [
       {
-        url: '/images/richard.jpg',
-        width: 1200,
-        height: 630,
-        alt: 'Richard Hudson - Revenue Operations Professional',
+        url: ogImageUrl({ page: 'home' }),
+        ...OG_IMAGE_SIZE,
+        alt: brandTitle(OG_PAGES.home.heading),
       },
     ],
   },
@@ -42,7 +42,7 @@ export const baseMetadata: Metadata = {
     card: 'summary_large_image',
     title: 'Richard Hudson | Revenue Operations Professional',
     description: SITE_DESCRIPTION,
-    images: ['/images/richard.jpg'],
+    images: [ogImageUrl({ page: 'home' })],
   },
   robots: {
     index: true,
@@ -80,16 +80,14 @@ export const baseMetadata: Metadata = {
 }
 
 /**
- * Per-page OG card options. `ogTitle`/`subtitle`/`ogAlt` shape the dynamic
- * `/api/og` card; `ogType` switches the OpenGraph type (project case studies
+ * Per-page OG card options. `ogPage`/`ogProject` pick the `/api/og` card by key
+ * (never free text) and `ogAlt` overrides its alt text; `ogType` switches the OpenGraph type (project case studies
  * use `'article'`); `keywords` and `additional` merge into the final object.
  */
 interface PageMetadataOptions {
-  /** OG card heading. Defaults to the page `title`. */
-  ogTitle?: string
-  /** OG card subheading (e.g. 'Revenue Operations Project'). */
-  subtitle?: string
-  /** alt text for the OG image. Defaults to the page `title`. */
+  /** Static-page registry key for the share card (`src/data/og-pages.ts`). Defaults to 'home'. */
+  ogPage?: OgPageKey
+  /** alt text for the OG image. Defaults to the card's heading (or `<title> results preview` for a project). */
   ogAlt?: string
   /** Bypass the root '%s | Richard Hudson' template; use for the home page whose title already leads with the brand. */
   absoluteTitle?: boolean
@@ -130,8 +128,7 @@ export function generateMetadata(
 
   const {
     title,
-    ogTitle,
-    subtitle,
+    ogPage = 'home',
     ogAlt,
     ogProject,
     ogType = 'website',
@@ -142,7 +139,7 @@ export function generateMetadata(
   // Root canonical is the bare origin (no trailing slash) — `canonicalUrl('/')`
   // would yield '…com/', which Search Console treats as a distinct URL.
   const pageUrl = opts.path === '/' ? SITE_ORIGIN : canonicalUrl(opts.path)
-  const cardUrl = ogImageUrl({ title: ogTitle ?? title, subtitle, project: ogProject })
+  const cardUrl = ogProject ? ogImageUrl({ project: ogProject }) : ogImageUrl({ page: ogPage })
   // Absolute titles (home) already carry the brand in their own shape.
   const shareTitle = absoluteTitle ? title : brandTitle(title)
 
@@ -164,7 +161,9 @@ export function generateMetadata(
         {
           url: cardUrl,
           ...OG_IMAGE_SIZE,
-          alt: ogAlt ?? (ogProject ? `${title} results preview` : title),
+          alt:
+            ogAlt ??
+            (ogProject ? `${title} results preview` : brandTitle(OG_PAGES[ogPage].heading)),
         },
       ],
     },

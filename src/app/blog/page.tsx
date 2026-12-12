@@ -17,7 +17,7 @@ import { searchBlogPosts } from '@/lib/search'
 import { createContextLogger } from '@/lib/logger'
 import type { BlogCategoryData } from '@/types/api'
 import type { BlogListPost } from '@/types/blog'
-import { canonicalUrl, SITE_ORIGIN } from '@/lib/absolute-url'
+import { canonicalUrl, ogImageUrl, SITE_ORIGIN } from '@/lib/absolute-url'
 import { brandTitle } from '@/lib/brand'
 import {
   ALL_CATEGORIES,
@@ -37,12 +37,7 @@ import { DecorativeBlob } from '@/components/ui/decorative-blob'
 
 const logger = createContextLogger('BlogIndex')
 
-const BLOG_INDEX_OG_IMAGE_URL = canonicalUrl(
-  `/api/og?${new URLSearchParams({
-    title: 'Blog | Richard Hudson',
-    subtitle: 'Revenue Operations Insights',
-  }).toString()}`
-)
+const BLOG_INDEX_OG_IMAGE_URL = ogImageUrl({ page: 'blog' })
 
 const BLOG_DESCRIPTION =
   'Practical revenue operations guides on forecasting, pipeline health, Salesloft and CRM automation, attribution and SDR performance, by Richard Hudson.'

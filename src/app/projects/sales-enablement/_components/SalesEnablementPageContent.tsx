@@ -89,11 +89,7 @@ export default function SalesEnablementProject() {
   return (
     <>
       <ProjectJsonLd
-        image={ogImageUrl({
-          title: 'Sales Enablement Platform Case Study',
-          subtitle: 'Revenue Operations Project',
-          project: 'sales-enablement',
-        })}
+        image={ogImageUrl({ project: 'sales-enablement' })}
         title="Sales Enablement Platform"
         description="Sales enablement case study: structured training and real-time coaching that lifted win rates from 52% to 70% and cut new-hire ramp from 9 to 5 months."
         slug="sales-enablement"

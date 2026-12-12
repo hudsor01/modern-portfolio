@@ -14,7 +14,6 @@ export const metadata = genMeta({
   description:
     'Partnership program case study: a first partner program built from scratch, onboarding 47 partners with 90%+ automation and 35% of revenue from partners.',
   path: '/projects/partnership-program-implementation',
-  subtitle: 'Revenue Operations Project',
   ogType: 'article',
   ogProject: 'partnership-program-implementation',
 })

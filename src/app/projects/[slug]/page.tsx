@@ -47,11 +47,7 @@ export async function generateMetadata({ params }: ProjectPageProps): Promise<Me
 
   // Projects no longer carry photos: the social card is generated from the
   // project's results by /api/og (project branch).
-  const ogImageHref = ogImageUrl({
-    title: project.title,
-    subtitle: 'Revenue Operations Project',
-    project: slug,
-  })
+  const ogImageHref = ogImageUrl({ project: slug })
   const projectUrl = canonicalUrl(`/projects/${slug}`)
 
   return {

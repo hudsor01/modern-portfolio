@@ -14,7 +14,6 @@ export const metadata = genMeta({
   description:
     'CAC optimization case study: acquisition cost cut 32% through partner-channel and unit-economics work, with a 3.6:1 LTV:CAC ratio and 8.4-month payback.',
   path: '/projects/cac-unit-economics',
-  subtitle: 'Revenue Operations Project',
   ogType: 'article',
   ogProject: 'cac-unit-economics',
 })

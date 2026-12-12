@@ -14,7 +14,6 @@ export const metadata = genMeta({
   description:
     'Revenue operations center case study: unified pipeline and partner KPIs that raised forecast accuracy from 74% to 96.8% and cut manual reporting 78%.',
   path: '/projects/revenue-operations-center',
-  subtitle: 'Revenue Operations Project',
   ogType: 'article',
   ogProject: 'revenue-operations-center',
 })

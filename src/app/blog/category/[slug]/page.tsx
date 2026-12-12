@@ -16,7 +16,8 @@ import { db } from '@/lib/db'
 import { blogPosts, categories } from '@/db/schema'
 import { createContextLogger } from '@/lib/logger'
 import { canonicalUrl, ogImageUrl, SITE_ORIGIN } from '@/lib/absolute-url'
-import { displayPostTitle } from '@/lib/brand'
+import { brandTitle, displayPostTitle } from '@/lib/brand'
+import { OG_PAGES } from '@/data/og-pages'
 import { resolveSeoTitle, seoTitleMetadata } from '@/lib/post-title'
 import { BLOG_CONTENT_HEAD_EXTRAS } from '@/lib/blog-content-head'
 import { resolveExcerpt } from '@/lib/blog-excerpt'
@@ -122,10 +123,7 @@ export async function generateMetadata({ params }: BlogCategoryPageProps): Promi
   const n = category.posts.length
   const withCount = `${base} ${n} ${n === 1 ? 'article' : 'articles'} by Richard Hudson.`
   const description = withCount.length <= 160 ? withCount : base
-  const ogImage = ogImageUrl({
-    title: `${category.name} Articles`,
-    subtitle: 'Richard Hudson Blog',
-  })
+  const ogImage = ogImageUrl({ page: 'blog' })
 
   return {
     title,
@@ -136,7 +134,7 @@ export async function generateMetadata({ params }: BlogCategoryPageProps): Promi
       url: canonicalUrl(`/blog/category/${category.slug}`),
       siteName: 'Richard Hudson',
       type: 'website',
-      images: [{ url: ogImage, width: 1200, height: 630, alt: `${category.name} Articles` }],
+      images: [{ url: ogImage, width: 1200, height: 630, alt: brandTitle(OG_PAGES.blog.heading) }],
     },
     twitter: {
       card: 'summary_large_image',

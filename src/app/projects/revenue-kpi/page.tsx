@@ -28,11 +28,10 @@ export const revalidate = 3600
 // whole. Figures come from the write-up (NarrativeSections Result section) and are
 // checked by project-page-copy-sourced.test.ts, which reads these literals.
 export const metadata = genMeta({
-  title: 'Revenue KPI Dashboard Case Study',
+  title: `${TITLE} Case Study`,
   description:
     'Revenue KPI dashboard case study: CRM, billing and partner data in real-time dashboards, $4.2M in partner revenue managed and 94% forecast accuracy.',
   path: '/projects/revenue-kpi',
-  subtitle: 'Revenue Operations Project',
   ogType: 'article',
   ogProject: 'revenue-kpi',
 })
@@ -55,11 +54,7 @@ export default async function RevenueKPI() {
         title={`${TITLE} - Partner Analytics & Business Intelligence`}
         description="Revenue KPI dashboard case study: CRM, billing and partner data in real-time dashboards, $4.2M in partner revenue managed and 94% forecast accuracy."
         slug="revenue-kpi"
-        image={ogImageUrl({
-          title: 'Revenue KPI Dashboard Case Study',
-          subtitle: 'Revenue Operations Project',
-          project: 'revenue-kpi',
-        })}
+        image={ogImageUrl({ project: 'revenue-kpi' })}
         category="Business Intelligence"
         datePublished="2025-03-05T00:00:00-06:00"
         dateModified="2026-01-15T00:00:00-06:00"

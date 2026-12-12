@@ -32,8 +32,7 @@ export const metadata = genMeta({
   description:
     'What richardwhudsonjr.com collects: contact messages (emailed, stored 24 months), cookie-free Vercel analytics and Sentry error reports. No cookies or ads.',
   path: PATH,
-  ogTitle: 'Privacy Policy',
-  subtitle: 'richardwhudsonjr.com',
+  ogPage: 'privacy',
 })
 
 const LAST_UPDATED_LABEL = formatDate(PRIVACY_POLICY_LAST_UPDATED, { month: 'long' })

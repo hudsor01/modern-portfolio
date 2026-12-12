@@ -14,7 +14,6 @@ export const metadata = genMeta({
   description:
     'Marketing attribution case study: multi-touch models that raised marketing ROI 34%, saved $480K a year and lifted lead-to-customer conversion 29%.',
   path: '/projects/lead-attribution',
-  subtitle: 'Revenue Operations Project',
   ogType: 'article',
   ogProject: 'lead-attribution',
 })
