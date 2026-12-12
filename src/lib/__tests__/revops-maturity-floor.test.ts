@@ -155,7 +155,8 @@ describe('floor-pillar blurb sweep (TOOL-03, D-02)', () => {
     add(3, 2)
     add(4, 1)
     expect([...reachable].sort()).toEqual([...expected].sort())
-  })
+    // 390,625 profiles: ~3 s alone, so the 5 s default times out when the whole suite runs in parallel.
+  }, 30_000)
 })
 
 function levelOfClaim(claim: Claim): number {

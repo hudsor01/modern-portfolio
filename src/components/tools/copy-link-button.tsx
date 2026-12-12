@@ -31,14 +31,7 @@ export function CopyLinkButton() {
 
   return (
     <div className="mt-6">
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        className="h-(--hit-target)"
-        data-track="Copy tool link"
-        onClick={copy}
-      >
+      <Button type="button" variant="outline" size="lg" data-track="Copy tool link" onClick={copy}>
         <Link2 aria-hidden="true" />
         Copy link
       </Button>

@@ -24,12 +24,11 @@ describe('CopyLinkButton', () => {
     window.history.replaceState(null, '', '/')
   })
 
-  it('renders a 44px outline button in an mt-6 wrapper with no live region', () => {
+  it('renders a 48px (control-lg, over the 44px hit target) outline button in an mt-6 wrapper with no live region', () => {
     const { container } = render(<CopyLinkButton />)
     const button = screen.getByRole('button', { name: 'Copy link' })
     expect(button.getAttribute('type')).toBe('button')
-    expect(button.className).toContain('h-(--hit-target)')
-    expect(button.className).not.toContain('h-control-sm')
+    expect(button.className).toContain('h-control-lg')
     expect(button.getAttribute('data-track')).toBe('Copy tool link')
     expect(button.parentElement?.className).toContain('mt-6')
     expect(container.querySelector('button > svg[aria-hidden="true"]')).not.toBeNull()
