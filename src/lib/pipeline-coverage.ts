@@ -141,6 +141,22 @@ export function sanitizeAmount(v: string): string {
 
 export type AmountKind = 'target' | 'amount'
 
+/**
+ * The calculator's six field texts at rest. The one source of their defaults for the
+ * component and the URL parsers (a value equal to its default is never written to the URL).
+ */
+export const CALCULATOR_DEFAULTS = {
+  target: '1000000',
+  win: '25',
+  deal: '',
+  pipe: '',
+  qual: '100',
+  safety: '0',
+} as const
+
+/** The calculator's six field texts, keyed like CALCULATOR_DEFAULTS. */
+export type CalculatorInputs = { [K in keyof typeof CALCULATOR_DEFAULTS]: string }
+
 const NUMBERS_ONLY_MESSAGE = 'Enter numbers only'
 export const TARGET_REQUIRED_MESSAGE = 'Enter a revenue target greater than $0.'
 export const WIN_RATE_REQUIRED_MESSAGE = 'Enter a win rate.'
