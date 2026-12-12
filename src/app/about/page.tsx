@@ -15,7 +15,6 @@ import Link from 'next/link'
 import { CONTACT, SERVICE_METRO, SERVICE_REGION } from '@/lib/contact-info'
 import type { Metadata } from 'next'
 import { canonicalUrl, SITE_ORIGIN } from '@/lib/absolute-url'
-import { PROJECT_COUNT } from '@/data/projects'
 import { STAT_LABELS, STAT_VALUES, YEARS_EXPERIENCE, type StatKey } from '@/lib/stats'
 
 const EXPERIENCE_STATS: { statKey: StatKey; label: string; value: string; icon: string }[] = [
