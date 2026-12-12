@@ -185,8 +185,7 @@ export function BlogList({
                     <BlogFeaturedImage
                       src={post.featuredImage}
                       alt={post.title}
-                      postTitle={post.title}
-                      postCategory={post.categoryName ?? undefined}
+                      postSlug={post.slug}
                       fallbackVariant="card"
                       fill
                       // The first row is above the fold on desktop (3 columns); one of

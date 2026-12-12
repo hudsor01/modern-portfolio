@@ -30,7 +30,7 @@ import {
   parsePageParam,
 } from '@/lib/blog-pagination'
 import { resolveExcerpt } from '@/lib/blog-excerpt'
-import { getCategoryChipLabel, resolveListCovers } from '@/lib/blog-list'
+import { resolveListCovers } from '@/lib/blog-list'
 import { BLOG_CONTENT_HEAD_EXTRAS } from '@/lib/blog-content-head'
 import { displayPostTitle } from '@/lib/brand'
 import { DecorativeBlob } from '@/components/ui/decorative-blob'
@@ -276,7 +276,7 @@ async function getIndexListing(
       category === undefined ? 0 : (categoryCounts[category ? category.name : ALL_CATEGORIES] ?? 0)
 
     return {
-      posts: resolveListCovers(rows.map(toListPost), getCategoryChipLabel),
+      posts: resolveListCovers(rows.map(toListPost)),
       total,
       categoryCounts,
     }
@@ -390,7 +390,7 @@ async function getSearchListing(
         : posts.filter((post) => post.categoryName === selectedCategory)
 
     return {
-      posts: resolveListCovers(pageSlice(matching, page), getCategoryChipLabel),
+      posts: resolveListCovers(pageSlice(matching, page)),
       total: matching.length,
       categoryCounts,
     }

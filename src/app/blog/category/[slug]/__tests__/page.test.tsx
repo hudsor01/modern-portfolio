@@ -1,7 +1,8 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ReactElement, ReactNode } from 'react'
-import { buildOgCoverUrl, CATEGORY_CHIP_CLASSES } from '@/lib/blog-list'
+import { ogPostUrl } from '@/lib/blog-cover-url'
+import { CATEGORY_CHIP_CLASSES } from '@/lib/blog-list'
 
 const mocks = vi.hoisted(() => ({ findFirst: vi.fn() }))
 
@@ -106,7 +107,7 @@ describe('category page cards', () => {
         descriptions.push(String(el.props.children))
       if (typeof el.type === 'function' && el.type.name === 'Badge') hasBadge = true
     })
-    expect(images).toEqual([COVER, buildOgCoverUrl('Post 2', 'Revenue Operations')])
+    expect(images).toEqual([COVER, ogPostUrl('p2', 'card')])
     expect(chips).toEqual(['Revenue Operations', 'Revenue Operations'])
     // Same 16:10 card cover and chip look as the /blog cards.
     expect(variants).toEqual(['card', 'card'])

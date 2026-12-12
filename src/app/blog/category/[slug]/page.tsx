@@ -170,8 +170,7 @@ export default async function BlogCategoryPage({ params }: BlogCategoryPageProps
       featuredImage: p.featuredImage,
       publishedAt: p.publishedAt,
       excerpt: resolveExcerpt({ excerpt: p.excerpt, content: p.contentHead }) || null,
-    })),
-    () => category.name
+    }))
   )
 
   const nonce = (await headers()).get('x-nonce')
@@ -241,8 +240,7 @@ export default async function BlogCategoryPage({ params }: BlogCategoryPageProps
                             <BlogFeaturedImage
                               src={post.featuredImage}
                               alt={post.title}
-                              postTitle={post.title}
-                              postCategory={category.name}
+                              postSlug={post.slug}
                               fallbackVariant="card"
                               fill
                               // First row (3 columns on desktop) holds the LCP candidate.

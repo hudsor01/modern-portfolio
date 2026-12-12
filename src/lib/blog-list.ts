@@ -3,6 +3,8 @@
  * de-duplication. No DB access, no randomness, no dates.
  */
 
+import { ogPostUrl } from '@/lib/blog-cover-url'
+
 export const DEFAULT_CHIP_LABEL = 'Revenue Operations'
 
 /**
@@ -21,11 +23,6 @@ export function getCategoryChipLabel(post: {
   return post.categoryName || post.tags[0]?.name || DEFAULT_CHIP_LABEL
 }
 
-/** Relative /api/og URL; same encoding as BlogFeaturedImage's fallback. */
-export function buildOgCoverUrl(title: string, category: string): string {
-  return `/api/og?${new URLSearchParams({ title, category }).toString()}`
-}
-
 /**
  * Identity of a cover image: host + path, ignoring the query string. The
  * publishing pipeline reuses one Unsplash photo with different `sig`/size
@@ -41,8 +38,9 @@ function coverKey(url: string): string {
 }
 
 /**
- * Second and later posts sharing a cover image get a deterministic /api/og
- * cover. Returns a new array; replaced entries are new objects.
+ * Second and later posts sharing a cover image get their own slug-keyed card
+ * (`/api/og?post=<slug>&variant=card`). A stored `/api/og` cover is normalised to the
+ * same card and never counts as a duplicate photo. Returns a new array; replaced entries are new objects.
  *
  * Scope is deliberately the single listing passed in (one page of /blog, one
  * category view, one related-posts rail): that is where two identical photos
@@ -50,19 +48,19 @@ function coverKey(url: string): string {
  * each listing's order decides which post keeps the photo. Detail pages always
  * show the post's own stored cover.
  */
-export function resolveListCovers<T extends { title: string; featuredImage: string | null }>(
-  posts: readonly T[],
-  categoryOf: (post: T) => string
+export function resolveListCovers<T extends { slug: string; featuredImage: string | null }>(
+  posts: readonly T[]
 ): T[] {
   const seen = new Set<string>()
   return posts.map((post) => {
     const url = post.featuredImage
     if (url === null) return post
+    if (url.startsWith('/api/og')) return { ...post, featuredImage: ogPostUrl(post.slug, 'card') }
     const key = coverKey(url)
     if (!seen.has(key)) {
       seen.add(key)
       return post
     }
-    return { ...post, featuredImage: buildOgCoverUrl(post.title, categoryOf(post)) }
+    return { ...post, featuredImage: ogPostUrl(post.slug, 'card') }
   })
 }
