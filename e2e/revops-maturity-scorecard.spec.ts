@@ -148,4 +148,18 @@ test.describe('revops maturity scorecard', () => {
     await expect(result).toContainText('0 of 16 answered')
     await expect(result).toContainText(PROMPT)
   })
+
+  test('a floor pillar keeps the blurb honest (AUD-20)', async ({ page }) => {
+    const result = page.getByRole('region', { name: 'Your result' })
+    const values = [2, 1, 5, 3]
+    for (let q = 0; q < 4; q++) {
+      for (const pillar of [0, 1, 2, 3]) await answer(page, pillar, q, values[pillar] as number)
+    }
+    await expect(result).toContainText('16 of 16 answered')
+    await expect(result).toContainText('Defined')
+    await expect(result).toContainText(
+      'Core motions are documented and mostly followed, but Data is still Ad-hoc, and that caps everything built on it.'
+    )
+    await expect(result).not.toContainText('You have a working source of truth')
+  })
 })
