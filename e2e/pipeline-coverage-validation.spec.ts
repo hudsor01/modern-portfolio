@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright'
-import { expect, test } from '@playwright/test'
+import { expect, type Page, test } from '@playwright/test'
 
 /**
  * Pipeline coverage calculator validation (F-17): letters (incl. 1e6, 5km) read
@@ -13,6 +13,14 @@ import { expect, test } from '@playwright/test'
 
 const NEG = 'Negative amounts are not allowed. Enter a positive number.'
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa', 'best-practice']
+
+/** Types into the target field and checks the text is kept exactly as typed. */
+async function typeTarget(page: Page, typed: string) {
+  const target = page.getByLabel('Revenue target (this period)')
+  await target.fill(typed)
+  await expect(target).toHaveValue(typed)
+  return target
+}
 
 test.describe('pipeline coverage amount validation', () => {
   test.beforeEach(async ({ page }) => {
@@ -31,9 +39,7 @@ test.describe('pipeline coverage amount validation', () => {
     test(`"${typed}" is flagged, kept as typed and described to assistive tech`, async ({
       page,
     }) => {
-      const target = page.getByLabel('Revenue target (this period)')
-      await target.fill(typed)
-      await expect(target).toHaveValue(typed)
+      const target = await typeTarget(page, typed)
       await expect(target).toHaveAttribute('aria-invalid', 'true')
       const alert = page.getByRole('alert').filter({ hasText: message })
       await expect(alert).toBeVisible()
@@ -239,9 +245,7 @@ test.describe('shorthand amounts', () => {
     ['2.5m', '2,500,000'],
   ] as const) {
     test(`"${typed}" stays while focused and expands on blur`, async ({ page }) => {
-      const target = page.getByLabel('Revenue target (this period)')
-      await target.fill(typed)
-      await expect(target).toHaveValue(typed)
+      const target = await typeTarget(page, typed)
       await expect(target).toHaveAttribute('aria-invalid', 'false')
       await target.blur()
       await expect(target).toHaveValue(grouped)
