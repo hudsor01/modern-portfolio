@@ -3,10 +3,13 @@
 import { CONTROL_HOVER, controlVariants, FIELD_STATE } from '@/components/ui/control'
 import { cn } from '@/lib/utils'
 import { Card } from '@/components/ui/card'
-import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { CopyLinkButton } from '@/components/tools/copy-link-button'
 import {
   type AmountKind,
   amountInputError,
+  CALCULATOR_DEFAULTS,
+  type CalculatorInputs,
   caretAfterFormat,
   computeCoverage,
   COVERAGE_PRESETS,
@@ -48,7 +51,20 @@ const inputClass = cn(
   FIELD_STATE
 )
 
-export function PipelineCoverageCalculator() {
+/**
+ * `initial` seeds the six fields (the URL wrapper passes validated values), `onShareChange`
+ * reports their current texts after every render that changed them, and `shareable` shows
+ * Copy link once the result is valid. With no props it is the plain tool at its defaults.
+ */
+export function PipelineCoverageCalculator({
+  initial,
+  onShareChange,
+  shareable = false,
+}: {
+  initial?: CalculatorInputs
+  onShareChange?: (values: CalculatorInputs) => void
+  shareable?: boolean
+} = {}) {
   const ids = {
     target: useId(),
     win: useId(),
@@ -57,12 +73,21 @@ export function PipelineCoverageCalculator() {
     qual: useId(),
     safety: useId(),
   }
-  const [target, setTarget] = useState('1000000')
-  const [winRate, setWinRate] = useState({ value: '25', badInput: false })
-  const [avgDeal, setAvgDeal] = useState('')
-  const [currentPipe, setCurrentPipe] = useState('')
-  const [qualified, setQualified] = useState({ value: '100', badInput: false })
-  const [safety, setSafety] = useState({ value: '0', badInput: false })
+  const [target, setTarget] = useState(initial?.target ?? CALCULATOR_DEFAULTS.target)
+  const [winRate, setWinRate] = useState({
+    value: initial?.win ?? CALCULATOR_DEFAULTS.win,
+    badInput: false,
+  })
+  const [avgDeal, setAvgDeal] = useState(initial?.deal ?? CALCULATOR_DEFAULTS.deal)
+  const [currentPipe, setCurrentPipe] = useState(initial?.pipe ?? CALCULATOR_DEFAULTS.pipe)
+  const [qualified, setQualified] = useState({
+    value: initial?.qual ?? CALCULATOR_DEFAULTS.qual,
+    badInput: false,
+  })
+  const [safety, setSafety] = useState({
+    value: initial?.safety ?? CALCULATOR_DEFAULTS.safety,
+    badInput: false,
+  })
 
   const targetError = targetFieldError(target)
   const dealError = amountInputError(avgDeal, 'amount')
@@ -93,6 +118,17 @@ export function PipelineCoverageCalculator() {
       }),
     [target, winRate, avgDeal, currentPipe, qualified, safety]
   )
+
+  useEffect(() => {
+    onShareChange?.({
+      target,
+      win: winRate.value,
+      deal: avgDeal,
+      pipe: currentPipe,
+      qual: qualified.value,
+      safety: safety.value,
+    })
+  }, [onShareChange, target, winRate.value, avgDeal, currentPipe, qualified.value, safety.value])
 
   return (
     <div className="grid gap-8 lg:grid-cols-2">
@@ -318,6 +354,7 @@ export function PipelineCoverageCalculator() {
             </div>
           )}
         </div>
+        {shareable && !firstInvalid && <CopyLinkButton />}
       </Card>
     </div>
   )
