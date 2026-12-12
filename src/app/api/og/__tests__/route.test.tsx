@@ -13,11 +13,31 @@ const { loadOgFontsMock, loadOgHeadshotMock, findFirstMock, warnMock } = vi.hois
   loadOgHeadshotMock: vi.fn(async () => 'data:image/jpeg;base64,AAAA'),
   findFirstMock: vi.fn(),
   warnMock: vi.fn(),
-  loadOgFontsMock: vi.fn(async () => [
-    { name: 'Playfair Display', data: Buffer.from([0, 1, 0, 0]), weight: 600, style: 'normal' },
-    { name: 'Spline Sans', data: Buffer.from([0, 1, 0, 0]), weight: 600, style: 'normal' },
-    { name: 'Geist', data: Buffer.from([0, 1, 0, 0]), weight: 400, style: 'normal' },
-  ]),
+  // Real face bytes: the route measures text with them (og-text-fit parses the TTFs).
+  loadOgFontsMock: vi.fn(async () => {
+    const { readFileSync } = await import('node:fs')
+    const face = (path: string) => readFileSync(path)
+    return [
+      {
+        name: 'Playfair Display',
+        data: face('src/lib/og-fonts/PlayfairDisplay-SemiBold.ttf'),
+        weight: 600,
+        style: 'normal',
+      },
+      {
+        name: 'Spline Sans',
+        data: face('src/lib/og-fonts/SplineSans-SemiBold.ttf'),
+        weight: 600,
+        style: 'normal',
+      },
+      {
+        name: 'Geist',
+        data: face('node_modules/next/dist/compiled/@vercel/og/Geist-Regular.ttf'),
+        weight: 400,
+        style: 'normal',
+      },
+    ]
+  }),
 }))
 vi.mock('server-only', () => ({}))
 vi.mock('@/lib/og-fonts', () => ({ loadOgFonts: loadOgFontsMock }))
@@ -286,15 +306,16 @@ describe('GET /api/og', () => {
 
     it('cuts a long DB title to 120 and category to 40', async () => {
       findFirstMock.mockResolvedValue({
-        title: 'T'.repeat(300),
-        category: { name: 'C'.repeat(80) },
+        // Narrow glyphs, so the 120 / 40 characters left after the cut still fit the card.
+        title: 'i'.repeat(300),
+        category: { name: 'I'.repeat(80) },
       })
       await GET(req('?post=long&variant=card'))
       const json = JSON.stringify(lastCall()[0])
-      expect(json).toContain('T'.repeat(120))
-      expect(json).not.toContain('T'.repeat(121))
-      expect(json).toContain('C'.repeat(40))
-      expect(json).not.toContain('C'.repeat(41))
+      expect(json).toContain('i'.repeat(120))
+      expect(json).not.toContain('i'.repeat(121))
+      expect(json).toContain('I'.repeat(40))
+      expect(json).not.toContain('I'.repeat(41))
     })
 
     it('reads only title and category.name of a published, live post', async () => {

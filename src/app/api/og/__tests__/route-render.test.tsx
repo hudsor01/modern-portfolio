@@ -109,15 +109,30 @@ describe('/api/og?variant=card real render', () => {
 describe('/api/og?variant=card face registration', () => {
   afterEach(() => {
     vi.doUnmock('@/lib/og-fonts')
+    vi.doUnmock('@/lib/og-text-fit')
     vi.resetModules()
   })
 
   /** The route with `loadOgFonts()` narrowed to the faces `keep` accepts. */
   async function routeWithFaces(keep: (name: string) => boolean) {
     vi.resetModules()
-    vi.doMock('@/lib/og-fonts', async () => {
-      const real = await vi.importActual<typeof import('@/lib/og-fonts')>('@/lib/og-fonts')
-      return { loadOgFonts: async () => (await real.loadOgFonts()).filter((f) => keep(f.name)) }
+    const real = await vi.importActual<typeof import('@/lib/og-fonts')>('@/lib/og-fonts')
+    vi.doMock('@/lib/og-fonts', () => ({
+      loadOgFonts: async () => (await real.loadOgFonts()).filter((f) => keep(f.name)),
+    }))
+    // Text fitting measures every face, whatever Satori is given: it keeps the full set.
+    const fit = await vi.importActual<typeof import('@/lib/og-text-fit')>('@/lib/og-text-fit')
+    vi.doMock('@/lib/og-text-fit', async () => {
+      const faces = await real.loadOgFonts()
+      const data = (name: string) => faces.find((f) => f.name === name)!.data
+      const geist = fit.parseFontMetrics(data('Geist'))
+      return {
+        fitLines: fit.fitLines,
+        loadOgMetrics: async () => ({
+          display: fit.parseFontMetrics(data('Playfair Display'), geist),
+          sans: fit.parseFontMetrics(data('Spline Sans'), geist),
+        }),
+      }
     })
     return (await import('@/app/api/og/route')).GET
   }

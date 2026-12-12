@@ -10,6 +10,7 @@ import { withDbRetry } from '@/lib/db-retry'
 import { logger } from '@/lib/logger'
 import { OG_CARD_BACKGROUND } from '@/lib/og-card'
 import { loadOgFonts } from '@/lib/og-fonts'
+import { fitLines, loadOgMetrics } from '@/lib/og-text-fit'
 import { loadOgHeadshot } from '@/lib/og-headshot'
 import { palette } from '@/lib/palette'
 import { buildProjectPreview, type PreviewRow } from '@/lib/project-preview'
@@ -30,6 +31,8 @@ const CARD_CACHE_CONTROL = 'public, s-maxage=86400, stale-while-revalidate=60480
 const FALLBACK_CACHE_CONTROL = 'public, s-maxage=60'
 const BRAND_DISPLAY = 'Playfair Display'
 const BRAND_SANS = 'Spline Sans'
+
+type Metrics = Awaited<ReturnType<typeof loadOgMetrics>>
 
 interface PostCard {
   title: string
@@ -75,8 +78,25 @@ export async function GET(request: NextRequest) {
   if (/^[a-z0-9-]{1,100}$/.test(projectParam)) {
     const project = showcaseProjects.find((p) => p.slug === projectParam)
     if (project) {
+      const metrics = await loadOgMetrics()
       return new ImageResponse(
-        projectOgCard({ project, title: project.title, subtitle: project.description }),
+        projectOgCard({
+          project,
+          // Project card text column: 580px wide.
+          title: fitLines(project.title, {
+            metrics: metrics.display,
+            fontSize: 48,
+            width: PROJECT_TEXT_WIDTH_PX,
+            maxLines: 3,
+          }),
+          subtitle: fitLines(project.description, {
+            metrics: metrics.sans,
+            fontSize: 24,
+            width: PROJECT_TEXT_WIDTH_PX,
+            maxLines: 2,
+          }),
+          metrics,
+        }),
         {
           width: 1200,
           height: 630,
@@ -113,16 +133,51 @@ export async function GET(request: NextRequest) {
   }
 
   if (cover) {
-    return new ImageResponse(blogCoverCard({ title: heading, category }), {
-      width: COVER_WIDTH_PX,
-      height: COVER_HEIGHT_PX,
-      fonts: await loadOgFonts(),
-      headers: { 'Cache-Control': cacheControl },
-    })
+    const metrics = await loadOgMetrics()
+    const inner = COVER_WIDTH_PX - 2 * COVER_PADDING_PX
+    return new ImageResponse(
+      blogCoverCard({
+        title: fitLines(heading, {
+          metrics: metrics.display,
+          fontSize: 88,
+          width: inner,
+          maxLines: 4,
+        }),
+        category: fitLines(category, {
+          uppercase: true,
+          metrics: metrics.sans,
+          fontSize: 56,
+          width: inner,
+          maxLines: 1,
+          letterSpacing: 56 * 0.08,
+        }),
+      }),
+      {
+        width: COVER_WIDTH_PX,
+        height: COVER_HEIGHT_PX,
+        fonts: await loadOgFonts(),
+        headers: { 'Cache-Control': cacheControl },
+      }
+    )
   }
 
+  const metrics = await loadOgMetrics()
   return new ImageResponse(
-    pageCard({ heading, subtitle: supporting, headshot: await loadOgHeadshot() }),
+    pageCard({
+      heading: fitLines(heading, {
+        metrics: metrics.display,
+        fontSize: 56,
+        width: PAGE_TEXT_WIDTH_PX,
+        maxLines: 3,
+      }),
+      subtitle: fitLines(supporting, {
+        metrics: metrics.sans,
+        fontSize: 28,
+        width: PAGE_TEXT_WIDTH_PX,
+        maxLines: 3,
+      }),
+      headshot: await loadOgHeadshot(),
+    }),
     {
       width: 1200,
       height: 630,
@@ -134,6 +189,9 @@ export async function GET(request: NextRequest) {
 
 const CARD_PHOTO_PX = 630
 const CARD_PANEL_PX = 1200 - CARD_PHOTO_PX
+// Panel text column: the panel less its 64px left and 48px right padding.
+const PAGE_TEXT_WIDTH_PX = CARD_PANEL_PX - 64 - 48
+const PROJECT_TEXT_WIDTH_PX = 580
 
 const CLAMP_3 = {
   display: '-webkit-box',
@@ -284,9 +342,10 @@ function pageCard({
 const PANEL_WIDTH_PX = 440
 const PANEL_PADDING_PX = 32
 const PANEL_BORDER_PX = 1
-const PANEL_BAR_SCALE = (PANEL_WIDTH_PX - 2 * PANEL_PADDING_PX - 2 * PANEL_BORDER_PX) / 100
+const PANEL_TEXT_WIDTH_PX = PANEL_WIDTH_PX - 2 * PANEL_PADDING_PX - 2 * PANEL_BORDER_PX
+const PANEL_BAR_SCALE = PANEL_TEXT_WIDTH_PX / 100
 
-function projectOgRow(row: PreviewRow) {
+function projectOgRow(row: PreviewRow, metrics: Metrics) {
   return (
     <div key={row.metric} style={{ display: 'flex', flexDirection: 'column' }}>
       <div
@@ -301,7 +360,12 @@ function projectOgRow(row: PreviewRow) {
           textOverflow: 'ellipsis',
         }}
       >
-        {row.metric}
+        {fitLines(row.metric, {
+          metrics: metrics.sans,
+          fontSize: 20,
+          width: PANEL_TEXT_WIDTH_PX,
+          maxLines: 1,
+        })}
       </div>
       <div
         style={{
@@ -356,10 +420,12 @@ function projectOgCard({
   project,
   title,
   subtitle,
+  metrics,
 }: {
   project: ShowcaseProject
   title: string
   subtitle: string
+  metrics: Metrics
 }) {
   const model = buildProjectPreview(project)
   return (
@@ -491,7 +557,7 @@ function projectOgCard({
             {model.kind === 'rows' &&
               model.rows
                 .slice(0, model.pairedCount > 0 ? model.pairedCount : undefined)
-                .map(projectOgRow)}
+                .map((row) => projectOgRow(row, metrics))}
             {model.kind === 'rows' &&
               model.pairedCount > 0 &&
               model.rows.length > model.pairedCount && (
@@ -504,7 +570,7 @@ function projectOgCard({
                     paddingTop: '24px',
                   }}
                 >
-                  {model.rows.slice(model.pairedCount).map(projectOgRow)}
+                  {model.rows.slice(model.pairedCount).map((row) => projectOgRow(row, metrics))}
                 </div>
               )}
             {model.kind === 'metrics' &&
@@ -542,6 +608,7 @@ function projectOgCard({
 // 16:10, the aspect of the /blog card cover frame, so object-contain leaves no bars.
 const COVER_WIDTH_PX = 1200
 const COVER_HEIGHT_PX = 750
+const COVER_PADDING_PX = 64
 
 function blogCoverCard({ title, category }: { title: string; category: string }) {
   return (
@@ -567,7 +634,7 @@ function blogCoverCard({ title, category }: { title: string; category: string })
           display: 'flex',
           flexDirection: 'column',
           flex: 1,
-          padding: '64px',
+          padding: `${COVER_PADDING_PX}px`,
           justifyContent: 'center',
         }}
       >
