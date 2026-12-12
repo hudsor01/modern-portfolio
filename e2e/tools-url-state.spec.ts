@@ -182,3 +182,101 @@ test.describe('deep link hydration', () => {
     await card.close()
   })
 })
+
+declare global {
+  interface Window {
+    __copied?: string
+  }
+}
+
+const FAILED = "Couldn't copy the link. Copy it from the address bar instead."
+
+/** Records writeText in window.__copied: WebKit and Firefox have no usable clipboard permission. */
+async function stubClipboard(page: Page) {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: {
+        writeText: async (text: string) => {
+          window.__copied = text
+        },
+      },
+    })
+  })
+}
+
+/** Opens a tool in a state where Copy link shows and the URL carries params. */
+async function openShareable(page: Page, tool: 'calculator' | 'scorecard') {
+  if (tool === 'calculator') {
+    await open(page, CALC_DEEP)
+    return
+  }
+  await open(page, CARD)
+  await page.getByRole('radiogroup').nth(0).locator('label').nth(1).click()
+  await expect.poll(() => new URL(page.url()).searchParams.has('a')).toBe(true)
+}
+
+test.describe('Copy link', () => {
+  for (const tool of ['calculator', 'scorecard'] as const) {
+    test(`${tool}: click copies the current URL and toasts`, async ({ page }) => {
+      await stubClipboard(page)
+      await openShareable(page, tool)
+      await page.getByRole('button', { name: 'Copy link' }).click()
+      await expect(page.getByText('Link copied')).toBeVisible()
+      expect(await page.evaluate(() => window.__copied)).toBe(page.url())
+    })
+
+    test(`${tool}: Enter on the focused button copies too`, async ({ page }) => {
+      await stubClipboard(page)
+      await openShareable(page, tool)
+      const button = page.getByRole('button', { name: 'Copy link' })
+      await button.focus()
+      await page.keyboard.press('Enter')
+      await expect(page.getByText('Link copied')).toBeVisible()
+      expect(await page.evaluate(() => window.__copied)).toBe(page.url())
+    })
+
+    test(`${tool}: a missing clipboard shows the failure toast`, async ({ page }) => {
+      await page.addInitScript(() => {
+        Object.defineProperty(navigator, 'clipboard', { configurable: true, value: undefined })
+      })
+      await openShareable(page, tool)
+      await page.getByRole('button', { name: 'Copy link' }).click()
+      await expect(page.getByText(FAILED)).toBeVisible()
+    })
+
+    test(`${tool}: outside every live region, label stable, 44px+ and inside its card at 320/390`, async ({
+      page,
+    }) => {
+      await stubClipboard(page)
+      for (const width of [320, 390]) {
+        await page.setViewportSize({ width, height: 900 })
+        await openShareable(page, tool)
+        const button = page.getByRole('button', { name: 'Copy link' })
+        expect(await button.evaluate((el) => el.closest('[aria-live]'))).toBeNull()
+        const box = await button.boundingBox()
+        expect(box?.height).toBeGreaterThanOrEqual(44)
+        const card = await button.evaluate((el) => {
+          const c = el.closest('[data-slot="card"], section, [role="region"]')
+          const r = c?.getBoundingClientRect()
+          return r ? { left: r.left, right: r.right } : null
+        })
+        expect(card).not.toBeNull()
+        expect(box?.x).toBeGreaterThanOrEqual((card?.left ?? 0) - 0.5)
+        expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual((card?.right ?? 0) + 0.5)
+        await button.click()
+        await expect(page.getByText('Link copied')).toBeVisible()
+        await expect(button).toHaveText('Copy link')
+      }
+    })
+  }
+
+  test('chromium: the real clipboard receives the URL', async ({ page, context }, testInfo) => {
+    test.skip(testInfo.project.name !== 'chromium', 'only desktop chromium grants clipboard permissions')
+    await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+    await openShareable(page, 'calculator')
+    await page.getByRole('button', { name: 'Copy link' }).click()
+    await expect(page.getByText('Link copied')).toBeVisible()
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(page.url())
+  })
+})
