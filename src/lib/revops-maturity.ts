@@ -91,6 +91,13 @@ interface MaturityResult {
   everyPillarAnswered: boolean
   /** All answered pillars sharing the lowest score, in PILLARS order; empty when nothing answered. */
   weakestPillars: PillarId[]
+  /**
+   * The tier blurb to show; '' when nothing is answered. When every pillar is
+   * answered, at least one pillar scores below the Ad-hoc band, and the level is
+   * neither Ad-hoc nor Optimized, the floor variant: only the claims no floor
+   * pillar contradicts, then a line naming the floor pillars.
+   */
+  blurb: string
 }
 
 export const PILLARS: readonly Pillar[] = [
@@ -289,6 +296,66 @@ function joinLabels(labels: string[]): string {
   return `${labels.slice(0, -1).join(', ')} and ${labels[labels.length - 1]}`
 }
 
+/** The Ad-hoc tier: a pillar scoring below its `max` is a floor pillar. */
+const AD_HOC_TIER = TIERS[0]!
+
+interface FloorClaim {
+  /** The pillars whose scores this clause asserts something about. */
+  pillars: readonly PillarId[]
+  text: string
+  /** A clause naming the kept members of `pillars`, shown only while at least two remain. */
+  group?: true
+}
+
+/**
+ * Per-tier claim clauses a floor pillar can contradict, in display order. Keyed by
+ * tier level. A tier-wide closing clause is deliberately absent: a floor variant
+ * never carries it.
+ */
+const FLOOR_CLAIMS: Record<number, readonly FloorClaim[]> = {
+  [TIERS[1]!.level]: [
+    { pillars: ['process'], text: 'Some process exists but it is inconsistent' },
+    { pillars: ['data'], text: 'Data is partial' },
+    { pillars: ['technology'], text: 'Tools are partial' },
+    { pillars: ['alignment'], text: 'Teams still argue about the numbers' },
+  ],
+  [TIERS[2]!.level]: [
+    { pillars: ['process'], text: 'Core motions are documented and mostly followed' },
+    { pillars: ['data'], text: 'You have a working source of truth' },
+  ],
+  [TIERS[3]!.level]: [
+    {
+      pillars: ['process', 'data', 'technology'],
+      text: 'reinforce each other',
+      group: true,
+    },
+    { pillars: ['data'], text: 'You measure what matters and act on it' },
+  ],
+}
+
+/** 'A and B', 'A, B, and C' (Oxford comma, matching the Managed blurb's own list). */
+function oxfordLabels(labels: string[]): string {
+  if (labels.length !== 3) return joinLabels(labels)
+  return `${labels[0]}, ${labels[1]}, and ${labels[2]}`
+}
+
+/** The tier blurb minus every claim a floor pillar contradicts, plus a line naming the floor. */
+function floorBlurb(level: number, floor: PillarId[]): string {
+  const label = (id: PillarId) => PILLARS.find((p) => p.id === id)!.label
+  const kept: string[] = []
+  for (const claim of FLOOR_CLAIMS[level] ?? []) {
+    const alive = claim.pillars.filter((id) => !floor.includes(id))
+    if (claim.group) {
+      if (alive.length >= 2) kept.push(`${oxfordLabels(alive.map(label))} ${claim.text}`)
+    } else if (alive.length === claim.pillars.length) {
+      kept.push(claim.text)
+    }
+  }
+  const one = floor.length === 1
+  const naming = `${joinLabels(floor.map(label))} ${one ? 'is' : 'are'} still ${AD_HOC_TIER.label}, and that caps everything built on ${one ? 'it' : 'them'}.`
+  return kept.length === 0 ? naming : `${kept.join('. ')}, but ${naming}`
+}
+
 /** Bottom and top of the 1–5 answer scale. */
 const MIN_SCORE = 1
 const MAX_SCORE = 5
@@ -437,7 +504,21 @@ export function scoreMaturity(answers: Partial<Record<string, number>>): Maturit
     foundation < MANAGED_PILLAR_SCORE - TIE_EPSILON &&
     pillarScores.technology - foundation >= TECH_OVERBUY_GAP - TIE_EPSILON
 
-  const tier = overallScore > 0 ? (tierForScore(overallScore)?.label ?? '') : ''
+  const tierInfo = overallScore > 0 ? tierForScore(overallScore) : null
+  const tier = tierInfo?.label ?? ''
+  const level = levelForScore(overallScore)
+  const floorPillars = PILLARS.filter(
+    (p) => byPillar[p.id].length > 0 && pillarScores[p.id] < AD_HOC_TIER.max - TIE_EPSILON
+  ).map((p) => p.id)
+  const blurb =
+    tierInfo === null
+      ? ''
+      : answeredPillars === PILLARS.length &&
+          floorPillars.length > 0 &&
+          level !== AD_HOC_TIER.level &&
+          level !== TOP_TIER.level
+        ? floorBlurb(level, floorPillars)
+        : tierInfo.blurb
 
   return {
     valid: answered === total,
@@ -445,7 +526,7 @@ export function scoreMaturity(answers: Partial<Record<string, number>>): Maturit
     total,
     pillarScores,
     overallScore,
-    level: levelForScore(overallScore),
+    level,
     tier,
     weakestPillar,
     nextMove:
@@ -474,5 +555,6 @@ export function scoreMaturity(answers: Partial<Record<string, number>>): Maturit
     },
     everyPillarAnswered: answeredPillars === PILLARS.length,
     weakestPillars,
+    blurb,
   }
 }
