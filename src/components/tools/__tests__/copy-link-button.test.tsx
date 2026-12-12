@@ -52,16 +52,11 @@ describe('CopyLinkButton', () => {
     expect(screen.getByRole('button').textContent).toBe('Copy link')
   })
 
-  it('toasts the failure when writeText rejects', async () => {
-    stubClipboard({ writeText: vi.fn().mockRejectedValue(new Error('denied')) })
-    render(<CopyLinkButton />)
-    fireEvent.click(screen.getByRole('button', { name: 'Copy link' }))
-    await waitFor(() => expect(error).toHaveBeenCalledWith(FAILURE))
-    expect(success).not.toHaveBeenCalled()
-  })
-
-  it('toasts the failure when the clipboard is missing', async () => {
-    stubClipboard(undefined)
+  it.each([
+    ['writeText rejects', { writeText: vi.fn().mockRejectedValue(new Error('denied')) }],
+    ['the clipboard is missing', undefined],
+  ])('toasts the failure when %s', async (_name, clipboard) => {
+    stubClipboard(clipboard)
     render(<CopyLinkButton />)
     fireEvent.click(screen.getByRole('button', { name: 'Copy link' }))
     await waitFor(() => expect(error).toHaveBeenCalledWith(FAILURE))
