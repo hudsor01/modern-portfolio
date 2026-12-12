@@ -74,7 +74,7 @@ test('contact shows one canonical revenue data-stat and no other', async ({ page
   await page.goto('/contact')
   await page.waitForLoadState('networkidle')
   await expect(page.locator('[data-stat="revenue"]')).toHaveCount(1)
-  await expect(page.locator('[data-stat-label="revenue"]')).toHaveText('Revenue Impact')
+  await expect(page.locator('[data-stat-label="revenue"]')).toHaveText('Partner Revenue Managed')
   await expect(page.locator('[data-stat]')).toHaveCount(1)
 })
 
