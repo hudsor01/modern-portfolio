@@ -255,8 +255,8 @@ export function ProjectPreview({ project, size, model: given, id }: ProjectPrevi
       <div
         className={
           hero
-            ? 'flex items-baseline justify-between gap-2 text-base'
-            : 'flex items-baseline justify-between gap-2 text-xs'
+            ? 'flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1 text-base'
+            : 'flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1 text-xs'
         }
       >
         <span className="min-w-0 wrap-break-word font-normal text-muted-foreground">
@@ -265,8 +265,8 @@ export function ProjectPreview({ project, size, model: given, id }: ProjectPrevi
         <span
           className={
             hero
-              ? 'max-w-2/3 shrink-0 text-right text-lg font-semibold leading-snug tabular-nums text-foreground'
-              : 'max-w-2/3 shrink-0 text-right font-semibold tabular-nums text-foreground'
+              ? 'ml-auto max-w-full text-right text-lg font-semibold leading-snug tabular-nums text-foreground'
+              : 'ml-auto max-w-full text-right font-semibold tabular-nums text-foreground'
           }
         >
           {rowFigures(row)}
