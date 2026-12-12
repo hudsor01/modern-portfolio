@@ -111,18 +111,15 @@ export function BlogPostJsonLd({ post, nonce }: BlogPostJsonLdProps & { nonce?: 
     // safeFeaturedImageUrl re-validates at read time so a legacy or
     // imported row with a bad value (`//evil.com/x`, traversal token,
     // off-allowlist host) doesn't ship verbatim into Google's
-    // structured-data validator. Bad values fall back to the branded
-    // /api/og card — JSON-LD always needs an image (BlogPosting
+    // structured-data validator. Bad values fall back to the post's
+    // slug-keyed /api/og card — JSON-LD always needs an image (BlogPosting
     // schema requires it), unlike the sitemap which omits <image:loc>
     // for the fallback case. Sitemap aggregates the bad-row signal
     // once per build; this surface isn't separately logged because
     // every BlogPostJsonLd render is also covered by the sitemap log
     // for the same post (and JSON-LD renders happen on every blog
     // page render, which would amplify the same signal N×).
-    image: safeFeaturedImageUrl(post.featuredImage, {
-      title,
-      subtitle: 'Blog Post',
-    }).url,
+    image: safeFeaturedImageUrl(post.featuredImage, { slug: post.slug }).url,
     url: `${SITE_ORIGIN}/blog/${post.slug}`,
     datePublished: post.publishedAt,
     dateModified: post.updatedAt,
