@@ -218,23 +218,21 @@ async function openShareable(page: Page, tool: 'calculator' | 'scorecard') {
 
 test.describe('Copy link', () => {
   for (const tool of ['calculator', 'scorecard'] as const) {
-    test(`${tool}: click copies the current URL and toasts`, async ({ page }) => {
-      await stubClipboard(page)
-      await openShareable(page, tool)
-      await page.getByRole('button', { name: 'Copy link' }).click()
-      await expect(page.getByText('Link copied')).toBeVisible()
-      expect(await page.evaluate(() => window.__copied)).toBe(page.url())
-    })
-
-    test(`${tool}: Enter on the focused button copies too`, async ({ page }) => {
-      await stubClipboard(page)
-      await openShareable(page, tool)
-      const button = page.getByRole('button', { name: 'Copy link' })
-      await button.focus()
-      await page.keyboard.press('Enter')
-      await expect(page.getByText('Link copied')).toBeVisible()
-      expect(await page.evaluate(() => window.__copied)).toBe(page.url())
-    })
+    for (const via of ['click', 'Enter on the focused button'] as const) {
+      test(`${tool}: ${via} copies the current URL and toasts`, async ({ page }) => {
+        await stubClipboard(page)
+        await openShareable(page, tool)
+        const button = page.getByRole('button', { name: 'Copy link' })
+        if (via === 'click') {
+          await button.click()
+        } else {
+          await button.focus()
+          await page.keyboard.press('Enter')
+        }
+        await expect(page.getByText('Link copied')).toBeVisible()
+        expect(await page.evaluate(() => window.__copied)).toBe(page.url())
+      })
+    }
 
     test(`${tool}: a missing clipboard shows the failure toast`, async ({ page }) => {
       await page.addInitScript(() => {
