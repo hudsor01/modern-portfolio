@@ -312,6 +312,32 @@ describe('GET /api/og', () => {
       expect(t).toContain(bySlug('partner-performance').title)
     })
 
+    it('draws a mixed project paired-first, with its improvement rows in a bordered group and one legend', async () => {
+      const el = await tree('?project=churn-retention')
+      const t = JSON.stringify(el)
+      expect(t.split('Before').length - 1).toBe(1)
+      expect(t.split('After').length - 1).toBe(1)
+      let group: any = null
+      walk(el, (n) => {
+        if (typeof n.props?.style?.borderTop === 'string' && n.props.style.borderTop.includes('#'))
+          group = n
+      })
+      expect(group).not.toBeNull()
+      const g = JSON.stringify(group)
+      expect(g).toContain('18% improvement')
+      expect(g).toContain('34% improvement')
+      expect(g).not.toContain('→')
+      expect(t.indexOf('14.2% → 10.9%')).toBeLessThan(t.indexOf('18% improvement'))
+    })
+
+    it('draws no bordered group for an improvement-only project', async () => {
+      let bordered = 0
+      walk(await tree('?project=partner-performance'), (n) => {
+        if (typeof n.props?.style?.borderTop === 'string') bordered++
+      })
+      expect(bordered).toBe(0)
+    })
+
     it('renders metric tiles', async () => {
       const t = JSON.stringify(await tree('?project=partnership-program-implementation'))
       expect(t).toContain('90%+')

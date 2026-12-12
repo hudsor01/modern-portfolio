@@ -238,39 +238,58 @@ export function ProjectPreview({ project, size, model: given, id }: ProjectPrevi
     )
   }
 
+  const renderRow = (row: PreviewRow, i: number) => (
+    <div key={`${row.metric}-${i}`} data-slot="preview-row" className="flex flex-col gap-1">
+      <div
+        className={
+          hero
+            ? 'flex items-baseline justify-between gap-2 text-base'
+            : 'flex items-baseline justify-between gap-2 text-xs'
+        }
+      >
+        <span className="min-w-0 wrap-break-word font-normal text-muted-foreground">
+          {row.metric}
+        </span>
+        <span
+          className={
+            hero
+              ? 'shrink-0 text-lg font-semibold leading-snug tabular-nums text-foreground'
+              : 'shrink-0 font-semibold tabular-nums text-foreground'
+          }
+        >
+          {rowValue(row)}
+        </span>
+      </div>
+      <RowBars row={row} className={hero ? 'h-4 md:h-5 w-full' : 'h-4 w-full'} />
+    </div>
+  )
+
+  // Paired rows sit under the Before/After legend; pair-less rows follow as a
+  // separate group the legend does not label.
+  const hasPlainGroup = model.pairedCount > 0 && model.rows.length > model.pairedCount
+  const paired = hasPlainGroup ? model.rows.slice(0, model.pairedCount) : model.rows
+  const plain = hasPlainGroup ? model.rows.slice(model.pairedCount) : []
   const rows = (
     <div data-slot="preview-rows" className={hero ? 'flex flex-col gap-4' : 'flex flex-col gap-3'}>
-      {model.rows.map((row, i) => (
-        <div key={`${row.metric}-${i}`} data-slot="preview-row" className="flex flex-col gap-1">
-          <div
-            className={
-              hero
-                ? 'flex items-baseline justify-between gap-2 text-base'
-                : 'flex items-baseline justify-between gap-2 text-xs'
-            }
-          >
-            <span className="min-w-0 wrap-break-word font-normal text-muted-foreground">
-              {row.metric}
-            </span>
-            <span
-              className={
-                hero
-                  ? 'shrink-0 text-lg font-semibold leading-snug tabular-nums text-foreground'
-                  : 'shrink-0 font-semibold tabular-nums text-foreground'
-              }
-            >
-              {rowValue(row)}
-            </span>
-          </div>
-          <RowBars row={row} className={hero ? 'h-4 md:h-5 w-full' : 'h-4 w-full'} />
+      {paired.map(renderRow)}
+      {hasPlainGroup ? (
+        <div
+          data-slot="preview-plain-rows"
+          className={
+            hero
+              ? 'flex flex-col gap-4 border-t border-border pt-4'
+              : 'flex flex-col gap-3 border-t border-border pt-3'
+          }
+        >
+          {plain.map((row, i) => renderRow(row, model.pairedCount + i))}
         </div>
-      ))}
+      ) : null}
     </div>
   )
 
   return (
     <>
-      {!hero && model.hasPaired ? <ProjectPreviewLegend variant="card" /> : null}
+      {!hero && model.pairedCount > 0 ? <ProjectPreviewLegend variant="card" /> : null}
       <div
         id={id}
         role="img"

@@ -117,7 +117,7 @@ export default function ProjectDetailClientBoundary({
           <div className="container mx-auto px-6 mb-16">
             <div className="max-w-5xl mx-auto">
               <ProjectPreviewHero project={project} />
-              {preview.kind === 'rows' && preview.hasPaired && (
+              {preview.kind === 'rows' && preview.pairedCount > 0 && (
                 <ProjectPreviewLegend variant="caption" />
               )}
             </div>

@@ -199,6 +199,14 @@ function catalogDiff(entry: Entry, expected: Expected): string[] {
       if (model.rows.length !== expected.rows.length) {
         errors.push(`expected ${expected.rows.length} drawn rows, got ${model.rows.length}`)
       }
+      const wantPaired = expected.rows.filter((r) => 'before' in r).length
+      if (model.pairedCount !== wantPaired) {
+        errors.push(`pairedCount ${model.pairedCount} !== ${wantPaired}`)
+      }
+      const firstPlain = expected.rows.findIndex((r) => 'improvement' in r)
+      if (firstPlain !== -1 && firstPlain < wantPaired) {
+        errors.push('expected rows must list paired rows before improvement-only rows')
+      }
       expected.rows.forEach((want, idx) => {
         const got = model.rows[idx]
         if (!got) return

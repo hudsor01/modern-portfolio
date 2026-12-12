@@ -4,7 +4,7 @@ import { palette } from '@/lib/palette'
 import { loadOgFonts } from '@/lib/og-fonts'
 import { OG_CARD_BACKGROUND } from '@/lib/og-card'
 import { type ShowcaseProject, showcaseProjects } from '@/data/projects'
-import { buildProjectPreview } from '@/lib/project-preview'
+import { buildProjectPreview, type PreviewRow } from '@/lib/project-preview'
 
 // No `runtime = 'edge'` declaration — Fluid Compute (Node.js) is the current
 // Vercel default and runs next/og ImageResponse natively. Edge runtime also
@@ -205,6 +205,62 @@ const PANEL_PADDING_PX = 32
 const PANEL_BORDER_PX = 1
 const PANEL_BAR_SCALE = (PANEL_WIDTH_PX - 2 * PANEL_PADDING_PX - 2 * PANEL_BORDER_PX) / 100
 
+function projectOgRow(row: PreviewRow) {
+  return (
+    <div key={row.metric} style={{ display: 'flex', flexDirection: 'column' }}>
+      <div
+        style={{
+          display: 'block',
+          fontSize: '20px',
+          color: palette.mutedForeground,
+          whiteSpace: 'nowrap',
+          overflow: 'hidden',
+          textOverflow: 'ellipsis',
+        }}
+      >
+        {row.metric}
+      </div>
+      <div style={{ fontSize: '28px', color: palette.foreground, marginTop: '4px' }}>
+        {row.kind === 'paired' ? `${row.before} → ${row.after}` : `${row.improvement} improvement`}
+      </div>
+      <div style={{ display: 'flex', flexDirection: 'column', marginTop: '8px' }}>
+        {row.kind === 'paired' ? (
+          [
+            <div
+              key="before"
+              style={{
+                height: '12px',
+                borderRadius: '6px',
+                backgroundColor: palette.chart4,
+                width: `${Math.round(row.beforeWidth * PANEL_BAR_SCALE)}px`,
+              }}
+            />,
+            <div
+              key="after"
+              style={{
+                height: '12px',
+                borderRadius: '6px',
+                marginTop: '4px',
+                backgroundColor: palette.primary,
+                width: `${Math.round(row.afterWidth * PANEL_BAR_SCALE)}px`,
+              }}
+            />,
+          ]
+        ) : (
+          <div
+            style={{
+              height: '12px',
+              borderRadius: '6px',
+              backgroundColor: palette.success,
+              width: `${Math.round(row.width * PANEL_BAR_SCALE)}px`,
+            }}
+          />
+        )}
+      </div>
+    </div>
+  )
+}
+
 function projectOgCard({
   project,
   title,
@@ -302,7 +358,7 @@ function projectOgCard({
               gap: '24px',
             }}
           >
-            {model.kind === 'rows' && model.hasPaired && (
+            {model.kind === 'rows' && model.pairedCount > 0 && (
               <div
                 style={{ display: 'flex', flexDirection: 'row', alignItems: 'center', gap: '8px' }}
               >
@@ -317,61 +373,24 @@ function projectOgCard({
               </div>
             )}
             {model.kind === 'rows' &&
-              model.rows.map((row) => (
-                <div key={row.metric} style={{ display: 'flex', flexDirection: 'column' }}>
-                  <div
-                    style={{
-                      display: 'block',
-                      fontSize: '20px',
-                      color: palette.mutedForeground,
-                      whiteSpace: 'nowrap',
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                    }}
-                  >
-                    {row.metric}
-                  </div>
-                  <div style={{ fontSize: '28px', color: palette.foreground, marginTop: '4px' }}>
-                    {row.kind === 'paired'
-                      ? `${row.before} → ${row.after}`
-                      : `${row.improvement} improvement`}
-                  </div>
-                  <div style={{ display: 'flex', flexDirection: 'column', marginTop: '8px' }}>
-                    {row.kind === 'paired' ? (
-                      [
-                        <div
-                          key="before"
-                          style={{
-                            height: '12px',
-                            borderRadius: '6px',
-                            backgroundColor: palette.chart4,
-                            width: `${Math.round(row.beforeWidth * PANEL_BAR_SCALE)}px`,
-                          }}
-                        />,
-                        <div
-                          key="after"
-                          style={{
-                            height: '12px',
-                            borderRadius: '6px',
-                            marginTop: '4px',
-                            backgroundColor: palette.primary,
-                            width: `${Math.round(row.afterWidth * PANEL_BAR_SCALE)}px`,
-                          }}
-                        />,
-                      ]
-                    ) : (
-                      <div
-                        style={{
-                          height: '12px',
-                          borderRadius: '6px',
-                          backgroundColor: palette.success,
-                          width: `${Math.round(row.width * PANEL_BAR_SCALE)}px`,
-                        }}
-                      />
-                    )}
-                  </div>
+              model.rows
+                .slice(0, model.pairedCount > 0 ? model.pairedCount : undefined)
+                .map(projectOgRow)}
+            {model.kind === 'rows' &&
+              model.pairedCount > 0 &&
+              model.rows.length > model.pairedCount && (
+                <div
+                  style={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '24px',
+                    borderTop: `1px solid ${palette.border}`,
+                    paddingTop: '24px',
+                  }}
+                >
+                  {model.rows.slice(model.pairedCount).map(projectOgRow)}
                 </div>
-              ))}
+              )}
             {model.kind === 'metrics' &&
               model.items.map((item) => (
                 <div key={item.label} style={{ display: 'flex', flexDirection: 'column' }}>
