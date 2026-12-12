@@ -6,7 +6,7 @@ import { headers } from 'next/headers'
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
 import { Navbar } from '@/components/layout/navbar'
-import { BlogFeaturedImage } from '@/components/blog/blog-featured-image'
+import { BlogCardCover } from '@/components/blog/blog-card-cover'
 import { BlogCategoryJsonLd } from '@/components/seo/blog-json-ld'
 import { BreadcrumbListJsonLd } from '@/components/seo/json-ld/breadcrumb-json-ld'
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card'
@@ -16,7 +16,8 @@ import { db } from '@/lib/db'
 import { blogPosts, categories } from '@/db/schema'
 import { createContextLogger } from '@/lib/logger'
 import { canonicalUrl, ogImageUrl, SITE_ORIGIN } from '@/lib/absolute-url'
-import { displayPostTitle } from '@/lib/brand'
+import { brandTitle, displayPostTitle } from '@/lib/brand'
+import { OG_PAGES } from '@/data/og-pages'
 import { resolveSeoTitle, seoTitleMetadata } from '@/lib/post-title'
 import { BLOG_CONTENT_HEAD_EXTRAS } from '@/lib/blog-content-head'
 import { resolveExcerpt } from '@/lib/blog-excerpt'
@@ -122,10 +123,7 @@ export async function generateMetadata({ params }: BlogCategoryPageProps): Promi
   const n = category.posts.length
   const withCount = `${base} ${n} ${n === 1 ? 'article' : 'articles'} by Richard Hudson.`
   const description = withCount.length <= 160 ? withCount : base
-  const ogImage = ogImageUrl({
-    title: `${category.name} Articles`,
-    subtitle: 'Richard Hudson Blog',
-  })
+  const ogImage = ogImageUrl({ page: 'blog' })
 
   return {
     title,
@@ -136,7 +134,7 @@ export async function generateMetadata({ params }: BlogCategoryPageProps): Promi
       url: canonicalUrl(`/blog/category/${category.slug}`),
       siteName: 'Richard Hudson',
       type: 'website',
-      images: [{ url: ogImage, width: 1200, height: 630, alt: `${category.name} Articles` }],
+      images: [{ url: ogImage, width: 1200, height: 630, alt: brandTitle(OG_PAGES.blog.heading) }],
     },
     twitter: {
       card: 'summary_large_image',
@@ -172,8 +170,7 @@ export default async function BlogCategoryPage({ params }: BlogCategoryPageProps
       featuredImage: p.featuredImage,
       publishedAt: p.publishedAt,
       excerpt: resolveExcerpt({ excerpt: p.excerpt, content: p.contentHead }) || null,
-    })),
-    () => category.name
+    }))
   )
 
   const nonce = (await headers()).get('x-nonce')
@@ -239,21 +236,10 @@ export default async function BlogCategoryPage({ params }: BlogCategoryPageProps
                     >
                       <Card lift className="h-full overflow-hidden">
                         {post.featuredImage && (
-                          <div className="relative aspect-16/10 overflow-hidden">
-                            <BlogFeaturedImage
-                              src={post.featuredImage}
-                              alt={post.title}
-                              postTitle={post.title}
-                              postCategory={category.name}
-                              fallbackVariant="card"
-                              fill
-                              // First row (3 columns on desktop) holds the LCP candidate.
-                              loading={index < 3 ? 'eager' : 'lazy'}
-                              fetchPriority={index === 0 ? 'high' : undefined}
-                              className="object-cover transition-transform duration-300 ease-out group-hover:scale-105"
-                              sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
-                            />
-                          </div>
+                          <BlogCardCover
+                            post={{ ...post, featuredImage: post.featuredImage }}
+                            index={index}
+                          />
                         )}
                         <CardHeader>
                           <span className={`${CATEGORY_CHIP_CLASSES} mb-2`}>{category.name}</span>

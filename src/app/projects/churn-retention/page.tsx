@@ -14,7 +14,6 @@ export const metadata = genMeta({
   description:
     'Partner churn case study: a prediction model with 89% accuracy that cut quarterly partner churn from 14.2% to 10.9% and lifted high-value retention to 92%.',
   path: '/projects/churn-retention',
-  subtitle: 'Revenue Operations Project',
   ogType: 'article',
   ogProject: 'churn-retention',
 })

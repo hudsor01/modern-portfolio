@@ -65,6 +65,10 @@ describe('classifyRow improvement and omission', () => {
       kind: 'improvement',
       width: 67,
     })
+    expect(classifyRow(row('M', '6 hours', '15 days', '50%'))).toMatchObject({
+      kind: 'improvement',
+      width: 50,
+    })
     expect(classifyRow(row('M', '', '', '47.8%'))).toMatchObject({
       kind: 'improvement',
       width: 47.8,
@@ -78,8 +82,52 @@ describe('classifyRow improvement and omission', () => {
     expect(classifyRow(row('M', '2 weeks delay', 'Real-time', '100%'))).toBeNull()
     expect(classifyRow(row('M', 'Basic', '5 tiers', '100%'))).toBeNull()
     expect(classifyRow(row('M', 'N/A', '92%', '100%'))).toBeNull()
-    expect(classifyRow(row('M', '2 weeks', '2 days', ''))).toBeNull()
+    expect(classifyRow(row('M', '2 weeks delay', '2 days', ''))).toBeNull()
     expect(classifyRow(row('M', 'Basic', 'Pro', '0%'))).toBeNull()
+  })
+})
+
+describe('weeks, floors and per-week rates', () => {
+  it('pairs weeks with days and keeps the source labels', () => {
+    expect(classifyRow(row('M', '6 weeks', '15 days', '64%'))).toMatchObject({
+      kind: 'paired',
+      beforeWidth: 100,
+      afterWidth: 35.7,
+    })
+    expect(classifyRow(row('Partner Onboarding', '6+ weeks', '15 days', '64%+'))).toMatchObject({
+      kind: 'paired',
+      before: '6+ weeks',
+      after: '15 days',
+      beforeWidth: 100,
+      afterWidth: 35.7,
+    })
+  })
+  it('pairs per-week hours', () => {
+    expect(classifyRow(row('M', '15 hours/week', '5 hours/week', '67%'))).toMatchObject({
+      kind: 'paired',
+      beforeWidth: 100,
+      afterWidth: 33.3,
+    })
+  })
+  it('parses the new forms', () => {
+    expect(parseMeasure('6+ weeks')).toEqual({ value: 42, unit: 'days' })
+    expect(parseMeasure('6 weeks')).toEqual({ value: 42, unit: 'days' })
+    expect(parseMeasure('1 week')).toEqual({ value: 7, unit: 'days' })
+    expect(parseMeasure('15 hours/week')).toEqual({ value: 15, unit: 'hours' })
+    expect(parseMeasure('5 hours/week')).toEqual({ value: 5, unit: 'hours' })
+    expect(parseMeasure('15+ hours')).toEqual({ value: 15, unit: 'hours' })
+  })
+  it('still rejects prose', () => {
+    for (const bad of ['10 hours saved weekly', 'weekly', '15 hours per week', '15 hours/wk']) {
+      expect(PAIR_RE.test(bad)).toBe(false)
+      expect(METRIC_RE.test(bad)).toBe(false)
+    }
+  })
+  it('labels a floor-to-days pair', () => {
+    const m = buildProjectPreview({
+      results: [row('Partner Onboarding', '6+ weeks', '15 days', '64%')],
+    })
+    expect(previewAriaLabel(m)).toBe('Results chart. Partner Onboarding 6+ weeks to 15 days.')
   })
 })
 
@@ -103,11 +151,30 @@ describe('buildProjectPreview', () => {
   it('keeps the first 3 rows', () => {
     const m = buildProjectPreview({ results: five })
     expect(m.kind === 'rows' && m.rows.length).toBe(3)
-    expect(m.kind === 'rows' && m.hasPaired).toBe(true)
+    expect(m.kind === 'rows' && m.pairedCount).toBe(3)
   })
-  it('hasPaired is false for improvement-only', () => {
+  it('pairedCount is 0 for improvement-only', () => {
     const m = buildProjectPreview({ results: [row('A', '', '', '22%')] })
-    expect(m).toMatchObject({ kind: 'rows', hasPaired: false })
+    expect(m).toMatchObject({ kind: 'rows', pairedCount: 0 })
+  })
+  it('orders paired rows first, keeping source order within each group', () => {
+    const m = buildProjectPreview({
+      results: [row('A', '', '', '22%'), row('B', '10%', '20%'), row('C', '', '', '30%')],
+    })
+    expect(m.kind === 'rows' && m.rows.map((r) => r.metric)).toEqual(['B', 'A', 'C'])
+    expect(m).toMatchObject({ pairedCount: 1 })
+  })
+  it('cuts to 3 in source order before ordering', () => {
+    const m = buildProjectPreview({
+      results: [
+        row('A', '', '', '22%'),
+        row('B', '', '', '23%'),
+        row('C', '', '', '24%'),
+        row('D', '10%', '20%'),
+      ],
+    })
+    expect(m.kind === 'rows' && m.rows.map((r) => r.metric)).toEqual(['A', 'B', 'C'])
+    expect(m).toMatchObject({ pairedCount: 0 })
   })
   it('falls back to metrics, skipping non-numeric', () => {
     const m = buildProjectPreview({

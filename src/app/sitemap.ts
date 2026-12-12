@@ -186,12 +186,16 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         // Including it in <image:loc> would dilute image-search ranking
         // (Google indexes the placeholder as the "real" blog image and
         // serves it for image-search queries that bounce on click).
-        const featured = safeFeaturedImageUrl(post.featuredImage, {
-          title: post.title,
-          subtitle: 'Blog Post',
-        })
+        const featured = safeFeaturedImageUrl(post.featuredImage, { slug: post.slug })
 
-        if (featured.isFallback && post.featuredImage) {
+        // A stored /api/og cover is an accepted pipeline fallback (the post's own
+        // card), not bad data: omit its image entry but do not warn. Real bad
+        // values (off-allowlist host, traversal token) still warn.
+        if (
+          featured.isFallback &&
+          post.featuredImage &&
+          !post.featuredImage.startsWith('/api/og')
+        ) {
           rejectedFeaturedImages.push({ slug: post.slug, stored: post.featuredImage })
         }
 

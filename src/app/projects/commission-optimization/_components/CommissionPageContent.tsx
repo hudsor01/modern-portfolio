@@ -62,11 +62,7 @@ export default function CommissionOptimization() {
   return (
     <>
       <ProjectJsonLd
-        image={ogImageUrl({
-          title: 'Commission & Incentive Optimization',
-          subtitle: 'Revenue Operations Project',
-          project: 'commission-optimization',
-        })}
+        image={ogImageUrl({ project: 'commission-optimization' })}
         title="Commission & Incentive Optimization"
         description="Commission optimization case study: automated commission tracking cut weekly processing from 8.5 to 2.3 hours and disputes 68%, with 99.8% calculation accuracy."
         slug="commission-optimization"

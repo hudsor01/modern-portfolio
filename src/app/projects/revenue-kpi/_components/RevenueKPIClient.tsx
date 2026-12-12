@@ -8,6 +8,7 @@ import { MetricsGrid } from '@/components/projects/metrics-grid'
 import { formatCurrency, formatNumber, formatPercentage } from '@/lib/data-formatters'
 
 import type { GrowthData, YearOverYearData, TopPartnerData } from '@/types/analytics'
+import { projectTitle } from '@/data/projects'
 import { calculateGrowth } from '../utils'
 import { ChartsGrid } from './ChartsGrid'
 import { NarrativeSections } from './NarrativeSections'
@@ -218,7 +219,7 @@ export function RevenueKPIClient({
 
   return (
     <ProjectPageLayout
-      title="Revenue KPI Dashboard"
+      title={projectTitle('revenue-kpi')}
       description="Real-time revenue analytics, partner performance metrics, and business intelligence for data-driven growth strategies."
       tags={[{ label: 'Accuracy: 94%', variant: 'secondary' }]}
     >

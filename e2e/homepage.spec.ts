@@ -112,7 +112,7 @@ test.describe('/ homepage', () => {
     test('each headline stat renders once with its canonical label', async ({ page }) => {
       await page.setViewportSize({ width: 1440, height: 900 })
       await expectHeadlineStats(page, {
-        revenue: 'Revenue Impact',
+        revenue: 'Partner Revenue Managed',
         'transaction-growth': 'Transaction Growth',
         'network-growth': 'Network Growth',
         years: 'Years Experience',

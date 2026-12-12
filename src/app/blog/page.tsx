@@ -17,7 +17,7 @@ import { searchBlogPosts } from '@/lib/search'
 import { createContextLogger } from '@/lib/logger'
 import type { BlogCategoryData } from '@/types/api'
 import type { BlogListPost } from '@/types/blog'
-import { canonicalUrl, SITE_ORIGIN } from '@/lib/absolute-url'
+import { canonicalUrl, ogImageUrl, SITE_ORIGIN } from '@/lib/absolute-url'
 import { brandTitle } from '@/lib/brand'
 import {
   ALL_CATEGORIES,
@@ -30,19 +30,14 @@ import {
   parsePageParam,
 } from '@/lib/blog-pagination'
 import { resolveExcerpt } from '@/lib/blog-excerpt'
-import { getCategoryChipLabel, resolveListCovers } from '@/lib/blog-list'
+import { resolveListCovers } from '@/lib/blog-list'
 import { BLOG_CONTENT_HEAD_EXTRAS } from '@/lib/blog-content-head'
 import { displayPostTitle } from '@/lib/brand'
 import { DecorativeBlob } from '@/components/ui/decorative-blob'
 
 const logger = createContextLogger('BlogIndex')
 
-const BLOG_INDEX_OG_IMAGE_URL = canonicalUrl(
-  `/api/og?${new URLSearchParams({
-    title: 'Blog | Richard Hudson',
-    subtitle: 'Revenue Operations Insights',
-  }).toString()}`
-)
+const BLOG_INDEX_OG_IMAGE_URL = ogImageUrl({ page: 'blog' })
 
 const BLOG_DESCRIPTION =
   'Practical revenue operations guides on forecasting, pipeline health, Salesloft and CRM automation, attribution and SDR performance, by Richard Hudson.'
@@ -281,7 +276,7 @@ async function getIndexListing(
       category === undefined ? 0 : (categoryCounts[category ? category.name : ALL_CATEGORIES] ?? 0)
 
     return {
-      posts: resolveListCovers(rows.map(toListPost), getCategoryChipLabel),
+      posts: resolveListCovers(rows.map(toListPost)),
       total,
       categoryCounts,
     }
@@ -395,7 +390,7 @@ async function getSearchListing(
         : posts.filter((post) => post.categoryName === selectedCategory)
 
     return {
-      posts: resolveListCovers(pageSlice(matching, page), getCategoryChipLabel),
+      posts: resolveListCovers(pageSlice(matching, page)),
       total: matching.length,
       categoryCounts,
     }

@@ -15,7 +15,6 @@ import Link from 'next/link'
 import { CONTACT, SERVICE_METRO, SERVICE_REGION } from '@/lib/contact-info'
 import type { Metadata } from 'next'
 import { canonicalUrl, SITE_ORIGIN } from '@/lib/absolute-url'
-import { PROJECT_COUNT } from '@/data/projects'
 import { STAT_LABELS, STAT_VALUES, YEARS_EXPERIENCE, type StatKey } from '@/lib/stats'
 
 const EXPERIENCE_STATS: { statKey: StatKey; label: string; value: string; icon: string }[] = [
@@ -75,13 +74,14 @@ Salesloft Admin certified (Level 1 & 2), HubSpot Revenue Operations certified, a
 }
 
 export const dynamic = 'force-static'
-export const metadata: Metadata = generateMetadata(
-  'About: Revenue Operations Professional',
+export const metadata: Metadata = generateMetadata({
+  title: 'About: Revenue Operations Professional',
   // ~155 characters: Google truncates snippets beyond that, so the old 424-character
   // description lost everything after the first sentence.
-  `Revenue operations professional in ${SERVICE_METRO} with ${STAT_VALUES.years} years of experience. Salesloft and HubSpot certified; ${STAT_VALUES.revenue} revenue impact across ${PROJECT_COUNT} projects.`,
-  '/about'
-)
+  description: `Revenue operations professional in ${SERVICE_METRO} with ${STAT_VALUES.years} years of experience. Salesloft and HubSpot certified; ${STAT_VALUES.revenue} in partner revenue managed.`,
+  path: '/about',
+  ogPage: 'about',
+})
 
 export default function AboutPage() {
   return (

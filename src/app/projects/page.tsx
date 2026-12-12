@@ -13,11 +13,12 @@ import { PROJECT_COUNT } from '@/data/projects'
 
 // The root title template appends " | Richard Hudson", so the name is not
 // repeated here.
-export const metadata = genMeta(
-  'Projects: Revenue Operations Portfolio',
-  `Explore ${PROJECT_COUNT} revenue operations projects by Richard Hudson including pipeline analytics, partner performance dashboards, and CRM optimization case studies.`,
-  '/projects'
-)
+export const metadata = genMeta({
+  title: 'Projects: Revenue Operations Portfolio',
+  description: `Explore ${PROJECT_COUNT} revenue operations projects by Richard Hudson including pipeline analytics, partner performance dashboards, and CRM optimization case studies.`,
+  path: '/projects',
+  ogPage: 'projects',
+})
 
 export default async function ProjectsPage() {
   const projects = await getProjects()

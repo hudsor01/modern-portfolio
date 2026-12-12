@@ -71,11 +71,7 @@ export default function PartnerPerformanceIntelligence() {
   return (
     <>
       <ProjectJsonLd
-        image={ogImageUrl({
-          title: 'Partner Performance Intelligence Case Study',
-          subtitle: 'Revenue Operations Project',
-          project: 'partner-performance',
-        })}
+        image={ogImageUrl({ project: 'partner-performance' })}
         title="Partner Performance Intelligence"
         description="Partner performance case study: ROI-based tiering behind an 83.2% partner win rate, 63% more certified-partner revenue and a 4.7x quick ratio."
         slug="partner-performance"

@@ -12,6 +12,9 @@
  * dependency layering or drags `zod`/schemas into any new client
  * surface that just needs `SITE_ORIGIN`/`canonicalUrl()`.
  */
+import type { OgPageKey } from '@/data/og-pages'
+import { ogPostUrl } from '@/lib/blog-cover-url'
+
 export const SITE_ORIGIN = 'https://richardwhudsonjr.com'
 
 /**
@@ -42,20 +45,13 @@ export function canonicalUrl(pathOrUrl: string): string {
 export const OG_IMAGE_SIZE = { width: 1200, height: 630 } as const
 
 /**
- * Build the absolute URL for a dynamic OG card. Centralizes the
- * `canonicalUrl('/api/og?' + URLSearchParams(...))` construction that was
- * copy-pasted across every project and tool page.
+ * Build the absolute URL for a dynamic OG card from a key only (D-06): a static
+ * page registry key, a catalog project slug or a blog post slug. `/api/og` draws
+ * text it owns for that key, so a caller can never ask it to render free text.
  */
-export function ogImageUrl(params: {
-  title: string
-  subtitle?: string
-  category?: string
-  project?: string
-}): string {
-  const q = new URLSearchParams()
-  q.set('title', params.title)
-  if (params.subtitle) q.set('subtitle', params.subtitle)
-  if (params.category) q.set('category', params.category)
-  if (params.project) q.set('project', params.project)
-  return canonicalUrl(`/api/og?${q.toString()}`)
+export function ogImageUrl(
+  key: { page: OgPageKey } | { project: string } | { post: string }
+): string {
+  if ('post' in key) return canonicalUrl(ogPostUrl(key.post))
+  return canonicalUrl(`/api/og?${new URLSearchParams(key).toString()}`)
 }

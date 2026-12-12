@@ -101,11 +101,7 @@ export default function RevenueOperationsCenter() {
   return (
     <>
       <ProjectJsonLd
-        image={ogImageUrl({
-          title: 'Revenue Operations Center Case Study',
-          subtitle: 'Revenue Operations Project',
-          project: 'revenue-operations-center',
-        })}
+        image={ogImageUrl({ project: 'revenue-operations-center' })}
         title="Revenue Operations Center"
         description="Revenue operations center case study: unified pipeline and partner KPIs that raised forecast accuracy from 74% to 96.8% and cut manual reporting 78%."
         slug="revenue-operations-center"

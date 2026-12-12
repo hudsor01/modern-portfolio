@@ -13,7 +13,7 @@ import {
 } from '@/lib/blog-pagination'
 import { BlogTagFilter } from './blog-tag-filter'
 import { InlineMarkdown } from './inline-markdown'
-import { BlogFeaturedImage } from '@/components/blog/blog-featured-image'
+import { BlogCardCover } from '@/components/blog/blog-card-cover'
 import { CONTROL_HOVER, controlVariants, FIELD_STATE } from '@/components/ui/control'
 import { cn } from '@/lib/utils'
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card'
@@ -181,22 +181,10 @@ export function BlogList({
             >
               <Card lift className={cn('h-full overflow-hidden', post.featuredImage && 'pt-0')}>
                 {post.featuredImage && (
-                  <div className="relative aspect-16/10 overflow-hidden">
-                    <BlogFeaturedImage
-                      src={post.featuredImage}
-                      alt={post.title}
-                      postTitle={post.title}
-                      postCategory={post.categoryName ?? undefined}
-                      fallbackVariant="card"
-                      fill
-                      // The first row is above the fold on desktop (3 columns); one of
-                      // these covers is the LCP element, so don't lazy-load it.
-                      loading={index < 3 ? 'eager' : 'lazy'}
-                      fetchPriority={index === 0 ? 'high' : undefined}
-                      className="object-cover transition-transform duration-300 ease-out group-hover:scale-105"
-                      sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
-                    />
-                  </div>
+                  <BlogCardCover
+                    post={{ ...post, featuredImage: post.featuredImage }}
+                    index={index}
+                  />
                 )}
                 <CardHeader>
                   <span className={`${CATEGORY_CHIP_CLASSES} mb-2`}>

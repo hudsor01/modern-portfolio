@@ -1,14 +1,37 @@
 # Richard Hudson Jr.
 
-> Revenue Operations Professional with 10+ years of experience, based in Dallas, TX, serving the Dallas-Fort Worth metroplex. Personal portfolio and engineering blog covering RevOps, sales automation, partnership programs, and data analytics. SalesLoft Admin Certified (Level 1 & 2), HubSpot Revenue Operations Certified.
+> Revenue Operations Professional with 10+ years of experience, based in Dallas, TX, serving the Dallas-Fort Worth metroplex. Personal portfolio and blog covering RevOps, sales automation, partnership programs, and data analytics. Salesloft Admin Certified (Level 1 & 2), HubSpot Revenue Operations Certified. $4.2M+ Partner Revenue Managed.
 
 ## Pages
 
-- [About](https://richardwhudsonjr.com/about): bio, certifications, experience, FAQ
+- [About](https://richardwhudsonjr.com/about): bio, certifications, experience
 - [Projects](https://richardwhudsonjr.com/projects): selected RevOps case studies — pipeline analytics, partner performance, CRM optimization
 - [Blog](https://richardwhudsonjr.com/blog): essays on revenue operations, data analytics, and business intelligence
 - [Resume](https://richardwhudsonjr.com/resume): professional resume with downloadable PDF
 - [Contact](https://richardwhudsonjr.com/contact): reach out for consulting engagements
+
+## Tools
+
+- [Tools](https://richardwhudsonjr.com/tools): free RevOps calculators and scorecards
+- [Pipeline Coverage Calculator](https://richardwhudsonjr.com/tools/pipeline-coverage-calculator): Works out how much qualified pipeline you need to hit a revenue target, based on your win rate instead of the 3× rule.
+- [RevOps Maturity Scorecard](https://richardwhudsonjr.com/tools/revops-maturity-scorecard): Rates your revenue operations across process, data, technology and alignment.
+
+## Projects
+
+- [Revenue KPI Dashboard](https://richardwhudsonjr.com/projects/revenue-kpi): Real-time revenue tracking and forecasting platform with advanced analytics
+- [Partner Churn Prediction Model](https://richardwhudsonjr.com/projects/churn-retention): Machine learning model to predict and prevent partner churn
+- [Sales Funnel Optimization](https://richardwhudsonjr.com/projects/deal-funnel): Interactive sales funnel analysis with conversion optimization insights
+- [Marketing Attribution Platform](https://richardwhudsonjr.com/projects/lead-attribution): Multi-touch attribution model for marketing campaign optimization
+- [Customer Acquisition Cost Optimization](https://richardwhudsonjr.com/projects/cac-unit-economics): CAC analysis and LTV:CAC ratio optimization achieving 32% cost reduction
+- [Commission & Incentive Optimization](https://richardwhudsonjr.com/projects/commission-optimization): Automated commission management delivering 34.2% performance improvement
+- [Customer Lifetime Value Analytics](https://richardwhudsonjr.com/projects/customer-lifetime-value): Predictive CLV analytics with 94.3% ML accuracy across customer segments
+- [Forecast & Pipeline Intelligence](https://richardwhudsonjr.com/projects/forecast-pipeline-intelligence): Predictive forecasting lifting accuracy from 63% to 94% and cutting slippage from 26% to 19%
+- [Multi-Channel Attribution Analytics](https://richardwhudsonjr.com/projects/multi-channel-attribution): ML-powered attribution across 12 active marketing channels with $2.3M ROI optimization
+- [Partner Performance Intelligence](https://richardwhudsonjr.com/projects/partner-performance): Channel analytics with 83.2% win rate and 4.7x quick ratio
+- [Partnership Program Implementation](https://richardwhudsonjr.com/projects/partnership-program-implementation): Built first partnership program from scratch with 90%+ automation
+- [Quota & Territory Management](https://richardwhudsonjr.com/projects/quota-territory-management): Quota and territory optimization lifting forecast accuracy from 64% to 92%
+- [Revenue Operations Center](https://richardwhudsonjr.com/projects/revenue-operations-center): Unified RevOps dashboard with 96.8% forecast accuracy
+- [Sales Enablement Platform](https://richardwhudsonjr.com/projects/sales-enablement): Training and coaching platform increasing win rates by 35%
 
 ## Feeds
 

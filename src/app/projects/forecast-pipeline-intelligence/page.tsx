@@ -14,7 +14,6 @@ export const metadata = genMeta({
   description:
     'Forecast and pipeline case study: predictive deal-health monitoring that raised forecast accuracy from 63% to 94% and cut deal slippage from 26% to 19%.',
   path: '/projects/forecast-pipeline-intelligence',
-  subtitle: 'Revenue Operations Project',
   ogType: 'article',
   ogProject: 'forecast-pipeline-intelligence',
 })

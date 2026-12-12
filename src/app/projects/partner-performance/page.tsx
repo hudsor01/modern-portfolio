@@ -14,7 +14,6 @@ export const metadata = genMeta({
   description:
     'Partner performance case study: ROI-based tiering behind an 83.2% partner win rate, 63% more certified-partner revenue and a 4.7x quick ratio.',
   path: '/projects/partner-performance',
-  subtitle: 'Revenue Operations Project',
   ogType: 'article',
   ogProject: 'partner-performance',
 })

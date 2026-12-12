@@ -158,11 +158,7 @@ export default function LeadAttribution() {
         title="Marketing Attribution Platform"
         description="Marketing attribution case study: multi-touch models that raised marketing ROI 34%, saved $480K a year and lifted lead-to-customer conversion 29%."
         slug="lead-attribution"
-        image={ogImageUrl({
-          title: 'Marketing Attribution Platform Case Study',
-          subtitle: 'Revenue Operations Project',
-          project: 'lead-attribution',
-        })}
+        image={ogImageUrl({ project: 'lead-attribution' })}
         category="Marketing Analytics"
         datePublished="2025-03-04T00:00:00-06:00"
         dateModified="2026-04-10T00:00:00-06:00"

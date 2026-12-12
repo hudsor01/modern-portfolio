@@ -9,15 +9,41 @@ import { NextRequest } from 'next/server'
 // (regular Response). Returning a plain function from vi.fn() doesn't satisfy
 // the `new` operator — we hand back an actual class wrapping a Response.
 const imageResponseCtor = vi.fn()
-const { loadOgFontsMock } = vi.hoisted(() => ({
-  loadOgFontsMock: vi.fn(async () => [
-    { name: 'Playfair Display', data: Buffer.from([0, 1, 0, 0]), weight: 600, style: 'normal' },
-    { name: 'Spline Sans', data: Buffer.from([0, 1, 0, 0]), weight: 600, style: 'normal' },
-    { name: 'Geist', data: Buffer.from([0, 1, 0, 0]), weight: 400, style: 'normal' },
-  ]),
+const { loadOgFontsMock, loadOgHeadshotMock, findFirstMock, warnMock } = vi.hoisted(() => ({
+  loadOgHeadshotMock: vi.fn(async () => 'data:image/jpeg;base64,AAAA'),
+  findFirstMock: vi.fn(),
+  warnMock: vi.fn(),
+  // Real face bytes: the route measures text with them (og-text-fit parses the TTFs).
+  loadOgFontsMock: vi.fn(async () => {
+    const { readFileSync } = await import('node:fs')
+    const face = (path: string) => readFileSync(path)
+    return [
+      {
+        name: 'Playfair Display',
+        data: face('src/lib/og-fonts/PlayfairDisplay-SemiBold.ttf'),
+        weight: 600,
+        style: 'normal',
+      },
+      {
+        name: 'Spline Sans',
+        data: face('src/lib/og-fonts/SplineSans-SemiBold.ttf'),
+        weight: 600,
+        style: 'normal',
+      },
+      {
+        name: 'Geist',
+        data: face('node_modules/next/dist/compiled/@vercel/og/Geist-Regular.ttf'),
+        weight: 400,
+        style: 'normal',
+      },
+    ]
+  }),
 }))
 vi.mock('server-only', () => ({}))
 vi.mock('@/lib/og-fonts', () => ({ loadOgFonts: loadOgFontsMock }))
+vi.mock('@/lib/og-headshot', () => ({ loadOgHeadshot: loadOgHeadshotMock }))
+vi.mock('@/lib/db', () => ({ db: { query: { blogPosts: { findFirst: findFirstMock } } } }))
+vi.mock('@/lib/logger', () => ({ logger: { warn: warnMock, error: vi.fn(), info: vi.fn() } }))
 vi.mock('next/og', () => ({
   ImageResponse: class MockImageResponse extends Response {
     constructor(
@@ -37,7 +63,9 @@ vi.mock('next/og', () => ({
 }))
 
 import { GET } from '@/app/api/og/route'
+import { OG_PAGES } from '@/data/og-pages'
 import { showcaseProjects } from '@/data/projects'
+import { palette } from '@/lib/palette'
 
 interface Node {
   props?: { style?: Record<string, unknown>; children?: unknown }
@@ -60,89 +88,160 @@ function req(query = '') {
   return new NextRequest(`http://localhost:3000/api/og${query}`)
 }
 
+const PAGE_CACHE = 'public, s-maxage=86400, stale-while-revalidate=604800'
+const FALLBACK_CACHE = 'public, s-maxage=60'
+
+function walk(node: unknown, visit: (n: any) => void) {
+  if (Array.isArray(node)) {
+    for (const c of node) walk(c, visit)
+    return
+  }
+  if (node && typeof node === 'object') {
+    visit(node)
+    walk((node as any).props?.children, visit)
+  }
+}
+
+const lastCall = () => imageResponseCtor.mock.calls.at(-1)! as [unknown, any]
+
+/** Asserts the last render was the 1200x750 cover with the day-long cache; returns its element tree. */
+function expectCover(res: Response) {
+  const [element, opts] = lastCall()
+  expect(opts).toMatchObject({ width: 1200, height: 750 })
+  expect(res.headers.get('Cache-Control')).toBe(PAGE_CACHE)
+  return element
+}
+
 describe('GET /api/og', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    findFirstMock.mockReset()
   })
 
-  it('returns 200 image/png with default cache headers', async () => {
-    const res = await GET(req())
-    expect(res.status).toBe(200)
-    expect(res.headers.get('Content-Type')).toBe('image/png')
-    expect(res.headers.get('Cache-Control')).toBe(
-      'public, s-maxage=60, stale-while-revalidate=86400'
+  describe('page card', () => {
+    it('draws registry text, byline, domain, bar and headshot at 1200x630', async () => {
+      const res = await GET(req('?page=tools'))
+      expect(res.status).toBe(200)
+      expect(res.headers.get('Content-Type')).toBe('image/png')
+      expect(res.headers.get('Cache-Control')).toBe(PAGE_CACHE)
+      const [element, opts] = lastCall()
+      expect(opts).toMatchObject({ width: 1200, height: 630 })
+      expect(opts.fonts).toHaveLength(3)
+      const json = JSON.stringify(element)
+      expect(json).toContain(OG_PAGES.tools.heading)
+      expect(json).toContain(OG_PAGES.tools.subtitle)
+      expect(json).toContain('Richard Hudson')
+      expect(json).toContain(' · Revenue Operations')
+      expect(json).toContain('richardwhudsonjr.com')
+      let bar: any
+      let img: any
+      walk(element, (n) => {
+        if (n.props?.style?.height === '8px') bar = n
+        if (n.type === 'img') img = n
+      })
+      expect(bar.props.style).toMatchObject({
+        width: '570px',
+        height: '8px',
+        backgroundColor: palette.primary,
+      })
+      expect(img.props).toMatchObject({
+        src: 'data:image/jpeg;base64,AAAA',
+        width: 630,
+        height: 630,
+      })
+      expect(img.props.style).toMatchObject({ width: '630px', height: '630px', objectFit: 'cover' })
+      expect(nodeWithText(element, OG_PAGES.tools.heading)?.props?.style).toMatchObject({
+        fontFamily: 'Playfair Display',
+        fontSize: '56px',
+        fontWeight: 600,
+        lineHeight: 1.12,
+        WebkitLineClamp: 3,
+        textOverflow: 'ellipsis',
+      })
+      expect(nodeWithText(element, OG_PAGES.tools.subtitle)?.props?.style).toMatchObject({
+        fontFamily: 'Spline Sans',
+        fontSize: '28px',
+        fontWeight: 600,
+        WebkitLineClamp: 3,
+      })
+    })
+
+    it('sets a brand face and weight 600 on every text node, with no system-ui', async () => {
+      for (const q of ['?page=about', `?project=${showcaseProjects[0]!.slug}`, '?variant=card']) {
+        imageResponseCtor.mockClear()
+        await GET(req(q))
+        const bad: string[] = []
+        walk(lastCall()[0], (n) => {
+          const kids = ([] as unknown[]).concat(n.props?.children ?? []).flat(Infinity)
+          if (!kids.some((c) => (typeof c === 'string' && c !== '') || typeof c === 'number'))
+            return
+          const st = n.props?.style ?? {}
+          if (!['Playfair Display', 'Spline Sans'].includes(st.fontFamily) || st.fontWeight !== 600)
+            bad.push(`${q}: ${JSON.stringify(kids)}`)
+        })
+        expect(bad).toEqual([])
+        const json = JSON.stringify(lastCall()[0])
+        expect(json).not.toContain('system-ui')
+        expect(json).not.toMatch(/"fontWeight":(400|500|700)/)
+      }
+    })
+
+    it.each([
+      '',
+      '?page=nope',
+      '?page=__proto__',
+      '?page=constructor',
+      `?page=${'a'.repeat(61)}`,
+      '?page=HOME',
+    ])('draws the home card for %j', async (q) => {
+      await GET(req(q))
+      const base = JSON.stringify(lastCall()[0])
+      expect(base).toContain(OG_PAGES.home.heading)
+      expect(base).toContain(OG_PAGES.home.subtitle)
+      imageResponseCtor.mockClear()
+      await GET(req('?page=home'))
+      expect(base).toBe(JSON.stringify(lastCall()[0]))
+    })
+
+    it.each(['', '&page=about', '&variant=card', '&project=nope', '&post=nope'])(
+      'never draws title, subtitle or category params (%j)',
+      async (extra) => {
+        findFirstMock.mockResolvedValue(undefined)
+        await GET(req(`?title=X1&subtitle=Y1&category=Z1${extra}`))
+        const json = JSON.stringify(lastCall()[0])
+        for (const forged of ['X1', 'Y1', 'Z1']) expect(json).not.toContain(forged)
+      }
     )
-  })
 
-  it('truncates oversized title/subtitle/category (DoS mitigation T-06-03)', async () => {
-    const longTitle = 'A'.repeat(500)
-    const longSubtitle = 'B'.repeat(500)
-    const longCategory = 'C'.repeat(500)
-    const res = await GET(
-      req(
-        `?title=${encodeURIComponent(longTitle)}&subtitle=${encodeURIComponent(longSubtitle)}&category=${encodeURIComponent(longCategory)}`
+    it('fails the request when the headshot or a font cannot load', async () => {
+      loadOgHeadshotMock.mockRejectedValueOnce(new Error('headshot missing'))
+      await expect(GET(req('?page=about'))).rejects.toThrow('headshot missing')
+      loadOgFontsMock.mockRejectedValueOnce(new Error('font missing'))
+      await expect(GET(req('?page=about'))).rejects.toThrow('font missing')
+      loadOgFontsMock.mockRejectedValueOnce(new Error('font missing'))
+      await expect(GET(req(`?project=${showcaseProjects[0]!.slug}`))).rejects.toThrow(
+        'font missing'
       )
-    )
-    expect(res.status).toBe(200)
-
-    // Reach into the captured ImageResponse element tree to verify truncation.
-    expect(imageResponseCtor).toHaveBeenCalledOnce()
-    const firstCall = imageResponseCtor.mock.calls[0]
-    expect(firstCall).toBeDefined()
-    const tree = JSON.stringify(firstCall![0])
-    // Title truncated at 120, subtitle at 80, category at 40.
-    expect(tree).toContain('A'.repeat(120))
-    expect(tree).not.toContain('A'.repeat(121))
-    expect(tree).toContain('B'.repeat(80))
-    expect(tree).not.toContain('B'.repeat(81))
-    expect(tree).toContain('C'.repeat(40))
-    expect(tree).not.toContain('C'.repeat(41))
-  })
-
-  it('applies sensible defaults when no query params are supplied', async () => {
-    await GET(req())
-    expect(imageResponseCtor).toHaveBeenCalled()
-    const firstCall = imageResponseCtor.mock.calls[0]
-    expect(firstCall).toBeDefined()
-    const tree = JSON.stringify(firstCall![0])
-    expect(tree).toContain('Richard Hudson')
-  })
-
-  it('passes 1200x630 dimensions to ImageResponse', async () => {
-    await GET(req())
-    expect(imageResponseCtor).toHaveBeenCalled()
-    const firstCall = imageResponseCtor.mock.calls[0]
-    expect(firstCall).toBeDefined()
-    expect(firstCall![1]).toMatchObject({ width: 1200, height: 630 })
+      loadOgFontsMock.mockRejectedValueOnce(new Error('font missing'))
+      await expect(GET(req('?variant=card'))).rejects.toThrow('font missing')
+    })
   })
 
   describe('blog cover variant (B-18)', () => {
-    it('renders a 1200x750 (16:10) card with card-sized type', async () => {
-      await GET(req('?title=Hello&category=Sales&variant=card'))
-      const [element, opts] = imageResponseCtor.mock.calls[0] as [
-        unknown,
-        { width: number; height: number },
-      ]
-      expect(opts).toMatchObject({ width: 1200, height: 750 })
-      const json = JSON.stringify(element)
-      expect(json).toContain('Hello')
-      expect(json).toContain('Sales')
-      const sizes = [...json.matchAll(/"fontSize":"(\d+)px"/g)].map((m) => Number(m[1]))
+    it('draws the home heading at 1200x750 with no category when no post is given', async () => {
+      const element = expectCover(await GET(req('?variant=card')))
+      expect(nodeWithText(element, OG_PAGES.home.heading)).toBeDefined()
+      expect(JSON.stringify(element)).not.toContain('"textTransform":"uppercase"')
+      const sizes = [...JSON.stringify(element).matchAll(/"fontSize":"(\d+)px"/g)].map((m) =>
+        Number(m[1])
+      )
       expect(Math.min(...sizes)).toBeGreaterThanOrEqual(48)
     })
 
-    it('registers the brand faces and sets them on every text node', async () => {
-      await GET(req('?title=Hello&category=Sales&variant=card'))
-      const [element, opts] = imageResponseCtor.mock.calls[0] as [
-        unknown,
-        { fonts?: { name: string; weight: number; style: string }[] },
-      ]
-      expect(opts.fonts).toHaveLength(3)
-      expect(opts.fonts?.map(({ name, weight, style }) => ({ name, weight, style }))).toEqual([
-        { name: 'Playfair Display', weight: 600, style: 'normal' },
-        { name: 'Spline Sans', weight: 600, style: 'normal' },
-        { name: 'Geist', weight: 400, style: 'normal' },
-      ])
+    it('keeps the cover type: Playfair 88px title clamped to 4, Spline 56px labels', async () => {
+      findFirstMock.mockResolvedValue({ title: 'Hello', category: { name: 'Sales' } })
+      await GET(req('?post=hello&variant=card'))
+      const element = lastCall()[0]
       expect(nodeWithText(element, 'Hello')?.props?.style).toMatchObject({
         fontFamily: 'Playfair Display',
         fontSize: '88px',
@@ -156,11 +255,6 @@ describe('GET /api/og', () => {
         fontFamily: 'Spline Sans',
         fontSize: '56px',
         fontWeight: 600,
-        lineHeight: 1.2,
-        whiteSpace: 'nowrap',
-        overflow: 'hidden',
-        textOverflow: 'ellipsis',
-        display: 'block',
         textTransform: 'uppercase',
         letterSpacing: '0.08em',
       })
@@ -168,61 +262,113 @@ describe('GET /api/og', () => {
         fontFamily: 'Spline Sans',
         fontSize: '56px',
         fontWeight: 600,
-        lineHeight: 1.2,
       })
-      const json = JSON.stringify(element)
-      expect(json).not.toContain('system-ui')
-      expect(json).not.toContain('"fontWeight":700')
-    })
-
-    it('renders no category node without a category', async () => {
-      await GET(req('?title=Hello&variant=card'))
-      const element = imageResponseCtor.mock.calls[0]![0]
-      expect(nodeWithText(element, 'Hello')).toBeDefined()
-      expect(JSON.stringify(element)).not.toContain('"textTransform":"uppercase"')
-    })
-
-    it('fails the request when a font cannot load, but not the default card', async () => {
-      loadOgFontsMock.mockRejectedValueOnce(new Error('font missing'))
-      await expect(GET(req('?title=Hello&variant=card'))).rejects.toThrow('font missing')
-      const res = await GET(req('?title=Hello'))
-      expect(res.status).toBe(200)
-    })
-
-    it('caches the cover at the CDN for a day, with a week of stale-while-revalidate', async () => {
-      const res = await GET(req('?title=Hello&category=Sales&variant=card'))
-      const cacheControl = res.headers.get('Cache-Control') ?? ''
-      expect(cacheControl).toBe('public, s-maxage=86400, stale-while-revalidate=604800')
-      expect(Number(/s-maxage=(\d+)/.exec(cacheControl)?.[1])).toBeGreaterThanOrEqual(86_400)
     })
 
     it.each(['other', 'CARD', 'card,card', ' card', ''])(
-      'falls back to the default 1200x630 card, with default caching, for variant=%j',
+      'falls back to the 1200x630 page card for variant=%j',
       async (variant) => {
-        imageResponseCtor.mockClear()
-        const res = await GET(req(`?title=Hello&variant=${encodeURIComponent(variant)}`))
-        expect(imageResponseCtor.mock.calls[0]![1]).toMatchObject({ width: 1200, height: 630 })
-        expect(res.headers.get('Cache-Control')).toBe(
-          'public, s-maxage=60, stale-while-revalidate=86400'
-        )
+        await GET(req(`?variant=${encodeURIComponent(variant)}`))
+        expect(lastCall()[1]).toMatchObject({ width: 1200, height: 630 })
+      }
+    )
+  })
+
+  describe('post branch', () => {
+    const found = {
+      title: 'Pipeline Hygiene | Richard Hudson',
+      category: { name: 'Revenue Operations' },
+    }
+
+    it('draws a found post as a page card with its title and category', async () => {
+      findFirstMock.mockResolvedValue(found)
+      const res = await GET(req('?post=pipeline-hygiene'))
+      const [element, opts] = lastCall()
+      expect(opts).toMatchObject({ width: 1200, height: 630 })
+      expect(res.headers.get('Cache-Control')).toBe(PAGE_CACHE)
+      expect(nodeWithText(element, 'Pipeline Hygiene')).toBeDefined()
+      expect(nodeWithText(element, 'Revenue Operations')).toBeDefined()
+      expect(JSON.stringify(element)).toContain('AAAA')
+    })
+
+    it('draws a found post as the 1200x750 cover with variant=card', async () => {
+      findFirstMock.mockResolvedValue(found)
+      const element = expectCover(await GET(req('?post=pipeline-hygiene&variant=card')))
+      expect(nodeWithText(element, 'Pipeline Hygiene')).toBeDefined()
+      expect(nodeWithText(element, 'Revenue Operations')).toBeDefined()
+    })
+
+    it('uses the blog subtitle for a post without a category, and no cover category', async () => {
+      findFirstMock.mockResolvedValue({ title: 'Plain', category: null })
+      await GET(req('?post=plain'))
+      expect(nodeWithText(lastCall()[0], OG_PAGES.blog.subtitle)).toBeDefined()
+      await GET(req('?post=plain&variant=card'))
+      expect(JSON.stringify(lastCall()[0])).not.toContain('"textTransform":"uppercase"')
+    })
+
+    it('cuts a long DB title to 120 and category to 40', async () => {
+      findFirstMock.mockResolvedValue({
+        // Narrow glyphs, so the 120 / 40 characters left after the cut still fit the card.
+        title: 'i'.repeat(300),
+        category: { name: 'I'.repeat(80) },
+      })
+      await GET(req('?post=long&variant=card'))
+      const json = JSON.stringify(lastCall()[0])
+      expect(json).toContain('i'.repeat(120))
+      expect(json).not.toContain('i'.repeat(121))
+      expect(json).toContain('I'.repeat(40))
+      expect(json).not.toContain('I'.repeat(41))
+    })
+
+    it('reads only title and category.name of a published, live post', async () => {
+      findFirstMock.mockResolvedValue(found)
+      await GET(req('?post=pipeline-hygiene'))
+      expect(findFirstMock).toHaveBeenCalledOnce()
+      const arg = findFirstMock.mock.calls[0]![0]
+      expect(arg.columns).toEqual({ title: true })
+      expect(arg.with).toEqual({ category: { columns: { name: true } } })
+      const where = JSON.stringify(arg.where, (k, v) => (k === 'table' ? undefined : v))
+      expect(where).toContain('PUBLISHED')
+      expect(where).toContain('pipeline-hygiene')
+      expect(where).toContain('is null')
+    })
+
+    it('answers unknown, draft and deleted posts identically with the short-cache home card', async () => {
+      findFirstMock.mockResolvedValue(undefined)
+      for (const variant of ['', '&variant=card']) {
+        const res = await GET(req(`?post=draft-post${variant}`))
+        expect(res.status).toBe(200)
+        expect(res.headers.get('Cache-Control')).toBe(FALLBACK_CACHE)
+        expect(nodeWithText(lastCall()[0], OG_PAGES.home.heading)).toBeDefined()
+      }
+      expect(lastCall()[1]).toMatchObject({ width: 1200, height: 750 })
+    })
+
+    it('retries once then falls back with a warning when the database fails', async () => {
+      findFirstMock.mockRejectedValue(new Error('neon down'))
+      const res = await GET(req('?post=pipeline-hygiene'))
+      expect(res.status).toBe(200)
+      expect(res.headers.get('Cache-Control')).toBe(FALLBACK_CACHE)
+      expect(findFirstMock).toHaveBeenCalledTimes(2)
+      expect(warnMock).toHaveBeenCalledOnce()
+      expect(nodeWithText(lastCall()[0], OG_PAGES.home.heading)).toBeDefined()
+    })
+
+    it.each(['Bad Slug', 'a'.repeat(101), '../x', ''])(
+      'falls back without a query for malformed slug %j',
+      async (slug) => {
+        const res = await GET(req(`?post=${encodeURIComponent(slug)}`))
+        expect(findFirstMock).not.toHaveBeenCalled()
+        expect(res.headers.get('Cache-Control')).toBe(FALLBACK_CACHE)
+        expect(nodeWithText(lastCall()[0], OG_PAGES.home.heading)).toBeDefined()
       }
     )
 
-    it('still truncates an oversized title on the cover', async () => {
-      await GET(req(`?title=${'A'.repeat(500)}&variant=card`))
-      const json = JSON.stringify(imageResponseCtor.mock.calls[0]![0])
-      expect(json).toContain('A'.repeat(120))
-      expect(json).not.toContain('A'.repeat(121))
+    it('never draws a forged title next to a post', async () => {
+      findFirstMock.mockResolvedValue(found)
+      await GET(req('?post=x&title=Forged'))
+      expect(JSON.stringify(lastCall()[0])).not.toContain('Forged')
     })
-  })
-
-  it('registers no fonts on the default card or the project card', async () => {
-    await GET(req('?title=Hello'))
-    await GET(req(`?project=${showcaseProjects[0]!.slug}`))
-    for (const call of imageResponseCtor.mock.calls) {
-      expect((call[1] as { fonts?: unknown }).fonts).toBeUndefined()
-    }
-    expect(loadOgFontsMock).not.toHaveBeenCalled()
   })
 
   describe('project branch', () => {
@@ -236,17 +382,6 @@ describe('GET /api/og', () => {
       return imageResponseCtor.mock.calls[0]![0]
     }
     const bySlug = (slug: string) => showcaseProjects.find((p) => p.slug === slug)!
-
-    function walk(node: unknown, visit: (n: any) => void) {
-      if (Array.isArray(node)) {
-        for (const c of node) walk(c, visit)
-        return
-      }
-      if (node && typeof node === 'object') {
-        visit(node)
-        walk((node as any).props?.children, visit)
-      }
-    }
 
     it('draws client, catalog title, legend, paired values and improvement', async () => {
       const el = await tree('?project=revenue-kpi')
@@ -275,10 +410,12 @@ describe('GET /api/og', () => {
       expect(t).toBe(JSON.stringify(await tree('?project=revenue-kpi')))
     })
 
-    it('leaves the default card honouring title and subtitle for an unknown project', async () => {
-      const t = JSON.stringify(await tree('?project=nope&title=Blog%20Post&subtitle=Sub'))
-      expect(t).toContain('Blog Post')
-      expect(t).toContain('Sub')
+    it('draws the home card for an unknown project and ignores the query text', async () => {
+      imageResponseCtor.mockClear()
+      await GET(req('?project=nope&title=Blog%20Post&subtitle=Sub'))
+      const t = JSON.stringify(lastCall()[0])
+      expect(t).toContain(OG_PAGES.home.heading)
+      expect(t).not.toContain('Blog Post')
     })
 
     it('stacks the paired before/after bars (no Fragment: satori lays one out as a row)', async () => {
@@ -312,18 +449,46 @@ describe('GET /api/og', () => {
       expect(t).toContain(bySlug('partner-performance').title)
     })
 
-    it('renders metric tiles', async () => {
+    it('draws a mixed project paired-first, with its improvement rows in a bordered group and one legend', async () => {
+      const el = await tree('?project=churn-retention')
+      const t = JSON.stringify(el)
+      expect(t.split('Before').length - 1).toBe(1)
+      expect(t.split('After').length - 1).toBe(1)
+      let group: any = null
+      walk(el, (n) => {
+        if (typeof n.props?.style?.borderTop === 'string' && n.props.style.borderTop.includes('#'))
+          group = n
+      })
+      expect(group).not.toBeNull()
+      const g = JSON.stringify(group)
+      expect(g).toContain('18% improvement')
+      expect(g).toContain('34% improvement')
+      expect(g).not.toContain('→')
+      expect(t.indexOf('14.2% → 10.9%')).toBeLessThan(t.indexOf('18% improvement'))
+    })
+
+    it('draws no bordered group for an improvement-only project', async () => {
+      let bordered = 0
+      walk(await tree('?project=partner-performance'), (n) => {
+        if (typeof n.props?.style?.borderTop === 'string') bordered++
+      })
+      expect(bordered).toBe(0)
+    })
+
+    it('draws the Partnership onboarding pair', async () => {
       const t = JSON.stringify(await tree('?project=partnership-program-implementation'))
-      expect(t).toContain('90%+')
-      expect(t).toContain('35%')
-      expect(t).not.toContain('→')
+      expect(t).toContain('6+ weeks → 15 days')
+      expect(t).toContain('Before')
+      expect(t).toContain('After')
     })
 
     it.each(['nope', '../x', 'REVENUE-KPI', 'a'.repeat(101), ''])(
       'falls through silently for %s',
       async (slug) => {
-        const base = JSON.stringify(await tree(''))
-        const t = JSON.stringify(await tree(`?project=${slug}`))
+        await GET(req(''))
+        const base = JSON.stringify(lastCall()[0])
+        await GET(req(`?project=${slug}`))
+        const t = JSON.stringify(lastCall()[0])
         expect(t).toBe(base)
         if (slug) expect(t).not.toContain(slug)
       }

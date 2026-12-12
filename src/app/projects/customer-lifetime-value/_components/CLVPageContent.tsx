@@ -61,11 +61,7 @@ export default function CustomerLifetimeValueAnalytics() {
   return (
     <>
       <ProjectJsonLd
-        image={ogImageUrl({
-          title: 'Customer Lifetime Value Analytics',
-          subtitle: 'Revenue Operations Project',
-          project: 'customer-lifetime-value',
-        })}
+        image={ogImageUrl({ project: 'customer-lifetime-value' })}
         title="Customer Lifetime Value Analytics"
         description="Customer lifetime value case study: CLV models with 94.3% prediction accuracy; at-risk churn fell from 21% to 12.8% and marketing ROI rose 42%."
         slug="customer-lifetime-value"

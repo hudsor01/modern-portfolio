@@ -11,11 +11,22 @@ function count(haystack: string, needle: string): number {
   return haystack.split(needle).length - 1
 }
 
-function firstGenMetaTitle(pageSrc: string): string | null {
+/** Text of the `genMeta({ ... })` call, from its opening brace to the matching close. */
+function genMetaCall(pageSrc: string): string | null {
   const start = pageSrc.indexOf('genMeta({')
   if (start === -1) return null
-  const m = /title:\s*'((?:[^'\\]|\\.)*)'/.exec(pageSrc.slice(start))
-  return m ? (m[1] as string) : null
+  let depth = 0
+  for (let i = start + 'genMeta('.length; i < pageSrc.length; i++) {
+    const ch = pageSrc[i]
+    if (ch === '{') depth++
+    else if (ch === '}' && --depth === 0) return pageSrc.slice(start, i + 1)
+  }
+  return null
+}
+
+/** Text of each `ogImageUrl({ ... })` call (the argument object, no nested braces). */
+function ogImageUrlCalls(src: string): string[] {
+  return [...src.matchAll(/ogImageUrl\(\s*(\{[^}]*\})\s*\)/g)].map((m) => m[1] as string)
 }
 
 function ogWiringErrors(slug: string, pageSrc: string, jsonLdSrc: string): string[] {
@@ -23,28 +34,27 @@ function ogWiringErrors(slug: string, pageSrc: string, jsonLdSrc: string): strin
   if (count(pageSrc, `ogProject: '${slug}'`) !== 1) {
     errors.push(`page.tsx must contain exactly one ogProject: '${slug}'`)
   }
-  if (!jsonLdSrc.includes('ogImageUrl(')) errors.push('ProjectJsonLd file must call ogImageUrl(')
-  if (!jsonLdSrc.includes(`project: '${slug}'`)) {
-    errors.push(`ProjectJsonLd file must pass project: '${slug}'`)
+  const calls = ogImageUrlCalls(jsonLdSrc)
+  if (count(jsonLdSrc, `ogImageUrl({ project: '${slug}' })`) !== 1) {
+    errors.push(`ProjectJsonLd file must contain exactly one ogImageUrl({ project: '${slug}' })`)
   }
-  const title = firstGenMetaTitle(pageSrc)
-  if (title === null) errors.push('page.tsx has no genMeta title literal')
-  else {
-    // Compare the title inside the ogImageUrl({ ... }) call itself. A plain
-    // "file contains title: '…'" check passed trivially when the JSON-LD sits in
-    // page.tsx next to genMeta, which let the two card URLs drift apart.
-    const at = jsonLdSrc.indexOf('ogImageUrl(')
-    const m = at === -1 ? null : /title:\s*'((?:[^'\\]|\\.)*)'/.exec(jsonLdSrc.slice(at))
-    if (!m || m[1] !== title) {
-      errors.push(`ogImageUrl title must equal the genMeta title '${title}'`)
+  if (calls.length !== count(jsonLdSrc, 'ogImageUrl(')) {
+    errors.push('every ogImageUrl( call must take a plain object literal')
+  }
+  for (const call of calls) {
+    if (/\b(?:title|subtitle|category):/.test(call)) {
+      errors.push(`ogImageUrl takes a key only, found ${call}`)
     }
   }
+  const meta = genMetaCall(pageSrc)
+  if (meta === null) errors.push('page.tsx has no genMeta({ ... }) call')
+  else if (/\bsubtitle:/.test(meta)) errors.push('genMeta must not pass subtitle:')
   return errors
 }
 
 describe('og wiring detector', () => {
   const page = "genMeta({ title: 'My Title', ogProject: 'x', ogType: 'article' })"
-  const jsonLd = "ogImageUrl({ title: 'My Title', project: 'x' })"
+  const jsonLd = "ogImageUrl({ project: 'x' })"
   it('accepts a conforming pair', () => {
     expect(ogWiringErrors('x', page, jsonLd)).toEqual([])
   })
@@ -53,19 +63,21 @@ describe('og wiring detector', () => {
       ogWiringErrors('x', page.replace(", ogProject: 'x'", ''), jsonLd).length
     ).toBeGreaterThan(0)
   })
-  it('rejects a JSON-LD file without project:', () => {
-    expect(ogWiringErrors('x', page, "ogImageUrl({ title: 'My Title' })").length).toBeGreaterThan(0)
-  })
-  it('rejects a stale ogImageUrl title even when the genMeta title is in the same file', () => {
-    const both =
-      "genMeta({ title: 'New', ogProject: 'x' }) ogImageUrl({ title: 'Old', project: 'x' })"
-    expect(ogWiringErrors('x', both, both).length).toBeGreaterThan(0)
-  })
-  it('rejects a duplicated ogProject and a mismatched title', () => {
-    expect(ogWiringErrors('x', `${page} ogProject: 'x'`, jsonLd).length).toBeGreaterThan(0)
+  it('rejects a JSON-LD call with free text', () => {
     expect(
-      ogWiringErrors('x', page, "ogImageUrl({ title: 'Other', project: 'x' })").length
+      ogWiringErrors('x', page, "ogImageUrl({ title: 'My Title', project: 'x' })").length
     ).toBeGreaterThan(0)
+    expect(
+      ogWiringErrors('x', page, "ogImageUrl({ project: 'x', category: 'c' })").length
+    ).toBeGreaterThan(0)
+  })
+  it('rejects a wrong slug and a missing call', () => {
+    expect(ogWiringErrors('x', page, "ogImageUrl({ project: 'y' })").length).toBeGreaterThan(0)
+    expect(ogWiringErrors('x', page, 'nothing').length).toBeGreaterThan(0)
+  })
+  it('rejects a genMeta subtitle', () => {
+    const withSubtitle = "genMeta({ title: 'T', subtitle: 'S', ogProject: 'x' })"
+    expect(ogWiringErrors('x', withSubtitle, jsonLd).length).toBeGreaterThan(0)
   })
 })
 

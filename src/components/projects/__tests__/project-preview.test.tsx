@@ -91,6 +91,49 @@ describe('ProjectPreview', () => {
     expectBeforeAfterLegend(container)
   })
 
+  describe('pair-less rows form a separate group', () => {
+    const src = (...kinds: Array<'p' | 'i'>) => ({
+      title: 'P',
+      results: kinds.map((k, n) =>
+        k === 'p'
+          ? { metric: `P${n}`, before: '10%', after: '20%', improvement: '' }
+          : { metric: `I${n}`, before: '', after: '', improvement: '22%' }
+      ),
+    })
+
+    it.each(['card', 'hero'] as const)(
+      '%s: paired rows, then an unlabelled plain group',
+      (size) => {
+        const { container } = render(<ProjectPreview project={src('i', 'p', 'p')} size={size} />)
+        const rows = container.querySelector('[data-slot="preview-rows"]') as HTMLElement
+        const plain = rows.querySelector('[data-slot="preview-plain-rows"]') as HTMLElement
+        expect(plain).not.toBeNull()
+        expect(plain.querySelectorAll('[data-slot="preview-row"]').length).toBe(1)
+        expect(plain.textContent).toContain('22% improvement')
+        const direct = Array.from(rows.children)
+        expect(direct.length).toBe(3)
+        expect(direct[2]).toBe(plain)
+        expect(direct[0]?.textContent).toContain('10% → 20%')
+        expect(direct[1]?.textContent).toContain('10% → 20%')
+        expect(plain.className).toContain('border-t')
+        if (size === 'card') expectBeforeAfterLegend(container)
+      }
+    )
+
+    it('all improvement: no legend and no plain wrapper', () => {
+      const { container } = render(<ProjectPreview project={src('i', 'i')} size="card" />)
+      expect(container.querySelector('[data-slot="preview-legend"]')).toBeNull()
+      expect(container.querySelector('[data-slot="preview-plain-rows"]')).toBeNull()
+      expect(container.querySelectorAll('[data-slot="preview-row"]').length).toBe(2)
+    })
+
+    it('all paired: legend and no plain wrapper', () => {
+      const { container } = render(<ProjectPreview project={src('p', 'p')} size="card" />)
+      expectBeforeAfterLegend(container)
+      expect(container.querySelector('[data-slot="preview-plain-rows"]')).toBeNull()
+    })
+  })
+
   it('metrics model renders three tiles', () => {
     const { container } = render(<ProjectPreview project={metrics} size="card" />)
     const root = container.querySelector('[data-slot="project-preview"]') as HTMLElement

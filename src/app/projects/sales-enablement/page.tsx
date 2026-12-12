@@ -14,7 +14,6 @@ export const metadata = genMeta({
   description:
     'Sales enablement case study: structured training and real-time coaching that lifted win rates from 52% to 70% and cut new-hire ramp from 9 to 5 months.',
   path: '/projects/sales-enablement',
-  subtitle: 'Revenue Operations Project',
   ogType: 'article',
   ogProject: 'sales-enablement',
 })

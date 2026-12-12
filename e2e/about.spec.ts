@@ -80,7 +80,7 @@ test.describe('/about page', () => {
     // counters must end on the canonical stats.ts values.
     await page.getByRole('region', { name: /impact metrics/i }).scrollIntoViewIfNeeded()
     const region = page.getByRole('region', { name: /impact metrics/i })
-    for (const figure of ['$4.8M+', '432%', '2,217%', '10+']) {
+    for (const figure of ['$4.2M+', '432%', '2,217%', '10+']) {
       await expect(region.getByText(figure, { exact: true })).toBeVisible({ timeout: 15_000 })
     }
   })
@@ -128,7 +128,7 @@ test.describe('/about page', () => {
     test.skip(testInfo.project.name !== 'chromium', 'checked once, on chromium')
     await page.setViewportSize({ width: 1440, height: 900 })
     await expectHeadlineStats(page, {
-      revenue: 'Revenue Impact',
+      revenue: 'Partner Revenue Managed',
       'transaction-growth': 'Transaction Growth',
       'network-growth': 'Network Growth',
       years: 'Years Experience',

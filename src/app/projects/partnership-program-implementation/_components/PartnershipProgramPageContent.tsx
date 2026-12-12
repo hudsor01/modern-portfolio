@@ -51,11 +51,7 @@ export default function PartnershipProgramPage() {
   return (
     <>
       <ProjectJsonLd
-        image={ogImageUrl({
-          title: 'Partnership Program Implementation',
-          subtitle: 'Revenue Operations Project',
-          project: 'partnership-program-implementation',
-        })}
+        image={ogImageUrl({ project: 'partnership-program-implementation' })}
         title="Partnership Program Implementation"
         description="Partnership program case study: a first partner program built from scratch, onboarding 47 partners with 90%+ automation and 35% of revenue from partners."
         slug="partnership-program-implementation"

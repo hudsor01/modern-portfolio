@@ -110,7 +110,7 @@ export function NarrativeSections({ totalRevenue }: NarrativeSectionsProps) {
         <ResultCardGrid layout="three">
           <ResultCard
             value={formatCurrency(4200000)}
-            label="Additional Revenue Generated"
+            label="Partner Revenue Managed"
             variant="primary"
           />
           <ResultCard value="94%" label="Forecast Accuracy Achieved" variant="secondary" />
@@ -127,6 +127,7 @@ export function NarrativeSections({ totalRevenue }: NarrativeSectionsProps) {
             'Improved partner satisfaction scores by 22% through transparent reporting',
             'Identified that top 20% of partners drive 67% of revenue—enabling focused investment',
             'Saved the team 10 hours weekly in manual reporting time',
+            'Reporting time fell from 15 to 5 hours a week',
           ]}
         />
       </NarrativeSection>

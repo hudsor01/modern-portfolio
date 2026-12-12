@@ -34,6 +34,7 @@ import { NextRequest } from 'next/server'
 import { GET as rssGET } from '@/app/api/blog/rss/route'
 import { BlogPostJsonLd } from '@/components/seo/blog-json-ld'
 import { BreadcrumbListJsonLd } from '@/components/seo/json-ld/breadcrumb-json-ld'
+import { ogImageUrl } from '@/lib/absolute-url'
 import { CONTENT_HEAD_CHARS, LEDE_MAX, resolveExcerpt } from '@/lib/blog-excerpt'
 import type { BlogPostData } from '@/types/api'
 import BlogPostPage, { generateMetadata } from '../page'
@@ -183,12 +184,15 @@ describe('post lede matches the RSS description', () => {
 describe('stored brand suffix on full-title surfaces', () => {
   beforeEach(() => mocks.findFirst.mockReset())
 
-  it('drops it from the OG card title, its alt and the breadcrumb', async () => {
+  it('keys the OG card by slug, drops the suffix from its alt and the breadcrumb', async () => {
     mocks.findFirst.mockResolvedValue(row(null, 'Pipeline Velocity Explained | Richard Hudson'))
     const params = Promise.resolve({ slug: 'forecast' })
     const meta = await generateMetadata({ params })
     const image = ((meta.openGraph?.images ?? []) as { url: string; alt: string }[])[0]
-    expect(new URL(image?.url ?? '').searchParams.get('title')).toBe('Pipeline Velocity Explained')
+    expect(image?.url).toBe(ogImageUrl({ post: 'forecast' }))
+    expect(image?.url).not.toMatch(/title=|category=/)
+    const twitter = meta.twitter as { images?: string[] } | null | undefined
+    expect(twitter?.images?.[0]).toBe(ogImageUrl({ post: 'forecast' }))
     expect(image?.alt).toBe('Pipeline Velocity Explained')
 
     const page = await BlogPostPage({ params })

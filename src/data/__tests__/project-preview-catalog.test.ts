@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { buildProjectPreview, type PreviewSource } from '@/lib/project-preview'
+import { REVENUE_IMPACT, REVENUE_IMPACT_LABEL } from '@/lib/stats'
 import { showcaseProjects } from '../projects'
 
 type P = { metric: string; before: string; after: string }
@@ -24,10 +25,10 @@ const EXPECTED: Record<string, Expected> = {
     rows: [
       p('Forecast Accuracy', '82%', '94%'),
       p('Forecast Variance', '18%', '6%'),
-      i('Manual Reporting Time', '67%'),
+      p('Manual Reporting Time', '15 hours/week', '5 hours/week'),
     ],
     displayMetrics: [
-      ['Revenue Increase', '$4.2M'],
+      [REVENUE_IMPACT_LABEL, REVENUE_IMPACT],
       ['Manual Reporting Cut', '67%'],
       ['Forecast Accuracy', '94%'],
     ],
@@ -133,12 +134,7 @@ const EXPECTED: Record<string, Expected> = {
     ],
   },
   'partnership-program-implementation': {
-    rows: [],
-    metrics: [
-      { label: 'Active Partners', value: '47' },
-      { label: 'Automation', value: '90%+' },
-      { label: 'Revenue from Partners', value: '35%' },
-    ],
+    rows: [p('Partner Onboarding', '6+ weeks', '15 days')],
     displayMetrics: [
       ['Active Partners', '47'],
       ['Automation', '90%+'],
@@ -198,6 +194,14 @@ function catalogDiff(entry: Entry, expected: Expected): string[] {
     } else {
       if (model.rows.length !== expected.rows.length) {
         errors.push(`expected ${expected.rows.length} drawn rows, got ${model.rows.length}`)
+      }
+      const wantPaired = expected.rows.filter((r) => 'before' in r).length
+      if (model.pairedCount !== wantPaired) {
+        errors.push(`pairedCount ${model.pairedCount} !== ${wantPaired}`)
+      }
+      const firstPlain = expected.rows.findIndex((r) => 'improvement' in r)
+      if (firstPlain !== -1 && firstPlain < wantPaired) {
+        errors.push('expected rows must list paired rows before improvement-only rows')
       }
       expected.rows.forEach((want, idx) => {
         const got = model.rows[idx]
@@ -286,12 +290,9 @@ describe('preview catalog (top level)', () => {
   it('the table covers exactly the showcase slugs', () => {
     expect(Object.keys(EXPECTED).sort()).toEqual(showcaseProjects.map((s) => s.slug).sort())
   })
-  it('partnership-program-implementation is the only metrics-fallback project and none is empty', () => {
+  it('every project draws result rows; none falls back to metrics or is empty', () => {
     const kinds = showcaseProjects.map((s) => [s.slug, buildProjectPreview(s).kind] as const)
-    expect(kinds.filter(([, k]) => k === 'metrics').map(([s]) => s)).toEqual([
-      'partnership-program-implementation',
-    ])
-    expect(kinds.filter(([, k]) => k === 'empty')).toEqual([])
+    expect(kinds.filter(([, k]) => k !== 'rows')).toEqual([])
   })
 })
 

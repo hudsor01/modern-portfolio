@@ -99,6 +99,16 @@ describe('BlogPostJsonLd', () => {
     expect(parsed.image).toBe('https://richardwhudsonjr.com/images/post1.jpg')
   })
 
+  it('uses the slug-keyed post card when the stored image is invalid or a generated cover', () => {
+    for (const featuredImage of ['//evil.com/x', null, '/api/og?title=Old&category=C']) {
+      const post = { ...samplePost, featuredImage } as BlogPostData
+      const { container } = render(<BlogPostJsonLd post={post} />)
+      const parsed = JSON.parse(container.querySelector('script')!.innerHTML)
+      expect(parsed.image).toBe('https://richardwhudsonjr.com/api/og?post=test-post')
+      cleanup()
+    }
+  })
+
   it('passes through absolute featuredImage URLs without double-prefixing', () => {
     const absolutePost = {
       ...samplePost,
@@ -109,7 +119,7 @@ describe('BlogPostJsonLd', () => {
     expect(parsed.image).toBe('https://images.unsplash.com/photo-1542744173-05336fcc7ad4?w=1200')
   })
 
-  it('drops a stored brand suffix from the headline, breadcrumb and OG card title', () => {
+  it('drops a stored brand suffix from the headline and breadcrumb; the card is slug-keyed', () => {
     const branded = {
       ...samplePost,
       title: 'Pipeline Velocity Explained | Richard Hudson',
@@ -119,7 +129,7 @@ describe('BlogPostJsonLd', () => {
     const parsed = JSON.parse(container.querySelector('script')!.innerHTML)
     expect(parsed.headline).toBe('Pipeline Velocity Explained')
     expect(parsed.breadcrumb.itemListElement[2].name).toBe('Pipeline Velocity Explained')
-    expect(new URL(parsed.image).searchParams.get('title')).toBe('Pipeline Velocity Explained')
+    expect(parsed.image).toBe('https://richardwhudsonjr.com/api/og?post=test-post')
   })
 })
 

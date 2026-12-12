@@ -13,8 +13,8 @@ describe('ImageWithFallback', () => {
   it('serves /api/og srcs directly, not through /_next/image', () => {
     const { container } = render(
       <ImageWithFallback
-        src="/api/og?title=A&category=B"
-        fallbackSrc="/api/og?title=A"
+        src="/api/og?post=a&variant=card"
+        fallbackSrc="/api/og?post=a"
         alt=""
         width={640}
         height={336}
@@ -22,14 +22,14 @@ describe('ImageWithFallback', () => {
     )
     const src = container.querySelector('img')?.getAttribute('src') ?? ''
     expect(src).not.toContain('/_next/image')
-    expect(src).toContain('/api/og?title=A')
+    expect(src).toContain('/api/og?post=a')
   })
 
   it('letterboxes /api/og cards instead of cropping their text', () => {
     const { container } = render(
       <ImageWithFallback
-        src="/api/og?title=A&category=B"
-        fallbackSrc="/api/og?title=A"
+        src="/api/og?post=a&variant=card"
+        fallbackSrc="/api/og?post=a"
         alt=""
         fill
         className="object-cover"
@@ -45,7 +45,7 @@ describe('ImageWithFallback', () => {
     const { container } = render(
       <ImageWithFallback
         src="https://images.unsplash.com/photo-1"
-        fallbackSrc="/api/og?title=A"
+        fallbackSrc="/api/og?post=a"
         alt=""
         fill
         className="object-cover"
@@ -61,7 +61,7 @@ describe('ImageWithFallback', () => {
     const { container } = render(
       <ImageWithFallback
         src="https://images.unsplash.com/photo-1"
-        fallbackSrc="/api/og?title=A"
+        fallbackSrc="/api/og?post=a"
         alt=""
         width={640}
         height={336}
@@ -76,7 +76,7 @@ describe('ImageWithFallback object position (IN-02)', () => {
     const { container } = render(
       <ImageWithFallback
         src="https://images.unsplash.com/photo-1"
-        fallbackSrc="/api/og?title=A&variant=card"
+        fallbackSrc="/api/og?post=a&variant=card"
         alt=""
         fill
         className="object-cover"

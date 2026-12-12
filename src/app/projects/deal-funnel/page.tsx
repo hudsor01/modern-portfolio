@@ -14,7 +14,6 @@ export const metadata = genMeta({
   description:
     'Sales funnel case study: stage-level pipeline analytics that improved conversion 27%, cut the sales cycle by 31 days and raised forecast accuracy to 89%.',
   path: '/projects/deal-funnel',
-  subtitle: 'Revenue Operations Project',
   ogType: 'article',
   ogProject: 'deal-funnel',
 })

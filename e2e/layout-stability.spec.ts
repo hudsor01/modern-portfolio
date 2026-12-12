@@ -227,9 +227,12 @@ test.describe('Project preview geometry (UI-06)', () => {
           expect(m.y + m.height).toBeLessThanOrEqual(media.y + media.height)
         }
       }
-      // Both preview kinds must be exercised or the loop above proves nothing.
+      // The row loop must be exercised or it proves nothing. Since the Partnership card gained its
+      // onboarding pair (Phase 41, D-13) no catalog project has a metrics-kind preview, so the metrics
+      // geometry above runs only when one returns; the builder's metrics kind stays covered by
+      // project-preview.test.ts.
+      expect(rowCards).toBe(PROJECT_COUNT - metricCards)
       expect(rowCards).toBeGreaterThan(0)
-      expect(metricCards).toBeGreaterThan(0)
     } finally {
       await context.close()
     }

@@ -93,11 +93,7 @@ export default function QuotaTerritoryManagementProject() {
   return (
     <>
       <ProjectJsonLd
-        image={ogImageUrl({
-          title: 'Quota & Territory Management Case Study',
-          subtitle: 'Revenue Operations Project',
-          project: 'quota-territory-management',
-        })}
+        image={ogImageUrl({ project: 'quota-territory-management' })}
         title="Quota & Territory Management"
         description="Quota and territory case study: data-driven territory design raised forecast accuracy from 64% to 92% and cut quota attainment variance from 32% to 11%."
         slug="quota-territory-management"

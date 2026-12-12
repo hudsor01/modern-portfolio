@@ -530,7 +530,7 @@ test.describe('Blog list cards (UI-07)', () => {
   /**
    * Image identity for a rendered cover: unwrap /_next/image?url=…, then use
    * host + path (the pipeline reuses one photo with different query params).
-   * Generated /api/og covers keep their query, which is what makes them unique.
+   * Generated /api/og covers are keyed by `?post=<slug>`, which is what makes them unique.
    */
   const coverKeys = (imgs: Element[]) =>
     imgs.map((img) => {
@@ -589,7 +589,7 @@ test.describe('Blog list cards (UI-07)', () => {
   })
 
   test('/api/og card is served directly as an image', async ({ request }) => {
-    const res = await request.get('/api/og?title=Probe&category=Revenue%20Operations')
+    const res = await request.get('/api/og?page=blog')
     expect(res.status()).toBe(200)
     expect(res.headers()['content-type']).toMatch(/^image\//)
   })

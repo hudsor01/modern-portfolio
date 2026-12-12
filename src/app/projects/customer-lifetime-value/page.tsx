@@ -14,7 +14,6 @@ export const metadata = genMeta({
   description:
     'Customer lifetime value case study: CLV models with 94.3% prediction accuracy; at-risk churn fell from 21% to 12.8% and marketing ROI rose 42%.',
   path: '/projects/customer-lifetime-value',
-  subtitle: 'Revenue Operations Project',
   ogType: 'article',
   ogProject: 'customer-lifetime-value',
 })

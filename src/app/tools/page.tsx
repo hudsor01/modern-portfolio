@@ -16,8 +16,7 @@ export const metadata = genMeta({
   description:
     'Two free RevOps tools: a pipeline coverage calculator driven by win rate and a RevOps maturity scorecard. Both run in your browser with no email required.',
   path: TOOLS_HUB_PATH,
-  ogTitle: 'RevOps Tools',
-  subtitle: 'Pipeline coverage calculator and maturity scorecard',
+  ogPage: 'tools',
   ogAlt: 'RevOps Tools',
 })
 

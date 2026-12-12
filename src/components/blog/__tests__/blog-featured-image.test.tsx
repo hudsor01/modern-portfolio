@@ -9,73 +9,47 @@ vi.mock('next/image', () => ({
   ),
 }))
 
-import { BlogFeaturedImage, withCoverVariant } from '../blog-featured-image'
+import { BlogFeaturedImage } from '../blog-featured-image'
 
-describe('BlogFeaturedImage fallback', () => {
+const srcOf = (container: HTMLElement) =>
+  (container.querySelector('img') as HTMLImageElement).getAttribute('src') ?? ''
+
+describe('BlogFeaturedImage', () => {
   afterEach(() => cleanup())
 
-  it('swaps to the card-variant cover when asked', () => {
+  it('falls back to the slug-keyed card cover when asked', () => {
+    const { container } = render(
+      <BlogFeaturedImage src="/gone.jpg" alt="a" postSlug="s" fallbackVariant="card" fill />
+    )
+    fireEvent.error(container.querySelector('img') as HTMLImageElement)
+    expect(srcOf(container)).toBe('/api/og?post=s&variant=card')
+  })
+
+  it('keeps the default share card without a variant', () => {
+    const { container } = render(<BlogFeaturedImage src="/gone.jpg" alt="a" postSlug="s" fill />)
+    fireEvent.error(container.querySelector('img') as HTMLImageElement)
+    expect(srcOf(container)).toBe('/api/og?post=s')
+  })
+
+  it('renders a stored legacy generated cover as the post card with the variant', () => {
     const { container } = render(
       <BlogFeaturedImage
-        src="/gone.jpg"
+        src="/api/og?title=Old&category=C"
         alt="a"
-        postTitle="T"
-        postCategory="C"
+        postSlug="s"
         fallbackVariant="card"
         fill
       />
     )
-    const img = container.querySelector('img') as HTMLImageElement
-    fireEvent.error(img)
-    const swapped = (container.querySelector('img') as HTMLImageElement).getAttribute('src') ?? ''
-    expect(new URL(swapped, 'http://x').searchParams.get('variant')).toBe('card')
-    expect(swapped).toContain('title=T')
+    const src = srcOf(container)
+    expect(src).toBe('/api/og?post=s&variant=card')
+    expect(container.innerHTML).not.toMatch(/title=|category=/)
   })
 
-  it('keeps the default share card without a variant', () => {
-    const { container } = render(<BlogFeaturedImage src="/gone.jpg" alt="a" postTitle="T" fill />)
-    fireEvent.error(container.querySelector('img') as HTMLImageElement)
-    const swapped = (container.querySelector('img') as HTMLImageElement).getAttribute('src') ?? ''
-    expect(swapped).not.toContain('variant')
-  })
-
-  it('strips a stored brand suffix from the fallback card title', () => {
+  it('leaves a photo src untouched', () => {
     const { container } = render(
-      <BlogFeaturedImage
-        src="/gone.jpg"
-        alt="a"
-        postTitle="Pipeline Coverage Basics | Richard Hudson"
-        fill
-      />
+      <BlogFeaturedImage src="https://images.unsplash.com/x.jpg" alt="a" postSlug="s" fill />
     )
-    fireEvent.error(container.querySelector('img') as HTMLImageElement)
-    const swapped = (container.querySelector('img') as HTMLImageElement).getAttribute('src') ?? ''
-    expect(new URL(swapped, 'http://x').searchParams.get('title')).toBe('Pipeline Coverage Basics')
-  })
-})
-
-describe('withCoverVariant', () => {
-  it('adds the variant to a stored /api/og cover and keeps its other params', () => {
-    const out = withCoverVariant('/api/og?title=Hi+there&category=Sales', 'card')
-    const params = new URL(out, 'http://x').searchParams
-    expect(params.get('title')).toBe('Hi there')
-    expect(params.get('category')).toBe('Sales')
-    expect(params.get('variant')).toBe('card')
-  })
-
-  it('leaves photos and the default (no variant) untouched', () => {
-    expect(withCoverVariant('https://images.unsplash.com/x.jpg', 'card')).toBe(
-      'https://images.unsplash.com/x.jpg'
-    )
-    expect(withCoverVariant('/api/og?title=A', undefined)).toBe('/api/og?title=A')
-  })
-
-  it('renders the card-variant src for a stored generated cover', () => {
-    const { container } = render(
-      <BlogFeaturedImage src="/api/og?title=A" alt="a" postTitle="A" fallbackVariant="card" fill />
-    )
-    expect((container.querySelector('img') as HTMLImageElement).getAttribute('src')).toContain(
-      'variant=card'
-    )
+    expect(srcOf(container)).toContain('images.unsplash.com')
   })
 })

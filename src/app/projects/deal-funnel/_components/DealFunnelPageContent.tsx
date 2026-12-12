@@ -117,11 +117,7 @@ export default function DealFunnel() {
         title="Sales Funnel Optimization"
         description="Sales funnel case study: stage-level pipeline analytics that improved conversion 27%, cut the sales cycle by 31 days and raised forecast accuracy to 89%."
         slug="deal-funnel"
-        image={ogImageUrl({
-          title: 'Sales Funnel Optimization Case Study',
-          subtitle: 'Revenue Operations Project',
-          project: 'deal-funnel',
-        })}
+        image={ogImageUrl({ project: 'deal-funnel' })}
         category="Sales Operations"
         datePublished="2025-03-04T00:00:00-06:00"
         dateModified="2026-04-10T00:00:00-06:00"

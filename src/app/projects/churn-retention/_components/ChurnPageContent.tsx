@@ -94,11 +94,7 @@ export default function ChurnAnalysis() {
         title="Partner Churn Prediction Model"
         description="Partner churn case study: a prediction model with 89% accuracy that cut quarterly partner churn from 14.2% to 10.9% and lifted high-value retention to 92%."
         slug="churn-retention"
-        image={ogImageUrl({
-          title: 'Partner Churn Prediction Model Case Study',
-          subtitle: 'Revenue Operations Project',
-          project: 'churn-retention',
-        })}
+        image={ogImageUrl({ project: 'churn-retention' })}
         category="Partner Analytics"
         datePublished="2025-03-04T00:00:00-06:00"
         dateModified="2026-04-10T00:00:00-06:00"

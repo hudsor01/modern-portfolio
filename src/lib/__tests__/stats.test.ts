@@ -6,7 +6,7 @@ import { STAT_LABELS, STAT_VALUES, TRANSACTION_GROWTH_CONTEXT } from '../stats'
 describe('stats', () => {
   it('exposes canonical labels', () => {
     expect(STAT_LABELS).toEqual({
-      revenue: 'Revenue Impact',
+      revenue: 'Partner Revenue Managed',
       'transaction-growth': 'Transaction Growth',
       'network-growth': 'Network Growth',
       years: 'Years Experience',
@@ -15,7 +15,7 @@ describe('stats', () => {
 
   it('exposes canonical values', () => {
     expect(STAT_VALUES).toEqual({
-      revenue: '$4.8M+',
+      revenue: '$4.2M+',
       'transaction-growth': '432%',
       'network-growth': '2,217%',
       years: '10+',

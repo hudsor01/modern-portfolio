@@ -11,6 +11,7 @@ import {
   Activity,
   BarChart3,
 } from 'lucide-react'
+import { REVENUE_IMPACT, REVENUE_IMPACT_LABEL } from '@/lib/stats'
 
 // Showcase project interface for portfolio display
 export interface ShowcaseProject {
@@ -52,14 +53,14 @@ export const showcaseProjects: ShowcaseProject[] = [
   {
     id: 'revenue-kpi',
     slug: 'revenue-kpi',
-    title: 'Revenue Operations Dashboard',
+    title: 'Revenue KPI Dashboard',
     description: 'Real-time revenue tracking and forecasting platform with advanced analytics',
     longDescription:
       'A comprehensive revenue operations dashboard that provides real-time insights into sales performance, pipeline health, and revenue forecasting.',
     category: 'revenue-ops',
     technologies: ['React', 'TypeScript', 'Recharts'],
     displayMetrics: [
-      { label: 'Revenue Increase', value: '$4.2M', icon: DollarSign },
+      { label: REVENUE_IMPACT_LABEL, value: REVENUE_IMPACT, icon: DollarSign },
       { label: 'Manual Reporting Cut', value: '67%', icon: Clock },
       { label: 'Forecast Accuracy', value: '94%', icon: Target },
     ],
@@ -68,7 +69,7 @@ export const showcaseProjects: ShowcaseProject[] = [
     client: 'Revenue reporting · 5 systems',
     duration: '6 months',
     impact: [
-      'Generated $4.2M in additional revenue',
+      'Managed $4.2M in partner revenue',
       'Reduced manual reporting by 67%',
       'Improved forecast accuracy from 82% to 94%',
     ],
@@ -78,7 +79,7 @@ export const showcaseProjects: ShowcaseProject[] = [
       {
         metric: 'Manual Reporting Time',
         before: '15 hours/week',
-        after: '10 hours saved weekly',
+        after: '5 hours/week',
         improvement: '67%',
       },
     ],
@@ -403,7 +404,9 @@ export const showcaseProjects: ShowcaseProject[] = [
       'Achieved 90%+ process automation',
       'Cut partner onboarding from 6+ weeks to 15 days',
     ],
-    results: [],
+    results: [
+      { metric: 'Partner Onboarding', before: '6+ weeks', after: '15 days', improvement: '64%+' },
+    ],
     caseStudyUrl: '/projects/partnership-program-implementation',
   },
   {
@@ -500,3 +503,10 @@ export const showcaseProjects: ShowcaseProject[] = [
 
 /** Number of published case studies. Use this in copy instead of a hardcoded count. */
 export const PROJECT_COUNT = showcaseProjects.length
+
+/** The catalog title for a slug: the one name every page, card and share image uses. */
+export function projectTitle(slug: string): string {
+  const project = showcaseProjects.find((p) => p.slug === slug)
+  if (!project) throw new Error(`Unknown project: ${slug}`)
+  return project.title
+}
