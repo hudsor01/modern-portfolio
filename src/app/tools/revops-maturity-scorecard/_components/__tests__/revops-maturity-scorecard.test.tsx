@@ -2,7 +2,7 @@
 import { describe, it, expect, afterEach } from 'vitest'
 import { render, screen, cleanup, within, fireEvent } from '@testing-library/react'
 import { FOCUS_PROXY } from '@/components/ui/control'
-import { PILLARS, QUESTIONS } from '@/lib/revops-maturity'
+import { PILLARS, QUESTIONS, TIERS } from '@/lib/revops-maturity'
 import { RevOpsMaturityScorecard } from '../revops-maturity-scorecard'
 
 afterEach(async () => {
@@ -272,5 +272,36 @@ describe('RevOpsMaturityScorecard answering', () => {
     const { container } = render(<RevOpsMaturityScorecard />)
     answerAll('3 Somewhat')
     expect(container.textContent).not.toMatch(/percentile|B2B teams/i)
+  })
+})
+
+describe('RevOpsMaturityScorecard floor-pillar blurb (AUD-20)', () => {
+  const AUD_20 =
+    'Core motions are documented and mostly followed, but Data is still Ad-hoc, and that caps everything built on it.'
+
+  it('does not claim a source of truth when Data is Ad-hoc', () => {
+    const { container } = render(<RevOpsMaturityScorecard />)
+    answerPillar(container, 0, '2 Rarely')
+    answerPillar(container, 1, '1 Not at all')
+    answerPillar(container, 2, '5 Fully')
+    answerPillar(container, 3, '3 Somewhat')
+    const region = screen.getByRole('region', { name: 'Your result' })
+    expect(region.textContent).toContain('Defined')
+    expect(region.textContent).toContain(AUD_20)
+    expect(region.textContent).not.toContain('You have a working source of truth')
+    expect(region.textContent).toContain('weakest')
+    expect(region.textContent).toContain('Clean up CRM hygiene')
+  })
+
+  it('shows the tier blurb unchanged when no pillar is Ad-hoc', () => {
+    render(<RevOpsMaturityScorecard />)
+    answerAll('3 Somewhat')
+    expect(screen.getByText(TIERS[2]!.blurb)).toBeTruthy()
+  })
+
+  it('renders the blurb outside both live regions', () => {
+    render(<RevOpsMaturityScorecard />)
+    answerAll('3 Somewhat')
+    expect(screen.getByText(TIERS[2]!.blurb).closest('[aria-live]')).toBeNull()
   })
 })

@@ -8,7 +8,7 @@ import { ToolPageHeader, ToolPageShell } from '@/components/tools/tool-page-shel
 import { ToolFaq } from '@/components/tools/tool-faq'
 import { ToolRelatedReading } from '@/components/tools/tool-related-reading'
 import { generateMetadata as genMeta } from '@/app/shared-metadata'
-import { PipelineCoverageCalculator } from './_components/pipeline-coverage-calculator'
+import { PipelineCoverageCalculatorUrl } from './_components/pipeline-coverage-calculator-url'
 
 const TOOL = getTool('pipeline-coverage-calculator')
 const TRAIL = toolTrail(TOOL)
@@ -82,7 +82,7 @@ export default function PipelineCoverageCalculatorPage() {
         {/* First use sends one 'Tool Used' event via the layout listener; no
             values are sent and the tool itself imports no analytics. */}
         <div data-track-input="Tool Used" data-track-location="pipeline-coverage-calculator">
-          <PipelineCoverageCalculator />
+          <PipelineCoverageCalculatorUrl />
         </div>
 
         <section className="mt-16 max-w-3xl">

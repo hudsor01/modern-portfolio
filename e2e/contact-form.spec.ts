@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 import { expectNoAxeViolations } from './_helpers/axe'
+import { CONTACT } from '../src/lib/contact-info'
 
 /**
  * Contact Form E2E Tests
@@ -96,20 +97,41 @@ test.describe('Contact Form', () => {
     await expect(page.getByRole('button', { name: /send message/i })).toBeVisible()
   })
 
-  test('shows validation errors for empty required fields', async ({ page }) => {
-    // Click submit with nothing filled
-    await page.getByRole('button', { name: /send message/i }).click()
+  test('after hydration, errors come only from the schema and focus the first invalid field', async ({
+    page,
+  }) => {
+    const form = page.locator('form[data-track-location="contact-form"]')
+    await expect(form).toHaveAttribute('novalidate', '')
+    const send = page.getByRole('button', { name: /send message/i })
+    await send.click()
 
-    // Wait for a positive validation signal first, so the zero-hits check below
-    // runs after the click was processed rather than vacuously before it. The
-    // fields are natively `required`, so a blocked submit focuses the first
-    // invalid control and flags it as missing a value.
     const nameInput = page.getByLabel(/^name/i)
     await expect(nameInput).toBeFocused()
-    expect(await nameInput.evaluate((el: HTMLInputElement) => el.validity.valueMissing)).toBe(true)
-    await expect(page).toHaveURL(/\/contact/)
+    for (const id of ['name', 'email', 'message']) {
+      const control = page.locator(`#${id}`)
+      await expect(control).toHaveAttribute('aria-invalid', 'true')
+      const describedBy = await control.getAttribute('aria-describedby')
+      expect(describedBy).toBeTruthy()
+      const message = page.locator(`#${describedBy}`)
+      await expect(message).toBeVisible()
+      await expect(message).toHaveAttribute('role', 'alert')
+      await expect(message).not.toHaveText('')
+    }
+    await expect(page.locator('[data-slot="field-error"]')).toHaveCount(3)
     expect(guard.contact).toHaveLength(0)
     expect(guard.elsewhere).toEqual([])
+
+    await nameInput.fill('Test User')
+    await send.click()
+    await expect(page.getByLabel(/email/i)).toBeFocused()
+    expect(guard.contact).toHaveLength(0)
+    expect(guard.elsewhere).toEqual([])
+  })
+
+  test('the invalid state passes the accessibility audit', async ({ page }) => {
+    await page.getByRole('button', { name: /send message/i }).click()
+    await expect(page.locator('[data-slot="field-error"]')).toHaveCount(3)
+    await expectNoAxeViolations(page, ['.blur-3xl'])
   })
 
   test('validates email format', async ({ page }) => {
@@ -196,8 +218,16 @@ test.describe('Contact Form', () => {
     await submitButton.click()
 
     // Aborted request surfaces as the form-level failure alert.
-    const errorAlert = page.getByRole('alert').filter({ hasText: /failed to send message/i })
+    const errorAlert = page.getByRole('alert').filter({ hasText: "Your message didn't send." })
     await expect(errorAlert).toBeVisible({ timeout: 15000 })
+    await expect(errorAlert.getByRole('link', { name: CONTACT.email })).toHaveAttribute(
+      'href',
+      `mailto:${CONTACT.email}`
+    )
+    // Thrown exception text never renders.
+    const bodyText = await page.locator('body').innerText()
+    expect(bodyText).not.toContain('Failed to fetch')
+    expect(bodyText).not.toContain('NetworkError')
     expect(guard.contact).toHaveLength(1)
     // The hydrated path is a server-action fetch, never a native document POST.
     expect(guard.contact[0]).toMatchObject({ resourceType: 'fetch', nextAction: true })

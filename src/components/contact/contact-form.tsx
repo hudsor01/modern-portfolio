@@ -21,7 +21,12 @@ import { CONTROL_HOVER, controlVariants, FIELD_STATE } from '@/components/ui/con
 import { cn } from '@/lib/utils'
 import { Field, FieldError } from '@/components/ui/field'
 import { Label } from '@/components/ui/label'
-import { CONTACT_LIMITS, CONTACT_MINIMUMS, contactMessageLength } from '@/lib/contact-schemas'
+import {
+  CONTACT_LIMITS,
+  CONTACT_MINIMUMS,
+  contactMessageLength,
+  SUBMISSION_FAILED,
+} from '@/lib/contact-schemas'
 import type { TanStackFieldApi, UseContactFormReturn } from '@/types/forms'
 
 interface ContactFormProps {
@@ -34,7 +39,14 @@ interface ContactFormProps {
 const PHONE_PATTERN = String.raw`[\d\s+\(\)\-]*`
 
 /**
- * Text for a field's FieldError. TanStack errors render as themselves when a
+ * Id of a field's FieldError, so the control can point at it with aria-describedby.
+ */
+function errorId(name: string): string {
+  return `${name}-error`
+}
+
+/**
+ * Text for a field's FieldError, one message only (the first). TanStack errors render as themselves when a
  * string, else their `message`; anything else is dropped. They show only once
  * the field is touched: the form validates the whole schema on every change, so
  * typing a name would otherwise flag the untouched email and message fields
@@ -47,19 +59,19 @@ function fieldErrorText(
   meta: { errors?: unknown[]; isDirty?: boolean; isTouched?: boolean },
   serverError: string | undefined
 ): string {
-  const texts: string[] = []
+  let first = ''
   for (const err of meta.isTouched ? (meta.errors ?? []) : []) {
-    if (typeof err === 'string') texts.push(err)
+    if (first !== '') break
+    if (typeof err === 'string') first = err
     else if (
       typeof err === 'object' &&
       err !== null &&
       'message' in err &&
       typeof err.message === 'string'
     )
-      texts.push(err.message)
+      first = err.message
   }
-  const joined = texts.join(', ')
-  if (joined !== '') return joined
+  if (first !== '') return first
   return meta.isDirty ? '' : (serverError ?? '')
 }
 
@@ -107,6 +119,7 @@ export function ContactForm({ form: formHook }: ContactFormProps) {
     formAction,
     serverFieldErrors,
     fromAction,
+    noValidate,
   } = formHook
   // A progressive (no-JS / pre-hydration) error arrives on a freshly loaded page
   // scrolled to the top, where a live region present at load is not reliably
@@ -114,6 +127,18 @@ export function ContactForm({ form: formHook }: ContactFormProps) {
   // and moves focus there, so screen readers read it. React never calls focus()
   // on a div, so hydration cannot pull focus back after the user moves on.
   // A progressive success never renders here: it redirects to /contact/sent.
+  const message = error?.message ?? ''
+  const reason =
+    message === '' || message === SUBMISSION_FAILED
+      ? ''
+      : /[.!?]$/.test(message)
+        ? message
+        : `${message}.`
+  const emailLink = (
+    <a href={mailtoHref} className="text-link">
+      {CONTACT.email}
+    </a>
+  )
   const resultFocus = fromAction
     ? ({ tabIndex: -1, autoFocus: true, 'data-focus-target': '' } as const)
     : {}
@@ -133,6 +158,10 @@ export function ContactForm({ form: formHook }: ContactFormProps) {
         // prevents React's action (react-dom checks defaultPrevented), applies the
         // re-entry and honeypot guards, and TanStack submits via
         // submitContactForm. Never set method/encType: React supplies them.
+        // Native validation (required/minLength/maxLength/pattern) runs only
+        // before hydration and without JS: noValidate is true only after mount,
+        // so the hydrated form shows the schema's messages alone.
+        noValidate={noValidate}
         action={formAction}
         onSubmit={handleSubmit}
         className="flex flex-1 flex-col gap-6"
@@ -175,8 +204,9 @@ export function ContactForm({ form: formHook }: ContactFormProps) {
                     maxLength={CONTACT_LIMITS.name}
                     required
                     aria-invalid={hasError}
+                    aria-describedby={hasError ? errorId(field.name) : undefined}
                   />
-                  <FieldError>{errorText}</FieldError>
+                  <FieldError id={errorId(field.name)}>{errorText}</FieldError>
                 </Field>
               )
             }}
@@ -199,8 +229,9 @@ export function ContactForm({ form: formHook }: ContactFormProps) {
                     maxLength={CONTACT_LIMITS.email}
                     required
                     aria-invalid={hasError}
+                    aria-describedby={hasError ? errorId(field.name) : undefined}
                   />
-                  <FieldError>{errorText}</FieldError>
+                  <FieldError id={errorId(field.name)}>{errorText}</FieldError>
                 </Field>
               )
             }}
@@ -225,8 +256,9 @@ export function ContactForm({ form: formHook }: ContactFormProps) {
                     autoComplete="organization"
                     maxLength={CONTACT_LIMITS.company}
                     aria-invalid={hasError}
+                    aria-describedby={hasError ? errorId(field.name) : undefined}
                   />
-                  <FieldError>{errorText}</FieldError>
+                  <FieldError id={errorId(field.name)}>{errorText}</FieldError>
                 </Field>
               )
             }}
@@ -249,8 +281,9 @@ export function ContactForm({ form: formHook }: ContactFormProps) {
                     maxLength={CONTACT_LIMITS.phone}
                     pattern={PHONE_PATTERN}
                     aria-invalid={hasError}
+                    aria-describedby={hasError ? errorId(field.name) : undefined}
                   />
-                  <FieldError>{errorText}</FieldError>
+                  <FieldError id={errorId(field.name)}>{errorText}</FieldError>
                 </Field>
               )
             }}
@@ -283,13 +316,14 @@ export function ContactForm({ form: formHook }: ContactFormProps) {
                       FIELD_STATE
                     )}
                     aria-invalid={hasError}
+                    aria-describedby={hasError ? errorId(field.name) : undefined}
                     placeholder="What would you like to discuss?"
                   />
                   <div className="absolute bottom-3 right-3 typography-small text-muted-foreground">
                     {contactMessageLength(field.state.value as string)}/{CONTACT_LIMITS.message}
                   </div>
                 </div>
-                <FieldError>{errorText}</FieldError>
+                <FieldError id={errorId(field.name)}>{errorText}</FieldError>
               </Field>
             )
           }}
@@ -343,7 +377,8 @@ export function ContactForm({ form: formHook }: ContactFormProps) {
             )}
           </button>
 
-          {/* One error surface: the generic lead plus the specific reason, if any. */}
+          {/* One error surface. Thrown or empty-reason failures show the friendly copy;
+              raw exception text never renders. */}
           {(submitStatus === 'error' || error) && (
             <div
               role="alert"
@@ -352,10 +387,16 @@ export function ContactForm({ form: formHook }: ContactFormProps) {
             >
               <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" aria-hidden="true" />
               <span>
-                Failed to send message.{' '}
-                {error?.message && error.message !== 'Submission failed'
-                  ? error.message
-                  : 'Please try again.'}
+                {reason === '' ? (
+                  <>
+                    Your message didn't send. Check your connection and try again, or email me
+                    directly at {emailLink}.
+                  </>
+                ) : (
+                  <>
+                    {reason} You can also email me directly at {emailLink}.
+                  </>
+                )}
               </span>
             </div>
           )}

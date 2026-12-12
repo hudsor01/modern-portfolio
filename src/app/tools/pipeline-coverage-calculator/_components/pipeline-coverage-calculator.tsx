@@ -3,10 +3,13 @@
 import { CONTROL_HOVER, controlVariants, FIELD_STATE } from '@/components/ui/control'
 import { cn } from '@/lib/utils'
 import { Card } from '@/components/ui/card'
-import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { CopyLinkButton } from '@/components/tools/copy-link-button'
 import {
   type AmountKind,
   amountInputError,
+  CALCULATOR_DEFAULTS,
+  type CalculatorInputs,
   caretAfterFormat,
   computeCoverage,
   COVERAGE_PRESETS,
@@ -15,8 +18,9 @@ import {
   formatMoney,
   formatMultiple,
   formatPercent,
+  isShorthandAmount,
   percentFieldError,
-  sanitizeAmount,
+  resolveAmount,
   targetFieldError,
 } from '@/lib/pipeline-coverage'
 
@@ -24,7 +28,7 @@ import {
 function parse(v: string, kind: AmountKind): number | undefined {
   if (v.trim() === '') return undefined
   if (amountInputError(v, kind) !== null) return Number.NaN
-  const n = Number(sanitizeAmount(v))
+  const n = Number(resolveAmount(v))
   return Number.isFinite(n) ? n : Number.NaN
 }
 
@@ -47,7 +51,20 @@ const inputClass = cn(
   FIELD_STATE
 )
 
-export function PipelineCoverageCalculator() {
+/**
+ * `initial` seeds the six fields (the URL wrapper passes validated values), `onShareChange`
+ * reports their current texts after every render that changed them, and `shareUrl` (which
+ * builds the link for the current inputs) shows Copy link once the result is valid. With no props it is the plain tool at its defaults.
+ */
+export function PipelineCoverageCalculator({
+  initial,
+  onShareChange,
+  shareUrl,
+}: {
+  initial?: CalculatorInputs
+  onShareChange?: (values: CalculatorInputs) => void
+  shareUrl?: () => string
+} = {}) {
   const ids = {
     target: useId(),
     win: useId(),
@@ -56,12 +73,21 @@ export function PipelineCoverageCalculator() {
     qual: useId(),
     safety: useId(),
   }
-  const [target, setTarget] = useState('1000000')
-  const [winRate, setWinRate] = useState({ value: '25', badInput: false })
-  const [avgDeal, setAvgDeal] = useState('')
-  const [currentPipe, setCurrentPipe] = useState('')
-  const [qualified, setQualified] = useState({ value: '100', badInput: false })
-  const [safety, setSafety] = useState({ value: '0', badInput: false })
+  const [target, setTarget] = useState(initial?.target ?? CALCULATOR_DEFAULTS.target)
+  const [winRate, setWinRate] = useState({
+    value: initial?.win ?? CALCULATOR_DEFAULTS.win,
+    badInput: false,
+  })
+  const [avgDeal, setAvgDeal] = useState(initial?.deal ?? CALCULATOR_DEFAULTS.deal)
+  const [currentPipe, setCurrentPipe] = useState(initial?.pipe ?? CALCULATOR_DEFAULTS.pipe)
+  const [qualified, setQualified] = useState({
+    value: initial?.qual ?? CALCULATOR_DEFAULTS.qual,
+    badInput: false,
+  })
+  const [safety, setSafety] = useState({
+    value: initial?.safety ?? CALCULATOR_DEFAULTS.safety,
+    badInput: false,
+  })
 
   const targetError = targetFieldError(target)
   const dealError = amountInputError(avgDeal, 'amount')
@@ -92,6 +118,17 @@ export function PipelineCoverageCalculator() {
       }),
     [target, winRate, avgDeal, currentPipe, qualified, safety]
   )
+
+  useEffect(() => {
+    onShareChange?.({
+      target,
+      win: winRate.value,
+      deal: avgDeal,
+      pipe: currentPipe,
+      qual: qualified.value,
+      safety: safety.value,
+    })
+  }, [onShareChange, target, winRate.value, avgDeal, currentPipe, qualified.value, safety.value])
 
   return (
     <div className="grid gap-8 lg:grid-cols-2">
@@ -317,6 +354,7 @@ export function PipelineCoverageCalculator() {
             </div>
           )}
         </div>
+        {shareUrl && !firstInvalid && <CopyLinkButton getUrl={shareUrl} />}
       </Card>
     </div>
   )
@@ -324,7 +362,9 @@ export function PipelineCoverageCalculator() {
 
 /**
  * Money input that shows grouped digits, keeps the caret on the same digit when a
- * grouping comma is inserted, and shows `error` (computed by the parent, so a
+ * grouping comma is inserted, keeps a valid k/M/B shorthand as typed while the field
+ * is focused (results already use its expansion) and expands it to grouped digits on
+ * blur, and shows `error` (computed by the parent, so a
  * required field can also flag an empty or zero value). A disallowed value
  * (letters, a sign, a repeated decimal point or an amount over $10B) is kept as
  * typed instead of being silently rewritten.
@@ -349,7 +389,9 @@ function MoneyField({
   const inputRef = useRef<HTMLInputElement>(null)
   const pendingCaret = useRef<number | null>(null)
   const errorId = `${id}-error`
-  const display = amountInputError(value, kind) === null ? formatGrouped(value) : value
+  const valid = amountInputError(value, kind) === null
+  const shorthand = valid && isShorthandAmount(value)
+  const display = valid && !shorthand ? formatGrouped(value) : value
 
   // No dependency list on purpose: restore the caret after every render that re-grouped the digits.
   useLayoutEffect(() => {
@@ -373,7 +415,7 @@ function MoneyField({
         aria-describedby={error !== null ? errorId : undefined}
         onChange={(e) => {
           const typed = e.target.value
-          if (amountInputError(typed, kind) !== null) {
+          if (amountInputError(typed, kind) !== null || isShorthandAmount(typed)) {
             onValueChange(typed)
             return
           }
@@ -383,7 +425,10 @@ function MoneyField({
             e.target.selectionStart ?? typed.length,
             next
           )
-          onValueChange(sanitizeAmount(typed))
+          onValueChange(resolveAmount(typed))
+        }}
+        onBlur={() => {
+          if (shorthand) onValueChange(resolveAmount(value))
         }}
         className={`${inputClass} pl-8`}
         placeholder={placeholder}

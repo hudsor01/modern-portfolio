@@ -80,10 +80,10 @@ describe('PipelineCoverageCalculator', () => {
     expect(panelText()).toBe('Fix “Revenue target” to see your coverage.')
   })
 
-  it('gives letters, exponents and suffixes one message, then recovers when corrected', () => {
+  it('gives letters, exponents and malformed suffixes one message, then recovers when corrected', () => {
     render(<PipelineCoverageCalculator />)
     const target = getTarget()
-    for (const typed of ['abc-12,5e3x', '1e6', '1.5M']) {
+    for (const typed of ['abc-12,5e3x', '1e6', '5km']) {
       fireEvent.change(target, { target: { value: typed } })
       expect(target.value).toBe(typed)
       expect(screen.getByRole('alert').textContent).toBe('Enter numbers only')
@@ -341,5 +341,73 @@ describe('PipelineCoverageCalculator', () => {
     })
     expect(target.value).toBe('10,000,000')
     expect(target.selectionStart).toBe(2)
+  })
+
+  describe('shorthand amounts (TOOL-02)', () => {
+    const fields = [
+      ['Revenue target (this period)', 'target'],
+      ['Average deal size (optional)', 'amount'],
+      ['Open pipeline today (optional)', 'amount'],
+    ] as const
+
+    it('keeps shorthand while focused and computes with the expansion', () => {
+      render(<PipelineCoverageCalculator />)
+      const target = getTarget()
+      fireEvent.change(target, { target: { value: '2.5M' } })
+      expect(target.value).toBe('2.5M')
+      expect(screen.queryByRole('alert')).toBeNull()
+      expect(target.getAttribute('aria-invalid')).toBe('false')
+      expect(panelText()).toContain('to hit $2.5M')
+    })
+
+    it('expands to grouped digits on blur in every money field', () => {
+      for (const [label] of fields) {
+        for (const [typed, shown] of [
+          ['2.5M', '2,500,000'],
+          ['$500k', '500,000'],
+          ['1.1k', '1,100'],
+          ['2.675m', '2,675,000'],
+        ]) {
+          cleanup()
+          render(<PipelineCoverageCalculator />)
+          const input = screen.getByLabelText(label) as HTMLInputElement
+          fireEvent.change(input, { target: { value: typed } })
+          expect(input.value).toBe(typed)
+          fireEvent.blur(input)
+          expect(input.value, `${label} ${typed}`).toBe(shown)
+        }
+      }
+    })
+
+    it('caps after expansion', () => {
+      render(<PipelineCoverageCalculator />)
+      const target = getTarget()
+      fireEvent.change(target, { target: { value: '10b' } })
+      expect(screen.queryByRole('alert')).toBeNull()
+      fireEvent.change(target, { target: { value: '10.1b' } })
+      expect(screen.getByRole('alert').textContent).toBe('Enter a target up to $10B')
+      cleanup()
+      render(<PipelineCoverageCalculator />)
+      const deal = screen.getByLabelText('Average deal size (optional)') as HTMLInputElement
+      fireEvent.change(deal, { target: { value: '10.1b' } })
+      expect(screen.getByRole('alert').textContent).toBe('Enter an amount up to $10B')
+    })
+
+    it('keeps malformed shorthand as typed with its message, also after blur', () => {
+      render(<PipelineCoverageCalculator />)
+      const target = getTarget()
+      for (const [typed, message] of [
+        ['2.5.5k', 'Use a single decimal point.'],
+        ['k', 'Enter numbers only'],
+        ['5kk', 'Enter numbers only'],
+        ['5 k', 'Enter numbers only'],
+        ['5km', 'Enter numbers only'],
+      ]) {
+        fireEvent.change(target, { target: { value: typed } })
+        fireEvent.blur(target)
+        expect(target.value).toBe(typed)
+        expect(screen.getByRole('alert').textContent).toBe(message)
+      }
+    })
   })
 })

@@ -5,6 +5,7 @@
 import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 import * as Sentry from '@sentry/nextjs'
+import { SUBMISSION_FAILED } from '@/lib/contact-schemas'
 import { emailService } from '@/lib/email-service'
 import { getClientIdentifierFromHeaders, getClientUserAgent } from '@/lib/api-request'
 import { createContextLogger } from '@/lib/logger'
@@ -58,7 +59,7 @@ async function runSubmission(formData: unknown): Promise<SubmitContactFormResult
           }
         }
 
-        return { success: false, error: result.error ?? 'Submission failed' }
+        return { success: false, error: result.error ?? SUBMISSION_FAILED }
       } catch (error) {
         logger.error(
           'Contact form server action failed',
@@ -96,7 +97,7 @@ export async function submitContactFormAction(
   formData: FormData
 ): Promise<ContactActionState> {
   if (!(formData instanceof FormData)) {
-    return { status: 'error', success: false, error: 'Submission failed' }
+    return { status: 'error', success: false, error: SUBMISSION_FAILED }
   }
 
   // Pick known keys only: React adds $ACTION_* keys and the schema is strict.

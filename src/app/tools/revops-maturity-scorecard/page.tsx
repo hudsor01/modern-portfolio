@@ -8,7 +8,7 @@ import { ToolPageHeader, ToolPageShell } from '@/components/tools/tool-page-shel
 import { ToolFaq } from '@/components/tools/tool-faq'
 import { ToolRelatedReading } from '@/components/tools/tool-related-reading'
 import { generateMetadata as genMeta } from '@/app/shared-metadata'
-import { RevOpsMaturityScorecard } from './_components/revops-maturity-scorecard'
+import { RevOpsMaturityScorecardUrl } from './_components/revops-maturity-scorecard-url'
 
 const TOOL = getTool('revops-maturity-scorecard')
 const TRAIL = toolTrail(TOOL)
@@ -88,7 +88,7 @@ export default function RevOpsMaturityScorecardPage() {
         {/* First use sends one 'Tool Used' event via the layout listener; no
             answers are sent and the tool itself imports no analytics. */}
         <div data-track-input="Tool Used" data-track-location="revops-maturity-scorecard">
-          <RevOpsMaturityScorecard />
+          <RevOpsMaturityScorecardUrl />
         </div>
 
         <section className="mt-16 max-w-3xl">

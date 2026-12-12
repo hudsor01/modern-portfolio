@@ -141,6 +141,22 @@ export function sanitizeAmount(v: string): string {
 
 export type AmountKind = 'target' | 'amount'
 
+/**
+ * The calculator's six field texts at rest. The one source of their defaults for the
+ * component and the URL parsers (a value equal to its default is never written to the URL).
+ */
+export const CALCULATOR_DEFAULTS = {
+  target: '1000000',
+  win: '25',
+  deal: '',
+  pipe: '',
+  qual: '100',
+  safety: '0',
+} as const
+
+/** The calculator's six field texts, keyed like CALCULATOR_DEFAULTS. */
+export type CalculatorInputs = { [K in keyof typeof CALCULATOR_DEFAULTS]: string }
+
 const NUMBERS_ONLY_MESSAGE = 'Enter numbers only'
 export const TARGET_REQUIRED_MESSAGE = 'Enter a revenue target greater than $0.'
 export const WIN_RATE_REQUIRED_MESSAGE = 'Enter a win rate.'
@@ -153,24 +169,65 @@ export const MAX_AMOUNT = 10_000_000_000
 /** One leading minus sign (hyphen or Unicode minus), optionally after "$" and spaces. */
 const LEADING_MINUS = /^(\s*(?:\$\s*)?)[-\u2212]/
 
+const SHORTHAND_ZEROS = { k: 3, m: 6, b: 9 } as const
+
+/**
+ * Splits a trailing k/m/b suffix (any case) off an amount. The suffix must follow a
+ * digit or "." directly, the body needs a digit, and only one suffix is allowed.
+ */
+function splitShorthand(text: string): { body: string; zeros: 3 | 6 | 9 } | null {
+  const match = /^(.*[\d.])([kmb])$/i.exec(text.trimEnd())
+  if (match === null) return null
+  const body = match[1] ?? ''
+  const suffix = match[2] ?? ''
+  if (!/\d/.test(body)) return null
+  return { body, zeros: SHORTHAND_ZEROS[suffix.toLowerCase() as keyof typeof SHORTHAND_ZEROS] }
+}
+
+/** Shifts the decimal point right by `zeros` digits with string arithmetic (no float drift). */
+function expandShorthand(body: string, zeros: number): string {
+  const [int = '', frac = ''] = sanitizeAmount(body).split('.')
+  const padded = frac.padEnd(zeros, '0')
+  const whole = (int + padded.slice(0, zeros)).replace(/^0+(?=\d)/, '') || '0'
+  const rest = padded.slice(zeros).replace(/0+$/, '')
+  return rest === '' ? whole : `${whole}.${rest}`
+}
+
+/**
+ * The one parse path for a money field (component, target check, URL state, grid
+ * test): a trailing k/m/b shorthand expands exactly, anything else is sanitizeAmount.
+ */
+export function resolveAmount(raw: string): string {
+  const split = splitShorthand(raw.replace(LEADING_MINUS, '$1'))
+  return split === null ? sanitizeAmount(raw) : expandShorthand(split.body, split.zeros)
+}
+
+/** True when the amount is a number followed directly by one k/m/b suffix. */
+export function isShorthandAmount(raw: string): boolean {
+  return splitShorthand(raw.replace(LEADING_MINUS, '$1')) !== null
+}
+
 /**
  * Why a typed or pasted money amount cannot be used, or null when it can.
- * Grouping commas, spaces and a leading "$" are formatting and allowed. Checks run
- * in this order so each failure gets one precise message: after setting aside one
- * leading minus sign ("-5", "−5", "$-5", "-$5"), any character that is not a digit,
- * ".", ",", whitespace or "$" (letters, scientific forms like 1e6, suffixes like the
- * M in 1.5M, "+", or a minus anywhere but the start, as in 5-3) -> "Enter numbers
- * only"; then the leading minus -> the negative message; then a repeated decimal
- * point; then a value above MAX_AMOUNT ($10B). The cap applies to the revenue
- * target and also to average deal size and open pipeline: an uncapped open
- * pipeline would make `effectiveCurrentPipeline` and `currentCoverage` unbounded.
+ * Grouping commas, spaces and a leading "$" are formatting and allowed, and so is a
+ * k/m/b shorthand (any case) directly after the number, expanded before the cap.
+ * Checks run in this order so each failure gets one precise message: after setting
+ * aside one leading minus sign ("-5", "−5", "$-5", "-$5") and a valid shorthand
+ * suffix, any character that is not a digit, ".", ",", whitespace or "$" (letters
+ * elsewhere, scientific forms like 1e6, "+", a second or spaced suffix, or a minus
+ * anywhere but the start, as in 5-3) -> "Enter numbers only"; then the leading minus
+ * -> the negative message; then a repeated decimal point; then an expanded value
+ * above MAX_AMOUNT ($10B). The cap applies to the revenue target and also to average
+ * deal size and open pipeline: an uncapped open pipeline would make
+ * `effectiveCurrentPipeline` and `currentCoverage` unbounded.
  */
 export function amountInputError(raw: string, kind: AmountKind): string | null {
   const unsigned = raw.replace(LEADING_MINUS, '$1')
-  if (/[^\d.,\s$]/.test(unsigned)) return NUMBERS_ONLY_MESSAGE
+  const body = splitShorthand(unsigned)?.body ?? unsigned
+  if (/[^\d.,\s$]/.test(body)) return NUMBERS_ONLY_MESSAGE
   if (unsigned !== raw) return NEGATIVE_MESSAGE
-  if ((raw.match(/\./g) ?? []).length > 1) return 'Use a single decimal point.'
-  if (Number(sanitizeAmount(raw)) > MAX_AMOUNT) {
+  if ((body.match(/\./g) ?? []).length > 1) return 'Use a single decimal point.'
+  if (Number(resolveAmount(raw)) > MAX_AMOUNT) {
     return kind === 'target' ? 'Enter a target up to $10B' : 'Enter an amount up to $10B'
   }
   return null
@@ -184,7 +241,7 @@ export function amountInputError(raw: string, kind: AmountKind): string | null {
 export function targetFieldError(raw: string): string | null {
   const error = amountInputError(raw, 'target')
   if (error !== null) return error
-  return Number(sanitizeAmount(raw)) > 0 ? null : TARGET_REQUIRED_MESSAGE
+  return Number(resolveAmount(raw)) > 0 ? null : TARGET_REQUIRED_MESSAGE
 }
 
 type PercentField = 'win' | 'qualified' | 'safety'

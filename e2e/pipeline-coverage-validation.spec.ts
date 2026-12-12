@@ -1,8 +1,8 @@
 import AxeBuilder from '@axe-core/playwright'
-import { expect, test } from '@playwright/test'
+import { expect, type Page, test } from '@playwright/test'
 
 /**
- * Pipeline coverage calculator validation (F-17): letters (incl. 1e6, 1.5M) read
+ * Pipeline coverage calculator validation (F-17): letters (incl. 1e6, 5km) read
  * "Enter numbers only" while a negative has its own message, money fields cap at
  * $10B, malformed text in a percent field (validity.badInput) is flagged on that
  * field, an empty or zero required field (target, win rate) is flagged on the
@@ -14,6 +14,14 @@ import { expect, test } from '@playwright/test'
 const NEG = 'Negative amounts are not allowed. Enter a positive number.'
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa', 'best-practice']
 
+/** Types into the target field and checks the text is kept exactly as typed. */
+async function typeTarget(page: Page, typed: string) {
+  const target = page.getByLabel('Revenue target (this period)')
+  await target.fill(typed)
+  await expect(target).toHaveValue(typed)
+  return target
+}
+
 test.describe('pipeline coverage amount validation', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto('/tools/pipeline-coverage-calculator')
@@ -23,16 +31,15 @@ test.describe('pipeline coverage amount validation', () => {
   for (const [typed, message] of [
     ['-5', NEG],
     ['1e6', 'Enter numbers only'],
-    ['1.5M', 'Enter numbers only'],
+    ['5km', 'Enter numbers only'],
+    ['2.5.5k', 'Use a single decimal point.'],
     ['abc-12,5e3x', 'Enter numbers only'],
     ['10000000001', 'Enter a target up to $10B'],
   ] as const) {
     test(`"${typed}" is flagged, kept as typed and described to assistive tech`, async ({
       page,
     }) => {
-      const target = page.getByLabel('Revenue target (this period)')
-      await target.fill(typed)
-      await expect(target).toHaveValue(typed)
+      const target = await typeTarget(page, typed)
       await expect(target).toHaveAttribute('aria-invalid', 'true')
       const alert = page.getByRole('alert').filter({ hasText: message })
       await expect(alert).toBeVisible()
@@ -222,5 +229,40 @@ test.describe('pipeline coverage amount validation', () => {
     await target.press('2')
     await expect(target).toHaveValue('12,999')
     expect(await target.evaluate((e: HTMLInputElement) => e.selectionStart)).toBe(2)
+  })
+})
+
+test.describe('shorthand amounts', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.goto('/tools/pipeline-coverage-calculator')
+    await page.waitForLoadState('networkidle')
+  })
+
+  for (const [typed, grouped] of [
+    ['2.5M', '2,500,000'],
+    ['$2.5M', '2,500,000'],
+    ['500k', '500,000'],
+    ['2.5m', '2,500,000'],
+  ] as const) {
+    test(`"${typed}" stays while focused and expands on blur`, async ({ page }) => {
+      const target = await typeTarget(page, typed)
+      await expect(target).toHaveAttribute('aria-invalid', 'false')
+      await target.blur()
+      await expect(target).toHaveValue(grouped)
+      await expect(target).toHaveAttribute('aria-invalid', 'false')
+    })
+  }
+
+  test('cap applies after expansion and axe is clean', async ({ page }) => {
+    const target = page.getByLabel('Revenue target (this period)')
+    await target.fill('10b')
+    await expect(page.locator('main').getByRole('alert')).toHaveCount(0)
+    await target.fill('10.1b')
+    await expect(
+      page.getByRole('alert').filter({ hasText: 'Enter a target up to $10B' })
+    ).toBeVisible()
+    await target.fill('2.5M')
+    const results = await new AxeBuilder({ page }).withTags(TAGS).analyze()
+    expect(results.violations).toEqual([])
   })
 })

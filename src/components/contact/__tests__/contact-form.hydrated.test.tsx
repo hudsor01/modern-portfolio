@@ -6,6 +6,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, fireEvent, act, waitFor } from '@testing-library/react'
+import { renderToStaticMarkup } from 'react-dom/server'
 
 vi.mock('@/lib/logger', async () =>
   (await import('@/lib/__tests__/_api-fixtures')).silentLoggerModule()
@@ -150,6 +151,8 @@ describe('ContactForm with the real hook', () => {
     expect(field(container, 'email').getAttribute('aria-invalid')).toBe('true')
     expect(field(container, 'message').getAttribute('aria-invalid')).toBe('true')
     expect(field(container, 'name').getAttribute('aria-invalid')).toBe('false')
+    // First invalid field takes focus.
+    expect(document.activeElement?.id).toBe('email')
   })
 
   it('submits a honeypot set straight on the DOM, without input events (WR-02)', async () => {
@@ -224,5 +227,32 @@ describe('ContactForm with the real hook', () => {
     await waitFor(() => expect(container.textContent).toContain('rate limited'))
     await submit(container)
     await waitFor(() => expect(submitMock).toHaveBeenCalledTimes(2))
+  })
+
+  it('SSR markup has no novalidate; the hydrated form has noValidate', () => {
+    expect(renderToStaticMarkup(<Harness />)).toMatch(/<form/)
+    expect(renderToStaticMarkup(<Harness />).toLowerCase()).not.toContain('novalidate')
+    const { container } = render(<Harness />)
+    expect(container.querySelector('form')!.noValidate).toBe(true)
+  })
+
+  it('an empty submit focuses Name and shows one message per invalid field', async () => {
+    const { container } = render(<Harness />)
+    await submit(container)
+    expect(submitMock).not.toHaveBeenCalled()
+    expect(document.activeElement?.id).toBe('name')
+    expect(container.querySelectorAll('[data-slot="field-error"]')).toHaveLength(3)
+  })
+
+  it('never prints a thrown network message', async () => {
+    submitMock.mockRejectedValue(new TypeError('Failed to fetch'))
+    const container = await renderFilled()
+    await submit(container)
+    await waitFor(() =>
+      expect(container.querySelector('[role="alert"]')?.textContent).toContain(
+        "Your message didn't send."
+      )
+    )
+    expect(container.textContent).not.toContain('Failed to fetch')
   })
 })

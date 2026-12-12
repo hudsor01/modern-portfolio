@@ -15,6 +15,13 @@ if (typeof window !== 'undefined') {
   z.config({ jitless: true })
 }
 
+/**
+ * The message used when a send failed without a visitor-safe reason (a thrown network error, an
+ * aborted action, an empty server error). The form shows its own friendly copy for it and never
+ * prints this text.
+ */
+export const SUBMISSION_FAILED = 'Submission failed'
+
 /** The one source for contactFormSchema, every contact field's maxLength and the message counter. */
 export const CONTACT_LIMITS = {
   name: 50,

@@ -26,6 +26,7 @@ import type { SubmitEvent } from 'react'
 import { useContactForm } from '@/hooks/use-contact-form'
 import type { ContactActionState } from '@/types/forms'
 import { passThroughActionState } from '@/lib/__tests__/_shared/contact-form-harness'
+import { SUBMISSION_FAILED } from '@/lib/contact-schemas'
 
 const dispatchMock = vi.fn()
 
@@ -161,6 +162,14 @@ describe('useContactForm', () => {
     const result = await fillAndSubmit()
     expect(result.current.submitStatus).toBe('error')
     expect(result.current.error).toBeInstanceOf(Error)
+    // The thrown text never reaches state; only the fixed sentinel does.
+    expect(result.current.error?.message).toBe(SUBMISSION_FAILED)
+    expect(result.current.error?.message).not.toContain('network down')
+  })
+
+  it('exposes noValidate true after mount', () => {
+    const { result } = renderHook(() => useContactForm())
+    expect(result.current.noValidate).toBe(true)
   })
 
   it('handleSubmit prevents the native POST', async () => {

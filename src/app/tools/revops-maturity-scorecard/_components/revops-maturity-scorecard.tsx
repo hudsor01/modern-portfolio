@@ -1,16 +1,10 @@
 'use client'
 
-import { useId, useMemo, useState } from 'react'
+import { useEffect, useId, useMemo, useState } from 'react'
+import { CopyLinkButton } from '@/components/tools/copy-link-button'
 import { Card } from '@/components/ui/card'
 import { CONTROL_HOVER, FOCUS_PROXY } from '@/components/ui/control'
-import {
-  PILLARS,
-  QUESTIONS,
-  scoreMaturity,
-  TIERS,
-  tierForScore,
-  type PillarId,
-} from '@/lib/revops-maturity'
+import { PILLARS, QUESTIONS, scoreMaturity, TIERS, type PillarId } from '@/lib/revops-maturity'
 
 const SCALE = [
   { value: 1, label: 'Not at all' },
@@ -40,12 +34,28 @@ function badgeColor(score: number): string {
   return 'text-muted-foreground'
 }
 
-export function RevOpsMaturityScorecard() {
+/**
+ * `initialAnswers` seeds the answers (the URL wrapper passes validated ones),
+ * `onAnswersChange` reports them after every change, and `shareUrl` (which builds the link
+ * for the current answers) shows Copy link once at least one question is answered. With no props it is the plain empty scorecard.
+ */
+export function RevOpsMaturityScorecard({
+  initialAnswers,
+  onAnswersChange,
+  shareUrl,
+}: {
+  initialAnswers?: Record<string, number>
+  onAnswersChange?: (answers: Record<string, number>) => void
+  shareUrl?: () => string
+} = {}) {
   const groupName = useId()
-  const [answers, setAnswers] = useState<Record<string, number>>({})
+  const [answers, setAnswers] = useState<Record<string, number>>(initialAnswers ?? {})
+
+  useEffect(() => {
+    onAnswersChange?.(answers)
+  }, [answers, onAnswersChange])
 
   const result = useMemo(() => scoreMaturity(answers), [answers])
-  const tier = tierForScore(result.overallScore)
 
   const setAnswer = (id: string, value: number) => setAnswers((prev) => ({ ...prev, [id]: value }))
 
@@ -152,7 +162,7 @@ export function RevOpsMaturityScorecard() {
           {result.everyPillarAnswered && (
             <>
               <p className="mt-1">Overall score {result.overallScore.toFixed(1)} / 5</p>
-              {tier && <p className="mt-3">{tier.blurb}</p>}
+              <p className="mt-3">{result.blurb}</p>
             </>
           )}
 
@@ -216,6 +226,7 @@ export function RevOpsMaturityScorecard() {
               </div>
             )}
           </div>
+          {shareUrl && result.answered > 0 && <CopyLinkButton getUrl={shareUrl} />}
         </Card>
       </div>
     </div>
