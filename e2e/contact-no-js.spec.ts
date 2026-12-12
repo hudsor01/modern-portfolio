@@ -123,6 +123,8 @@ test.describe('/contact form without JavaScript', () => {
     await page.goto('/contact', { waitUntil: 'domcontentloaded' })
 
     const form = page.locator('form[data-track-location="contact-form"]')
+    // Native validation stays on: SSR markup carries no novalidate.
+    await expect(form).not.toHaveAttribute('novalidate')
     expect(((await form.getAttribute('method')) ?? '').toLowerCase()).toBe('post')
     expect(await form.getAttribute('enctype')).toBe('multipart/form-data')
     const action = await form.getAttribute('action')
@@ -161,6 +163,10 @@ test.describe('/contact form without JavaScript', () => {
 async function postDocumentForm(page: Page): Promise<void> {
   const state = await guardContactDocument(page)
   await page.goto('/contact', { waitUntil: 'domcontentloaded' })
+  // Pre-hydration and no-JS submits keep native validation: no novalidate yet.
+  await expect(page.locator('form[data-track-location="contact-form"]')).not.toHaveAttribute(
+    'novalidate'
+  )
   await submitAndExpectDocumentPost(page, state)
 }
 
