@@ -549,3 +549,84 @@ describe('alignment blurb does not repeat its own statements (C-6)', () => {
     }
   )
 })
+
+describe('floor-pillar blurb (TOOL-03)', () => {
+  const uniform = (process: number, data: number, technology: number, alignment: number) =>
+    scoreMaturity(byPillar({ process, data, technology, alignment }))
+  const NAMED = 'and that caps everything built on'
+  const CAP_IT = `${NAMED} it.`
+  const CAP_THEM = `${NAMED} them.`
+
+  it('AUD-20 profile: Defined, Data floor, no claim of a source of truth', () => {
+    const r = uniform(2, 1, 5, 3)
+    expect(r.level).toBe(3)
+    expect(r.tier).toBe('Defined')
+    expect(r.weakestPillar).toBe('data')
+    expect(r.blurb).toBe(
+      'Core motions are documented and mostly followed, but Data is still Ad-hoc, and that caps everything built on it.'
+    )
+    expect(r.blurb).not.toContain('You have a working source of truth')
+  })
+
+  it.each([
+    [
+      'Defined, Technology floor',
+      [4, 4, 1, 3],
+      `Core motions are documented and mostly followed. You have a working source of truth, but Technology is still Ad-hoc, ${CAP_IT}`,
+    ],
+    [
+      'Defined, Process and Data floor',
+      [1, 1, 5, 5],
+      `Process and Data are still Ad-hoc, ${CAP_THEM}`,
+    ],
+    [
+      'Emerging, Data floor',
+      [3, 1, 3, 3],
+      `Some process exists but it is inconsistent. Tools are partial. Teams still argue about the numbers, but Data is still Ad-hoc, ${CAP_IT}`,
+    ],
+    [
+      'Emerging, Data and Technology floor',
+      [3, 1, 1, 5],
+      `Some process exists but it is inconsistent. Teams still argue about the numbers, but Data and Technology are still Ad-hoc, ${CAP_THEM}`,
+    ],
+    [
+      'Emerging, Process, Data and Technology floor',
+      [1, 1, 1, 5],
+      `Teams still argue about the numbers, but Process, Data and Technology are still Ad-hoc, ${CAP_THEM}`,
+    ],
+    [
+      'Managed, Alignment floor',
+      [5, 5, 5, 1],
+      `Process, Data, and Technology reinforce each other. You measure what matters and act on it, but Alignment is still Ad-hoc, ${CAP_IT}`,
+    ],
+    [
+      'Managed, Data floor',
+      [5, 1, 5, 5],
+      `Process and Technology reinforce each other, but Data is still Ad-hoc, ${CAP_IT}`,
+    ],
+    [
+      'Managed, Technology floor',
+      [5, 5, 1, 5],
+      `Process and Data reinforce each other. You measure what matters and act on it, but Technology is still Ad-hoc, ${CAP_IT}`,
+    ],
+    [
+      'Managed, Process floor',
+      [1, 5, 5, 5],
+      `Data and Technology reinforce each other. You measure what matters and act on it, but Process is still Ad-hoc, ${CAP_IT}`,
+    ],
+  ] as const)('%s', (_name, [p, d, t, a], expected) => {
+    expect(uniform(p, d, t, a).blurb).toBe(expected)
+  })
+
+  it('keeps the tier blurb verbatim with no floor pillar, at level 1 and at level 5', () => {
+    expect(scoreMaturity(allAt(3)).blurb).toBe(TIERS[2]!.blurb)
+    expect(scoreMaturity(allAt(1)).blurb).toBe(TIERS[0]!.blurb)
+    expect(scoreMaturity(allAt(5)).blurb).toBe(TIERS[4]!.blurb)
+  })
+
+  it('is empty with no answers and the level blurb for a partial profile', () => {
+    expect(scoreMaturity({}).blurb).toBe('')
+    const partial = scoreMaturity({ p1: 5, p2: 5, p3: 5, p4: 5 })
+    expect(partial.blurb).toBe(TIERS[partial.level - 1]!.blurb)
+  })
+})
