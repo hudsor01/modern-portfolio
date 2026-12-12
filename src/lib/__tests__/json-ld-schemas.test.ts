@@ -48,7 +48,7 @@ describe('PersonJsonLd schema', () => {
   })
 
   it('states the headline stats from stats.ts in its description', () => {
-    expect(personData.description).toContain(`${STAT_VALUES.revenue} revenue impact`)
+    expect(personData.description).toContain(`${STAT_VALUES.revenue} in partner revenue managed`)
     expect(personData.description).toContain(
       `${STAT_VALUES['transaction-growth']} transaction growth`
     )

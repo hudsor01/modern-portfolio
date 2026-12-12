@@ -29,7 +29,7 @@ export function PersonJsonLd({ nonce }: { nonce?: string | null }) {
     name: 'Richard Hudson',
     alternateName: 'Richard W. Hudson Jr.',
     jobTitle: PERSON_JOB_TITLE,
-    description: `Data Analyst at HomeVestors of America in ${SERVICE_METRO}, with a background in revenue operations, sales automation and partnership program development. Salesloft Admin Certified (Level 1 & 2) and HubSpot Revenue Operations Certified. ${STAT_VALUES.revenue} revenue impact, ${STAT_VALUES['transaction-growth']} transaction growth.`,
+    description: `Data Analyst at HomeVestors of America in ${SERVICE_METRO}, with a background in revenue operations, sales automation and partnership program development. Salesloft Admin Certified (Level 1 & 2) and HubSpot Revenue Operations Certified. ${STAT_VALUES.revenue} in partner revenue managed, ${STAT_VALUES['transaction-growth']} transaction growth.`,
     url: SITE_ORIGIN,
     image: `${SITE_ORIGIN}/images/richard.jpg`,
     sameAs: [...PERSON_SAME_AS],

@@ -79,7 +79,7 @@ export const metadata: Metadata = generateMetadata(
   'About: Revenue Operations Professional',
   // ~155 characters: Google truncates snippets beyond that, so the old 424-character
   // description lost everything after the first sentence.
-  `Revenue operations professional in ${SERVICE_METRO} with ${STAT_VALUES.years} years of experience. Salesloft and HubSpot certified; ${STAT_VALUES.revenue} revenue impact across ${PROJECT_COUNT} projects.`,
+  `Revenue operations professional in ${SERVICE_METRO} with ${STAT_VALUES.years} years of experience. Salesloft and HubSpot certified; ${STAT_VALUES.revenue} in partner revenue managed.`,
   '/about'
 )
 

@@ -9,7 +9,7 @@ export const dynamic = 'force-static'
 export const metadata = genMeta({
   title: `Richard Hudson | RevOps Professional in ${SERVICE_METRO}`,
   absoluteTitle: true,
-  description: `Richard Hudson — Revenue Operations Professional in ${SERVICE_METRO}. Salesloft Admin (L1/L2) and HubSpot RevOps certified. ${REVENUE_IMPACT} revenue impact.`,
+  description: `Richard Hudson — Revenue Operations Professional in ${SERVICE_METRO}. Salesloft Admin (L1/L2) and HubSpot RevOps certified. ${REVENUE_IMPACT} in partner revenue managed.`,
   path: '/',
   ogTitle: 'Richard Hudson',
   subtitle: 'Revenue Operations Professional',

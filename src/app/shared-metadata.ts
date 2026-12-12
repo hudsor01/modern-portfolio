@@ -5,7 +5,7 @@ import { REVENUE_IMPACT } from '@/lib/stats'
 import { brandTitle } from '@/lib/brand'
 import { SERVICE_METRO } from '@/lib/contact-info'
 
-const SITE_DESCRIPTION = `Revenue Operations Professional in ${SERVICE_METRO}. Salesloft Admin (L1/L2) and HubSpot RevOps certified. ${REVENUE_IMPACT} revenue impact across ${PROJECT_COUNT} projects.`
+const SITE_DESCRIPTION = `Revenue Operations Professional in ${SERVICE_METRO}. Salesloft Admin (L1/L2) and HubSpot RevOps certified. ${REVENUE_IMPACT} in partner revenue managed; ${PROJECT_COUNT} case studies.`
 
 export const baseMetadata: Metadata = {
   metadataBase: new URL(SITE_ORIGIN),
