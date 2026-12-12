@@ -10,10 +10,17 @@ import { withDbRetry } from '@/lib/db-retry'
 import { logger } from '@/lib/logger'
 import { OG_CARD_BACKGROUND } from '@/lib/og-card'
 import { loadOgFonts } from '@/lib/og-fonts'
+import {
+  PANEL_BORDER_PX,
+  PANEL_PADDING_PX,
+  PANEL_TEXT_WIDTH_PX,
+  PANEL_WIDTH_PX,
+  panelValueSize,
+} from '@/lib/og-project-panel'
 import { fitLines, loadOgMetrics } from '@/lib/og-text-fit'
 import { loadOgHeadshot } from '@/lib/og-headshot'
 import { palette } from '@/lib/palette'
-import { buildProjectPreview, type PreviewRow } from '@/lib/project-preview'
+import { buildProjectPreview, type PreviewRow, previewRowValue } from '@/lib/project-preview'
 import { slugSchema } from '@/lib/schemas'
 
 // No `runtime = 'edge'` declaration: Fluid Compute (Node.js) is the current Vercel default
@@ -337,15 +344,9 @@ function pageCard({
   )
 }
 
-// Results panel box (border-box): the bar track is what is left of the width after
-// padding and border, and a bar at 100% fills it exactly.
-const PANEL_WIDTH_PX = 440
-const PANEL_PADDING_PX = 32
-const PANEL_BORDER_PX = 1
-const PANEL_TEXT_WIDTH_PX = PANEL_WIDTH_PX - 2 * PANEL_PADDING_PX - 2 * PANEL_BORDER_PX
 const PANEL_BAR_SCALE = PANEL_TEXT_WIDTH_PX / 100
 
-function projectOgRow(row: PreviewRow, metrics: Metrics) {
+function projectOgRow(row: PreviewRow, metrics: Metrics, valueSize: number) {
   return (
     <div key={row.metric} style={{ display: 'flex', flexDirection: 'column' }}>
       <div
@@ -370,13 +371,15 @@ function projectOgRow(row: PreviewRow, metrics: Metrics) {
       <div
         style={{
           fontFamily: BRAND_SANS,
-          fontSize: '28px',
+          // One size for every value line of the card, measured to fit the panel on one line.
+          fontSize: `${valueSize}px`,
           fontWeight: 600,
           color: palette.foreground,
           marginTop: '4px',
+          whiteSpace: 'nowrap',
         }}
       >
-        {row.kind === 'paired' ? `${row.before} → ${row.after}` : `${row.improvement} improvement`}
+        {previewRowValue(row)}
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', marginTop: '8px' }}>
         {row.kind === 'paired' ? (
@@ -428,6 +431,7 @@ function projectOgCard({
   metrics: Metrics
 }) {
   const model = buildProjectPreview(project)
+  const valueSize = panelValueSize(model, metrics)
   return (
     <div
       style={{
@@ -557,7 +561,7 @@ function projectOgCard({
             {model.kind === 'rows' &&
               model.rows
                 .slice(0, model.pairedCount > 0 ? model.pairedCount : undefined)
-                .map((row) => projectOgRow(row, metrics))}
+                .map((row) => projectOgRow(row, metrics, valueSize))}
             {model.kind === 'rows' &&
               model.pairedCount > 0 &&
               model.rows.length > model.pairedCount && (
@@ -570,7 +574,9 @@ function projectOgCard({
                     paddingTop: '24px',
                   }}
                 >
-                  {model.rows.slice(model.pairedCount).map((row) => projectOgRow(row, metrics))}
+                  {model.rows
+                    .slice(model.pairedCount)
+                    .map((row) => projectOgRow(row, metrics, valueSize))}
                 </div>
               )}
             {model.kind === 'metrics' &&

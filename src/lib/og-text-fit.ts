@@ -297,6 +297,23 @@ export function fitLines(
   return ELLIPSIS
 }
 
+/**
+ * The largest whole font size in `[minSize, maxSize]` at which every text sets on one line
+ * of `width` px (same safety margin as `fitLines`). When even `minSize` does not fit it
+ * returns `minSize`: the caller decides what else gives.
+ */
+export function fitFontSize(
+  texts: readonly string[],
+  options: { metrics: FontMetrics; maxSize: number; minSize: number; width: number }
+): number {
+  const { metrics, maxSize, minSize } = options
+  const width = options.width * (1 - SAFETY_MARGIN)
+  for (let size = maxSize; size > minSize; size--) {
+    if (texts.every((text) => metrics.width(text, size) <= width)) return size
+  }
+  return minSize
+}
+
 interface OgMetrics {
   display: FontMetrics
   sans: FontMetrics

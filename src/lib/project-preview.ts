@@ -150,6 +150,11 @@ export function buildProjectPreview(source: PreviewSource): ProjectPreviewModel 
   return { kind: 'empty' }
 }
 
+/** The one line a row's figures are drawn as, in the HTML preview and on the OG card. */
+export function previewRowValue(row: PreviewRow): string {
+  return row.kind === 'paired' ? `${row.before} → ${row.after}` : `${row.improvement} improvement`
+}
+
 export function previewAriaLabel(model: ProjectPreviewModel): string {
   if (model.kind === 'rows') {
     const clauses = model.rows.map((r) =>
