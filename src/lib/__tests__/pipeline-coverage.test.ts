@@ -12,6 +12,8 @@ import {
   MAX_AMOUNT,
   percentFieldError,
   sanitizeAmount,
+  resolveAmount,
+  isShorthandAmount,
   TARGET_REQUIRED_MESSAGE,
   targetFieldError,
   WIN_RATE_MAX_MESSAGE,
@@ -196,7 +198,7 @@ describe('amountInputError', () => {
   })
 
   it('any invalid character gives "Enter numbers only"', () => {
-    for (const bad of ['abc-12,5e3x', '1e6', '1.5M', '+5']) {
+    for (const bad of ['abc-12,5e3x', '1e6', '5km', '+5']) {
       expect(amountInputError(bad, 'target')).toBe('Enter numbers only')
     }
     expect(amountInputError('1E6', 'amount')).toBe('Enter numbers only')
@@ -304,7 +306,7 @@ describe('win-rate messages', () => {
 })
 
 describe('field errors cover every invalid computation', () => {
-  // Mirrors the calculator: a target with no field error is parsed with sanitizeAmount,
+  // Mirrors the calculator: a target with no field error is parsed with resolveAmount,
   // a win rate with no field error with Number. Whenever neither field reports an
   // error, computeCoverage must be valid, so the UI needs no "invalid result" branch.
   const targets = [
@@ -327,6 +329,22 @@ describe('field errors cover every invalid computation', () => {
     '1,000,000',
     '10000000000',
     '10000000001',
+    '2.5M',
+    '$2.5M',
+    '500k',
+    '2.5m',
+    '10b',
+    '10.1b',
+    'k',
+    '5kk',
+    '5 k',
+    '5km',
+    '2.5.5k',
+    '-5k',
+    '0k',
+    '.k',
+    '1.1k',
+    '2.675m',
   ]
   const winRates = [
     '',
@@ -346,7 +364,7 @@ describe('field errors cover every invalid computation', () => {
     for (const w of winRates) {
       const fieldsOk = targetFieldError(t) === null && percentFieldError(w, false, 'win') === null
       const result = computeCoverage({
-        revenueTarget: Number(sanitizeAmount(t)),
+        revenueTarget: Number(resolveAmount(t)),
         winRatePct: w.trim() === '' ? Number.NaN : Number(w),
       })
       if (fieldsOk) expect(result.valid, `${t} / ${w}`).toBe(true)
@@ -443,5 +461,71 @@ describe('caretAfterFormat', () => {
     expect(caretAfterFormat('1234', 0, '1,234')).toBe(0)
     expect(caretAfterFormat('1234.5', 6, '1,234.5')).toBe(7)
     expect(caretAfterFormat('', 0, '')).toBe(0)
+  })
+})
+
+describe('shorthand amounts (TOOL-02)', () => {
+  it('accepts k/m/b in any case with optional $, commas and one dot', () => {
+    for (const ok of [
+      '2.5M',
+      '$2.5M',
+      '500k',
+      '2.5m',
+      '$1.5k',
+      '2M',
+      '3b',
+      '3B',
+      '10b',
+      '.5k',
+      '1,000k',
+      '$ 2.5m',
+      '5k ',
+    ]) {
+      expect(amountInputError(ok, 'target'), ok).toBeNull()
+    }
+  })
+
+  it('expands exactly with string arithmetic', () => {
+    const cases: Array<[string, string]> = [
+      ['1.1k', '1100'],
+      ['2.675m', '2675000'],
+      ['.5k', '500'],
+      ['1.2345k', '1234.5'],
+      ['10b', '10000000000'],
+      ['$2.5M', '2500000'],
+      ['0k', '0'],
+      ['2,500', '2500'],
+      ['', ''],
+    ]
+    for (const [input, out] of cases) expect(resolveAmount(input), input).toBe(out)
+  })
+
+  it('applies the cap after expansion', () => {
+    expect(amountInputError('10.1b', 'target')).toBe('Enter a target up to $10B')
+    expect(amountInputError('10.1b', 'amount')).toBe('Enter an amount up to $10B')
+    expect(amountInputError('10000000k', 'target')).toBeNull()
+    expect(amountInputError('10000000.001k', 'target')).toBe('Enter a target up to $10B')
+  })
+
+  it('keeps the pinned messages for malformed shorthand', () => {
+    expect(amountInputError('2.5.5k', 'target')).toBe('Use a single decimal point.')
+    for (const bad of ['k', '5kk', '5 k', '5km', '.k', 'k5', '5k5', '1e5k']) {
+      expect(amountInputError(bad, 'target'), bad).toBe('Enter numbers only')
+    }
+    for (const neg of ['-5k', '−2.5m', '$-5k', '-$5k']) {
+      expect(amountInputError(neg, 'target'), neg).toBe(NEG)
+    }
+  })
+
+  it('target field requires a positive expansion', () => {
+    expect(targetFieldError('0k')).toBe(TARGET_REQUIRED_MESSAGE)
+    expect(targetFieldError('2.5m')).toBeNull()
+  })
+
+  it('isShorthandAmount', () => {
+    for (const yes of ['2.5M', '$500k', '5k ']) expect(isShorthandAmount(yes), yes).toBe(true)
+    for (const no of ['2500000', '2,500', 'k', '5 k', '5kk', '']) {
+      expect(isShorthandAmount(no), no).toBe(false)
+    }
   })
 })
