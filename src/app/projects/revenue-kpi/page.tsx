@@ -7,6 +7,9 @@ import { monthlyRevenue2024, partnerGroupsData } from '@/app/projects/data/partn
 import { RevenueKPIClient } from './_components/RevenueKPIClient'
 import { canonicalUrl, SITE_ORIGIN, ogImageUrl } from '@/lib/absolute-url'
 import { generateMetadata as genMeta } from '@/app/shared-metadata'
+import { projectTitle } from '@/data/projects'
+
+const TITLE = projectTitle('revenue-kpi')
 
 export const dynamic = 'force-static'
 // ISR (Node runtime): the revenue trend ends at the last completed quarter as of
@@ -27,7 +30,7 @@ export const revalidate = 3600
 export const metadata = genMeta({
   title: 'Revenue KPI Dashboard Case Study',
   description:
-    'Revenue KPI dashboard case study: CRM, billing and partner data unified into real-time dashboards, with $4.2M in added revenue and 94% forecast accuracy.',
+    'Revenue KPI dashboard case study: CRM, billing and partner data in real-time dashboards, $4.2M in partner revenue managed and 94% forecast accuracy.',
   path: '/projects/revenue-kpi',
   subtitle: 'Revenue Operations Project',
   ogType: 'article',
@@ -35,7 +38,7 @@ export const metadata = genMeta({
 })
 
 /**
- * Revenue KPI Dashboard - Server Component
+ * revenue-kpi case study - Server Component
  *
  * Data is fetched server-side and passed to the client component.
  * This eliminates client-side data generation delays (15-20s improvement).
@@ -49,8 +52,8 @@ export default async function RevenueKPI() {
     <>
       <ProjectJsonLd
         nonce={nonce}
-        title="Revenue KPI Dashboard - Partner Analytics & Business Intelligence"
-        description="Revenue KPI dashboard case study: CRM, billing and partner data unified into real-time dashboards, with $4.2M in added revenue and 94% forecast accuracy."
+        title={`${TITLE} - Partner Analytics & Business Intelligence`}
+        description="Revenue KPI dashboard case study: CRM, billing and partner data in real-time dashboards, $4.2M in partner revenue managed and 94% forecast accuracy."
         slug="revenue-kpi"
         image={ogImageUrl({
           title: 'Revenue KPI Dashboard Case Study',
@@ -77,7 +80,7 @@ export default async function RevenueKPI() {
           { name: 'Home', url: SITE_ORIGIN },
           { name: 'Projects', url: canonicalUrl('/projects') },
           {
-            name: 'Revenue KPI Dashboard',
+            name: TITLE,
             url: canonicalUrl('/projects/revenue-kpi'),
           },
         ]}

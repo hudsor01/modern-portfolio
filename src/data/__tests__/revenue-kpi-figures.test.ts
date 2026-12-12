@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { stripComments } from '@/lib/__tests__/source-scan'
 import { REVENUE_IMPACT, REVENUE_IMPACT_LABEL } from '@/lib/stats'
 import { projectTitle, showcaseProjects } from '../projects'
 
@@ -72,5 +73,23 @@ describe('revenue-kpi figures reconcile with the case-study write-up', () => {
   it('is titled once, from the catalog', () => {
     expect(projectTitle('revenue-kpi')).toBe('Revenue KPI Dashboard')
     expect(() => projectTitle('nope')).toThrow('Unknown project: nope')
+  })
+
+  it('page and H1 read the catalog title', () => {
+    const read = (rel: string) => readFileSync(join(process.cwd(), rel), 'utf8')
+    const page = read('src/app/projects/revenue-kpi/page.tsx')
+    const client = read('src/app/projects/revenue-kpi/_components/RevenueKPIClient.tsx')
+    expect(page).toContain("projectTitle('revenue-kpi')")
+    expect(client).toContain("projectTitle('revenue-kpi')")
+    const literal = /(['"])Revenue KPI Dashboard\1/g
+    expect(stripComments(client).match(literal) ?? []).toEqual([])
+    // 41-06 migrates the JSON-LD ogImageUrl call and tightens this to zero.
+    const remaining = stripComments(page).match(literal) ?? []
+    expect(remaining).toEqual([])
+    // og-wiring.test.ts reads a single-quoted genMeta title and compares it with the
+    // ogImageUrl title until 41-06 rewrites it, so those two literals stay; pin them
+    // to the catalog title so they cannot drift from it.
+    const caseStudy = `'${projectTitle('revenue-kpi')} Case Study'`
+    expect(stripComments(page).split(caseStudy)).toHaveLength(3)
   })
 })
