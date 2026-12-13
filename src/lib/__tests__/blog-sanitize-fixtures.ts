@@ -462,20 +462,20 @@ export function fuzzInputs(seed: string, count: number): string[] {
 }
 
 /**
- * Bodies whose H2s get generated ids in renderBlogBody (duplicates, entities,
+ * Bodies whose H2s (a markdown `#` is demoted to h2) get generated ids in renderBlogBody (duplicates, entities,
  * nested markup, no usable text, a stored unsafe id, a fence and an h1 title).
  */
 export const HEADING_BODIES = {
   MARKDOWN: [
     '# Doc title',
-    '## FAQ',
+    '# FAQ',
     'First.',
-    '## FAQ',
+    '# FAQ',
     'Second.',
-    '## Pricing & Plans',
+    '# Pricing & Plans',
     '[Jump](#pricing-plans)',
-    '## **Why** it matters',
-    '## ???',
+    '# **Why** it matters',
+    '# ???',
     '```',
     '## not a heading',
     '```',

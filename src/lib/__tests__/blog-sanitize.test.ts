@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
 
+import { addHeadingIds } from '../blog-heading-ids'
 import { type BlogBodyPart, renderBlogBody } from '../blog-body'
 import {
   type BlogSanitizeMode,
@@ -256,7 +257,7 @@ describe('renderBlogBody (server render path, no sanitizer) and the client pass'
       contentType: 'MARKDOWN',
       title: 'Something else',
     })
-    const expected = markdownToHtml(MARKDOWN_FIXTURE).split(
+    const expected = addHeadingIds(markdownToHtml(MARKDOWN_FIXTURE)).split(
       /(<pre><code(?: class="language-[\w-]+")?>[\s\S]*?<\/code><\/pre>)/g
     )
     expect(parts).toHaveLength(expected.length)
@@ -270,7 +271,9 @@ describe('renderBlogBody (server render path, no sanitizer) and the client pass'
       expect(part.html).toBe(focusablePre(source))
       // The fixture's only stored class, `raw` on a pre, is the one change.
       expect(sanitize(part.html, part.mode)).toBe(
-        reparse(focusablePre(source)).replace(' class="raw"', '')
+        reparse(focusablePre(source))
+          .replace(' class="raw"', '')
+          .replace('<h2 id="title-repeated">', '<h2 id="user-content-title-repeated">')
       )
     })
     const html = parts.map((p) => (p.kind === 'html' ? sanitize(p.html, p.mode) : '')).join('')
@@ -283,7 +286,7 @@ describe('renderBlogBody (server render path, no sanitizer) and the client pass'
       '<div class="table-scroll" tabindex="0" role="region" aria-label="Table 1"><table>'
     )
     expect(html).toContain('<pre tabindex="0">raw block</pre>')
-    expect(html).toContain('<h2>Title Repeated</h2>')
+    expect(html).toContain('<h2 id="user-content-title-repeated">Title Repeated</h2>')
   })
 
   it('markdown: the leading title heading is dropped on the server render', () => {
@@ -308,7 +311,7 @@ describe('renderBlogBody (server render path, no sanitizer) and the client pass'
         kind: 'html',
         mode: 'full',
         html:
-          '<h2>Body title</h2><p id="a" style="color: red;">x <small>s</small></p>' +
+          '<h2 id="body-title">Body title</h2><p id="a" style="color: red;">x <small>s</small></p>' +
           '<div class="table-scroll" tabindex="0" role="region" aria-label="Table 1"><table><tr><td>1</td></tr></table></div>' +
           '<pre tabindex="0">p</pre><img src="/a.png" alt="a" width="1" height="2">' +
           '<script>alert(1)</script><a href="javascript:alert(1)" onclick="alert(1)">bad</a>',
@@ -319,7 +322,7 @@ describe('renderBlogBody (server render path, no sanitizer) and the client pass'
         kind: 'html',
         mode: 'full',
         html:
-          '<h2>Body title</h2><p id="user-content-a">x <small>s</small></p>' +
+          '<h2 id="user-content-body-title">Body title</h2><p id="user-content-a">x <small>s</small></p>' +
           '<div class="table-scroll" tabindex="0" role="region" aria-label="Table 1"><table><tbody><tr><td>1</td></tr></tbody></table></div>' +
           '<pre tabindex="0">p</pre><img src="/a.png" alt="a" width="1" height="2"><a>bad</a>',
       },

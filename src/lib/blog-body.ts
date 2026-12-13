@@ -1,5 +1,6 @@
 import type { ContentType } from '@/types/blog'
 import type { BlogSanitizeMode } from './blog-sanitize'
+import { addHeadingIds } from './blog-heading-ids'
 import { decodeHtmlEntities, markdownToHtml, stripLeadingTitleHeading } from './markdown'
 import { focusablePre, wrapTables } from './table-scroll'
 
@@ -43,10 +44,14 @@ function demoteH1(html: string): string {
  * wrappers and focusable pre boxes:
  *
  * - MARKDOWN: markdownToHtml (which wraps tables), drop a leading title heading,
- *   split out the fences, then each other part gets focusablePre and is marked
+ *   give every H2 a slug id (addHeadingIds), split out the fences, then each other part gets focusablePre and is marked
  *   for the inline allow-list. Empty parts between adjacent fences are kept.
  * - HTML / RICH_TEXT: demote h1, wrapTables, focusablePre, drop a leading title
- *   heading, as one part for the full allow-list.
+ *   heading, give every H2 a slug id, as one part for the full allow-list.
+ *
+ * Heading ids are added here, before either sanitizer, so both serve the same
+ * stored id as `user-content-<slug>` (adding them after sanitising would diverge
+ * on a client re-sanitise).
  *
  * Nothing is sanitized here: BlogPostBody sanitizes each HTML part on the server
  * (./blog-sanitize.server), and BlogPostArticle again on client renders
@@ -55,7 +60,7 @@ function demoteH1(html: string): string {
 export function renderBlogBody({ content, contentType, title }: BlogBodyInput): BlogBodyPart[] {
   if (contentType === 'MARKDOWN') {
     const rendered = markdownToHtml(content)
-    const processed = title ? stripLeadingTitleHeading(rendered, title) : rendered
+    const processed = addHeadingIds(title ? stripLeadingTitleHeading(rendered, title) : rendered)
     return processed.split(FENCE_SPLIT).map((part): BlogBodyPart => {
       const fence = part.match(FENCE)
       if (fence) {
@@ -66,6 +71,6 @@ export function renderBlogBody({ content, contentType, title }: BlogBodyInput): 
     })
   }
   const rendered = focusablePre(wrapTables(demoteH1(content)))
-  const processed = title ? stripLeadingTitleHeading(rendered, title) : rendered
+  const processed = addHeadingIds(title ? stripLeadingTitleHeading(rendered, title) : rendered)
   return [{ kind: 'html', mode: 'full', html: processed }]
 }

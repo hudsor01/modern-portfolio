@@ -156,7 +156,7 @@ describe('the served /blog/[slug] HTML (server render, no jsdom)', () => {
 
   it('HTML: h1 demoted, tables wrapped, pre focusable', async () => {
     const article = await served('HTML')
-    expect(article).toContain('<h2>Body title</h2>')
+    expect(article).toContain('<h2 id="user-content-body-title">Body title</h2>')
     expect(article).not.toContain('<h1>Body title</h1>')
     expect(article).toContain(`${TABLE_WRAPPER}<tbody><tr><td>1</td></tr></tbody></table></div>`)
     expect(article).toContain('<pre tabindex="0">p</pre>')
@@ -215,6 +215,8 @@ describe('the served /blog/[slug] HTML (server render, no jsdom)', () => {
     expect(body).toContain('<h3>Heading</h3>')
     expect(body).toContain('<p>clobber</p>')
     expect(body).toContain(TABLE_WRAPPER)
-    expect(body).not.toContain('id=')
+    // Markdown parts keep slug ids too (inline policy), served prefixed.
+    expect(body).toContain('<h3 id="user-content-pricing">Pricing</h3>')
+    expect(body).not.toContain('__next_f')
   })
 })

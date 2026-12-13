@@ -66,7 +66,8 @@ interface ModePolicy {
 
 /**
  * Full (HTML and RICH_TEXT bodies) and inline (the non-fence parts of a
- * MARKDOWN body). No `style`: no stored post uses it, and neither sanitizer
+ * MARKDOWN body; both keep `id`, served with BLOG_ID_PREFIX, so generated
+ * heading ids survive in either). No `style`: no stored post uses it, and neither sanitizer
  * sanitizes CSS (`position: fixed` overlays, `url(data:…)` backgrounds).
  */
 export const BLOG_POLICY: Readonly<Record<BlogSanitizeMode, ModePolicy>> = {
@@ -78,7 +79,7 @@ export const BLOG_POLICY: Readonly<Record<BlogSanitizeMode, ModePolicy>> = {
   },
   inline: {
     tags: [...BASE_ALLOWED_TAGS],
-    attrs: [...BASE_ALLOWED_ATTR],
+    attrs: [...BASE_ALLOWED_ATTR, 'id'],
     forbidTags: [],
     forbidAttrs: [],
   },
@@ -241,7 +242,7 @@ export function isDataUrlAttribute(name: string, value: string): boolean {
 }
 
 /**
- * Ids: the stored id must be slug-shaped (lower-case letters and digits, joined
+ * Ids (both modes): the stored id must be slug-shaped (lower-case letters and digits, joined
  * by single hyphens), and it is then served as `user-content-<id>`, so
  * `<h2 id="pricing">` becomes `<h2 id="user-content-pricing">`.
  *
