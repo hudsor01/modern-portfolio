@@ -58,6 +58,8 @@ export function sanitizedBodyParts(input: {
     content: input.content,
     contentType: input.contentType ?? 'MARKDOWN',
     title: input.title,
+    onHeadingIdError: (error) =>
+      logger.error('Blog heading ids could not be generated; body served without them', error),
   }).map(sanitizedPart)
 }
 

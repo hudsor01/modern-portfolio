@@ -1,11 +1,8 @@
 import type { ContentType } from '@/types/blog'
 import type { BlogSanitizeMode } from './blog-sanitize'
 import { addHeadingIds } from './blog-heading-ids'
-import { createContextLogger } from './logger'
 import { decodeHtmlEntities, markdownToHtml, stripLeadingTitleHeading } from './markdown'
 import { focusablePre, wrapTables } from './table-scroll'
-
-const logger = createContextLogger('BlogBody')
 
 /**
  * A rendered post body, as the ordered parts BlogPostArticle draws: HTML (with the
@@ -21,6 +18,12 @@ interface BlogBodyInput {
   contentType: ContentType
   /** Post title: a body that opens by repeating it has that heading dropped at render. */
   title?: string
+  /**
+   * Called when heading ids cannot be generated (the body is then served without them).
+   * The server caller logs through it; this module stays free of the logger and its
+   * Sentry import, because e2e helpers load it under plain Bun.
+   */
+  onHeadingIdError?: (error: Error) => void
 }
 
 // `marked` emits `<pre><code class="language-x">…</code></pre>` with the body
@@ -45,14 +48,11 @@ function demoteH1(html: string): string {
  * failure on pathological nesting), the body is returned without generated ids, so
  * the post still renders (sanitised) and simply has no table of contents.
  */
-function withHeadingIds(html: string): string {
+function withHeadingIds(html: string, onError: BlogBodyInput['onHeadingIdError']): string {
   try {
     return addHeadingIds(html)
   } catch (error) {
-    logger.error(
-      'Blog heading ids could not be generated; body served without them',
-      error instanceof Error ? error : new Error(String(error))
-    )
+    onError?.(error instanceof Error ? error : new Error(String(error)))
     return html
   }
 }
@@ -77,10 +77,18 @@ function withHeadingIds(html: string): string {
  * (./blog-sanitize.server), and BlogPostArticle again on client renders
  * (./blog-sanitize.client), with the same policy.
  */
-export function renderBlogBody({ content, contentType, title }: BlogBodyInput): BlogBodyPart[] {
+export function renderBlogBody({
+  content,
+  contentType,
+  title,
+  onHeadingIdError,
+}: BlogBodyInput): BlogBodyPart[] {
   if (contentType === 'MARKDOWN') {
     const rendered = markdownToHtml(content)
-    const processed = withHeadingIds(title ? stripLeadingTitleHeading(rendered, title) : rendered)
+    const processed = withHeadingIds(
+      title ? stripLeadingTitleHeading(rendered, title) : rendered,
+      onHeadingIdError
+    )
     return processed.split(FENCE_SPLIT).map((part): BlogBodyPart => {
       const fence = part.match(FENCE)
       if (fence) {
@@ -91,6 +99,9 @@ export function renderBlogBody({ content, contentType, title }: BlogBodyInput): 
     })
   }
   const rendered = focusablePre(wrapTables(demoteH1(content)))
-  const processed = withHeadingIds(title ? stripLeadingTitleHeading(rendered, title) : rendered)
+  const processed = withHeadingIds(
+    title ? stripLeadingTitleHeading(rendered, title) : rendered,
+    onHeadingIdError
+  )
   return [{ kind: 'html', mode: 'full', html: processed }]
 }
