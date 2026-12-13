@@ -336,6 +336,14 @@ describe('GET /api/blog', () => {
       '?dateFrom=0000-01-01',
       '?dateTo=%2B010000-01-01',
       '?dateFrom=2026-02-30',
+      '?dateTo=1',
+      '?dateTo=2026-01',
+      '?dateTo=2026-02-30T00:00:00Z',
+      '?dateTo=2026-02-30T23:59:59Z',
+      '?dateTo=2026-01-15T10:00',
+      '?dateFrom=2026/01/15',
+      '?dateFrom=Jan%2015%202026',
+      '?dateFrom=2026-1-5',
     ])('rejects an unqueryable bound "%s" with 400, not a 500', async (query) => {
       const res = await GET(reqGet(query))
       expect(res.status).toBe(400)

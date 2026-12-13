@@ -53,8 +53,77 @@ describe('resolveDateBound: timestamps are exact instants', () => {
     expect(iso('2026-07-15T12:00:00-05:00', edge)).toBe('2026-07-15T17:00:00.000Z')
   })
 
-  it.each(['garbage', '', '+010000-01-01', '0000-01-01T00:00:00Z'])('rejects %j', (value) => {
+  it.each([
+    ['2026-01-15T10:00Z', '2026-01-15T10:00:00.000Z'],
+    ['2026-01-15T10:00:30Z', '2026-01-15T10:00:30.000Z'],
+    ['2026-01-15T10:00:30.5Z', '2026-01-15T10:00:30.500Z'],
+    ['2026-01-15T10:00:30.123456789Z', '2026-01-15T10:00:30.123Z'],
+    ['2026-01-15T10:00+05:30', '2026-01-15T04:30:00.000Z'],
+    ['2026-01-15T10:00:00-06:00', '2026-01-15T16:00:00.000Z'],
+    ['2026-01-15T10:00:00+00:00', '2026-01-15T10:00:00.000Z'],
+    ['2026-01-15T10:00:00-00:00', '2026-01-15T10:00:00.000Z'],
+    ['2026-01-15T23:30:00-23:59', '2026-01-16T23:29:00.000Z'],
+    ['2024-02-29T00:00:00Z', '2024-02-29T00:00:00.000Z'],
+    ['2026-12-31T23:59:59.999Z', '2026-12-31T23:59:59.999Z'],
+    ['0050-06-01T12:00:00Z', '0050-06-01T12:00:00.000Z'],
+    ['0000-12-31T23:00:00-05:00', '0001-01-01T04:00:00.000Z'],
+    ['9999-12-31T23:59:59Z', '9999-12-31T23:59:59.000Z'],
+  ])('accepts the offset date-time %s as %s', (value, expected) => {
+    expect(iso(value, 'start')).toBe(expected)
+    expect(iso(value, 'end')).toBe(expected)
+  })
+
+  it.each([
+    'garbage',
+    '',
+    '+010000-01-01',
+    '0000-01-01T00:00:00Z',
+    // Legacy Date parsing used to read these as some local or UTC midnight.
+    '1',
+    '2026',
+    '2026-01',
+    '2026/01/15',
+    'Jan 15 2026',
+    '2026-1-5',
+    // No offset: the instant would depend on the server's timezone.
+    '2026-01-15T10:00',
+    '2026-01-15T10:00:00',
+    '2026-01-15T10:00:00.000',
+    // Impossible fields roll over in Date; they are rejected here.
+    '2026-02-30T00:00:00Z',
+    '2026-02-29T00:00:00Z',
+    '2026-13-01T00:00:00Z',
+    '2026-00-10T00:00:00Z',
+    '2026-01-00T00:00:00Z',
+    '2026-01-15T24:00:00Z',
+    '2026-01-15T10:60:00Z',
+    '2026-01-15T10:00:60Z',
+    '2026-01-15T10:00:00+24:00',
+    '2026-01-15T10:00:00+05:60',
+    // Shapes ISO 8601 allows but this API does not take.
+    '2026-01-15T10Z',
+    '2026-01-15T10:00:00.Z',
+    '2026-01-15T10:00:00.1234567890Z',
+    '2026-01-15T10:00:00+0500',
+    '2026-01-15T10:00:00+05',
+    '2026-01-15 10:00:00Z',
+    '2026-01-15t10:00:00z',
+    ' 2026-01-15T10:00:00Z',
+    '2026-01-15T10:00:00Z ',
+    '2026-01-15T10:00:00Z[America/Chicago]',
+    // Instants outside UTC years 1-9999.
+    '9999-12-31T23:00:00-05:00',
+    '0001-01-01T00:00:00+00:01',
+  ])('rejects %j', (value) => {
     expect(resolveDateBound(value, 'start')).toBeNull()
+    expect(resolveDateBound(value, 'end')).toBeNull()
+  })
+
+  it('parses a 100k-character near miss in linear time', () => {
+    const value = `2026-01-15T10:00:00.${'1'.repeat(100_000)}Z`
+    const t0 = performance.now()
+    expect(resolveDateBound(value, 'start')).toBeNull()
+    expect(performance.now() - t0).toBeLessThan(50)
   })
 })
 

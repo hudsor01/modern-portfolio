@@ -311,26 +311,59 @@ function chicagoMidnight(utcDayMs: number): number {
 }
 
 /**
- * Resolve a query-string date bound to an instant. A date-only value
- * (YYYY-MM-DD) is an America/Chicago calendar day: 'start' is its first
- * millisecond, 'end' its last. Anything else is an exact instant via
- * `new Date(value)`. Returns null when unparseable, impossible (2026-02-30)
- * or outside UTC years 1-9999. The end of 9999-12-31 is clamped to
- * 9999-12-31T23:59:59.999Z.
+ * ISO 8601 date-time with an explicit offset: YYYY-MM-DDTHH:mm[:ss[.fraction]]
+ * then Z or ±hh:mm. Fixed shape with no nested quantifiers, so matching is linear.
+ */
+const ISO_INSTANT =
+  /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,9}))?)?(?:Z|([+-])(\d{2}):(\d{2}))$/
+
+/** UTC midnight of a calendar date, or null when the date does not exist (2026-02-30). */
+function utcCalendarDay(year: number, month: number, day: number): Date | null {
+  const d = new Date(0)
+  // setUTCFullYear, never Date.UTC: Date.UTC maps years 0-99 to 1900-1999.
+  d.setUTCFullYear(year, month - 1, day)
+  return d.getUTCFullYear() === year && d.getUTCMonth() === month - 1 && d.getUTCDate() === day
+    ? d
+    : null
+}
+
+/** The exact instant of an offset ISO 8601 date-time, or null when any field is out of range. */
+function parseIsoInstant(value: string): Date | null {
+  const m = ISO_INSTANT.exec(value)
+  if (!m) return null
+  const [, y, mo, d, h, mi, s = '0', fraction = '', sign, oh = '0', om = '0'] = m
+  if (Number(h) > 23 || Number(mi) > 59 || Number(s) > 59) return null
+  if (Number(oh) > 23 || Number(om) > 59) return null
+  const day = utcCalendarDay(Number(y), Number(mo), Number(d))
+  if (day === null) return null
+  const offsetMs = (sign === '-' ? -1 : 1) * (Number(oh) * 60 + Number(om)) * 60_000
+  const ms = Number(fraction.slice(0, 3).padEnd(3, '0'))
+  const instant = new Date(
+    day.getTime() + ((Number(h) * 60 + Number(mi)) * 60 + Number(s)) * 1000 + ms - offsetMs
+  )
+  const year = instant.getUTCFullYear()
+  return year < 1 || year > 9999 ? null : instant
+}
+
+/**
+ * Resolve a query-string date bound to an instant. Two forms only:
+ * - a date-only value (YYYY-MM-DD) is an America/Chicago calendar day: 'start'
+ *   is its first millisecond, 'end' its last;
+ * - an ISO 8601 date-time with an explicit offset (`2026-01-15T10:00Z`,
+ *   `2026-01-15T10:00:00.5-06:00`) is that exact instant (sub-millisecond
+ *   digits are dropped).
+ * Returns null for anything else (`1`, `2026-01`, a local time with no offset,
+ * `2026/01/15`), for impossible fields (2026-02-30, 24:00, +25:00), and for
+ * instants outside UTC years 1-9999. The end of 9999-12-31 is clamped to
+ * 9999-12-31T23:59:59.999Z. Uses UTC arithmetic only, so the result never
+ * depends on the server's timezone.
  */
 export function resolveDateBound(value: string, edge: 'start' | 'end'): Date | null {
-  if (!DATE_ONLY.test(value)) {
-    const instant = new Date(value)
-    const year = instant.getUTCFullYear()
-    return Number.isNaN(instant.getTime()) || year < 1 || year > 9999 ? null : instant
-  }
+  if (!DATE_ONLY.test(value)) return parseIsoInstant(value)
   const y = Number(value.slice(0, 4))
-  const m = Number(value.slice(5, 7))
-  const day = Number(value.slice(8, 10))
   if (y < 1) return null
-  const d = new Date(0)
-  d.setUTCFullYear(y, m - 1, day)
-  if (d.getUTCFullYear() !== y || d.getUTCMonth() !== m - 1 || d.getUTCDate() !== day) return null
+  const d = utcCalendarDay(y, Number(value.slice(5, 7)), Number(value.slice(8, 10)))
+  if (d === null) return null
   if (edge === 'start') return new Date(chicagoMidnight(d.getTime()))
   d.setUTCDate(d.getUTCDate() + 1)
   return new Date(Math.min(chicagoMidnight(d.getTime()) - 1, MAX_QUERYABLE))
