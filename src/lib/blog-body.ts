@@ -1,8 +1,11 @@
 import type { ContentType } from '@/types/blog'
 import type { BlogSanitizeMode } from './blog-sanitize'
 import { addHeadingIds } from './blog-heading-ids'
+import { createContextLogger } from './logger'
 import { decodeHtmlEntities, markdownToHtml, stripLeadingTitleHeading } from './markdown'
 import { focusablePre, wrapTables } from './table-scroll'
+
+const logger = createContextLogger('BlogBody')
 
 /**
  * A rendered post body, as the ordered parts BlogPostArticle draws: HTML (with the
@@ -38,6 +41,23 @@ function demoteH1(html: string): string {
 }
 
 /**
+ * addHeadingIds, failing closed: if parse5 or the splice throws (a stack or memory
+ * failure on pathological nesting), the body is returned without generated ids, so
+ * the post still renders (sanitised) and simply has no table of contents.
+ */
+function withHeadingIds(html: string): string {
+  try {
+    return addHeadingIds(html)
+  } catch (error) {
+    logger.error(
+      'Blog heading ids could not be generated; body served without them',
+      error instanceof Error ? error : new Error(String(error))
+    )
+    return html
+  }
+}
+
+/**
  * A stored post body split into the parts BlogPostArticle draws, with every
  * post-pass applied. Pure string work (no DOM), so it runs in the Server
  * Component (BlogPostBody) and the served HTML already carries the table-scroll
@@ -60,7 +80,7 @@ function demoteH1(html: string): string {
 export function renderBlogBody({ content, contentType, title }: BlogBodyInput): BlogBodyPart[] {
   if (contentType === 'MARKDOWN') {
     const rendered = markdownToHtml(content)
-    const processed = addHeadingIds(title ? stripLeadingTitleHeading(rendered, title) : rendered)
+    const processed = withHeadingIds(title ? stripLeadingTitleHeading(rendered, title) : rendered)
     return processed.split(FENCE_SPLIT).map((part): BlogBodyPart => {
       const fence = part.match(FENCE)
       if (fence) {
@@ -71,6 +91,6 @@ export function renderBlogBody({ content, contentType, title }: BlogBodyInput): 
     })
   }
   const rendered = focusablePre(wrapTables(demoteH1(content)))
-  const processed = addHeadingIds(title ? stripLeadingTitleHeading(rendered, title) : rendered)
+  const processed = withHeadingIds(title ? stripLeadingTitleHeading(rendered, title) : rendered)
   return [{ kind: 'html', mode: 'full', html: processed }]
 }
