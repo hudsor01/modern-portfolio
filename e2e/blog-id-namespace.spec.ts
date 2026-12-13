@@ -32,6 +32,16 @@ function pageIds(page: Page): Promise<{ shell: string[]; body: string[] }> {
   })
 }
 
+/** Every body H2 carries a prefixed id and no id repeats inside the body. */
+async function expectHeadingIds(page: Page, where: string): Promise<void> {
+  const { headings, ids } = await page.evaluate(() => ({
+    headings: Array.from(document.querySelectorAll('.blog-content h2')).map((h) => h.id),
+    ids: Array.from(document.querySelectorAll('.blog-content [id]')).map((el) => el.id),
+  }))
+  expect(headings.filter((id) => !id.startsWith(BLOG_ID_PREFIX)), `${where}: H2 ids`).toEqual([])
+  expect(new Set(ids).size, `${where}: body ids are unique`).toBe(ids.length)
+}
+
 test.describe('blog content ids and the page shell', () => {
   test.beforeEach(async ({ request }, testInfo) => {
     test.skip(testInfo.project.name !== 'chromium', 'checked once, on chromium')
@@ -60,6 +70,7 @@ test.describe('blog content ids and the page shell', () => {
         `${path}: shell ids must not use ${BLOG_ID_PREFIX}`,
       ).toEqual([])
       expect(ids.body.filter((id) => !id.startsWith(BLOG_ID_PREFIX)), path).toEqual([])
+      await expectHeadingIds(page, path)
       expect(ids.body.filter((id) => ids.shell.includes(id)), path).toEqual([])
     }
     await context.close()
@@ -80,6 +91,7 @@ test.describe('blog content ids and the page shell', () => {
       const ids = await pageIds(page)
       expect(ids.shell.filter((id) => id.startsWith(BLOG_ID_PREFIX)), href).toEqual([])
       expect(ids.body.filter((id) => !id.startsWith(BLOG_ID_PREFIX)), href).toEqual([])
+      await expectHeadingIds(page, href)
       expect(ids.body.filter((id) => ids.shell.includes(id)), href).toEqual([])
     }
   })

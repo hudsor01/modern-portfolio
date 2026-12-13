@@ -396,3 +396,77 @@ test('wide tables, code and long tokens stay inside a post @320px', async ({
     .analyze()
   expect(results.violations).toEqual([])
 })
+
+// A TOC row with one 60-character word, injected as the first row of each list into the
+// server HTML of a real post (ci-e2e headings are short). JavaScript is off, so nothing
+// can race the injected rows: the mobile list opens by the native <details> toggle.
+const TOC_FIRST_ROW = /<ol class="list-none">(<li[^>]*>[\s\S]*?<\/li>)/g
+const TOC_PROBE_WORD = 'Revenue'.repeat(9).slice(0, 60)
+
+function injectTocProbe(html: string, scrollbarCss: string | null): string {
+  let injected = 0
+  const withRows = html.replace(TOC_FIRST_ROW, (whole, row: string) => {
+    injected += 1
+    const probe = row
+      .replace('<li', '<li data-toc-probe')
+      .replace(/(<a\b[^>]*>)[\s\S]*?(<\/a>)/, `$1${TOC_PROBE_WORD}$2`)
+    return whole.replace(row, probe + row)
+  })
+  if (injected !== 2) throw new Error(`expected 2 table-of-contents lists, found ${injected}`)
+  return scrollbarCss === null ? withRows : withRows.replace('</head>', `<style>${scrollbarCss}</style></head>`)
+}
+
+test('a TOC row with a long unbroken word stays inside its box @320 and @1024', async ({
+  browser,
+  browserName,
+  request,
+}) => {
+  test.skip(!(await databaseAvailable(request)), NEEDS_DATABASE)
+  let post: string | undefined
+  for (const path of await sweptSitemapPaths(request)) {
+    if (!POST_PATH.test(path)) continue
+    if ((await (await request.get(path)).text()).includes('id="post-toc-label"')) {
+      post = path
+      break
+    }
+  }
+  expect(post, 'a sitemap post serves a table of contents').toBeTruthy()
+
+  const context = await browser.newContext({ javaScriptEnabled: false })
+  const page = await context.newPage()
+  await getOnly(page)
+  const injected = await routeDocument(page, post as string, (html) =>
+    injectTocProbe(html, browserName === 'firefox' ? null : SCROLLBAR_CSS),
+  )
+
+  const probeBox = (root: string) =>
+    page.evaluate((sel) => {
+      const row = document.querySelector(`${sel} [data-toc-probe]`)?.getBoundingClientRect()
+      const box = document.querySelector(sel)?.getBoundingClientRect()
+      const doc = document.documentElement
+      return row && box
+        ? { left: row.left - box.left, right: box.right - row.right, fits: doc.scrollWidth <= doc.clientWidth }
+        : null
+    }, root)
+
+  await page.setViewportSize({ width: 320, height: 800 })
+  await page.goto(post as string)
+  expect(injected.error(), 'the probe rows were injected').toBeUndefined()
+  expect(injected.bodies).toHaveLength(1)
+  await page.locator('div.lg\\:hidden > details > summary').click()
+  const narrow = await probeBox('div.lg\\:hidden > details')
+  expect(narrow, 'the mobile probe row is laid out').not.toBeNull()
+  expect(narrow?.left).toBeGreaterThanOrEqual(-1)
+  expect(narrow?.right).toBeGreaterThanOrEqual(-1)
+  expect(narrow?.fits, 'no sideways scroll at 320').toBe(true)
+
+  await page.setViewportSize({ width: 1024, height: 800 })
+  for (const root of ['nav[aria-labelledby="post-toc-label"]', 'article aside']) {
+    const wide = await probeBox(root)
+    expect(wide, `${root} holds the probe row`).not.toBeNull()
+    expect(wide?.left, root).toBeGreaterThanOrEqual(-1)
+    expect(wide?.right, root).toBeGreaterThanOrEqual(-1)
+    expect(wide?.fits, `${root}: no sideways scroll at 1024`).toBe(true)
+  }
+  await context.close()
+})
