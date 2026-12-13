@@ -159,7 +159,7 @@ test.describe('month labels', () => {
       expect(matched, `${slug} labels in HTML: ${found.join(', ')}`).toBeDefined()
 
       const watch = await loadAndSettle(page, baseURL, slug)
-      const ticks = await page.locator('.recharts-xAxis .recharts-cartesian-axis-tick-value').allInnerTexts()
+      const ticks = await page.locator('.recharts-xAxis-tick-labels .recharts-cartesian-axis-tick-value').allTextContents()
       expect(ticks.length).toBeGreaterThan(0)
       for (const tick of ticks) expect(matched).toContain(tick.trim())
       expect(watch.errors).toEqual([])
