@@ -89,9 +89,16 @@ describe('isrExpireProblems', () => {
   })
 
   it('fails when the manifest has no ISR route at all (a scan of nothing proves nothing)', () => {
-    expect(isrExpireProblems({ routes: { '/': STATIC } }).problems[0]).toMatch(
-      /^no ISR route in the prerender manifest /
-    )
+    const { problems } = isrExpireProblems({ routes: { '/': STATIC } })
+    expect(problems).toHaveLength(4)
+    expect(problems[0]).toMatch(/^no ISR route in the prerender manifest /)
+    for (const route of Object.keys(REQUIRED)) {
+      expect(
+        problems.filter((p) =>
+          p.startsWith(`${route}: not an ISR route in the prerender manifest `)
+        )
+      ).toHaveLength(1)
+    }
   })
 })
 
