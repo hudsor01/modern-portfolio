@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, render } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { BlogPostData } from '@/types/api'
 
 vi.mock('next/image', () => ({
@@ -8,7 +8,15 @@ vi.mock('next/image', () => ({
   default: () => <img alt="" />,
 }))
 vi.mock('@/components/blog/blog-featured-image', () => ({ BlogFeaturedImage: () => null }))
-vi.mock('../blog-post-body', () => ({ BlogPostBody: () => null }))
+const bodyMocks = vi.hoisted(() => ({
+  body: vi.fn((_props: unknown) => null),
+  parts: vi.fn(() => [] as unknown[]),
+}))
+vi.mock('server-only', () => ({}))
+vi.mock('../blog-post-body', () => ({
+  BlogPostBody: (props: unknown) => bodyMocks.body(props),
+  sanitizedBodyParts: () => bodyMocks.parts(),
+}))
 
 import { CATEGORY_CHIP_CLASSES } from '@/lib/blog-list'
 import { BlogPostLayout } from '../blog-post-layout'
@@ -30,8 +38,61 @@ function makePost(overrides: Partial<BlogPostData> = {}): BlogPostData {
   } as unknown as BlogPostData
 }
 
+function tocParts(count: number) {
+  const html = Array.from(
+    { length: count },
+    (_, i) => `<h2 id="user-content-s${i}">Section ${i}</h2><p>x</p>`
+  ).join('')
+  return [{ kind: 'html', mode: 'full', html }]
+}
+
+describe('BlogPostLayout table of contents', () => {
+  afterEach(() => {
+    cleanup()
+    bodyMocks.body.mockClear()
+    bodyMocks.parts.mockReset()
+  })
+
+  it('puts the card first in the aside and a closed disclosure before the body at 4 headings', () => {
+    bodyMocks.parts.mockReturnValue(tocParts(4))
+    const { container } = render(<BlogPostLayout post={makePost({ author: undefined })} />)
+    const aside = container.querySelector('aside') as HTMLElement
+    const first = aside.firstElementChild as HTMLElement
+    expect(first.className).toContain('hidden lg:block')
+    expect(first.querySelector('nav[aria-labelledby="post-toc-label"]')).not.toBeNull()
+    expect(first.nextElementSibling?.textContent).toContain('Post details')
+    const mobile = container.querySelector('div.lg\\:hidden.mb-10') as HTMLElement
+    const details = mobile.querySelector('details') as HTMLDetailsElement
+    expect(details.open).toBe(false)
+    const hrefs = (el: Element) =>
+      [...el.querySelectorAll('ol a')].map((a) => a.getAttribute('href'))
+    expect(hrefs(details)).toEqual([
+      '#user-content-s0',
+      '#user-content-s1',
+      '#user-content-s2',
+      '#user-content-s3',
+    ])
+    expect(hrefs(first)).toEqual(hrefs(details))
+    expect(mobile.parentElement?.className).toBe('mt-10')
+    expect(bodyMocks.parts).toHaveBeenCalledTimes(1)
+    expect(bodyMocks.body).toHaveBeenCalledWith(expect.objectContaining({ parts: tocParts(4) }))
+  })
+
+  it('renders neither list at 3 headings', () => {
+    bodyMocks.parts.mockReturnValue(tocParts(3))
+    const { container } = render(<BlogPostLayout post={makePost()} />)
+    expect(container.textContent).not.toContain('On this page')
+    expect(container.querySelector('details')).toBeNull()
+    expect(container.querySelector('#post-toc-label')).toBeNull()
+    expect(container.querySelector('aside')?.firstElementChild?.textContent).toContain(
+      'Post details'
+    )
+  })
+})
+
 describe('BlogPostLayout', () => {
   afterEach(() => cleanup())
+  beforeEach(() => bodyMocks.parts.mockReturnValue([]))
 
   it('shows the date and reading time once, with no sidebar duplicates', () => {
     const { container } = render(<BlogPostLayout post={makePost()} />)
