@@ -370,14 +370,16 @@ export function resolveMetaDescription(input: {
 
 /**
  * True for non-blank stored text the resolvers would discard (bio opener,
- * markup-only, or under MIN_SEO_TEXT_LENGTH). `undefined` (field omitted) and
- * `null` (cleared) are never "needs derivation": they pass through as sent.
+ * markup-only, no letter or number, or under MIN_SEO_TEXT_LENGTH). `undefined`
+ * (field omitted) and `null` (cleared) are never "needs derivation": they pass
+ * through as sent. A plain boolean, not a type guard: false does not mean
+ * "not a string", so callers narrow with `typeof` where they need one.
  */
-export function seoTextNeedsDerivation(raw: string | null | undefined): raw is string {
+export function seoTextNeedsDerivation(raw: string | null | undefined): boolean {
   return typeof raw === 'string' && raw.trim() !== '' && !isUsableSeoText(raw)
 }
 
-function isOverLong(raw: string | null | undefined): raw is string {
+function isOverLong(raw: string | null | undefined): boolean {
   return typeof raw === 'string' && raw.length > META_MAX
 }
 
@@ -387,7 +389,7 @@ function isOverLong(raw: string | null | undefined): raw is string {
  * (`null` when it has no text). Taxonomy has no excerpt/body to fall back to.
  */
 export function fitMetaDescription(raw: string | null | undefined): string | null | undefined {
-  if (!isOverLong(raw)) return raw
+  if (typeof raw !== 'string' || !isOverLong(raw)) return raw
   const plain = stripMarkdownToPlain(raw)
   return (isBioBoilerplate(plain) ? '' : truncateAtBoundary(plain, META_MAX)) || null
 }

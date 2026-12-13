@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { describe, expect, it } from 'vitest'
+import { describe, expect, expectTypeOf, it } from 'vitest'
 import {
   CONTENT_HEAD_CHARS,
   contentHeadOf,
@@ -14,6 +14,7 @@ import {
   resolveExcerpt,
   normalizeStoredSeoText,
   resolvePostLede,
+  seoTextNeedsDerivation,
   STORED_TEXT_LIMITS,
   stripMarkdownToPlain,
 } from '../blog-excerpt'
@@ -424,5 +425,26 @@ describe('isUsableSeoText (D-07)', () => {
         metaDescription: 'Short meta',
       })
     ).toBe('')
+  })
+})
+
+describe('seoTextNeedsDerivation is a plain boolean, not a type guard (WR-03)', () => {
+  // Compile-time: `bun run typecheck` fails if the false branch is narrowed
+  // (a `raw is string` guard types usable text there as `null | undefined`).
+  it('leaves both branches typed as the input', () => {
+    for (const raw of [
+      'A clean short excerpt.',
+      'Pipeline data drifts from reality in seven predictable ways, and each one has a report that catches it.',
+      null,
+      undefined,
+    ] as (string | null | undefined)[]) {
+      if (seoTextNeedsDerivation(raw)) {
+        expectTypeOf(raw).toEqualTypeOf<string | null | undefined>()
+        expect(typeof raw).toBe('string')
+      } else {
+        expectTypeOf(raw).toEqualTypeOf<string | null | undefined>()
+      }
+    }
+    expect(seoTextNeedsDerivation('A clean short excerpt.')).toBe(true)
   })
 })
