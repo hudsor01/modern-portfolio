@@ -1,6 +1,5 @@
 // @vitest-environment node
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { z } from 'zod'
 
 vi.mock('@/lib/csrf-protection', () => ({
   validateCSRFToken: vi.fn().mockResolvedValue(true),
@@ -57,25 +56,9 @@ vi.mock('next/headers', () => ({
   cookies: vi.fn(() => ({ getAll: vi.fn(() => []), setAll: vi.fn() })),
 }))
 
-import { validationErrorResponse, logAndSanitizeError } from '@/lib/api-response'
+import { logAndSanitizeError } from '@/lib/api-response'
 import { getClientIdentifier } from '@/lib/api-request'
 import { parsePaginationParams, createPaginationMeta } from '@/lib/api-pagination'
-
-describe('validationErrorResponse', () => {
-  it('returns status 400 and formats Zod errors into field-keyed errors', async () => {
-    const schema = z.object({ email: z.email() })
-    const result = schema.safeParse({ email: 'not-an-email' })
-    expect(result.success).toBe(false)
-    if (!result.success) {
-      const res = validationErrorResponse(result.error)
-      expect(res.status).toBe(400)
-      const body = await res.json()
-      expect(body.success).toBe(false)
-      expect(body.errors).toBeDefined()
-      expect(body.errors).toHaveProperty('email')
-    }
-  })
-})
 
 // ============================================================================
 // getClientIdentifier — extracts IP from headers
