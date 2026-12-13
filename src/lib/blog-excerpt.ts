@@ -267,11 +267,9 @@ function firstParagraph(content: string): string {
 }
 
 /**
- * Keep a real excerpt (normalised to plain text and truncated like a derived
- * one, so metadata never carries raw markdown, numeric entities or the common
- * named ones); replace bio, blank or shorter-than-MIN_SEO_TEXT_LENGTH ones with the first real paragraph of the body, or '' when none
- * qualifies. `maxLength` defaults to EXCERPT_MAX (cards, feeds); the post-page
- * lede passes LEDE_MAX.
+ * The floor test on already-plain text: not a bio opener, and what
+ * truncateAtBoundary would keep has a letter or number and at least
+ * MIN_SEO_TEXT_LENGTH code points.
  */
 function usablePlain(plain: string): boolean {
   if (plain === '' || isBioBoilerplate(plain)) return false
@@ -306,6 +304,13 @@ export function isUsableSeoText(raw: string | null | undefined): boolean {
   return storedSeoText(raw, META_MAX) !== ''
 }
 
+/**
+ * Keep a real excerpt (normalised to plain text and truncated like a derived
+ * one, so metadata never carries raw markdown, numeric entities or the common
+ * named ones); replace an unusable one (see `isUsableSeoText`) with the first
+ * real paragraph of the body, or '' when none qualifies. `maxLength` defaults
+ * to EXCERPT_MAX (cards, feeds); the post-page lede passes LEDE_MAX.
+ */
 export function resolveExcerpt(
   input: {
     excerpt: string | null | undefined
@@ -354,7 +359,7 @@ export function resolvePostLede(input: {
 }
 
 /**
- * Meta description: the stored one when it is real (not bio, not blank, at least MIN_SEO_TEXT_LENGTH),
+ * Meta description: the stored one when it is usable (see `isUsableSeoText`),
  * as plain text within META_MAX; otherwise derived like an excerpt.
  */
 export function resolveMetaDescription(input: {
@@ -463,9 +468,9 @@ export function metaDescriptionNeedsDerivation(raw: string | null | undefined): 
 /**
  * SEO text as the admin API stores it: normalized, never rejected, so
  * publishing cannot fail on it (the same rule as `normalizeSeoTitle`). An
- * excerpt or meta description that is unusable (author-bio opener, markup-only
- * or under MIN_SEO_TEXT_LENGTH) is replaced by one derived from the body: the excerpt at `LEDE_MAX`, the meta at `META_MAX`
- * (from the kept or derived excerpt, else the body), each cut on a sentence,
+ * excerpt or meta description that is unusable (see `isUsableSeoText`) is
+ * replaced by one derived from the body: the excerpt at `LEDE_MAX`, the meta at
+ * `META_MAX` (from the kept or derived excerpt, else the body), each cut on a sentence,
  * else a word, boundary with one `…`; `null` when the body yields nothing.
  * A meta longer than `META_MAX` is trimmed the same way (markdown stripped, cut
  * on a sentence, else a word, boundary with one `…`), falling back to the
