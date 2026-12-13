@@ -23,6 +23,8 @@ const ROUTES = [
   '/projects',
   '/projects/revenue-kpi',
   '/projects/deal-funnel',
+  '/projects/lead-attribution',
+  '/projects/churn-retention',
   '/contact',
   '/resume',
   '/tools',
