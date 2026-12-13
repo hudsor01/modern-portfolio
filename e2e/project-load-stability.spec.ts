@@ -74,6 +74,49 @@ test.describe('hard-load CLS', () => {
   }
 })
 
+/** Border-box height of each of the five revenue-kpi chart cards (the grid's children). */
+async function revenueKpiCardHeights(page: Page): Promise<number[]> {
+  return page.evaluate(() => {
+    const grid = [...document.querySelectorAll('main .grid')].find(
+      (g) => g.children.length === 5 && g.className.includes('lg:grid-cols-2'),
+    )
+    return grid ? [...grid.children].map((c) => c.getBoundingClientRect().height) : []
+  })
+}
+
+test.describe('revenue-kpi skeleton heights', () => {
+  test.beforeEach(({ browserName: _b }, testInfo) => {
+    test.skip(testInfo.project.name !== 'chromium', 'one engine is enough for box geometry')
+  })
+
+  for (const { width, height } of VIEWPORTS) {
+    test(`each skeleton card is as tall as its loaded card at ${width}x${height}`, async ({
+      browser,
+      page,
+    }) => {
+      // Server HTML (JavaScript off) is the Suspense fallback grid: the same
+      // ChartCardSkeleton the lazy charts show while their chunks load.
+      const off = await openWithoutJs(browser, '/projects/revenue-kpi')
+      await off.page.setViewportSize({ width, height })
+      const skeleton = await revenueKpiCardHeights(off.page)
+      await off.close()
+
+      await page.setViewportSize({ width, height })
+      await page.goto('/projects/revenue-kpi')
+      await page.waitForLoadState('networkidle')
+      await settlePage(page)
+      expect(await settleLayout(page)).toBe(true)
+      const loaded = await revenueKpiCardHeights(page)
+
+      expect(skeleton).toHaveLength(5)
+      expect(loaded).toHaveLength(5)
+      skeleton.forEach((h, i) => {
+        expect(Math.abs(h - (loaded[i] ?? 0)), `card ${i}: skeleton ${h} vs loaded ${loaded[i]}`).toBeLessThanOrEqual(0.5)
+      })
+    })
+  }
+})
+
 test.describe('synthetic shift control', () => {
   test.beforeEach(({ browserName: _b }, testInfo) => {
     test.skip(testInfo.project.name !== 'chromium', 'layout-shift API is Chromium-only')
