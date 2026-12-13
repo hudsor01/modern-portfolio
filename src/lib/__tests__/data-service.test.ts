@@ -269,6 +269,19 @@ describe('AnalyticsDataService — caching', () => {
     expect(first).not.toBe(second)
   })
 
+  it.each([
+    ['getChurnData', (n: Date) => service.getChurnData(12, true, n)],
+    ['getLeadTrendData', (n: Date) => service.getLeadTrendData(12, true, n)],
+  ] as const)('%s keys its cache by Chicago month', async (_name, get) => {
+    const sep = new Date('2026-10-01T03:00:00Z')
+    const oct = new Date('2026-10-01T06:00:00Z')
+    const first = await get(sep)
+    expect(await get(sep)).toBe(first)
+    const next = await get(oct)
+    expect(next).not.toBe(first)
+    expect(next[next.length - 1]?.month).not.toBe(first[first.length - 1]?.month)
+  })
+
   it('getCacheStats returns size info after population', async () => {
     await service.getChurnData(12, true)
     const stats = service.getCacheStats()

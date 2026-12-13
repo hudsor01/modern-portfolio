@@ -1,3 +1,4 @@
+import { getDisplayYearMonth } from '@/lib/data-formatters'
 import { logger } from '@/lib/logger'
 import { TRANSACTION_GROWTH_VALUE } from '@/lib/stats'
 import type {
@@ -32,8 +33,13 @@ export class AnalyticsDataService {
     this.cache = new DataCacheService()
   }
 
-  async getChurnData(months: number = 12, useCache: boolean = true): Promise<ChurnAnalyticsData[]> {
-    const cacheKey = `churn-data-${months}`
+  async getChurnData(
+    months: number = 12,
+    useCache: boolean = true,
+    now: Date = new Date()
+  ): Promise<ChurnAnalyticsData[]> {
+    const { year, month } = getDisplayYearMonth(now)
+    const cacheKey = `churn-data-${months}-${year}-${month}`
 
     if (useCache) {
       const cached = this.cache.get<ChurnAnalyticsData[]>(cacheKey)
@@ -41,7 +47,7 @@ export class AnalyticsDataService {
     }
 
     logger.info('Generating churn analytics data', { months })
-    const data = generateChurnData(BASE_METRICS, months)
+    const data = generateChurnData(BASE_METRICS, months, undefined, now)
 
     if (useCache) {
       this.cache.set(cacheKey, data, 10 * 60 * 1000) // Cache for 10 minutes
@@ -68,8 +74,13 @@ export class AnalyticsDataService {
     return data
   }
 
-  async getLeadTrendData(months: number = 12, useCache: boolean = true): Promise<LeadTrendData[]> {
-    const cacheKey = `lead-trend-data-${months}`
+  async getLeadTrendData(
+    months: number = 12,
+    useCache: boolean = true,
+    now: Date = new Date()
+  ): Promise<LeadTrendData[]> {
+    const { year, month } = getDisplayYearMonth(now)
+    const cacheKey = `lead-trend-data-${months}-${year}-${month}`
 
     if (useCache) {
       const cached = this.cache.get<LeadTrendData[]>(cacheKey)
@@ -77,7 +88,7 @@ export class AnalyticsDataService {
     }
 
     logger.info('Generating lead trend data', { months })
-    const data = generateLeadTrendData(months)
+    const data = generateLeadTrendData(months, undefined, now)
 
     if (useCache) {
       this.cache.set(cacheKey, data, 10 * 60 * 1000)

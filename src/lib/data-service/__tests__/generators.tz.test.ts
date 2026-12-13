@@ -20,6 +20,19 @@ describe('generators use the America/Chicago calendar', () => {
     expect(leads[leads.length - 1]?.month).toBe('Sep')
   })
 
+  it('takes the month window from an injected now, without fake timers', () => {
+    const last = <T extends { month: string }>(rows: T[]) => rows[rows.length - 1]?.month
+    const sep = new Date('2026-10-01T03:00:00Z')
+    const oct = new Date('2026-10-01T06:00:00Z')
+    expect(last(generateChurnData(BASE_METRICS, 12, undefined, sep))).toBe('Sep 2026')
+    expect(last(generateChurnData(BASE_METRICS, 12, undefined, oct))).toBe('Oct 2026')
+    expect(last(generateLeadTrendData(12, undefined, sep))).toBe('Sep')
+    expect(last(generateLeadTrendData(12, undefined, oct))).toBe('Oct')
+    expect(generateChurnData(BASE_METRICS, 12, undefined, sep)).toEqual(
+      generateChurnData(BASE_METRICS, 12, undefined, sep)
+    )
+  })
+
   it('moves the growth series to Q3 2026 once Chicago reaches Oct 1', () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2026-10-01T06:00:00Z'))

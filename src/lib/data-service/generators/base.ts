@@ -20,11 +20,11 @@ export function getBaseMetric(map: Map<string, number>, key: string): number {
 }
 
 /**
- * UTC first-of-month dates for the latest display month and the `count - 1`
+ * UTC first-of-month dates, as of `now`, for the latest display month and the `count - 1`
  * months before it, newest first. Date math only: no rng draw happens here.
  */
-export function displayMonthStarts(count: number): Date[] {
-  const { year, month } = getDisplayYearMonth()
+export function displayMonthStarts(count: number, now: Date = new Date()): Date[] {
+  const { year, month } = getDisplayYearMonth(now)
   const starts: Date[] = []
   for (let i = 0; i < count; i++) {
     starts.push(new Date(Date.UTC(year, month - i, 1)))
