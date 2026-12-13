@@ -122,7 +122,7 @@ const nextConfig = {
           },
           {
             key: 'Permissions-Policy',
-            value: 'camera=(), microphone=(), geolocation=(), browsing-topics=()',
+            value: 'camera=(), microphone=(), geolocation=()',
           },
           // CSP itself is set per-request in proxy.ts (script-src uses
           // 'unsafe-inline', not a nonce — see SECURITY.md for why a nonce is
