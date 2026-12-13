@@ -156,6 +156,18 @@ describe('blank table header cells', () => {
     'nbsp entity': '| &nbsp; | Rate |',
     'decimal entity': '| &#160; | Rate |',
     'hex entity': '| &#xA0; | Rate |',
+    comment: '| <!-- --> | Rate |',
+    'text comment': '| <!-- corner --> | Rate |',
+    br: '| <br> | Rate |',
+    'self-closing br': '| <br/> | Rate |',
+    'spaced self-closing BR': '| <BR /> | Rate |',
+    'comment, space and br': '| <!-- a --> <br> | Rate |',
+    'zero-width space': '| ​ | Rate |',
+    'zero-width space entity': '| &#8203; | Rate |',
+    'BOM entity': '| &#xFEFF; | Rate |',
+    'word joiner': '| ⁠ | Rate |',
+    'word joiner entity': '| &#x2060; | Rate |',
+    'zero-width and nbsp entities': '| &#8203;&nbsp;&#xFEFF; | Rate |',
   }
 
   for (const [name, head] of Object.entries(blanks)) {
@@ -175,6 +187,18 @@ describe('blank table header cells', () => {
 
   it('leaves nbsp mixed with text as a th', () => {
     expect(markdownToHtml(`| &nbsp;x | Rate |${body}`)).toContain('<th>&nbsp;x</th>')
+  })
+
+  it('leaves a comment or br next to text, or other inline html, as a th', () => {
+    expect(markdownToHtml(`| <!-- x -->Stage | Rate |${body}`)).toContain(
+      '<th><!-- x -->Stage</th>'
+    )
+    expect(markdownToHtml(`| Stage<br>Name | Rate |${body}`)).toContain('<th>Stage<br>Name</th>')
+    expect(markdownToHtml(`| <br clear="all"> | Rate |${body}`)).toContain(
+      '<th><br clear="all"></th>'
+    )
+    expect(markdownToHtml(`| <span></span> | Rate |${body}`)).toContain('<th><span></span></th>')
+    expect(markdownToHtml(`| &#8203;x | Rate |${body}`)).toMatch(/<th>(?:&#8203;|​)x<\/th>/)
   })
 
   it('keeps an escaped entity as literal header text in a th', () => {
@@ -220,4 +244,13 @@ describe('corner-less table parity fixtures', () => {
     expect(EDGE_INPUTS).toContain(markdownToHtml(CORNERLESS_TABLE_MD))
     expect(EDGE_INPUTS).toContain(markdownToHtml(CORNERLESS_NBSP_MD))
   })
+
+  it.each(['<!-- -->', '<BR />', '&#8203;', '⁠'])(
+    'renders a %j corner to the fixture already in EDGE_INPUTS (no new parity case needed)',
+    (corner) => {
+      expect(EDGE_INPUTS).toContain(
+        markdownToHtml(CORNERLESS_TABLE_MD.replace('   ', ` ${corner} `))
+      )
+    }
+  )
 })
