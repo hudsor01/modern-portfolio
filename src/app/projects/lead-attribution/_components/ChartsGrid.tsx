@@ -6,6 +6,7 @@ import { ChartLoadError } from '@/components/charts/chart-load-error'
 import dynamic from 'next/dynamic'
 import { safeLazy } from '@/lib/safe-lazy'
 import { ChartHeader } from '@/components/ui/chart-container'
+import { LeadSourceLegend } from './LeadSourceLegend'
 
 const LeadSourcePieChart = dynamic(
   safeLazy(
@@ -44,7 +45,10 @@ export function ChartsGrid({ bestSource, leadSources, conversionSources }: Chart
           headingLevel={2}
           className="mb-6"
         />
-        <LeadSourcePieChart data={leadSources} />
+        <div className="w-full">
+          <LeadSourcePieChart data={leadSources} />
+          <LeadSourceLegend data={leadSources} />
+        </div>
       </div>
 
       {/* Channel Performance */}
