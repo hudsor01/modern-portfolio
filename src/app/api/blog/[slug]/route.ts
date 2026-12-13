@@ -15,7 +15,7 @@ import { normalizeSeoTitle } from '@/lib/post-title'
 import {
   metaDescriptionNeedsDerivation,
   normalizeStoredSeoText,
-  opensWithAuthorBio,
+  seoTextNeedsDerivation,
   fitStoredText,
   STORED_TEXT_LIMITS,
 } from '@/lib/blog-excerpt'
@@ -157,12 +157,12 @@ export async function PUT(request: NextRequest, context: { params: Promise<{ slu
       return NextResponse.json(createErrorResponse('Blog post not found'), { status: 404 })
     }
 
-    // A bio-opener excerpt or meta is re-derived from the body, and an over-long
-    // meta is trimmed (re-derived only when it has no text of its own).
-    // Normalized, never rejected, so an update can't fail on SEO text. The
-    // stored body and excerpt are read only when needed: a bio field without new
-    // content, or a derived meta without a new excerpt (the meta prefers the
-    // post's excerpt).
+    // An unusable excerpt or meta (bio, blank/markup-only or under
+    // MIN_SEO_TEXT_LENGTH) is re-derived from the body, and an over-long meta
+    // is trimmed. Normalized, never rejected, so an update can't fail on SEO
+    // text. The stored body and excerpt are read only when needed: an unusable
+    // field without new content, or a derived meta without a new excerpt (the
+    // meta prefers the post's excerpt).
     const deriveMeta = metaDescriptionNeedsDerivation(body.metaDescription)
     const loadStored = () =>
       db.query.blogPosts.findFirst({
@@ -180,7 +180,7 @@ export async function PUT(request: NextRequest, context: { params: Promise<{ slu
         currentExcerpt: current?.excerpt,
       })
     let stored =
-      (body.content === undefined && (opensWithAuthorBio(body.excerpt) || deriveMeta)) ||
+      (body.content === undefined && (seoTextNeedsDerivation(body.excerpt) || deriveMeta)) ||
       (deriveMeta && body.excerpt === undefined)
         ? await loadStored()
         : undefined
