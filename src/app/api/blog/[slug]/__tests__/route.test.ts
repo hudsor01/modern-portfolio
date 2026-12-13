@@ -358,22 +358,27 @@ describe('PUT /api/blog/[slug]', () => {
     expect(set).not.toHaveProperty('excerpt')
   })
 
-  it('derives a bio-opener meta and excerpt from new content without reading the stored body', async () => {
-    const bio = 'I served in the National Guard for six years before moving into RevOps.'
-    const lede =
-      'Pipeline coverage is a ratio, not a promise. Track it weekly against stage-weighted quota.'
-    primeFindFirst(samplePost, samplePost)
-    const res = await PUT(
-      reqPut('hello', { content: `${bio}\n\n${lede}`, excerpt: bio, metaDescription: bio }),
-      ctx('hello')
-    )
-    expect(res.status).toBe(200)
-    expect(dbMocks.findFirst).toHaveBeenCalledTimes(2)
-    expect(updatedSet()).toMatchObject({
-      excerpt: lede,
-      metaDescription: lede,
-    })
-  })
+  const BIO_OPENER = 'I served in the National Guard for six years before moving into RevOps.'
+  const LEDE =
+    'Pipeline coverage is a ratio, not a promise. Track it weekly against stage-weighted quota.'
+  const SHORT_PARAGRAPH = 'A different opening paragraph from the body.'
+  it.each([
+    ['a bio-opener', BIO_OPENER, `${BIO_OPENER}\n\n${LEDE}`, LEDE],
+    // Letterless: unusable however long, so it is derived like a bio opener.
+    ['a letterless', '-'.repeat(501), SHORT_PARAGRAPH, SHORT_PARAGRAPH],
+  ])(
+    'derives %s excerpt and a bio-opener meta from new content without reading the stored body',
+    async (_kind, excerpt, content, derived) => {
+      primeFindFirst(samplePost, samplePost)
+      const res = await PUT(
+        reqPut('hello', { content, excerpt, metaDescription: BIO_OPENER }),
+        ctx('hello')
+      )
+      expect(res.status).toBe(200)
+      expect(dbMocks.findFirst).toHaveBeenCalledTimes(2)
+      expect(updatedSet()).toMatchObject({ excerpt: derived, metaDescription: derived })
+    }
+  )
 
   describe('without new content', () => {
     const STORED_BODY =
@@ -599,19 +604,6 @@ describe('PUT /api/blog/[slug]', () => {
     const set = updatedSet()
     expect(set).not.toHaveProperty('excerpt')
     expect(set).toMatchObject({ metaDescription: storedExcerpt })
-  })
-
-  it('derives a letterless sent excerpt and the bio meta from the sent body, no stored read', async () => {
-    const bio = 'I served in the National Guard for six years before moving into RevOps.'
-    const paragraph = 'A different opening paragraph from the body.'
-    primeFindFirst(samplePost, samplePost)
-    const res = await PUT(
-      reqPut('hello', { excerpt: '-'.repeat(501), metaDescription: bio, content: paragraph }),
-      ctx('hello')
-    )
-    expect(res.status).toBe(200)
-    expect(dbMocks.findFirst).toHaveBeenCalledTimes(2)
-    expect(updatedSet()).toMatchObject({ excerpt: paragraph, metaDescription: paragraph })
   })
 
   it('still clears a field sent as explicit null', async () => {
