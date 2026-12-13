@@ -58,6 +58,7 @@ import { GET, PUT, DELETE } from '@/app/api/blog/[slug]/route'
 import { validateCSRFOrRespond } from '@/lib/api-csrf'
 import { isAdminRequest } from '@/lib/api-admin-auth'
 import { recomputeTaxonomyCounts } from '@/lib/blog-counts'
+import { LEDE_MAX, resolveExcerpt, resolveMetaDescription } from '@/lib/blog-excerpt'
 import { expectStoppedByAdmin, expectStoppedByCsrf } from '@/lib/__tests__/_shared/admin-route'
 import {
   expectRecomputedBetween,
@@ -371,6 +372,70 @@ describe('PUT /api/blog/[slug]', () => {
     expect(updatedSet()).toMatchObject({
       excerpt: lede,
       metaDescription: lede,
+    })
+  })
+
+  describe('without new content', () => {
+    const STORED_BODY =
+      'Pipeline coverage is a ratio, not a promise. Track it weekly against weighted quota, by segment.\n\nA second paragraph with more detail about how to apply the ratio.'
+    const STORED_EXCERPT =
+      'Stage definitions drift from how buyers decide. Here is how to pin them down, stage by stage, in one quarter.'
+
+    it('derives an unusable short excerpt from the stored body', async () => {
+      primeFindFirst(samplePost, { content: STORED_BODY, excerpt: null }, samplePost)
+      const res = await putHello({ excerpt: 'A clean short excerpt.' })
+      expect(res.status).toBe(200)
+      expectStoredBodyRead()
+      expect(updatedSet()).toMatchObject({
+        excerpt: resolveExcerpt({ excerpt: null, content: STORED_BODY }, { maxLength: LEDE_MAX }),
+      })
+    })
+
+    it('keeps the stored excerpt when the stored body yields nothing, never 400', async () => {
+      primeFindFirst(samplePost, { content: 'Short.', excerpt: STORED_EXCERPT }, samplePost)
+      const res = await putHello({ excerpt: 'A clean short excerpt.' })
+      expect(res.status).toBe(200)
+      expect(updatedSet()).not.toHaveProperty('excerpt')
+    })
+
+    it('derives a too-short meta from the stored excerpt', async () => {
+      primeFindFirst(samplePost, { content: STORED_BODY, excerpt: STORED_EXCERPT }, samplePost)
+      const res = await putHello({ metaDescription: 'Short meta' })
+      expect(res.status).toBe(200)
+      expectStoredBodyRead()
+      expect(updatedSet()).toMatchObject({
+        metaDescription: resolveMetaDescription({
+          metaDescription: null,
+          excerpt: STORED_EXCERPT,
+          content: STORED_BODY,
+        }),
+      })
+    })
+
+    it('does not read the stored post for a usable excerpt', async () => {
+      const usable =
+        'Pipeline coverage is a ratio, not a promise. Track it weekly against weighted quota, by segment and by quarter, and review it with finance.'
+      primeFindFirst(samplePost, samplePost)
+      const res = await putHello({ excerpt: usable })
+      expect(res.status).toBe(200)
+      expect(dbMocks.findFirst).toHaveBeenCalledTimes(2)
+      expect(dbMocks.findFirst.mock.calls[1]?.[0]).not.toMatchObject({
+        columns: { content: true, excerpt: true },
+      })
+      expect(updatedSet()).toMatchObject({ excerpt: usable })
+    })
+
+    it('derives a short excerpt from sent content without reading the stored post', async () => {
+      primeFindFirst(samplePost, samplePost)
+      const res = await PUT(
+        reqPut('hello', { content: STORED_BODY, excerpt: 'A clean short excerpt.' }),
+        ctx('hello')
+      )
+      expect(res.status).toBe(200)
+      expect(dbMocks.findFirst).toHaveBeenCalledTimes(2)
+      expect(updatedSet()).toMatchObject({
+        excerpt: resolveExcerpt({ excerpt: null, content: STORED_BODY }, { maxLength: LEDE_MAX }),
+      })
     })
   })
 
