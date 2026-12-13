@@ -173,13 +173,13 @@ describe('blank table header cells', () => {
   })
 
   it('leaves nbsp mixed with text as a th', () => {
-    expect(markdownToHtml('| &nbsp;x | Rate |' + body)).toContain('<th>&nbsp;x</th>')
+    expect(markdownToHtml(`| &nbsp;x | Rate |${body}`)).toContain('<th>&nbsp;x</th>')
   })
 
   it('leaves an image-only or inline-html header as a th', () => {
-    const img = markdownToHtml('| ![a](https://x.test/a.png) | Rate |' + body)
+    const img = markdownToHtml(`| ![a](https://x.test/a.png) | Rate |${body}`)
     expect(img).toMatch(/<th><img/)
-    const inline = markdownToHtml('| <b>x</b> | Rate |' + body)
+    const inline = markdownToHtml(`| <b>x</b> | Rate |${body}`)
     expect(inline).toContain('<th><b>x</b></th>')
   })
 
@@ -190,12 +190,12 @@ describe('blank table header cells', () => {
   })
 
   it('leaves the global marked untouched', () => {
-    const html = marked.parse('|   | Rate |' + body, { gfm: true, breaks: true }) as string
+    const html = marked.parse(`|   | Rate |${body}`, { gfm: true, breaks: true }) as string
     expect(html).toContain('<th></th>')
   })
 
   it('renderBlogBody output has no empty header cell', () => {
-    const parts = renderBlogBody({ content: '|   | Rate |' + body, contentType: 'MARKDOWN' })
+    const parts = renderBlogBody({ content: `|   | Rate |${body}`, contentType: 'MARKDOWN' })
     const joined = JSON.stringify(parts)
     expect(joined).toContain('<td></td>')
     expect(joined).not.toMatch(/<th[^>]*>\s*(?:&nbsp;|&#160;|&#xA0;|\u00A0)?\s*<\/th>/i)

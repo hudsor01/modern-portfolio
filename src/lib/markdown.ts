@@ -1,4 +1,5 @@
-import { marked } from 'marked'
+import { Marked, type Tokens } from 'marked'
+import { decodeTextEntities } from './text-entities'
 import { wrapTables } from './table-scroll'
 
 /**
@@ -18,9 +19,34 @@ import { wrapTables } from './table-scroll'
  * Tables are wrapped in a focusable scroll region (see ./table-scroll).
  */
 export function markdownToHtml(markdown: string): string {
-  const html = marked.parse(markdown, { gfm: true, breaks: true }) as string
+  const html = blogMarked.parse(markdown) as string
   return wrapTables(externalizeLinks(demoteHeadings(html)))
 }
+
+/** A header cell with no content: nothing, whitespace, U+00A0 or an nbsp entity. */
+function isBlankCell(token: Tokens.TableCell): boolean {
+  if (token.tokens.length === 0) return true
+  let text = ''
+  for (const t of token.tokens) {
+    if (t.type !== 'text' && t.type !== 'escape') return false
+    text += t.text
+  }
+  return decodeTextEntities(text).trim() === ''
+}
+
+// Dedicated instance (the global `marked` is never mutated). A blank header
+// cell becomes a <td>: an empty <th> fails axe `empty-table-header`, and the
+// Phase 47 per-post sweep needs a fixed renderer. Other cells use the default.
+const blogMarked = new Marked({
+  gfm: true,
+  breaks: true,
+  renderer: {
+    tablecell(token) {
+      if (!token.header || !isBlankCell(token)) return false
+      return `<td${token.align ? ` align="${token.align}"` : ''}></td>\n`
+    },
+  },
+})
 
 // Heading-demotion passes, ordered high→low so a heading demoted on one pass
 // isn't demoted again. Compiled once at module load rather than rebuilding 10
