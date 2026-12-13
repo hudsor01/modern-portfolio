@@ -1,5 +1,7 @@
-import { type APIRequestContext, type APIResponse, test, expect } from '@playwright/test'
+import { type APIRequestContext, type APIResponse, type Page, test, expect } from '@playwright/test'
+import { guardRequests } from './_helpers/hydration'
 import { fetchResumePdf } from './_helpers/resume-pdf'
+import { EXTRA_ROUTES, sweptSitemapPaths } from './_helpers/sitemap'
 
 /**
  * Security Headers E2E Tests
@@ -123,11 +125,69 @@ test.describe('Security Headers', () => {
       expect(scriptSrc).not.toContain("'unsafe-eval'")
     })
 
-    test('home page returns Permissions-Policy header', async ({ request }) => {
-      const response = await request.get('/')
-      const permissionsPolicy = response.headers()['permissions-policy']
-      expect(permissionsPolicy).toBeDefined()
-      expect(permissionsPolicy).toContain('camera=()')
+    test.describe('Permissions-Policy (HDR-06)', () => {
+      const EXACT = 'camera=(), microphone=(), geolocation=()'
+
+      /** Every console message mentioning Permissions-Policy, from any type. */
+      function capturePermissionsPolicyMessages(page: Page): string[] {
+        const out: string[] = []
+        page.on('console', (m) => {
+          if (/permissions-policy/i.test(m.text())) out.push(m.text())
+        })
+        return out
+      }
+
+      test('is exactly camera, microphone, geolocation on pages and the API', async ({
+        request,
+      }) => {
+        for (const path of ['/', '/blog', '/api/health']) {
+          const response = await request.get(path)
+          expect(response.headers()['permissions-policy'], path).toBe(EXACT)
+        }
+      })
+
+      test('no page logs a Permissions-Policy warning in Chromium', async ({
+        page,
+        request,
+      }, testInfo) => {
+        test.skip(
+          testInfo.project.name !== 'chromium',
+          'only Chromium reports Permissions-Policy parse problems to the console',
+        )
+        test.setTimeout(240_000)
+        const paths = [...(await sweptSitemapPaths(request)), ...EXTRA_ROUTES]
+        await guardRequests(page)
+        const messages: string[] = []
+        const captured = capturePermissionsPolicyMessages(page)
+        for (const path of paths) {
+          const before = captured.length
+          await page.goto(path, { waitUntil: 'domcontentloaded' })
+          for (const text of captured.slice(before)) messages.push(`${path}: ${text}`)
+        }
+        expect(messages).toEqual([])
+      })
+
+      test('negative control: an unrecognised feature is captured', async ({ page }, testInfo) => {
+        test.skip(
+          testInfo.project.name !== 'chromium',
+          'only Chromium reports Permissions-Policy parse problems to the console',
+        )
+        await guardRequests(page)
+        await page.route('**/about', async (route) => {
+          const res = await route.fetch()
+          await route.fulfill({
+            response: res,
+            headers: {
+              ...res.headers(),
+              'permissions-policy': 'camera=(), definitely-not-a-feature=()',
+            },
+          })
+        })
+        const messages = capturePermissionsPolicyMessages(page)
+        await page.goto('/about', { waitUntil: 'domcontentloaded' })
+        await expect.poll(() => messages.length, { timeout: 5000 }).toBeGreaterThan(0)
+        expect(messages.some((m) => /definitely-not-a-feature/.test(m))).toBe(true)
+      })
     })
 
     test('blog page returns same core security headers', async ({ request }) => {
