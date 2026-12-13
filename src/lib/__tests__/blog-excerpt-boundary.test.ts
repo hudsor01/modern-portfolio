@@ -11,6 +11,7 @@ import {
   opensWithAuthorBio,
   resolveExcerpt,
   resolveMetaDescription,
+  seoTextNeedsDerivation,
   stripMarkdownToPlain,
   truncateAtBoundary,
 } from '../blog-excerpt'
@@ -738,12 +739,67 @@ describe('normalizeStoredSeoText (what the admin API stores)', () => {
     [C_META, C_EXCERPT],
     [null, null],
     [undefined, undefined],
-    ['&nbsp;', '—'],
   ])('keeps non-bio, cleared and omitted values as sent (%j)', (meta, excerpt) => {
     expect(normalizeStoredSeoText({ metaDescription: meta, excerpt, content: F1_BODY })).toEqual({
       metaDescription: meta,
       excerpt,
     })
+  })
+})
+
+describe('seoTextNeedsDerivation and short SEO text (D-09)', () => {
+  const SHORT = 'A clean short excerpt.'
+
+  it.each([SHORT, '&nbsp;', '![x](https://x.test/a.png)', F1_META])(
+    'is true for non-blank unusable %j',
+    (raw) => {
+      expect(seoTextNeedsDerivation(raw)).toBe(true)
+    }
+  )
+
+  it.each([undefined, null, '', '   ', C_EXCERPT])('is false for %j', (raw) => {
+    expect(seoTextNeedsDerivation(raw)).toBe(false)
+  })
+
+  it('replaces a short excerpt with the body-derived one, or null with no body', () => {
+    expect(
+      normalizeStoredSeoText({ excerpt: SHORT, metaDescription: undefined, content: F1_BODY })
+        .excerpt
+    ).toBe(resolveExcerpt({ excerpt: null, content: F1_BODY }, { maxLength: LEDE_MAX }))
+    expect(
+      normalizeStoredSeoText({ excerpt: SHORT, metaDescription: undefined, content: '' }).excerpt
+    ).toBeNull()
+  })
+
+  it('replaces a short meta using the kept excerpt', () => {
+    const out = normalizeStoredSeoText({
+      excerpt: C_EXCERPT,
+      metaDescription: 'Short meta',
+      content: F1_BODY,
+    })
+    expect(out.excerpt).toBe(C_EXCERPT)
+    expect(out.metaDescription).toBe(
+      resolveMetaDescription({ metaDescription: null, excerpt: C_EXCERPT, content: F1_BODY })
+    )
+  })
+
+  it('derives a short meta from currentExcerpt when the excerpt was omitted', () => {
+    const out = normalizeStoredSeoText({
+      excerpt: undefined,
+      metaDescription: 'Short meta',
+      content: F1_BODY,
+      currentExcerpt: C_EXCERPT,
+    })
+    expect(out.excerpt).toBeUndefined()
+    expect(out.metaDescription).toBe(
+      resolveMetaDescription({ metaDescription: null, excerpt: C_EXCERPT, content: F1_BODY })
+    )
+  })
+
+  it('treats a blank-markup value as unusable and derives it', () => {
+    expect(
+      normalizeStoredSeoText({ excerpt: '&nbsp;', metaDescription: '—', content: '' })
+    ).toEqual({ excerpt: null, metaDescription: null })
   })
 })
 
@@ -852,9 +908,12 @@ describe('metaDescriptionNeedsDerivation', () => {
     expect(metaDescriptionNeedsDerivation('&nbsp;'.repeat(40))).toBe(true)
   })
 
-  it('is false for an over-long meta with text, a short meta, null and undefined', () => {
+  it('is true for a short meta (D-09: under MIN_SEO_TEXT_LENGTH)', () => {
+    expect(metaDescriptionNeedsDerivation('Short meta')).toBe(true)
+  })
+
+  it('is false for an over-long meta with text, null and undefined', () => {
     expect(metaDescriptionNeedsDerivation(LONG_PROSE)).toBe(false)
-    expect(metaDescriptionNeedsDerivation('Short meta')).toBe(false)
     expect(metaDescriptionNeedsDerivation(null)).toBe(false)
     expect(metaDescriptionNeedsDerivation(undefined)).toBe(false)
   })
