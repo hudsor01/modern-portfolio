@@ -60,7 +60,7 @@ describe('postToc', () => {
   })
 
   it('keeps entity text as text', () => {
-    const body = '<h2 id="user-content-a">a &lt;b&gt; &amp; c</h2>' + h2s(['B', 'C', 'D'])
+    const body = `<h2 id="user-content-a">a &lt;b&gt; &amp; c</h2>${h2s(['B', 'C', 'D'])}`
     expect(postToc([html(body)])[0]?.text).toBe('a <b> & c')
   })
 
