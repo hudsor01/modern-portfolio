@@ -1,4 +1,11 @@
-import { type APIRequestContext, type APIResponse, type Page, test, expect } from '@playwright/test'
+import {
+  type APIRequestContext,
+  type APIResponse,
+  type BrowserContext,
+  type Page,
+  test,
+  expect,
+} from '@playwright/test'
 import { guardRequests } from './_helpers/hydration'
 import { fetchResumePdf } from './_helpers/resume-pdf'
 import { EXTRA_ROUTES, sweptSitemapPaths } from './_helpers/sitemap'
@@ -127,14 +134,46 @@ test.describe('Security Headers', () => {
 
     test.describe('Permissions-Policy (HDR-06)', () => {
       const EXACT = 'camera=(), microphone=(), geolocation=()'
+      const PERMISSIONS_POLICY_MESSAGE = /permissions-policy/i
+      /** Wait after the last page's `load`, so a message logged late still lands. */
+      const SETTLE_MS = 1000
 
-      /** Every console message mentioning Permissions-Policy, from any type. */
-      function capturePermissionsPolicyMessages(page: Page): string[] {
-        const out: string[] = []
+      interface Visit {
+        path: string
+        page: Page
+        /** Permissions-Policy on the main-document response. */
+        header: string | undefined
+        /** Matching console messages from this page only. */
+        messages: string[]
+      }
+
+      /**
+       * Load `path` in its own page with its own console listener, so every
+       * message is attributed to the page that logged it. The page stays open
+       * (and keeps collecting) until settleAndClose.
+       */
+      async function visit(
+        context: BrowserContext,
+        path: string,
+        prepare?: (page: Page) => Promise<void>,
+      ): Promise<Visit> {
+        const page = await context.newPage()
+        const messages: string[] = []
         page.on('console', (m) => {
-          if (/permissions-policy/i.test(m.text())) out.push(m.text())
+          if (PERMISSIONS_POLICY_MESSAGE.test(m.text())) messages.push(m.text())
         })
-        return out
+        await guardRequests(page)
+        await prepare?.(page)
+        const response = await page.goto(path, { waitUntil: 'load' })
+        return { path, page, header: response?.headers()['permissions-policy'], messages }
+      }
+
+      /** Settle after the last load, then close every page; returns `path: message` lines. */
+      async function settleAndClose(visits: Visit[]): Promise<string[]> {
+        await visits.at(-1)?.page.waitForTimeout(SETTLE_MS)
+        const lines = visits.flatMap((v) => v.messages.map((text) => `${v.path}: ${text}`))
+        for (const v of visits) await v.page.close()
+        return lines
       }
 
       test('is exactly camera, microphone, geolocation on pages and the API', async ({
@@ -146,8 +185,8 @@ test.describe('Security Headers', () => {
         }
       })
 
-      test('no page logs a Permissions-Policy warning in Chromium', async ({
-        page,
+      test('every swept page has the exact header and logs no Permissions-Policy warning in Chromium', async ({
+        context,
         request,
       }, testInfo) => {
         test.skip(
@@ -156,36 +195,44 @@ test.describe('Security Headers', () => {
         )
         test.setTimeout(240_000)
         const paths = [...(await sweptSitemapPaths(request)), ...EXTRA_ROUTES]
-        await guardRequests(page)
-        const messages: string[] = []
-        const captured = capturePermissionsPolicyMessages(page)
-        for (const path of paths) {
-          const before = captured.length
-          await page.goto(path, { waitUntil: 'domcontentloaded' })
-          for (const text of captured.slice(before)) messages.push(`${path}: ${text}`)
-        }
+        const visits: Visit[] = []
+        for (const path of paths) visits.push(await visit(context, path))
+        const messages = await settleAndClose(visits)
+        expect(
+          visits.filter((v) => v.header !== EXACT).map((v) => `${v.path}: ${v.header}`),
+          'main-document Permissions-Policy',
+        ).toEqual([])
         expect(messages).toEqual([])
       })
 
-      test('negative control: an unrecognised feature is captured', async ({ page }, testInfo) => {
+      test('negative control: a changed header and an unrecognised feature are both caught', async ({
+        context,
+      }, testInfo) => {
         test.skip(
           testInfo.project.name !== 'chromium',
           'only Chromium reports Permissions-Policy parse problems to the console',
         )
-        await guardRequests(page)
-        await page.route('**/about', async (route) => {
-          const res = await route.fetch()
-          await route.fulfill({
-            response: res,
-            headers: {
-              ...res.headers(),
-              'permissions-policy': 'camera=(), definitely-not-a-feature=()',
-            },
-          })
-        })
-        const messages = capturePermissionsPolicyMessages(page)
-        await page.goto('/about', { waitUntil: 'domcontentloaded' })
-        await expect.poll(() => messages.length, { timeout: 5000 }).toBeGreaterThan(0)
+        const altered = 'camera=(), definitely-not-a-feature=()'
+        const visits = [
+          await visit(context, '/about', async (page) => {
+            await page.route('**/about', async (route) => {
+              const res = await route.fetch()
+              await route.fulfill({
+                response: res,
+                headers: { ...res.headers(), 'permissions-policy': altered },
+              })
+            })
+          }),
+          // A clean page loaded after it: the warning stays attributed to /about.
+          await visit(context, '/'),
+        ]
+        const messages = await settleAndClose(visits)
+        expect(visits.map((v) => [v.path, v.header])).toEqual([
+          ['/about', altered],
+          ['/', EXACT],
+        ])
+        expect(messages.length).toBeGreaterThan(0)
+        expect(messages.every((m) => m.startsWith('/about: '))).toBe(true)
         expect(messages.some((m) => /definitely-not-a-feature/.test(m))).toBe(true)
       })
     })
