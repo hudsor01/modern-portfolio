@@ -7,7 +7,10 @@ import {
   fitMetaDescription,
   fitStoredText,
   isBioBoilerplate,
+  isUsableSeoText,
   LEDE_MAX,
+  MIN_SEO_TEXT_LENGTH,
+  resolveMetaDescription,
   resolveExcerpt,
   normalizeStoredSeoText,
   resolvePostLede,
@@ -150,11 +153,19 @@ describe('resolveExcerpt keeps real excerpts as plain text', () => {
     expect(out.endsWith('matters.')).toBe(true)
   })
 
-  it('leaves a clean short excerpt unchanged', () => {
-    expect(resolveExcerpt({ excerpt: 'A clean short excerpt.', content: '' })).toBe(
-      'A clean short excerpt.'
-    )
+  it('replaces a clean short stored excerpt with the body paragraph (D-08)', () => {
+    const content = 'A real opening paragraph that is long enough to qualify as an excerpt.'
+    expect(resolveExcerpt({ excerpt: 'A clean short excerpt.', content })).toBe(content)
+    expect(resolveExcerpt({ excerpt: 'A clean short excerpt.', content: '' })).toBe('')
   })
+
+  it('keeps a usable long stored excerpt, floor measured before truncation', () => {
+    const long = 'Forecast accuracy depends on stage hygiene. '.repeat(12)
+    const out = resolveExcerpt({ excerpt: long, content: 'x' })
+    expect(out.length).toBeLessThanOrEqual(160)
+    expect(out.startsWith('Forecast accuracy depends')).toBe(true)
+  })
+
   it('falls back to the body when a stored excerpt strips to nothing', () => {
     const content = 'A real opening paragraph that is long enough to qualify as an excerpt.'
     expect(resolveExcerpt({ excerpt: '![cover](https://x.test/a.png)', content })).toBe(content)
@@ -340,5 +351,51 @@ describe('fitMetaDescription keeps a topical first-person meta', () => {
     expect(typeof out).toBe('string')
     expect((out as string).length).toBeLessThanOrEqual(160)
     expect(out).toMatch(/^Most teams I work with/)
+  })
+})
+
+describe('isUsableSeoText (D-07)', () => {
+  const plain = (n: number) => 'a'.repeat(n)
+  it.each([
+    [null],
+    [undefined],
+    [''],
+    ['   '],
+    ['&nbsp;'],
+    [BIO],
+    ['A clean short excerpt.'],
+    [plain(MIN_SEO_TEXT_LENGTH - 1)],
+    [`**${plain(70)}** [x](https://example.com/${'b'.repeat(40)})`],
+    [`&nbsp;&nbsp;${plain(MIN_SEO_TEXT_LENGTH - 1)}&nbsp;&nbsp;`],
+    ['😀'.repeat(40)],
+  ])('is false for %j', (raw) => {
+    expect(isUsableSeoText(raw)).toBe(false)
+  })
+
+  it.each([
+    [plain(MIN_SEO_TEXT_LENGTH)],
+    ['😀'.repeat(80)],
+    [
+      'Pipeline data drifts from reality in seven predictable ways, and each one has a report that catches it.',
+    ],
+  ])('is true for %j', (raw) => {
+    expect(isUsableSeoText(raw)).toBe(true)
+  })
+
+  it('floors the stored meta and the lede', () => {
+    const content = 'A real opening paragraph that is long enough to qualify as an excerpt.'
+    expect(resolveMetaDescription({ metaDescription: 'Short meta', excerpt: null, content })).toBe(
+      content
+    )
+    expect(
+      resolvePostLede({ excerpt: 'A clean short excerpt.', content, metaDescription: 'Short meta' })
+    ).toBe(content)
+    expect(
+      resolvePostLede({
+        excerpt: 'A clean short excerpt.',
+        content: '',
+        metaDescription: 'Short meta',
+      })
+    ).toBe('')
   })
 })

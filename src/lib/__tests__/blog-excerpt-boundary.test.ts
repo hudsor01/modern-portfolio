@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   fitMetaDescription,
   isBioBoilerplate,
+  isUsableSeoText,
   LEDE_MAX,
   META_MAX,
   metaDescriptionNeedsDerivation,
@@ -624,7 +625,7 @@ describe('markdown stripping keeps literal underscores, asterisks and code', () 
   })
 })
 
-describe('opensWithAuthorBio agrees with the resolvers', () => {
+describe('isUsableSeoText agrees with the resolvers', () => {
   const OPENER = 'served in the National Guard for six years before moving into RevOps.'
   it.each([
     `&#73; ${OPENER}`,
@@ -645,13 +646,13 @@ describe('opensWithAuthorBio agrees with the resolvers', () => {
       excerpt: null,
       content: null,
     })
-    expect(opensWithAuthorBio(metaDescription)).toBe(resolverDiscards)
+    expect(isUsableSeoText(metaDescription)).toBe(!resolverDiscards)
   })
 
   it.each(['', '   ', '&nbsp;', '&#160; &nbsp;', '—', null, undefined])(
-    'does not call blank or markup-only %j a bio',
+    'does not call blank or markup-only %j usable',
     (text) => {
-      expect(opensWithAuthorBio(text)).toBe(false)
+      expect(isUsableSeoText(text)).toBe(false)
     }
   )
 })
@@ -800,6 +801,12 @@ describe('over-long meta descriptions are trimmed, never rejected', () => {
 })
 
 describe('fitMetaDescription', () => {
+  it('is not floored: a short derived value is kept (characterization)', () => {
+    expect(fitMetaDescription(`[Pipeline hygiene](https://example.com/${'a'.repeat(200)})`)).toBe(
+      'Pipeline hygiene'
+    )
+  })
+
   it('returns null, undefined and short values as sent', () => {
     expect(fitMetaDescription(null)).toBeNull()
     expect(fitMetaDescription(undefined)).toBeUndefined()
