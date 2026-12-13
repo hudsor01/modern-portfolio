@@ -7,13 +7,13 @@
  */
 import type { ChurnAnalyticsData, LeadAttributionData, LeadTrendData } from '@/types/analytics'
 
-export type LeadAttributionView = {
+type LeadAttributionView = {
   leadSources: { name: string; value: number; growth?: string }[]
   conversionSources: { source: string; conversions: number; conversion_rate: number }[]
   trendData: { month: string; leads: number; conversions: number }[]
 }
 
-export type ChurnMonthView = {
+type ChurnMonthView = {
   month: string
   churnRate: number
   retained: number
