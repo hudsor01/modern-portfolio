@@ -116,6 +116,9 @@ export function addHeadingIds(html: string): string {
   if (headings.length === 0) return html
 
   const edits: Edit[] = []
+  // Last `-n` suffix handed out per base slug: every lower suffix is already reserved
+  // (reservations only grow), so the search resumes there and stays linear overall.
+  const lastSuffix = new Map<string, number>()
   for (const h of headings) {
     const stored = normalizedStoredId(h)
     if (stored && !reserved.has(stored)) {
@@ -124,7 +127,12 @@ export function addHeadingIds(html: string): string {
     }
     const base = slugOf(textContent(h))
     let slug = base
-    for (let n = 2; reserved.has(slug); n++) slug = `${base}-${n}`
+    if (reserved.has(base)) {
+      let n = (lastSuffix.get(base) ?? 1) + 1
+      while (reserved.has(`${base}-${n}`)) n++
+      lastSuffix.set(base, n)
+      slug = `${base}-${n}`
+    }
     reserved.add(slug)
 
     const loc = h.sourceCodeLocation
@@ -140,9 +148,12 @@ export function addHeadingIds(html: string): string {
   }
   if (edits.length === 0) return html
 
-  let out = html
-  for (const e of edits.sort((a, b) => b.start - a.start)) {
-    out = out.slice(0, e.start) + e.text + out.slice(e.end)
+  const pieces: string[] = []
+  let cursor = 0
+  for (const e of edits.sort((a, b) => a.start - b.start)) {
+    pieces.push(html.slice(cursor, e.start), e.text)
+    cursor = e.end
   }
-  return out
+  pieces.push(html.slice(cursor))
+  return pieces.join('')
 }

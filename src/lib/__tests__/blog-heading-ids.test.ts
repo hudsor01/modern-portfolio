@@ -120,4 +120,53 @@ describe('addHeadingIds', () => {
       expect(id.startsWith(BLOG_ID_PREFIX)).toBe(false)
     }
   })
+  it('de-duplicates 50,000 identical headings in linear time', () => {
+    const start = performance.now()
+    const out = addHeadingIds('<h2>FAQ</h2>'.repeat(50_000))
+    const elapsed = performance.now() - start
+    const ids = idsOf(out)
+    expect(ids).toHaveLength(50_000)
+    expect(ids.slice(0, 3)).toEqual(['faq', 'faq-2', 'faq-3'])
+    expect(ids.at(-1)).toBe('faq-50000')
+    expect(new Set(ids).size).toBe(50_000)
+    expect(elapsed).toBeLessThan(5_000)
+  })
+
+  it('de-duplicates 50,000 empty headings in linear time', () => {
+    const start = performance.now()
+    const ids = idsOf(addHeadingIds('<h2></h2>'.repeat(50_000)))
+    const elapsed = performance.now() - start
+    expect(ids.slice(0, 3)).toEqual(['section', 'section-2', 'section-3'])
+    expect(new Set(ids).size).toBe(50_000)
+    expect(elapsed).toBeLessThan(5_000)
+  })
+
+  it('skips suffixes already reserved by stored ids, in order', () => {
+    const html = '<p id="faq-2"></p><h2>FAQ</h2><h2>FAQ</h2><h2>FAQ</h2>'
+    expect(idsOf(addHeadingIds(html))).toEqual(['faq', 'faq-3', 'faq-4'])
+  })
+
+  it('reserves a prefixed stored id held by a non-h2 element', () => {
+    const html = '<div id="user-content-x"></div><h2>X</h2>'
+    expect(idsOf(addHeadingIds(html))).toEqual(['x-2'])
+  })
+
+  it('keeps a prefixed stored id on an h2 when free', () => {
+    const html = '<h2 id="user-content-x">Other</h2>'
+    expect(addHeadingIds(html)).toBe(html)
+  })
+
+  it('leaves an unterminated start tag byte-identical', () => {
+    const html = '<h2>A</h2><h2 '
+    const out = addHeadingIds(html)
+    expect(out.startsWith('<h2 id="a">A</h2>')).toBe(true)
+    expect(out.replace(/ id="[^"]*"/g, '')).toBe(html)
+  })
+
+  it('splices at correct offsets with CRLF input', () => {
+    const html = '<p>a\r\nb</p>\r\n<h2>One</h2>\r\n<h2\r\nclass="c">Two</h2>\r\n'
+    const out = addHeadingIds(html)
+    expect(idsOf(out)).toEqual(['one', 'two'])
+    expect(out.replace(/ id="[^"]*"/g, '')).toBe(html)
+  })
 })
