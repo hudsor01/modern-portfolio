@@ -244,8 +244,8 @@ export const LEGIT_INLINE = [
 ].join('')
 
 /**
- * What only the full (HTML/RICH_TEXT) allow-list adds: id, width/height, small.
- * Stored form; LEGIT_FULL_EXTRA_SANITIZED is what the sanitizer returns for it.
+ * What only the full (HTML/RICH_TEXT) allow-list adds: width/height, small (ids
+ * are kept by both modes). Stored form; LEGIT_FULL_EXTRA_SANITIZED is what the sanitizer returns for it.
  */
 const LEGIT_FULL_EXTRA = [
   '<p><a href="#pricing">Jump to pricing</a> <a href="#missing">no target</a></p>',
@@ -264,11 +264,15 @@ const LEGIT_FULL_EXTRA_SANITIZED = [
 ].join('')
 
 /**
- * LEGIT_FULL_EXTRA as the inline allow-list leaves it: no ids, so the fragment
- * link matches nothing and stays, and the ARIA reference goes.
+ * LEGIT_FULL_EXTRA as the inline allow-list leaves it: ids kept and prefixed, the
+ * fragment link followed, the ARIA reference kept; only width/height and small go.
  */
-export const LEGIT_FULL_EXTRA_INLINE =
-  '<p><a href="#pricing">Jump to pricing</a> <a href="#missing">no target</a></p><h2>Pricing</h2><h3>Q3</h3><p>Fine print</p><p><img src="/images/b.png" alt="B"></p>'
+export const LEGIT_FULL_EXTRA_INLINE = [
+  '<p><a href="#user-content-pricing">Jump to pricing</a> <a href="#missing">no target</a></p>',
+  '<h2 id="user-content-pricing">Pricing</h2><h3 aria-describedby="user-content-q3-note" id="user-content-q3-2026-results">Q3</h3>',
+  '<p id="user-content-q3-note">Fine print</p>',
+  '<p><img src="/images/b.png" alt="B"></p>',
+].join('')
 
 /** Stored content the full allow-list keeps (as LEGIT_FULL_SANITIZED). */
 export const LEGIT_FULL = LEGIT_INLINE + LEGIT_FULL_EXTRA
@@ -456,3 +460,31 @@ export function fuzzInputs(seed: string, count: number): string[] {
   }
   return Array.from({ length: count }, () => gen(0))
 }
+
+/**
+ * Bodies whose H2s get generated ids in renderBlogBody (duplicates, entities,
+ * nested markup, no usable text, a stored unsafe id, a fence and an h1 title).
+ */
+export const HEADING_BODIES = {
+  MARKDOWN: [
+    '# Doc title',
+    '## FAQ',
+    'First.',
+    '## FAQ',
+    'Second.',
+    '## Pricing & Plans',
+    '[Jump](#pricing-plans)',
+    '## **Why** it matters',
+    '## ???',
+    '```',
+    '## not a heading',
+    '```',
+  ].join('\n\n'),
+  HTML: [
+    '<h1>Doc title</h1>',
+    '<h2 id="kept">Kept</h2>',
+    '<h2 id="__next_f">Bad id</h2>',
+    '<h2>Kept</h2>',
+    '<table><tr><td>1</td></tr></table>',
+  ].join(''),
+} as const

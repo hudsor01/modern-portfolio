@@ -19,6 +19,7 @@ import {
   LEGIT_INLINE,
   MARKDOWN_FIXTURE,
   EDGE_INPUTS,
+  HEADING_BODIES,
   PAYLOAD_BODIES,
   PAYLOADS,
 } from './blog-sanitize-fixtures'
@@ -143,8 +144,10 @@ describe('id policy (slug check, then the user-content- prefix)', () => {
     expect(kept).toBeGreaterThan(20)
   })
 
-  it('inline mode keeps no id at all', () => {
-    expect(sanitize('<h2 id="pricing">x</h2>', 'inline')).toBe('<h2>x</h2>')
+  it('inline mode prefixes ids like full', () => {
+    expect(sanitize('<h2 id="pricing">x</h2>', 'inline')).toBe(
+      '<h2 id="user-content-pricing">x</h2>'
+    )
   })
 })
 
@@ -350,5 +353,37 @@ describe('a second pass over sanitized output stays safe (it is not always a fix
     const once = full('<a href="/x">1<object><a href="/y">2</a></object></a>')
     expect(once).toBe('<a href="/x">1<a href="/y">2</a></a>')
     expect(full(once)).toBe('<a href="/x">1</a><a href="/y">2</a>')
+  })
+})
+
+describe('generated heading ids', () => {
+  const htmlOf = (parts: BlogBodyPart[], sanitizeFn: (h: string, m: BlogSanitizeMode) => string) =>
+    parts.flatMap((p) => (p.kind === 'html' ? [sanitizeFn(p.html, p.mode)] : [])).join('')
+
+  it('MARKDOWN: every H2 is served as user-content-<slug>', () => {
+    const parts = renderBlogBody({
+      content: HEADING_BODIES.MARKDOWN,
+      contentType: 'MARKDOWN',
+      title: 'Doc title',
+    })
+    const out = htmlOf(parts, sanitize)
+    for (const id of ['faq', 'faq-2', 'pricing-plans', 'why-it-matters', 'section']) {
+      expect(out, id).toContain(`id="user-content-${id}"`)
+    }
+    expect(out).toContain('href="#user-content-pricing-plans"')
+    const fence = parts.find((p) => p.kind === 'code')
+    expect(fence && fence.kind === 'code' ? fence.code : '').toContain('## not a heading')
+    expect(out).not.toContain('not-a-heading')
+  })
+
+  it('HTML: stored ids kept, unsafe ones replaced, h1 demoted and slugged', () => {
+    const out = htmlOf(
+      renderBlogBody({ content: HEADING_BODIES.HTML, contentType: 'HTML' }),
+      sanitize
+    )
+    for (const id of ['doc-title', 'kept', 'bad-id', 'kept-2']) {
+      expect(out, id).toContain(`id="user-content-${id}"`)
+    }
+    expect(out).not.toContain('__next_f')
   })
 })
