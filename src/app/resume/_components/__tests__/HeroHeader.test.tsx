@@ -59,7 +59,7 @@ describe('HeroHeader', () => {
 
   it('keeps social links hardened with 44px targets', () => {
     render(<HeroHeader {...base} />)
-    for (const label of ['Email', 'LinkedIn', 'GitHub', 'Website']) {
+    for (const label of ['Email', 'LinkedIn', 'GitHub']) {
       const a = screen.getByLabelText(label)
       expect(a.className).toContain('min-w-[44px]')
       expect(a.className).toContain('min-h-[44px]')
@@ -76,12 +76,16 @@ describe('HeroHeader', () => {
     expect(href('Email')).toBe('mailto:hudsor01@icloud.com')
     expect(href('LinkedIn')).toBe('https://www.linkedin.com/in/hudsor01')
     expect(href('GitHub')).toBe('https://github.com/hudsor01')
-    expect(href('Website')).toBe('https://richardwhudsonjr.com')
   })
 
-  it('takes the website link from SITE_ORIGIN, not a literal', () => {
+  it('has no Website link and no site URL literal', () => {
     const source = readFileSync(join(__dirname, '..', 'HeroHeader.tsx'), 'utf8')
-    expect(source).toContain('href: SITE_ORIGIN')
+    expect(source).not.toContain('SITE_ORIGIN')
+    expect(source).not.toContain('Globe')
     expect(source).not.toContain('richardwhudsonjr.com')
+    const { container } = render(<HeroHeader {...base} />)
+    expect(screen.queryByLabelText('Website')).toBeNull()
+    const row = container.querySelector('div.justify-center.gap-2.pt-6')!
+    expect(row.querySelectorAll('a')).toHaveLength(3)
   })
 })
