@@ -1,14 +1,6 @@
 // Partner Analytics Data for Portfolio Project
 // This is sample data for demonstration purposes
 
-export const leadAttributionData = [
-  { source: 'Organic Search', leads: 150, conversion: 0.12 },
-  { source: 'Paid Social', leads: 95, conversion: 0.08 },
-  { source: 'Email Marketing', leads: 120, conversion: 0.15 },
-  { source: 'Direct Traffic', leads: 80, conversion: 0.18 },
-  { source: 'Referrals', leads: 65, conversion: 0.22 },
-]
-
 export const staticChurnData = [
   { month: 'Jan 2024', churnRate: 5.2, cohortSize: 100, churned: 5, retained: 95 },
   { month: 'Feb 2024', churnRate: 4.8, cohortSize: 105, churned: 5, retained: 100 },
