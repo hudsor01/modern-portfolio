@@ -665,9 +665,10 @@ describe('no ad-hoc card chrome (SCALE-03)', () => {
       )
     )
     expect(children.filter((c) => c.endsWith(': none'))).toEqual([])
-    // Exact: the 11 asChild sites as of phase 24. A lost site (refactored to an expression
+    // Exact: the 11 asChild sites as of phase 24, plus the two table-of-contents cards (phase 43:
+    // toc-card.tsx <nav>, toc-list.tsx <details>). A lost site (refactored to an expression
     // child, or off asChild) must change this number on purpose, not slip under a floor.
-    expect(children, children.join('\n')).toHaveLength(11)
+    expect(children, children.join('\n')).toHaveLength(13)
   })
 
   it('C3: no portfolio-card, bare glass, glass/gradient/outline variants or inline radius', () => {
