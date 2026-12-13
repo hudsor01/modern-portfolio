@@ -658,6 +658,17 @@ describe('isUsableSeoText agrees with the resolvers', () => {
     `\`&#73;\` ${OPENER}`,
     F1_META,
     'Forecasts miss because stages are fiction.',
+    '—'.repeat(200),
+    '-'.repeat(90),
+    '.'.repeat(170),
+    '🚀'.repeat(90),
+    '😀'.repeat(80),
+    `${'😀'.repeat(79)}a`,
+    `Short fragment${' …'.repeat(40)}`,
+    `Short fragment${'...'.repeat(30)}`,
+    `${'a'.repeat(79)} ...`,
+    `${'a'.repeat(80)} ...`,
+    `${'Pipeline reviews drift. '.repeat(4)}…`,
   ])('judges %j the same way', (metaDescription) => {
     const resolverDiscards = !resolveMetaDescription({
       metaDescription,
@@ -665,6 +676,14 @@ describe('isUsableSeoText agrees with the resolvers', () => {
       content: null,
     })
     expect(isUsableSeoText(metaDescription)).toBe(!resolverDiscards)
+    // The excerpt resolvers apply the same rule at both lengths.
+    for (const maxLength of [undefined, LEDE_MAX]) {
+      const excerptDiscarded = !resolveExcerpt(
+        { excerpt: metaDescription, content: null },
+        { maxLength }
+      )
+      expect(excerptDiscarded, String(maxLength)).toBe(resolverDiscards)
+    }
   })
 
   it.each(['', '   ', '&nbsp;', '&#160; &nbsp;', '—', null, undefined])(

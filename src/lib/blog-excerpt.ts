@@ -275,18 +275,35 @@ function firstParagraph(content: string): string {
  */
 function usablePlain(plain: string): boolean {
   if (plain === '' || isBioBoilerplate(plain)) return false
-  if (plain.length < MIN_SEO_TEXT_LENGTH) return false
-  if (plain.length >= 2 * MIN_SEO_TEXT_LENGTH) return true
-  return Array.from(plain).length >= MIN_SEO_TEXT_LENGTH
+  // Measure what truncateAtBoundary keeps: a trailing ellipsis run is dropped,
+  // and text with no letter or number renders as nothing.
+  const core = plain.slice(0, trailingEllipsis(plain).start).trimEnd()
+  if (!LETTER_OR_NUMBER.test(core)) return false
+  if (core.length < MIN_SEO_TEXT_LENGTH) return false
+  if (core.length >= 2 * MIN_SEO_TEXT_LENGTH) return true
+  return Array.from(core).length >= MIN_SEO_TEXT_LENGTH
+}
+
+/**
+ * Stored excerpt/meta text as every resolver renders it at `max`, or '' when it
+ * is unusable. The one floor rule: `isUsableSeoText` and the resolvers both go
+ * through it, so they cannot disagree.
+ */
+function storedSeoText(raw: string | null | undefined, max: number): string {
+  // Bio detection runs on the plain text, so markup or a leading entity
+  // (`**I spent…**`, `&nbsp;I spent…`) cannot hide the opener.
+  const plain = stripMarkdownToPlain(raw ?? '')
+  return usablePlain(plain) ? truncateAtBoundary(plain, max) : ''
 }
 
 /**
  * True when stored excerpt/meta text is usable as is: after markdown stripping,
- * entity decoding and whitespace collapsing it is not a bio opener and has at
- * least MIN_SEO_TEXT_LENGTH code points.
+ * entity decoding and whitespace collapsing it is not a bio opener, has a letter
+ * or number, and keeps at least MIN_SEO_TEXT_LENGTH code points once a trailing
+ * ellipsis run is dropped.
  */
 export function isUsableSeoText(raw: string | null | undefined): boolean {
-  return usablePlain(stripMarkdownToPlain(raw ?? ''))
+  return storedSeoText(raw, META_MAX) !== ''
 }
 
 export function resolveExcerpt(
@@ -297,16 +314,12 @@ export function resolveExcerpt(
   opts: { maxLength?: number } = {}
 ): string {
   const max = opts.maxLength ?? EXCERPT_MAX
-  // Bio detection runs on the plain text, so markup or a leading entity
-  // (`**I spent…**`, `&nbsp;I spent…`) cannot hide the opener.
-  const stored = stripMarkdownToPlain(input.excerpt ?? '')
-  if (usablePlain(stored)) {
-    // A stored excerpt that is only markup (e.g. a lone image) or only an
-    // ellipsis leaves nothing; fall through to the body like an empty one.
-    const out = truncateAtBoundary(stored, max)
-    if (out !== '') return out
-  }
-  return truncateAtBoundary(firstParagraph(input.content ?? ''), max)
+  // Unusable stored text (bio, blank, markup- or ellipsis-only, under the
+  // floor) falls through to the body like an empty one.
+  return (
+    storedSeoText(input.excerpt, max) ||
+    truncateAtBoundary(firstParagraph(input.content ?? ''), max)
+  )
 }
 
 /**
@@ -349,12 +362,10 @@ export function resolveMetaDescription(input: {
   excerpt: string | null | undefined
   content: string | null | undefined
 }): string {
-  const stored = stripMarkdownToPlain(input.metaDescription ?? '')
-  if (usablePlain(stored)) {
-    const out = truncateAtBoundary(stored, META_MAX)
-    if (out !== '') return out
-  }
-  return resolveExcerpt({ excerpt: input.excerpt, content: input.content }, { maxLength: META_MAX })
+  return (
+    storedSeoText(input.metaDescription, META_MAX) ||
+    resolveExcerpt({ excerpt: input.excerpt, content: input.content }, { maxLength: META_MAX })
+  )
 }
 
 /**

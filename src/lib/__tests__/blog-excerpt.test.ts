@@ -379,13 +379,29 @@ describe('isUsableSeoText (D-07)', () => {
     [`**${plain(70)}** [x](https://example.com/${'b'.repeat(40)})`],
     [`&nbsp;&nbsp;${plain(MIN_SEO_TEXT_LENGTH - 1)}&nbsp;&nbsp;`],
     ['😀'.repeat(40)],
+    // No letter or number: the resolvers render nothing, whatever the length.
+    ['😀'.repeat(80)],
+    ['🚀'.repeat(90)],
+    ['—'.repeat(200)],
+    ['-'.repeat(90)],
+    ['.'.repeat(170)],
+    ['… '.repeat(90)],
+    [`${'— '.repeat(50)}${'😀 '.repeat(50)}`],
+    // A trailing ellipsis run is dropped before the floor is measured.
+    [`Short fragment${' …'.repeat(40)}`],
+    [`Short fragment${'...'.repeat(30)}`],
+    [`Short fragment${' ... …'.repeat(20)}`],
+    [`${plain(MIN_SEO_TEXT_LENGTH - 1)}…`],
+    [`${plain(MIN_SEO_TEXT_LENGTH - 1)} ...`],
   ])('is false for %j', (raw) => {
     expect(isUsableSeoText(raw)).toBe(false)
   })
 
   it.each([
     [plain(MIN_SEO_TEXT_LENGTH)],
-    ['😀'.repeat(80)],
+    [`${plain(MIN_SEO_TEXT_LENGTH)}…`],
+    [`${plain(MIN_SEO_TEXT_LENGTH)} ...`],
+    [`${'😀'.repeat(MIN_SEO_TEXT_LENGTH - 1)}a`],
     [
       'Pipeline data drifts from reality in seven predictable ways, and each one has a report that catches it.',
     ],

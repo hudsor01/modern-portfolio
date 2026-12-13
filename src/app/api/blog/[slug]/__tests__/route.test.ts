@@ -481,6 +481,22 @@ describe('PUT /api/blog/[slug]', () => {
     )
   })
 
+  it.each([
+    ['dashes', '—'.repeat(200)],
+    ['dots', '.'.repeat(170)],
+    ['emoji', '🚀'.repeat(90)],
+    ['ellipsis-padded fragment', `Short fragment${' …'.repeat(40)}`],
+  ])('loads the stored post and derives a letterless or padded %s meta', async (_name, meta) => {
+    const storedExcerpt =
+      'A real stored excerpt that describes the post, long enough to be kept as the derived meta description.'
+    primeFindFirst(samplePost, { content: 'Body text.', excerpt: storedExcerpt }, samplePost)
+    const res = await PUT(reqPut('hello', { metaDescription: meta }), ctx('hello'))
+    expect(res.status).toBe(200)
+    expectStoredBodyRead()
+    expect(dbMocks.findFirst).toHaveBeenCalledTimes(3)
+    expect(updatedSet()?.metaDescription).toBe(storedExcerpt)
+  })
+
   it('normalizes a too-long SEO title to 43 chars and derives a cleared one from the title', async () => {
     const longTitle = 'A Post Title Long Enough That It Never Fits the Search Result Budget'
     dbMocks.findFirst
@@ -568,11 +584,13 @@ describe('PUT /api/blog/[slug]', () => {
       },
       samplePost
     )
+    // A letterless excerpt is derived from the sent body, which has no usable
+    // paragraph, so it normalizes away and the stored excerpt is kept.
     const res = await PUT(
       reqPut('hello', {
         excerpt: '-'.repeat(501),
         metaDescription: bio,
-        content: 'A different opening paragraph from the body.',
+        content: 'Short.',
       }),
       ctx('hello')
     )
@@ -581,6 +599,19 @@ describe('PUT /api/blog/[slug]', () => {
     const set = updatedSet()
     expect(set).not.toHaveProperty('excerpt')
     expect(set).toMatchObject({ metaDescription: storedExcerpt })
+  })
+
+  it('derives a letterless sent excerpt and the bio meta from the sent body, no stored read', async () => {
+    const bio = 'I served in the National Guard for six years before moving into RevOps.'
+    const paragraph = 'A different opening paragraph from the body.'
+    primeFindFirst(samplePost, samplePost)
+    const res = await PUT(
+      reqPut('hello', { excerpt: '-'.repeat(501), metaDescription: bio, content: paragraph }),
+      ctx('hello')
+    )
+    expect(res.status).toBe(200)
+    expect(dbMocks.findFirst).toHaveBeenCalledTimes(2)
+    expect(updatedSet()).toMatchObject({ excerpt: paragraph, metaDescription: paragraph })
   })
 
   it('still clears a field sent as explicit null', async () => {
