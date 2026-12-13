@@ -157,8 +157,8 @@ export async function PUT(request: NextRequest, context: { params: Promise<{ slu
       return NextResponse.json(createErrorResponse('Blog post not found'), { status: 404 })
     }
 
-    // An unusable excerpt or meta (bio, blank/markup-only or under
-    // MIN_SEO_TEXT_LENGTH) is re-derived from the body, and an over-long meta
+    // An unusable excerpt or meta (bio, blank/markup-only, no letter or number,
+    // or under MIN_SEO_TEXT_LENGTH) is re-derived from the body, and an over-long meta
     // is trimmed. Normalized, never rejected, so an update can't fail on SEO
     // text. The stored body and excerpt are read only when needed: an unusable
     // field without new content, or a derived meta without a new excerpt (the

@@ -242,8 +242,10 @@ export async function POST(request: NextRequest) {
     const wordCount = body.content.split(/\s+/).length
     const readingTime = Math.ceil(wordCount / 200)
 
-    // An excerpt or meta that opens with the author bio is replaced by one
-    // derived from the body. Normalized, never rejected, so publishing can't fail.
+    // An unusable excerpt or meta (bio opener, blank or markup-only, no letter
+    // or number, or under MIN_SEO_TEXT_LENGTH once a trailing ellipsis is
+    // dropped) is replaced by one derived from the body, and an over-long meta
+    // is trimmed. Normalized, never rejected, so publishing can't fail.
     const seoText = normalizeStoredSeoText({
       excerpt: body.excerpt,
       metaDescription: body.metaDescription,
