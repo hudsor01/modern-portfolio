@@ -3,6 +3,7 @@ import type { APIRequestContext, Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 import { CHART_PAGES } from './_helpers/chart-pages'
 import { databaseAvailable, NEEDS_DATABASE } from './_helpers/database'
+import { routeDocument } from './_helpers/document-route'
 import { getOnly, settleLayout } from './_helpers/settle'
 import {
   checkedRouteGroups,
@@ -318,40 +319,14 @@ test('wide tables, code and long tokens stay inside a post @320px', async ({
   await getOnly(page)
   const gutter = await emulateClassicScrollbar(page, browserName)
   const probe = overflowProbe()
-  const injections: string[] = []
-  let injectError: string | undefined
-  // Registered after getOnly, so it sees the post document first; everything else falls
-  // back to getOnly, which still aborts every non-GET. A failed injection serves the
-  // original document and is reported after the navigation, so it cannot hang it.
-  await page.route(
-    (url) => url.pathname === post,
-    async (route) => {
-      const req = route.request()
-      if (req.method() !== 'GET' || req.resourceType() !== 'document') {
-        await route.fallback()
-        return
-      }
-      const response = await route.fetch()
-      const original = await response.text()
-      let body = original
-      try {
-        body = injectProbe(original, probe)
-      } catch (error) {
-        injectError = String(error)
-      }
-      injections.push(body)
-      const headers = { ...response.headers() }
-      delete headers['content-encoding']
-      delete headers['content-length']
-      await route.fulfill({ status: response.status(), headers, body })
-    },
-  )
+  // Registered after getOnly, so it sees the post document first.
+  const injected = await routeDocument(page, post as string, (html) => injectProbe(html, probe))
 
   await page.setViewportSize({ width: 320, height: 800 })
   await page.goto(post as string)
-  expect(injectError, 'the probe was injected').toBeUndefined()
-  expect(injections, 'the post document was intercepted once').toHaveLength(1)
-  expect(injections[0], 'the probe is in the HTML before fulfil').toContain(probe)
+  expect(injected.error(), 'the probe was injected').toBeUndefined()
+  expect(injected.bodies, 'the post document was intercepted once').toHaveLength(1)
+  expect(injected.bodies[0], 'the probe is in the HTML before fulfil').toContain(probe)
   await page.waitForLoadState('networkidle')
   // Hydrated: React has attached its fiber to the article container.
   await page.waitForFunction(() => {
