@@ -35,9 +35,17 @@ import { GET as rssGET } from '@/app/api/blog/rss/route'
 import { BlogPostJsonLd } from '@/components/seo/blog-json-ld'
 import { BreadcrumbListJsonLd } from '@/components/seo/json-ld/breadcrumb-json-ld'
 import { ogImageUrl } from '@/lib/absolute-url'
-import { CONTENT_HEAD_CHARS, LEDE_MAX, resolveExcerpt } from '@/lib/blog-excerpt'
+import {
+  CONTENT_HEAD_CHARS,
+  LEDE_MAX,
+  resolveExcerpt,
+  resolveMetaDescription,
+} from '@/lib/blog-excerpt'
 import type { BlogPostData } from '@/types/api'
 import BlogPostPage, { generateMetadata } from '../page'
+
+const META_FALLBACK =
+  'A meta fallback description for the post that is long enough to count as a stored meta.'
 
 const LEGACY_META_TITLE = 'Forecast Accuracy Starts With Data Hygiene: Stage mapping an'
 const FULL_TITLE = 'Forecast Accuracy Starts With Data Hygiene: Stage mapping and duplicate rules'
@@ -152,7 +160,7 @@ describe('post lede matches the RSS description', () => {
       ...row(null, FULL_TITLE),
       content: body,
       excerpt: null,
-      metaDescription: 'A meta fallback description for the post.',
+      metaDescription: META_FALLBACK,
     }
     mocks.findFirst.mockResolvedValue(stored)
     const page = await BlogPostPage({ params: Promise.resolve({ slug: 'forecast' }) })
@@ -176,8 +184,33 @@ describe('post lede matches the RSS description', () => {
     const res = await rssGET(new NextRequest('http://localhost:3000/api/blog/rss?format=json'))
     const feed = (await res.json()) as { data: { posts: { description: string }[] } }
 
-    expect(pageLede).toBe('A meta fallback description for the post.')
+    expect(pageLede).toBe(META_FALLBACK)
     expect(feed.data.posts[0]?.description).toBe(pageLede)
+  })
+})
+
+describe('stored fragments never reach metadata (D-08)', () => {
+  it('derives description, og and twitter from the body, not a 22-character excerpt', async () => {
+    mocks.findFirst.mockResolvedValue({
+      ...row(null, FULL_TITLE),
+      excerpt: 'A clean short excerpt.',
+      metaDescription: 'Short meta',
+    })
+    const meta = await generateMetadata({ params: Promise.resolve({ slug: 'forecast' }) })
+    const expected = resolveMetaDescription({
+      metaDescription: null,
+      excerpt: null,
+      content: row(null, FULL_TITLE).content,
+    })
+    expect(expected).not.toBe('')
+    expect(meta.description).toBe(expected)
+    expect(meta.openGraph?.description).toBe(expected)
+    expect((meta.twitter as { description?: string } | null | undefined)?.description).toBe(
+      expected
+    )
+    expect(`${meta.description}${meta.openGraph?.description}`).not.toContain(
+      'A clean short excerpt.'
+    )
   })
 })
 

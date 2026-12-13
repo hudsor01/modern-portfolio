@@ -13,6 +13,9 @@ vi.mock('@/lib/logger', () => {
 
 import { RelatedPosts } from '../related-posts'
 
+const NORMAL_EXCERPT =
+  'A normal excerpt that describes the post well and is long enough to be kept as stored.'
+
 const BOILERPLATE =
   'I spent six years in the Texas Army National Guard learning leadership and discipline.'
 const PARAGRAPH =
@@ -44,10 +47,10 @@ describe('RelatedPosts excerpts', () => {
   })
 
   it('derives excerpts for boilerplate and keeps normal ones', async () => {
-    mocks.rows.mockResolvedValue([row('a', 'A normal excerpt.'), row('b', BOILERPLATE)])
+    mocks.rows.mockResolvedValue([row('a', NORMAL_EXCERPT), row('b', BOILERPLATE)])
     const tree = await RelatedPosts(PROPS)
     const all = texts(tree)
-    expect(all).toContain('A normal excerpt.')
+    expect(all).toContain(NORMAL_EXCERPT)
     expect(all.some((t) => t.startsWith('Forecast accuracy collapses'))).toBe(true)
     expect(all.join(' ')).not.toContain('National Guard')
     expect(all.join(' ')).not.toContain('# H')
@@ -55,7 +58,7 @@ describe('RelatedPosts excerpts', () => {
 
   it('shows a related title without a stored brand suffix', async () => {
     mocks.rows.mockResolvedValue([
-      { ...row('a', 'A normal excerpt.'), title: 'Pipeline Velocity | Richard Hudson' },
+      { ...row('a', NORMAL_EXCERPT), title: 'Pipeline Velocity | Richard Hudson' },
     ])
     const tree = await RelatedPosts(PROPS)
     const all = texts(tree)

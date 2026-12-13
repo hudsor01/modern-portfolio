@@ -18,6 +18,9 @@ import { GET } from '@/app/api/blog/rss/route'
 import { resolvePostLede } from '@/lib/blog-excerpt'
 import { expectSanitized500, expectWhereSql } from '@/lib/__tests__/_shared/api-route'
 
+const META_FALLBACK =
+  'A meta fallback description for the post that is long enough to count as a stored meta.'
+
 const fakePosts = [
   {
     id: 'p1',
@@ -35,7 +38,7 @@ const fakePosts = [
     title: 'Second & Special <chars>',
     slug: 'second',
     excerpt: null,
-    metaDescription: 'fallback',
+    metaDescription: META_FALLBACK,
     publishedAt: new Date('2026-02-01T00:00:00Z'),
     createdAt: new Date('2026-01-31T00:00:00Z'),
     author: null,
@@ -74,7 +77,23 @@ describe('GET /api/blog/rss', () => {
   it('falls back to metaDescription when excerpt is null', async () => {
     const res = await GET(req('?format=json'))
     const body = await res.json()
-    expect(body.data.posts[1].description).toBe('fallback')
+    expect(body.data.posts[1].description).toBe(META_FALLBACK)
+  })
+
+  it('derives the description from the body when the stored excerpt is a fragment (D-08)', async () => {
+    const para =
+      'Forecast accuracy collapses when stages are seller-defined instead of buyer-defined.'
+    dbMocks.findMany.mockResolvedValue([
+      {
+        ...fakePosts[0],
+        excerpt: 'A clean short excerpt.',
+        metaDescription: null,
+        contentHead: para,
+      },
+    ])
+    const res = await GET(req('?format=json'))
+    const body = await res.json()
+    expect(body.data.posts[0].description).toBe(para)
   })
 
   it('falls back to default author/category when author/category null', async () => {
@@ -167,7 +186,7 @@ describe('GET /api/blog/rss', () => {
     const row = {
       ...fakePosts[0],
       excerpt: null,
-      metaDescription: 'A meta fallback description.',
+      metaDescription: META_FALLBACK,
       contentHead,
     }
     dbMocks.findMany.mockResolvedValue([row])

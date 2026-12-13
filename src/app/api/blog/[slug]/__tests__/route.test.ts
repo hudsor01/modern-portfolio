@@ -322,7 +322,7 @@ describe('PUT /api/blog/[slug]', () => {
   it('derives a bio-opener meta from the stored excerpt and leaves the omitted excerpt alone', async () => {
     const bio = 'I served in the National Guard for six years before moving into RevOps.'
     const storedExcerpt =
-      'Stage definitions drift from how buyers decide. Here is how to pin them down.'
+      'Stage definitions drift from how buyers decide. Here is how to pin them down, stage by stage, in one quarter.'
     primeFindFirst(
       samplePost,
       {
@@ -341,7 +341,7 @@ describe('PUT /api/blog/[slug]', () => {
   it('reads the stored excerpt for a bio meta sent with new content but no excerpt', async () => {
     const bio = 'I served in the National Guard for six years before moving into RevOps.'
     const storedExcerpt =
-      'Coverage is a ratio, not a promise. Track it weekly against weighted quota.'
+      'Coverage is a ratio, not a promise. Track it weekly against weighted quota, by segment and by quarter.'
     primeFindFirst(samplePost, { content: 'old body', excerpt: storedExcerpt }, samplePost)
     const res = await PUT(
       reqPut('hello', {
@@ -404,14 +404,17 @@ describe('PUT /api/blog/[slug]', () => {
       samplePost,
       {
         content: 'Body text.',
-        excerpt: 'A real stored excerpt that describes the post.',
+        excerpt:
+          'A real stored excerpt that describes the post, long enough to be kept as the derived meta description.',
       },
       samplePost
     )
     const res = await PUT(reqPut('hello', { metaDescription: '&nbsp;'.repeat(40) }), ctx('hello'))
     expect(res.status).toBe(200)
     expect(dbMocks.findFirst).toHaveBeenCalledTimes(3)
-    expect(updatedSet()?.metaDescription).toBe('A real stored excerpt that describes the post.')
+    expect(updatedSet()?.metaDescription).toBe(
+      'A real stored excerpt that describes the post, long enough to be kept as the derived meta description.'
+    )
   })
 
   it('normalizes a too-long SEO title to 43 chars and derives a cleared one from the title', async () => {

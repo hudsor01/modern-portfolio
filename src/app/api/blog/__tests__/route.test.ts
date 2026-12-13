@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { NextRequest, NextResponse } from 'next/server'
 import { PgDialect } from 'drizzle-orm/pg-core'
 import type { SQL } from 'drizzle-orm'
-import { normalizeStoredSeoText } from '@/lib/blog-excerpt'
+import { LEDE_MAX, normalizeStoredSeoText, resolveExcerpt } from '@/lib/blog-excerpt'
 
 // Disable rate limiting and CSRF guards by default — exercise them via
 // explicit overrides per test.
@@ -577,15 +577,39 @@ describe('POST /api/blog', () => {
     expect(values.metaDescription ?? null).toBeNull()
   })
 
-  it('stores a normal meta and excerpt exactly as sent', async () => {
+  it('stores a body-derived excerpt for a short excerpt (D-09, normalize never reject)', async () => {
+    const content =
+      'Win rates fall when discovery skips the economic buyer. Fix the qualification step first.'
+    const res = await POST(reqPost({ ...validBody, content, excerpt: 'A clean short excerpt.' }))
+    expect(res.status).toBe(201)
+    expect(insertedValues(dbMocks.insertValues)?.excerpt).toBe(
+      resolveExcerpt({ excerpt: null, content }, { maxLength: LEDE_MAX })
+    )
+  })
+
+  it('stores a null excerpt when a short excerpt has no usable body paragraph, still 201', async () => {
+    const res = await POST(
+      reqPost({ ...validBody, content: 'Tiny.\n\nAlso tiny.', excerpt: 'A clean short excerpt.' })
+    )
+    expect(res.status).toBe(201)
+    expect(insertedValues(dbMocks.insertValues)?.excerpt ?? null).toBeNull()
+  })
+
+  it('stores a usable (80+ character) meta and excerpt exactly as sent', async () => {
     const meta =
       'Seven ways CRM pipeline data drifts from reality, the reports that catch each one, and the systems that keep it accurate.'
     const res = await POST(
-      reqPost({ ...validBody, excerpt: 'A short, real excerpt.', metaDescription: meta })
+      reqPost({
+        ...validBody,
+        excerpt:
+          'A real excerpt that describes the post and is long enough to be stored exactly as it was sent.',
+        metaDescription: meta,
+      })
     )
     expect(res.status).toBe(201)
     expect(insertedValues(dbMocks.insertValues)).toMatchObject({
-      excerpt: 'A short, real excerpt.',
+      excerpt:
+        'A real excerpt that describes the post and is long enough to be stored exactly as it was sent.',
       metaDescription: meta,
     })
   })
@@ -620,11 +644,11 @@ describe('POST /api/blog', () => {
   })
 
   it('stores the real text when a long run of entities precedes it', async () => {
-    const meta = `${'&nbsp;'.repeat(170)} Real meta description for the post.`
+    const meta = `${'&nbsp;'.repeat(170)} Real meta description for the post, long enough to be stored once the entities are decoded away.`
     const res = await POST(reqPost({ ...validBody, metaDescription: meta }))
     expect(res.status).toBe(201)
     expect(insertedValues(dbMocks.insertValues)?.metaDescription).toBe(
-      'Real meta description for the post.'
+      'Real meta description for the post, long enough to be stored once the entities are decoded away.'
     )
   })
 

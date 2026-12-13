@@ -331,7 +331,13 @@ describe('listBlogPosts', () => {
   })
 
   it('anonymous items carry no content or searchVector and match the full mapper otherwise', async () => {
-    findMany.mockResolvedValue([{ ...base, excerpt: 'Stored excerpt.' }])
+    findMany.mockResolvedValue([
+      {
+        ...base,
+        excerpt:
+          'Stored excerpt and long enough to be kept as a real summary of the post in every list.',
+      },
+    ])
     const [item] = await listBlogPosts({ limit: 5 }, false)
     expect(item).toBeDefined()
     expect('content' in (item as object)).toBe(false)
@@ -341,7 +347,8 @@ describe('listBlogPosts', () => {
     )
     expect(item).toEqual({
       ...full,
-      excerpt: 'Stored excerpt.',
+      excerpt:
+        'Stored excerpt and long enough to be kept as a real summary of the post in every list.',
       author: { id: 'a1', name: 'Jane', slug: 'jane', avatar: undefined },
     })
     // Even when the row carries the whole author, the item keeps only its public profile.
@@ -361,10 +368,24 @@ describe('listBlogPosts', () => {
     expect(item?.excerpt).toContain('Forecast accuracy')
   })
 
+  it('derives from the body head when the stored excerpt is a 22-character fragment (D-08)', async () => {
+    findMany.mockResolvedValue([
+      { ...base, excerpt: 'A clean short excerpt.', contentHead: `# H\n\n${PARA}` },
+    ])
+    const [item] = await listBlogPosts({ limit: 5 }, false)
+    expect(item?.excerpt).toBe(PARA)
+  })
+
   it('leaves excerpt undefined when nothing resolves', async () => {
     findMany.mockResolvedValue([{ ...base, contentHead: '' }])
     const [item] = await listBlogPosts({ limit: 5 }, false)
     expect(item?.excerpt).toBeUndefined()
+  })
+
+  it('admin: a short stored excerpt is returned as written (no derivation)', async () => {
+    findMany.mockResolvedValue([{ ...base, excerpt: 'A clean short excerpt.' }])
+    const [item] = await listBlogPosts({ limit: 100 }, true)
+    expect(item?.excerpt).toBe('A clean short excerpt.')
   })
 
   it('admin: full columns, no extras, content kept', async () => {

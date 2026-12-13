@@ -35,6 +35,9 @@ import BlogCategoryPage from '../page'
 import { BlogFeaturedImage } from '@/components/blog/blog-featured-image'
 import { BlogCardCover } from '@/components/blog/blog-card-cover'
 
+const NORMAL_EXCERPT =
+  'A normal excerpt that describes the post well and is long enough to be kept as stored.'
+
 const BOILERPLATE =
   'I spent six years in the Texas Army National Guard learning leadership and discipline.'
 const PARAGRAPH =
@@ -75,7 +78,7 @@ describe('category page cards', () => {
       slug: 'revenue-operations',
       description: null,
       postCount: 2,
-      posts: [post(1, 'A normal excerpt.'), post(2, BOILERPLATE)],
+      posts: [post(1, NORMAL_EXCERPT), post(2, BOILERPLATE)],
     })
     const call = mocks.findFirst.mock.calls
     const tree = await BlogCategoryPage({
@@ -117,7 +120,7 @@ describe('category page cards', () => {
     // Same 16:10 card cover and chip look as the /blog cards.
     expect(variants).toEqual(['card', 'card'])
     expect(chipClasses.every((c) => c.startsWith(CATEGORY_CHIP_CLASSES))).toBe(true)
-    expect(descriptions[0]).toBe('A normal excerpt.')
+    expect(descriptions[0]).toBe(NORMAL_EXCERPT)
     expect(descriptions[1]).toContain('Forecast accuracy collapses')
     expect(descriptions[1]).not.toContain('National Guard')
     expect(titleClasses.every((c) => c.includes('line-clamp-3'))).toBe(true)

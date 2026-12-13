@@ -701,9 +701,12 @@ describe('normalizeStoredSeoText (what the admin API stores)', () => {
     }
   )
 
-  it('derives the meta from a kept non-bio excerpt before the body', () => {
+  it.each([
+    ['a bio meta', F1_META],
+    ['a short meta (D-09)', 'Short meta'],
+  ])('derives the meta from a kept non-bio excerpt before the body: %s', (_label, meta) => {
     const out = normalizeStoredSeoText({
-      metaDescription: F1_META,
+      metaDescription: meta,
       excerpt: C_EXCERPT,
       content: F1_BODY,
     })
@@ -769,18 +772,6 @@ describe('seoTextNeedsDerivation and short SEO text (D-09)', () => {
     expect(
       normalizeStoredSeoText({ excerpt: SHORT, metaDescription: undefined, content: '' }).excerpt
     ).toBeNull()
-  })
-
-  it('replaces a short meta using the kept excerpt', () => {
-    const out = normalizeStoredSeoText({
-      excerpt: C_EXCERPT,
-      metaDescription: 'Short meta',
-      content: F1_BODY,
-    })
-    expect(out.excerpt).toBe(C_EXCERPT)
-    expect(out.metaDescription).toBe(
-      resolveMetaDescription({ metaDescription: null, excerpt: C_EXCERPT, content: F1_BODY })
-    )
   })
 
   it('derives a short meta from currentExcerpt when the excerpt was omitted', () => {
