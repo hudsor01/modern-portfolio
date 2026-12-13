@@ -6,7 +6,8 @@ import { brandTitle } from '@/lib/brand'
 import { OG_PAGES, type OgPageKey } from '@/data/og-pages'
 import { SERVICE_METRO } from '@/lib/contact-info'
 
-const SITE_DESCRIPTION = `Revenue Operations Professional in ${SERVICE_METRO}. Salesloft Admin (L1/L2) and HubSpot RevOps certified. ${REVENUE_IMPACT} in partner revenue managed; ${PROJECT_COUNT} case studies.`
+/** The site-wide description; also the last-resort description of a blog post. */
+export const SITE_DESCRIPTION = `Revenue Operations Professional in ${SERVICE_METRO}. Salesloft Admin (L1/L2) and HubSpot RevOps certified. ${REVENUE_IMPACT} in partner revenue managed; ${PROJECT_COUNT} case studies.`
 
 export const baseMetadata: Metadata = {
   metadataBase: new URL(SITE_ORIGIN),

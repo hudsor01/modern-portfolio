@@ -15,6 +15,7 @@ import { db } from '@/lib/db'
 import { withDbRetry } from '@/lib/db-retry'
 import { blogPosts } from '@/db/schema'
 import { canonicalUrl } from '@/lib/absolute-url'
+import { SITE_DESCRIPTION } from '@/app/shared-metadata'
 import { resolveMetaDescription, resolvePostLede } from '@/lib/blog-excerpt'
 import { safeFeaturedImageUrl } from '@/lib/featured-image-url'
 import { BLOG_POST_COLUMNS } from '@/lib/blog-columns'
@@ -139,12 +140,14 @@ export async function generateMetadata({ params }: BlogPostPageProps): Promise<M
   const { title, shareTitle } = seoTitleMetadata(
     resolved.text ? resolved : { text: 'Blog', branded: true }
   )
+  // Last resort when neither stored text nor the body yields a usable description.
+  const description = post.metaDescription || SITE_DESCRIPTION
   return {
     title,
-    description: post.metaDescription,
+    description,
     openGraph: {
       title: shareTitle,
-      description: post.metaDescription,
+      description,
       url: postUrl,
       siteName: 'Richard Hudson',
       images: [
@@ -166,7 +169,7 @@ export async function generateMetadata({ params }: BlogPostPageProps): Promise<M
     twitter: {
       card: 'summary_large_image',
       title: shareTitle,
-      description: post.metaDescription,
+      description,
       images: [ogImage.url],
     },
     alternates: {

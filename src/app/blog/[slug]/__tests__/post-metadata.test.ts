@@ -35,6 +35,7 @@ import { GET as rssGET } from '@/app/api/blog/rss/route'
 import { BlogPostJsonLd } from '@/components/seo/blog-json-ld'
 import { BreadcrumbListJsonLd } from '@/components/seo/json-ld/breadcrumb-json-ld'
 import { ogImageUrl } from '@/lib/absolute-url'
+import { baseMetadata } from '@/app/shared-metadata'
 import {
   CONTENT_HEAD_CHARS,
   LEDE_MAX,
@@ -211,6 +212,27 @@ describe('stored fragments never reach metadata (D-08)', () => {
     expect(`${meta.description}${meta.openGraph?.description}`).not.toContain(
       'A clean short excerpt.'
     )
+  })
+})
+
+describe('last-resort description (IN-04)', () => {
+  beforeEach(() => mocks.findFirst.mockReset())
+
+  it('uses the site-wide description when neither stored text nor the body yields one', async () => {
+    mocks.findFirst.mockResolvedValue({
+      ...row(null, FULL_TITLE),
+      // A real but short excerpt and meta (under the floor), and a body with no
+      // prose paragraph: a table, then a code fence.
+      excerpt: 'A clean short excerpt.',
+      metaDescription: 'Short meta',
+      content: '| Stage | Rate |\n|---|---|\n| SQL | 42% |\n\n```\ncode only\n```',
+    })
+    const meta = await generateMetadata({ params: Promise.resolve({ slug: 'forecast' }) })
+    const site = baseMetadata.description
+    expect(typeof site).toBe('string')
+    expect(meta.description).toBe(site)
+    expect(meta.openGraph?.description).toBe(site)
+    expect((meta.twitter as { description?: string } | null | undefined)?.description).toBe(site)
   })
 })
 
