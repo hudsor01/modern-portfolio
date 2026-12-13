@@ -29,6 +29,7 @@ import { createBlogPostSchema, PostStatusSchema } from '@/lib/schemas'
 import { SITE_ORIGIN, canonicalUrl } from '@/lib/absolute-url'
 import { BLOG_POST_COLUMNS } from '@/lib/blog-columns'
 import { recomputeTaxonomyCounts } from '@/lib/blog-counts'
+import { resolveDateBound } from '@/lib/data-formatters'
 import { normalizeSeoTitle } from '@/lib/post-title'
 import { fitStoredText, normalizeStoredSeoText, STORED_TEXT_LIMITS } from '@/lib/blog-excerpt'
 
@@ -110,26 +111,34 @@ export async function GET(request: NextRequest) {
       filters.published = searchParams.get('published') === 'true'
     }
 
-    // Date range filter. Validated for the same reason as `status`: an
-    // unparseable date throws RangeError when Drizzle encodes the timestamp
-    // param, and a year outside 1-9999 (JS accepts year 0 and +/- expanded
-    // years) encodes to an ISO string Postgres rejects — either way a 500 for
-    // bad client input instead of a 400.
+    // Date bounds. Each is optional and independent: dateFrom alone is
+    // publishedAt >= from, dateTo alone is publishedAt <= to. A date-only value
+    // (YYYY-MM-DD) is an America/Chicago calendar day, the end bound inclusive
+    // of its last millisecond; a full timestamp is the exact instant. An
+    // unparseable or out-of-range bound (years 1-9999) or a reversed range is
+    // a 400 before any DB read: an unparseable date throws RangeError when
+    // Drizzle encodes the timestamp param, and years outside 1-9999 encode to
+    // strings Postgres rejects. Nothing is logged on these 400s.
     const dateFrom = searchParams.get('dateFrom')
     const dateTo = searchParams.get('dateTo')
-    if (dateFrom && dateTo) {
-      const isQueryableDate = (value: string) => {
-        const date = new Date(value)
-        const year = date.getUTCFullYear()
-        return !Number.isNaN(date.getTime()) && year >= 1 && year <= 9999
+    const from = dateFrom ? resolveDateBound(dateFrom, 'start') : undefined
+    const to = dateTo ? resolveDateBound(dateTo, 'end') : undefined
+    if (from === null || to === null) {
+      return NextResponse.json(
+        createErrorResponse('Invalid dateFrom/dateTo; must be ISO 8601 dates in years 1-9999'),
+        { status: 400 }
+      )
+    }
+    if (from && to && from.getTime() > to.getTime()) {
+      return NextResponse.json(createErrorResponse('dateFrom must be on or before dateTo'), {
+        status: 400,
+      })
+    }
+    if (from || to) {
+      filters.dateRange = {
+        ...(from && { from: from.toISOString() }),
+        ...(to && { to: to.toISOString() }),
       }
-      if (!isQueryableDate(dateFrom) || !isQueryableDate(dateTo)) {
-        return NextResponse.json(
-          createErrorResponse('Invalid dateFrom/dateTo; must be ISO 8601 dates in years 1-9999'),
-          { status: 400 }
-        )
-      }
-      filters.dateRange = { from: dateFrom, to: dateTo }
     }
 
     // Public callers see only PUBLISHED, non-soft-deleted posts, whatever they

@@ -324,7 +324,6 @@ describe('GET /api/blog', () => {
   })
 
   const BAD_BOUND = 'Invalid dateFrom/dateTo; must be ISO 8601 dates in years 1-9999'
-  const PUBLISHED_GATE = '"blog_posts"."status" = $1 and "blog_posts"."deletedAt" is null'
 
   describe('date bounds (BLOG-09)', () => {
     it.each([
@@ -380,12 +379,13 @@ describe('GET /api/blog', () => {
         const res = await GET(reqGet(query))
         expect(res.status).toBe(200)
         const { sql, params } = whereSql()
-        expect(sql).toContain(PUBLISHED_GATE)
-        expect(params[0]).toBe('PUBLISHED')
+        // Date clauses come first, so the status param is last.
+        expect(sql).toMatch(/"blog_posts"\."status" = \$\d+ and "blog_posts"\."deletedAt" is null/)
+        expect(params.at(-1)).toBe('PUBLISHED')
         const ops = (bounds ?? []).map(([op]) => op)
         expect(sql.includes('"publishedAt" >=')).toBe(ops.includes('>='))
         expect(sql.includes('"publishedAt" <=')).toBe(ops.includes('<='))
-        expect(params.slice(1).map((p) => (p instanceof Date ? p.toISOString() : p))).toEqual(
+        expect(params.slice(0, -1).map((p) => (p instanceof Date ? p.toISOString() : p))).toEqual(
           (bounds ?? []).map(([, iso]) => iso)
         )
       }
