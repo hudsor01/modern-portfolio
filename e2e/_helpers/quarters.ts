@@ -10,7 +10,7 @@
  */
 export const EXPECTED_TREND_QUARTERS = 7
 
-function chicagoYearMonth(now: Date): { year: number; month: number } {
+export function chicagoYearMonth(now: Date): { year: number; month: number } {
   const parts = new Intl.DateTimeFormat('en-US', {
     timeZone: 'America/Chicago',
     year: 'numeric',
