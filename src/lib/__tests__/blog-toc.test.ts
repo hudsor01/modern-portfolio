@@ -76,7 +76,7 @@ describe('postToc', () => {
       get html(): string {
         throw new Error('boom')
       },
-    } as unknown
+    } as unknown as BlogBodyPart
     expect(postToc([bad])).toEqual([])
     expect(logError).toHaveBeenCalledTimes(1)
   })
