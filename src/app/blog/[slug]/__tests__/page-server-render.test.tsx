@@ -260,7 +260,7 @@ describe('the served /blog/[slug] HTML (server render, no jsdom)', () => {
       .join('\n\n')
 
     it('lists the served H2 ids in order in both lists, with nothing active', async () => {
-      const { html, doc } = await page(`Intro\n\n${FOUR}`)
+      const { html, doc } = await page(`# A Post\n\nIntro\n\n${FOUR}`)
       expect(html).toContain('id="post-toc-label"')
       const ids = find(doc, (el) => el.tagName === 'h2' && !!attr(el, 'id')).map((el) =>
         attr(el, 'id')
@@ -297,7 +297,7 @@ describe('the served /blog/[slug] HTML (server render, no jsdom)', () => {
     })
 
     it('shows no table of contents at 3 headings', async () => {
-      const { html } = await page('## One\n\nx\n\n## Two\n\nx\n\n## Three\n\nx')
+      const { html } = await page('# A Post\n\n## One\n\nx\n\n## Two\n\nx\n\n## Three\n\nx')
       expect(html).not.toContain('post-toc-label')
       expect(html).not.toContain('<details')
     })
