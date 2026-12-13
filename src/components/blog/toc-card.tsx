@@ -7,9 +7,15 @@ import { TocList } from './toc-list'
 
 /**
  * Where a heading counts as reached: the `.blog-content h2` scroll-margin-top of
- * 5rem, which is 70px at the 14px root (the sticky header is 56px).
+ * 5rem (globals.css; pinned by toc-card.test.tsx), which is 70px at the 14px root
+ * (the sticky header is 56px). The observer's rootMargin derives from the same value.
  */
-const SPY_LINE_PX = 70
+const SPY_LINE_REM = 5
+const ROOT_FONT_PX = 14
+const SPY_LINE_PX = SPY_LINE_REM * ROOT_FONT_PX
+
+/** The card is `hidden lg:block`; Tailwind lg is 64rem (media queries use the 16px initial size). */
+const DESKTOP_QUERY = '(min-width: 64rem)'
 
 /**
  * Desktop table of contents. The list is complete and every link works without
@@ -19,8 +25,23 @@ const SPY_LINE_PX = 70
 export function TocCard({ entries }: { entries: readonly TocEntry[] }) {
   const [current, setCurrent] = useState<string | null>(null)
 
+  // False until the query has been read after mount, so a hidden card never observes.
+  const [displayed, setDisplayed] = useState(false)
+
   useEffect(() => {
-    if (typeof IntersectionObserver === 'undefined') return undefined
+    if (typeof window.matchMedia !== 'function') {
+      setDisplayed(true)
+      return undefined
+    }
+    const mq = window.matchMedia(DESKTOP_QUERY)
+    const sync = () => setDisplayed(mq.matches)
+    sync()
+    mq.addEventListener('change', sync)
+    return () => mq.removeEventListener('change', sync)
+  }, [])
+
+  useEffect(() => {
+    if (!displayed || typeof IntersectionObserver === 'undefined') return undefined
     try {
       const targets = entries
         .map((entry) => ({ id: entry.id, el: document.getElementById(entry.id) }))
@@ -32,7 +53,9 @@ export function TocCard({ entries }: { entries: readonly TocEntry[] }) {
         }
         setCurrent((previous) => (previous === next ? previous : next))
       }
-      const observer = new IntersectionObserver(update, { rootMargin: '-70px 0px -65% 0px' })
+      const observer = new IntersectionObserver(update, {
+        rootMargin: `-${SPY_LINE_PX}px 0px -65% 0px`,
+      })
       for (const t of targets) observer.observe(t.el)
       update()
       return () => observer.disconnect()
@@ -40,7 +63,7 @@ export function TocCard({ entries }: { entries: readonly TocEntry[] }) {
       // A failed marker must never affect reading.
       return undefined
     }
-  }, [entries])
+  }, [entries, displayed])
 
   return (
     <Card asChild padding="md" className="flex flex-col gap-6">

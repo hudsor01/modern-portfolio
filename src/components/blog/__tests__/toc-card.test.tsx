@@ -1,4 +1,5 @@
 import { act, cleanup, render } from '@testing-library/react'
+import { readFileSync } from 'node:fs'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TocCard } from '../toc-card'
@@ -112,6 +113,75 @@ describe('TocCard', () => {
     expect(observerNode.takeRecords()).toHaveLength(0)
     expect(container.querySelector('[aria-current]')).toBe(link)
     observerNode.disconnect()
+    headings.remove()
+  })
+})
+
+describe('TocCard desktop gating', () => {
+  beforeEach(() => {
+    observe.mockClear()
+    disconnect.mockClear()
+  })
+  afterEach(() => {
+    cleanup()
+    vi.unstubAllGlobals()
+  })
+
+  function stubMatchMedia(initial: boolean) {
+    const listeners = new Set<() => void>()
+    const mq = {
+      matches: initial,
+      addEventListener: (_: string, fn: () => void) => listeners.add(fn),
+      removeEventListener: (_: string, fn: () => void) => listeners.delete(fn),
+    }
+    const query = vi.fn(() => mq)
+    vi.stubGlobal('matchMedia', query)
+    return {
+      query,
+      listeners,
+      set(next: boolean) {
+        mq.matches = next
+        act(() => {
+          for (const fn of listeners) fn()
+        })
+      },
+    }
+  }
+
+  it('does not observe while below lg, observes after the query matches, and cleans up', () => {
+    vi.stubGlobal('IntersectionObserver', FakeObserver)
+    const headings = addHeadings([-300, -40, 400, 900])
+    const media = stubMatchMedia(false)
+    const { unmount } = render(<TocCard entries={entries} />)
+    expect(media.query).toHaveBeenCalledWith('(min-width: 64rem)')
+    expect(observe).not.toHaveBeenCalled()
+
+    media.set(true)
+    expect(observe).toHaveBeenCalledTimes(4)
+
+    media.set(false)
+    expect(disconnect).toHaveBeenCalled()
+
+    unmount()
+    expect(media.listeners.size).toBe(0)
+    headings.remove()
+  })
+
+  it('derives the spy line from the 5rem scroll margin at the 14px root', () => {
+    const css = readFileSync('src/app/globals.css', 'utf8')
+    expect(css).toMatch(/\.blog-content h2 \{\s*scroll-margin-top: 5rem;/)
+    const FakeSpy = vi.fn()
+    class Spy {
+      constructor(_cb: () => void, options: IntersectionObserverInit) {
+        FakeSpy(options.rootMargin)
+      }
+      observe = observe
+      disconnect = disconnect
+    }
+    vi.stubGlobal('IntersectionObserver', Spy)
+    const headings = addHeadings([-300, -40, 400, 900])
+    render(<TocCard entries={entries} />)
+    expect(FakeSpy).toHaveBeenCalledWith('-70px 0px -65% 0px')
     headings.remove()
   })
 })
