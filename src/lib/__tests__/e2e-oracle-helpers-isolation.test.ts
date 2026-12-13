@@ -19,7 +19,7 @@ function specifiers(source: string): string[] {
     /\bimport\(\s*['"]([^'"]+)['"]\s*\)/g,
     /\brequire\(\s*['"]([^'"]+)['"]\s*\)/g,
   ]
-  for (const re of patterns) for (const m of source.matchAll(re)) found.push(m[1])
+  for (const re of patterns) for (const m of source.matchAll(re)) found.push(m[1] ?? '')
   return found.sort()
 }
 

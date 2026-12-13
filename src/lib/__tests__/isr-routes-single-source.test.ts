@@ -40,7 +40,7 @@ function discoveredIsrRoutes(): string[] {
 function requiredRoutesInScript(): string[] {
   const m = /const REQUIRED_ISR_ROUTES = \[([^\]]*)\]/.exec(read('scripts/check-isr-expire.mjs'))
   if (!m) throw new Error('REQUIRED_ISR_ROUTES not found in scripts/check-isr-expire.mjs')
-  return [...m[1].matchAll(/'([^']+)'/g)].map((x) => x[1]).sort()
+  return [...(m[1] ?? '').matchAll(/'([^']+)'/g)].map((x) => x[1] ?? '').sort()
 }
 
 describe('ISR routes have one discovered source of truth', () => {
@@ -56,7 +56,7 @@ describe('ISR routes have one discovered source of truth', () => {
   })
 
   it.each(discovered)('growth.test.ts lists %s', (route) => {
-    const slug = route.split('/').at(-1)
+    const slug = route.split('/').at(-1) ?? ''
     expect(read('src/lib/data-service/__tests__/growth.test.ts')).toContain(`'${slug}'`)
   })
 
