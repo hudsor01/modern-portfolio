@@ -91,6 +91,25 @@ type ChartsGridProps = {
   partnerGroups: PartnerGroupDatum[]
 }
 
+/**
+ * The grid with every chart still loading. Used as the Suspense fallback around
+ * ChartsGrid (the `ssr: false` charts bail the whole grid out of the server HTML),
+ * so the server HTML, the hydrated grid and the loaded grid share one layout.
+ */
+export function ChartsGridSkeleton() {
+  return (
+    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+      <ChartCardSkeleton size="md" variant="wrapper" />
+      <ChartCardSkeleton size="md" />
+      <ChartCardSkeleton size="md" />
+      <ChartCardSkeleton size="md" />
+      <div className="lg:col-span-2">
+        <ChartCardSkeleton size="sm" variant="wrapper" />
+      </div>
+    </div>
+  )
+}
+
 export function ChartsGrid({
   yearOverYearData,
   revenueTrendData,

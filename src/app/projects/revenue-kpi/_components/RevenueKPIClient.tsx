@@ -10,9 +10,8 @@ import { formatCurrency, formatNumber, formatPercentage } from '@/lib/data-forma
 import type { GrowthData, YearOverYearData, TopPartnerData } from '@/types/analytics'
 import { projectTitle } from '@/data/projects'
 import { calculateGrowth } from '../utils'
-import { ChartsGrid } from './ChartsGrid'
+import { ChartsGrid, ChartsGridSkeleton } from './ChartsGrid'
 import { NarrativeSections } from './NarrativeSections'
-import { ChartSkeleton } from '@/components/charts/chart-skeleton'
 
 type YearOverYearSeries = Pick<
   YearOverYearData,
@@ -28,17 +27,6 @@ type PartnerSeries = {
   name: string
   revenue: number
   tier?: string
-}
-
-// Chart loading skeleton — a 2-col grid of shared ChartSkeletons
-function ChartsSkeleton() {
-  return (
-    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
-      {[1, 2, 3, 4].map((i) => (
-        <ChartSkeleton key={i} height="lg" />
-      ))}
-    </div>
-  )
 }
 
 type RevenueKPIClientProps = {
@@ -229,7 +217,7 @@ export function RevenueKPIClient({
       </div>
 
       {/* Charts Grid with Suspense */}
-      <Suspense fallback={<ChartsSkeleton />}>
+      <Suspense fallback={<ChartsGridSkeleton />}>
         <ChartsGrid
           yearOverYearData={sortedYearOverYear}
           revenueTrendData={revenueTrendData}
