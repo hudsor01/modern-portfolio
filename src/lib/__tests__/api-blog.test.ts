@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import type { SQL } from 'drizzle-orm'
 import { PgDialect } from 'drizzle-orm/pg-core'
 import { BLOG_POST_COLUMNS, BLOG_LIST_COLUMNS } from '@/lib/blog-columns'
 
@@ -403,15 +404,16 @@ describe('buildBlogWhereClause', () => {
     expect(buildBlogWhereClause({ search: 'react' })).toBeDefined()
   })
 
-  it('returns a SQL clause for date range', () => {
-    expect(
-      buildBlogWhereClause({
-        dateRange: { from: new Date(), to: new Date() } as unknown as {
-          from: string
-          to: string
-        },
-      })
-    ).toBeDefined()
+  it.each([
+    [{ from: '2026-01-15T06:00:00.000Z' }, '"blog_posts"."publishedAt" >= $1'],
+    [{ to: '2026-07-16T04:59:59.999Z' }, '"blog_posts"."publishedAt" <= $1'],
+    [
+      { from: '2026-01-15T06:00:00.000Z', to: '2026-07-16T04:59:59.999Z' },
+      '("blog_posts"."publishedAt" >= $1 and "blog_posts"."publishedAt" <= $2)',
+    ],
+  ])('compiles dateRange %j to open or closed bounds', (dateRange, expected) => {
+    const where = buildBlogWhereClause({ dateRange })
+    expect(new PgDialect().sqlToQuery(where as SQL).sql).toBe(expected)
   })
 
   it('returns a SQL clause for published=true (PUBLISHED + not deleted)', () => {
