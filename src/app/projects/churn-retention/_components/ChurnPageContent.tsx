@@ -1,7 +1,6 @@
 'use client'
 
 import { ogImageUrl } from '@/lib/absolute-url'
-import { useAnalyticsData } from '@/hooks/use-analytics-data'
 import { TrendingDown, Users, Activity, AlertCircle } from 'lucide-react'
 
 import { ProjectPageLayout } from '@/components/projects/project-page-layout'
@@ -9,29 +8,16 @@ import { MetricsGrid } from '@/components/projects/metrics-grid'
 import { ProjectJsonLd } from '@/components/seo/json-ld/project-json-ld'
 import { formatPercentage, formatNumber, formatCurrency } from '@/lib/data-formatters'
 
-// Import static churn data
-import { staticChurnData } from '@/app/projects/data/partner-analytics'
+import type { ChurnMonthView } from '@/lib/data-service/project-views'
 
 // Import wrapper components
 import { ChartsGrid } from './ChartsGrid'
 import { NarrativeSections } from './NarrativeSections'
 
-export default function ChurnAnalysis() {
-  const { data: analyticsData, isLoading } = useAnalyticsData()
-
-  const churnData = (() =>
-    analyticsData?.churn?.length
-      ? analyticsData.churn.map((item) => ({
-          month: item.month,
-          churnRate: item.churn_rate,
-          retained: item.retained_partners,
-          churned: item.churned_partners,
-        }))
-      : staticChurnData)()
-
+export default function ChurnAnalysis({ churnData }: { churnData: ChurnMonthView[] }) {
   // Ensure data exists before accessing indices
-  const currentMonth = churnData?.[churnData.length - 1] ?? null
-  const previousMonth = churnData?.[churnData.length - 2] ?? null
+  const currentMonth = churnData[churnData.length - 1] ?? null
+  const previousMonth = churnData[churnData.length - 2] ?? null
 
   // Safe calculations
   const churnDifference =
@@ -128,22 +114,16 @@ export default function ChurnAnalysis() {
           },
         ]}
       >
-        {isLoading ? (
-          <MetricsGrid metrics={metricsData} columns={4} loading={true} className="mb-8" />
-        ) : (
-          <>
-            {/* Standardized Metrics Grid */}
-            <div className="mb-8">
-              <MetricsGrid metrics={metricsData} columns={4} />
-            </div>
+        {/* Standardized Metrics Grid */}
+        <div className="mb-8">
+          <MetricsGrid metrics={metricsData} columns={4} />
+        </div>
 
-            {/* Charts Grid */}
-            <ChartsGrid churnData={churnData} isLoading={isLoading} />
+        {/* Charts Grid */}
+        <ChartsGrid churnData={churnData} />
 
-            {/* Narrative Sections */}
-            <NarrativeSections revenueSaved={830000} />
-          </>
-        )}
+        {/* Narrative Sections */}
+        <NarrativeSections revenueSaved={830000} />
       </ProjectPageLayout>
     </>
   )
