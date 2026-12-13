@@ -1,8 +1,9 @@
-import { type APIRequestContext, expect, type Page, test } from '@playwright/test'
+import { expect, type Page, test } from '@playwright/test'
 import { BLOG_ID_PREFIX } from '../src/lib/blog-sanitize'
 import { clickPostFromIndex, expectClientSideNavigation, listedPostHrefs } from './_helpers/blog-soft-nav'
 import { databaseAvailable, NEEDS_DATABASE } from './_helpers/database'
 import { getOnly } from './_helpers/settle'
+import { sitemapPostPaths } from './_helpers/sitemap'
 
 /**
  * The id namespace of the blog sanitizer (src/lib/blog-sanitize.ts), against the
@@ -15,20 +16,9 @@ import { getOnly } from './_helpers/settle'
  * ViewBeacon never counts an automated browser. Chromium only.
  */
 
-const POST_PATH = /^\/blog\/(?!category\/)[^/]+$/
 const MIN_POSTS = 15
 
 const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-
-async function postPaths(request: APIRequestContext): Promise<string[]> {
-  const response = await request.get('/sitemap.xml')
-  expect(response.ok(), '/sitemap.xml responds').toBe(true)
-  const xml = await response.text()
-  const paths = [...xml.matchAll(/<loc>\s*([^<\s]+)\s*<\/loc>/g)].map(
-    (m) => new URL(m[1] as string).pathname,
-  )
-  return [...new Set(paths.filter((p) => POST_PATH.test(p)))]
-}
 
 /** Ids inside `.blog-content` and everywhere else on the page. */
 function pageIds(page: Page): Promise<{ shell: string[]; body: string[] }> {
@@ -53,7 +43,7 @@ test.describe('blog content ids and the page shell', () => {
     request,
   }) => {
     test.setTimeout(120_000)
-    const paths = await postPaths(request)
+    const paths = await sitemapPostPaths(request)
     expect(paths.length, 'sitemap lists enough posts to be meaningful').toBeGreaterThanOrEqual(
       MIN_POSTS,
     )
