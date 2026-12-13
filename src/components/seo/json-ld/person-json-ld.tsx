@@ -11,7 +11,7 @@ import { STAT_LABELS, STAT_VALUES } from '@/lib/stats'
 export const PERSON_ID = `${SITE_ORIGIN}/#person`
 
 /** Current role and employer (matches the résumé), shared by every Person node. */
-export const PERSON_JOB_TITLE = 'Data Analyst'
+export const PERSON_JOB_TITLE = 'Franchise Operations Analyst'
 export const PERSON_EMPLOYER = {
   '@type': 'Organization',
   name: 'HomeVestors of America, Inc.',
@@ -29,7 +29,7 @@ export function PersonJsonLd({ nonce }: { nonce?: string | null }) {
     name: 'Richard Hudson',
     alternateName: 'Richard W. Hudson Jr.',
     jobTitle: PERSON_JOB_TITLE,
-    description: `Data Analyst at HomeVestors of America in ${SERVICE_METRO}, with a background in revenue operations, sales automation and partnership program development. Salesloft Admin Certified (Level 1 & 2) and HubSpot Revenue Operations Certified. ${STAT_VALUES.revenue} in partner revenue managed, ${STAT_VALUES['transaction-growth']} transaction growth.`,
+    description: `Franchise Operations Analyst at HomeVestors of America in ${SERVICE_METRO}, with a background in revenue operations, sales automation and partnership program development. Salesloft Admin Certified (Level 1 & 2) and HubSpot Revenue Operations Certified. ${STAT_VALUES.revenue} in partner revenue managed, ${STAT_VALUES['transaction-growth']} transaction growth.`,
     url: SITE_ORIGIN,
     image: `${SITE_ORIGIN}/images/richard.jpg`,
     sameAs: [...PERSON_SAME_AS],

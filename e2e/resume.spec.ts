@@ -154,13 +154,21 @@ test.describe('Resume Page', () => {
     ).toHaveCount(0)
   })
 
-  test('current role is a compact card with a Current pill', async ({ page }) => {
+  test('hero has no Website link', async ({ page }) => {
+    await expect(page.getByRole('link', { name: 'Website' })).toHaveCount(0)
+  })
+
+  test('current role is a full card with bullets, tags and a Current pill', async ({ page }) => {
     const card = page
       .locator('main [data-slot="card"]')
       .filter({ hasText: 'HomeVestors of America, Inc.' })
       .first()
     await expect(card.getByText('Current', { exact: true })).toBeVisible()
-    await expect(card.locator('ul')).toHaveCount(0)
+    await expect(card.locator('ul')).toHaveCount(1)
+    await expect(card.locator('ul > li')).toHaveCount(4)
+    for (const tag of ['Salesforce', 'Power BI', 'SQL', 'Excel']) {
+      await expect(card.getByText(tag, { exact: true })).toBeVisible()
+    }
   })
 
   test('skills copy no longer promises an interactive matrix', async ({ page }) => {

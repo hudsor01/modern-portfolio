@@ -74,3 +74,10 @@ export function checkedRouteGroups(paths: string[], groups: number, maxPerGroup:
   }
   return all
 }
+
+const POST_PATH = /^\/blog\/(?!category\/)[^/]+$/
+
+/** Every distinct post pathname the sitemap lists (category pages excluded). */
+export async function sitemapPostPaths(request: APIRequestContext): Promise<string[]> {
+  return [...new Set((await sitemapPaths(request)).filter((p) => POST_PATH.test(p)))]
+}

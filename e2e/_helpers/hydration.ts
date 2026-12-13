@@ -23,7 +23,10 @@ function isLocalVercelScriptError(message: ConsoleMessage, origin: string): bool
       (text === 'Failed to load resource: the server responded with a status of 404 (Not Found)' &&
         message.location().url === src) ||
       text ===
-        `Refused to execute script from '${src}' because its MIME type ('text/plain') is not executable, and strict MIME type checking is enabled.`
+        `Refused to execute script from '${src}' because its MIME type ('text/plain') is not executable, and strict MIME type checking is enabled.` ||
+      // WebKit's wording for the same refusal (nosniff on the 404 text/plain body).
+      text ===
+        `Refused to execute ${src} as script because "X-Content-Type-Options: nosniff" was given and its Content-Type is not a script MIME type.`
     )
   })
 }

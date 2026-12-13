@@ -13,6 +13,7 @@ import { sanitizeBlogHtmlServer } from '../../src/lib/blog-sanitize.server'
 import {
   EDGE_INPUTS,
   fuzzInputs,
+  HEADING_BODY_INPUTS,
   LEGIT_FULL,
   LEGIT_INLINE,
   MARKDOWN_FIXTURE,
@@ -53,6 +54,7 @@ const bodies = [
   { content: PAYLOAD_BODIES.MARKDOWN, contentType: 'MARKDOWN' as const },
   { content: PAYLOAD_BODIES.HTML, contentType: 'HTML' as const },
   { content: LEGIT_FULL, contentType: 'HTML' as const },
+  ...HEADING_BODY_INPUTS,
 ]
 for (const [b, body] of bodies.entries()) {
   for (const [p, part] of renderBlogBody(body).entries()) {

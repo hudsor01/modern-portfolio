@@ -24,11 +24,11 @@ describe('ExperienceSection', () => {
     }
   })
 
-  it('renders the current role compact with a Current pill and no body', () => {
+  it('renders the current role as a full card with bullets, tags and a Current pill', () => {
     const { container } = render(<ExperienceSection />)
     const card = cards(container).find((c) => c.textContent?.includes('HomeVestors'))!
-    expect(card.className).toContain('p-6')
-    expect(card.className).not.toContain('p-8')
+    expect(card.className).toContain('p-8')
+    expect(card.className).not.toContain('p-6')
     const pill = Array.from(card.querySelectorAll('span')).find(
       (s) => s.textContent?.trim() === 'Current'
     )!
@@ -42,12 +42,22 @@ describe('ExperienceSection', () => {
     ]) {
       expect(pill.className).toContain(c)
     }
-    expect(card.querySelector('ul')).toBeNull()
-    expect(card.querySelector('li')).toBeNull()
-    expect(card.querySelector('span.rounded-md')).toBeNull()
+    expect(card.querySelectorAll('ul.list-disc')).toHaveLength(1)
+    expect(Array.from(card.querySelectorAll('ul > li')).map((li) => li.textContent)).toEqual([
+      'Built an operator score that ranks franchises on the past rolling 12 months of advertising-lead outcomes (appointments set and attended, offers, contracts and closings) using weighted averages, sorting them into Elite, Strong, Average, Underperforming and At Risk tiers',
+      'Built an engagement score from months advertised in the past six, attendance at conventions, all-call webinars, sales training and Ad Council meetings, and active work in the marketplace',
+      'Build and maintain operational reporting and scorecards across franchise markets, tracking speed to lead, contact rate, follow-up consistency and lead-to-appointment conversion',
+      'Analyze CRM activity, outreach behavior and lead flow to find breakdowns in lead handling and reduce wasted marketing spend, delivering weekly recommendations to Development Agents, Ad Councils and internal leadership',
+    ])
+    expect(Array.from(card.querySelectorAll('span.rounded-md')).map((t) => t.textContent)).toEqual([
+      'Salesforce',
+      'Power BI',
+      'SQL',
+      'Excel',
+    ])
   })
 
-  it('shows the Current pill exactly for roles flagged current, not for bullet-less ones', () => {
+  it('shows the Current pill exactly for roles flagged current', () => {
     const { container } = render(<ExperienceSection />)
     const pills = (card: HTMLElement) =>
       Array.from(card.querySelectorAll('span')).filter((s) => s.textContent?.trim() === 'Current')

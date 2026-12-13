@@ -10,14 +10,19 @@ export const summary =
 
 export const experience = [
   {
-    title: 'Data Analyst',
+    title: 'Franchise Operations Analyst',
     company: 'HomeVestors of America, Inc.',
     period: 'July 2026 - Present',
     current: true,
     location: 'Dallas-Fort Worth, TX',
     type: 'Full-time',
-    description: [],
-    technologies: [],
+    description: [
+      'Built an operator score that ranks franchises on the past rolling 12 months of advertising-lead outcomes (appointments set and attended, offers, contracts and closings) using weighted averages, sorting them into Elite, Strong, Average, Underperforming and At Risk tiers',
+      'Built an engagement score from months advertised in the past six, attendance at conventions, all-call webinars, sales training and Ad Council meetings, and active work in the marketplace',
+      'Build and maintain operational reporting and scorecards across franchise markets, tracking speed to lead, contact rate, follow-up consistency and lead-to-appointment conversion',
+      'Analyze CRM activity, outreach behavior and lead flow to find breakdowns in lead handling and reduce wasted marketing spend, delivering weekly recommendations to Development Agents, Ad Councils and internal leadership',
+    ],
+    technologies: ['Salesforce', 'Power BI', 'SQL', 'Excel'],
   },
   {
     title: 'Revenue Operations Consultant',

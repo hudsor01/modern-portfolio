@@ -6,14 +6,24 @@ import { BlogPostArticle } from './blog-post-article'
 
 const logger = createContextLogger('BlogPostBody')
 
-interface BlogPostBodyProps {
-  content: string
-  contentType?: ContentType
-  /** Post title: a body that opens by repeating it has that heading dropped at render. */
-  title?: string
+interface BlogPostBodyCommon {
   className?: string
   allowCopy?: boolean
 }
+
+type BlogPostBodyProps = BlogPostBodyCommon &
+  (
+    | {
+        /** Parts already rendered and sanitized by `sanitizedBodyParts`. */
+        parts: BlogBodyPart[]
+      }
+    | {
+        content: string
+        contentType?: ContentType
+        /** Post title: a body that opens by repeating it has that heading dropped at render. */
+        title?: string
+      }
+  )
 
 /**
  * One HTML part, sanitized. Fails closed: a part the sanitizer cannot process
@@ -34,19 +44,31 @@ function sanitizedPart(part: BlogBodyPart): BlogBodyPart {
 }
 
 /**
- * Server Component boundary of the post body: renders the stored body to parts
- * on the server (markdown, fence split, table-scroll wrappers, focusable pre) and
- * sanitizes every HTML part (src/lib/blog-sanitize.server.ts), so a hard load
- * serves sanitized HTML with the scroll boxes. BlogPostArticle sanitizes again on
- * client renders, with DOMPurify and the same policy.
+ * The stored body rendered to parts on the server (markdown, fence split,
+ * table-scroll wrappers, focusable pre) with every HTML part sanitized
+ * (src/lib/blog-sanitize.server.ts). The post layout calls this once per request
+ * and shares the parts between the table of contents and BlogPostBody.
  */
-export function BlogPostBody({
-  content,
-  contentType = 'MARKDOWN',
-  title,
-  className,
-  allowCopy,
-}: BlogPostBodyProps) {
-  const parts = renderBlogBody({ content, contentType, title }).map(sanitizedPart)
-  return <BlogPostArticle parts={parts} className={className} allowCopy={allowCopy} />
+export function sanitizedBodyParts(input: {
+  content: string
+  contentType?: ContentType
+  title?: string
+}): BlogBodyPart[] {
+  return renderBlogBody({
+    content: input.content,
+    contentType: input.contentType ?? 'MARKDOWN',
+    title: input.title,
+    onHeadingIdError: (error) =>
+      logger.error('Blog heading ids could not be generated; body served without them', error),
+  }).map(sanitizedPart)
+}
+
+/**
+ * Server Component boundary of the post body: serves sanitized HTML on a hard
+ * load, from precomputed `parts` or by rendering and sanitizing `content`.
+ * BlogPostArticle sanitizes again on client renders, with DOMPurify and the same policy.
+ */
+export function BlogPostBody(props: BlogPostBodyProps) {
+  const parts = 'parts' in props ? props.parts : sanitizedBodyParts(props)
+  return <BlogPostArticle parts={parts} className={props.className} allowCopy={props.allowCopy} />
 }

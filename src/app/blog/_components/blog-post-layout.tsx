@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { BlogFeaturedImage } from '@/components/blog/blog-featured-image'
 import { ArrowLeft, CalendarDays, Clock } from 'lucide-react'
 import type { BlogPostData } from '@/types/api'
-import { BlogPostBody } from './blog-post-body'
+import { BlogPostBody, sanitizedBodyParts } from './blog-post-body'
 import { InlineMarkdown } from './inline-markdown'
 import { formatDate } from '@/lib/data-formatters'
 import { formatReads } from '@/lib/format-reads'
@@ -17,6 +17,9 @@ import { cn } from '@/lib/utils'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { ReadComplete } from '@/components/analytics/read-complete'
 import { ViewBeacon } from '@/components/blog/view-beacon'
+import { TocCard } from '@/components/blog/toc-card'
+import { TocDisclosure } from '@/components/blog/toc-list'
+import { postToc } from '@/lib/blog-toc'
 
 interface PostLayoutProps {
   post: BlogPostData
@@ -44,6 +47,15 @@ export function BlogPostLayout({ post }: PostLayoutProps) {
   const showCaption =
     Boolean(post.featuredImageAlt) &&
     normalizeTitle(post.featuredImageAlt ?? '') !== normalizeTitle(title)
+
+  // One render + sanitize per request: the table of contents is read from the same
+  // sanitized parts the body serves, so every link targets a heading that exists.
+  const bodyParts = sanitizedBodyParts({
+    content: post.content,
+    contentType: post.contentType as ContentType,
+    title,
+  })
+  const toc = postToc(bodyParts)
 
   // Build detail items, filtering out nulls
   const detailItems: Array<{ label: string; value: string }> = []
@@ -148,11 +160,12 @@ export function BlogPostLayout({ post }: PostLayoutProps) {
 
           {/* Content */}
           <div className="mt-10">
-            <BlogPostBody
-              content={post.content}
-              contentType={post.contentType as ContentType}
-              title={title}
-            />
+            {toc.length > 0 && (
+              <div className="lg:hidden mb-10">
+                <TocDisclosure entries={toc} />
+              </div>
+            )}
+            <BlogPostBody parts={bodyParts} />
             <ReadComplete />
             <ViewBeacon slug={post.slug} />
           </div>
@@ -183,6 +196,11 @@ export function BlogPostLayout({ post }: PostLayoutProps) {
         </div>
 
         <aside className="space-y-6 lg:sticky lg:top-24 self-start">
+          {toc.length > 0 && (
+            <div className="hidden lg:block">
+              <TocCard entries={toc} />
+            </div>
+          )}
           <Card padding="md" className="flex flex-col gap-6">
             <p className="uppercase tracking-wide">Post details</p>
             <div className="mt-3 space-y-3 text-base">

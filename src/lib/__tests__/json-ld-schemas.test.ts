@@ -31,7 +31,10 @@ describe('PersonJsonLd schema', () => {
   })
 
   it('states the current role and employer from the résumé', () => {
-    expect(personData.jobTitle).toBe('Data Analyst')
+    expect(personData.jobTitle).toBe('Franchise Operations Analyst')
+    expect(String(personData.description)).toMatch(
+      /^Franchise Operations Analyst at HomeVestors of America in /
+    )
     expect(personData.worksFor).toEqual({
       '@type': 'Organization',
       name: 'HomeVestors of America, Inc.',
@@ -245,7 +248,9 @@ describe('WebsiteJsonLd schema', () => {
 
   it('names the site "Richard Hudson" and describes the current role', () => {
     expect(websiteData.name).toBe('Richard Hudson')
-    expect(String(websiteData.description)).toContain('Data Analyst at HomeVestors of America')
+    expect(String(websiteData.description)).toContain(
+      'Franchise Operations Analyst at HomeVestors of America'
+    )
   })
 })
 

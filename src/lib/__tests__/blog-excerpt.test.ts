@@ -112,13 +112,13 @@ describe('resolveExcerpt', () => {
     const content = [
       '# Data Quality at Scale',
       'I spent six years in the Texas Army National Guard as an Information Technology Specialist, including a deployment to Iraq.',
-      'I’ve spent eight years at Thryv and currently work as a Data Analyst at HomeVestors of America. Along the way, I’ve handled Salesforce integration and automation.',
+      'I’ve spent eight years at Thryv and currently work as a Franchise Operations Analyst at HomeVestors of America. Along the way, I’ve handled Salesforce integration and automation.',
       'Managing data at scale isn’t about having the biggest database. It’s about having the cleanest one.',
     ].join('\n\n')
     expect(
       resolveExcerpt({
         excerpt:
-          'I’ve spent eight years at Thryv and currently work as a Data Analyst at HomeVestors of America.',
+          'I’ve spent eight years at Thryv and currently work as a Franchise Operations Analyst at HomeVestors of America.',
         content,
       })
     ).toBe(

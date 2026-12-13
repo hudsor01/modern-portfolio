@@ -1,5 +1,6 @@
 import type { ContentType } from '@/types/blog'
 import type { BlogSanitizeMode } from './blog-sanitize'
+import { addHeadingIds } from './blog-heading-ids'
 import { decodeHtmlEntities, markdownToHtml, stripLeadingTitleHeading } from './markdown'
 import { focusablePre, wrapTables } from './table-scroll'
 
@@ -17,6 +18,12 @@ interface BlogBodyInput {
   contentType: ContentType
   /** Post title: a body that opens by repeating it has that heading dropped at render. */
   title?: string
+  /**
+   * Called when heading ids cannot be generated (the body is then served without them).
+   * The server caller logs through it; this module stays free of the logger and its
+   * Sentry import, because e2e helpers load it under plain Bun.
+   */
+  onHeadingIdError?: (error: Error) => void
 }
 
 // `marked` emits `<pre><code class="language-x">…</code></pre>` with the body
@@ -37,25 +44,51 @@ function demoteH1(html: string): string {
 }
 
 /**
+ * addHeadingIds, failing closed: if parse5 or the splice throws (a stack or memory
+ * failure on pathological nesting), the body is returned without generated ids, so
+ * the post still renders (sanitised) and simply has no table of contents.
+ */
+function withHeadingIds(html: string, onError: BlogBodyInput['onHeadingIdError']): string {
+  try {
+    return addHeadingIds(html)
+  } catch (error) {
+    onError?.(error instanceof Error ? error : new Error(String(error)))
+    return html
+  }
+}
+
+/**
  * A stored post body split into the parts BlogPostArticle draws, with every
  * post-pass applied. Pure string work (no DOM), so it runs in the Server
  * Component (BlogPostBody) and the served HTML already carries the table-scroll
  * wrappers and focusable pre boxes:
  *
  * - MARKDOWN: markdownToHtml (which wraps tables), drop a leading title heading,
- *   split out the fences, then each other part gets focusablePre and is marked
+ *   give every H2 a slug id (addHeadingIds), split out the fences, then each other part gets focusablePre and is marked
  *   for the inline allow-list. Empty parts between adjacent fences are kept.
  * - HTML / RICH_TEXT: demote h1, wrapTables, focusablePre, drop a leading title
- *   heading, as one part for the full allow-list.
+ *   heading, give every H2 a slug id, as one part for the full allow-list.
+ *
+ * Heading ids are added here, before either sanitizer, so both serve the same
+ * stored id as `user-content-<slug>` (adding them after sanitising would diverge
+ * on a client re-sanitise).
  *
  * Nothing is sanitized here: BlogPostBody sanitizes each HTML part on the server
  * (./blog-sanitize.server), and BlogPostArticle again on client renders
  * (./blog-sanitize.client), with the same policy.
  */
-export function renderBlogBody({ content, contentType, title }: BlogBodyInput): BlogBodyPart[] {
+export function renderBlogBody({
+  content,
+  contentType,
+  title,
+  onHeadingIdError,
+}: BlogBodyInput): BlogBodyPart[] {
   if (contentType === 'MARKDOWN') {
     const rendered = markdownToHtml(content)
-    const processed = title ? stripLeadingTitleHeading(rendered, title) : rendered
+    const processed = withHeadingIds(
+      title ? stripLeadingTitleHeading(rendered, title) : rendered,
+      onHeadingIdError
+    )
     return processed.split(FENCE_SPLIT).map((part): BlogBodyPart => {
       const fence = part.match(FENCE)
       if (fence) {
@@ -66,6 +99,9 @@ export function renderBlogBody({ content, contentType, title }: BlogBodyInput): 
     })
   }
   const rendered = focusablePre(wrapTables(demoteH1(content)))
-  const processed = title ? stripLeadingTitleHeading(rendered, title) : rendered
+  const processed = withHeadingIds(
+    title ? stripLeadingTitleHeading(rendered, title) : rendered,
+    onHeadingIdError
+  )
   return [{ kind: 'html', mode: 'full', html: processed }]
 }

@@ -22,7 +22,7 @@ import { fetchResumePdf } from './_helpers/resume-pdf'
  */
 
 const ROLE_TITLES = [
-  'Data Analyst',
+  'Franchise Operations Analyst',
   'Revenue Operations Consultant',
   'Channel Operations Lead & Sales Operations Analyst',
   'Business Systems Specialist',

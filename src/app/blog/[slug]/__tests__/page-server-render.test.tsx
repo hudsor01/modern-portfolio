@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { type DefaultTreeAdapterTypes, parse } from 'parse5'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -156,7 +157,7 @@ describe('the served /blog/[slug] HTML (server render, no jsdom)', () => {
 
   it('HTML: h1 demoted, tables wrapped, pre focusable', async () => {
     const article = await served('HTML')
-    expect(article).toContain('<h2>Body title</h2>')
+    expect(article).toContain('<h2 id="user-content-body-title">Body title</h2>')
     expect(article).not.toContain('<h1>Body title</h1>')
     expect(article).toContain(`${TABLE_WRAPPER}<tbody><tr><td>1</td></tr></tbody></table></div>`)
     expect(article).toContain('<pre tabindex="0">p</pre>')
@@ -215,6 +216,90 @@ describe('the served /blog/[slug] HTML (server render, no jsdom)', () => {
     expect(body).toContain('<h3>Heading</h3>')
     expect(body).toContain('<p>clobber</p>')
     expect(body).toContain(TABLE_WRAPPER)
-    expect(body).not.toContain('id=')
+    // Markdown parts keep slug ids too (inline policy), served prefixed.
+    expect(body).toContain('<h3 id="user-content-pricing">Pricing</h3>')
+    expect(body).not.toContain('__next_f')
+  })
+
+  describe('table of contents', () => {
+    type Node = DefaultTreeAdapterTypes.Node
+    type Element = DefaultTreeAdapterTypes.Element
+    const isEl = (n: Node): n is Element => 'tagName' in n
+    const attr = (el: Element, name: string) => el.attrs.find((a) => a.name === name)?.value
+    const find = (root: Node, test: (el: Element) => boolean): Element[] => {
+      const out: Element[] = []
+      const walk = (n: Node) => {
+        if (isEl(n) && test(n)) out.push(n)
+        if ('childNodes' in n) for (const c of n.childNodes) walk(c)
+      }
+      walk(root)
+      return out
+    }
+    const text = (n: Node): string =>
+      n.nodeName === '#text'
+        ? (n as DefaultTreeAdapterTypes.TextNode).value
+        : 'childNodes' in n
+          ? n.childNodes.map(text).join('')
+          : ''
+
+    async function page(content: string): Promise<{ html: string; doc: Node }> {
+      mocks.findFirst.mockResolvedValue(row(content, 'MARKDOWN'))
+      const tree = await BlogPostPage({ params: Promise.resolve({ slug: 'p1' }) })
+      const html = renderToStaticMarkup(tree)
+      return { html, doc: parse(html) }
+    }
+
+    const FOUR = [
+      '## Pricing & Plans',
+      '## FAQ',
+      '## FAQ',
+      '## <img src=x onerror=alert(1)>Setup',
+      '## [Docs](javascript:alert(1))',
+    ]
+      .map((h) => `${h}\n\nbody`)
+      .join('\n\n')
+
+    it('lists the served H2 ids in order in both lists, with nothing active', async () => {
+      const { html, doc } = await page(`# A Post\n\nIntro\n\n${FOUR}`)
+      expect(html).toContain('id="post-toc-label"')
+      const ids = find(doc, (el) => el.tagName === 'h2' && !!attr(el, 'id')).map((el) =>
+        attr(el, 'id')
+      )
+      expect(ids.slice(0, 3)).toEqual([
+        'user-content-pricing-plans',
+        'user-content-faq',
+        'user-content-faq-2',
+      ])
+      const navs = find(
+        doc,
+        (el) => el.tagName === 'nav' && attr(el, 'aria-label') === 'Table of contents'
+      )
+      const desktop = find(doc, (el) => attr(el, 'aria-labelledby') === 'post-toc-label')
+      expect(navs).toHaveLength(1)
+      expect(desktop).toHaveLength(1)
+      for (const nav of [navs[0] as Element, desktop[0] as Element]) {
+        const links = find(nav, (el) => el.tagName === 'a')
+        expect(links.map((a) => attr(a, 'href'))).toEqual(ids.map((id) => `#${id}`))
+        expect(find(nav, (el) => el.tagName === 'img')).toEqual([])
+        expect(text(nav)).not.toContain('<img')
+      }
+      expect(find(desktop[0] as Element, (el) => el.tagName === 'a').map(text)[0]).toBe(
+        'Pricing & Plans'
+      )
+      const toc = html.slice(
+        html.indexOf('id="post-toc-label"'),
+        html.indexOf('<div class="blog-content')
+      )
+      expect(toc).not.toContain('onerror')
+      expect(toc).not.toContain('javascript:')
+      expect(html).not.toContain('aria-current')
+      expect(find(doc, (el) => el.tagName === 'details')).toHaveLength(1)
+    })
+
+    it('shows no table of contents at 3 headings', async () => {
+      const { html } = await page('# A Post\n\n## One\n\nx\n\n## Two\n\nx\n\n## Three\n\nx')
+      expect(html).not.toContain('post-toc-label')
+      expect(html).not.toContain('<details')
+    })
   })
 })

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
 
+import { addHeadingIds } from '../blog-heading-ids'
 import { type BlogBodyPart, renderBlogBody } from '../blog-body'
 import {
   type BlogSanitizeMode,
@@ -19,6 +20,7 @@ import {
   LEGIT_INLINE,
   MARKDOWN_FIXTURE,
   EDGE_INPUTS,
+  HEADING_BODIES,
   PAYLOAD_BODIES,
   PAYLOADS,
 } from './blog-sanitize-fixtures'
@@ -143,8 +145,10 @@ describe('id policy (slug check, then the user-content- prefix)', () => {
     expect(kept).toBeGreaterThan(20)
   })
 
-  it('inline mode keeps no id at all', () => {
-    expect(sanitize('<h2 id="pricing">x</h2>', 'inline')).toBe('<h2>x</h2>')
+  it('inline mode prefixes ids like full', () => {
+    expect(sanitize('<h2 id="pricing">x</h2>', 'inline')).toBe(
+      '<h2 id="user-content-pricing">x</h2>'
+    )
   })
 })
 
@@ -253,7 +257,7 @@ describe('renderBlogBody (server render path, no sanitizer) and the client pass'
       contentType: 'MARKDOWN',
       title: 'Something else',
     })
-    const expected = markdownToHtml(MARKDOWN_FIXTURE).split(
+    const expected = addHeadingIds(markdownToHtml(MARKDOWN_FIXTURE)).split(
       /(<pre><code(?: class="language-[\w-]+")?>[\s\S]*?<\/code><\/pre>)/g
     )
     expect(parts).toHaveLength(expected.length)
@@ -267,7 +271,9 @@ describe('renderBlogBody (server render path, no sanitizer) and the client pass'
       expect(part.html).toBe(focusablePre(source))
       // The fixture's only stored class, `raw` on a pre, is the one change.
       expect(sanitize(part.html, part.mode)).toBe(
-        reparse(focusablePre(source)).replace(' class="raw"', '')
+        reparse(focusablePre(source))
+          .replace(' class="raw"', '')
+          .replace('<h2 id="title-repeated">', '<h2 id="user-content-title-repeated">')
       )
     })
     const html = parts.map((p) => (p.kind === 'html' ? sanitize(p.html, p.mode) : '')).join('')
@@ -280,7 +286,7 @@ describe('renderBlogBody (server render path, no sanitizer) and the client pass'
       '<div class="table-scroll" tabindex="0" role="region" aria-label="Table 1"><table>'
     )
     expect(html).toContain('<pre tabindex="0">raw block</pre>')
-    expect(html).toContain('<h2>Title Repeated</h2>')
+    expect(html).toContain('<h2 id="user-content-title-repeated">Title Repeated</h2>')
   })
 
   it('markdown: the leading title heading is dropped on the server render', () => {
@@ -305,7 +311,7 @@ describe('renderBlogBody (server render path, no sanitizer) and the client pass'
         kind: 'html',
         mode: 'full',
         html:
-          '<h2>Body title</h2><p id="a" style="color: red;">x <small>s</small></p>' +
+          '<h2 id="body-title">Body title</h2><p id="a" style="color: red;">x <small>s</small></p>' +
           '<div class="table-scroll" tabindex="0" role="region" aria-label="Table 1"><table><tr><td>1</td></tr></table></div>' +
           '<pre tabindex="0">p</pre><img src="/a.png" alt="a" width="1" height="2">' +
           '<script>alert(1)</script><a href="javascript:alert(1)" onclick="alert(1)">bad</a>',
@@ -316,7 +322,7 @@ describe('renderBlogBody (server render path, no sanitizer) and the client pass'
         kind: 'html',
         mode: 'full',
         html:
-          '<h2>Body title</h2><p id="user-content-a">x <small>s</small></p>' +
+          '<h2 id="user-content-body-title">Body title</h2><p id="user-content-a">x <small>s</small></p>' +
           '<div class="table-scroll" tabindex="0" role="region" aria-label="Table 1"><table><tbody><tr><td>1</td></tr></tbody></table></div>' +
           '<pre tabindex="0">p</pre><img src="/a.png" alt="a" width="1" height="2"><a>bad</a>',
       },
@@ -350,5 +356,37 @@ describe('a second pass over sanitized output stays safe (it is not always a fix
     const once = full('<a href="/x">1<object><a href="/y">2</a></object></a>')
     expect(once).toBe('<a href="/x">1<a href="/y">2</a></a>')
     expect(full(once)).toBe('<a href="/x">1</a><a href="/y">2</a>')
+  })
+})
+
+describe('generated heading ids', () => {
+  const htmlOf = (parts: BlogBodyPart[], sanitizeFn: (h: string, m: BlogSanitizeMode) => string) =>
+    parts.flatMap((p) => (p.kind === 'html' ? [sanitizeFn(p.html, p.mode)] : [])).join('')
+
+  it('MARKDOWN: every H2 is served as user-content-<slug>', () => {
+    const parts = renderBlogBody({
+      content: HEADING_BODIES.MARKDOWN,
+      contentType: 'MARKDOWN',
+      title: 'Doc title',
+    })
+    const out = htmlOf(parts, sanitize)
+    for (const id of ['faq', 'faq-2', 'pricing-plans', 'why-it-matters', 'section']) {
+      expect(out, id).toContain(`id="user-content-${id}"`)
+    }
+    expect(out).toContain('href="#user-content-pricing-plans"')
+    const fence = parts.find((p) => p.kind === 'code')
+    expect(fence && fence.kind === 'code' ? fence.code : '').toContain('## not a heading')
+    expect(out).not.toContain('not-a-heading')
+  })
+
+  it('HTML: stored ids kept, unsafe ones replaced, h1 demoted and slugged', () => {
+    const out = htmlOf(
+      renderBlogBody({ content: HEADING_BODIES.HTML, contentType: 'HTML' }),
+      sanitize
+    )
+    for (const id of ['doc-title', 'kept', 'bad-id', 'kept-2']) {
+      expect(out, id).toContain(`id="user-content-${id}"`)
+    }
+    expect(out).not.toContain('__next_f')
   })
 })

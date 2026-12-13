@@ -10,6 +10,7 @@ import {
   activeContent,
   EDGE_INPUTS,
   fuzzInputs,
+  HEADING_BODY_INPUTS,
   LEGIT_FULL,
   LEGIT_INLINE,
   MARKDOWN_FIXTURE,
@@ -87,12 +88,15 @@ describe('renderBlogBody parts: server output === client output', () => {
     { content: PAYLOAD_BODIES.MARKDOWN, contentType: 'MARKDOWN' as const },
     { content: PAYLOAD_BODIES.HTML, contentType: 'HTML' as const },
     { content: LEGIT_FULL, contentType: 'HTML' as const },
+    ...HEADING_BODY_INPUTS,
   ]
   for (const [i, body] of bodies.entries()) {
     it(`body ${i} (${body.contentType})`, () => {
       for (const part of renderBlogBody(body)) {
         if (part.kind !== 'html') continue
-        expect(server(part.html, part.mode)).toBe(client(part.html, part.mode))
+        const fromServer = server(part.html, part.mode)
+        expect(fromServer).toBe(client(part.html, part.mode))
+        expect(client(fromServer, part.mode)).toBe(fromServer)
       }
     })
   }

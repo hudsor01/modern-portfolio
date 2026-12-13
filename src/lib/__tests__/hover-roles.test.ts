@@ -278,6 +278,7 @@ const PINS: Pin[] = [
   ...pin('src/app/resume/_components/HeroHeader.tsx', { iconLink: 1, expanded: 1 }),
   ...pin('src/components/navigation/back-button.tsx', { navText: 1, nudge: 1 }),
   ...pin('src/app/blog/_components/blog-post-layout.tsx', { pill: 1, primaryText: 1, navText: 1 }),
+  ...pin('src/components/blog/toc-list.tsx', { navText: 2 }),
   ...pin('src/app/blog/category/[slug]/page.tsx', { navText: 1 }),
   ...pin('src/app/projects/[slug]/_components/project-detail-client-boundary.tsx', {
     navText: 1,

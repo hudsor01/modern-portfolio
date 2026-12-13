@@ -1,8 +1,9 @@
-import { type APIRequestContext, expect, type Page, test } from '@playwright/test'
+import { expect, type Page, test } from '@playwright/test'
 import { BLOG_ID_PREFIX } from '../src/lib/blog-sanitize'
 import { clickPostFromIndex, expectClientSideNavigation, listedPostHrefs } from './_helpers/blog-soft-nav'
 import { databaseAvailable, NEEDS_DATABASE } from './_helpers/database'
 import { getOnly } from './_helpers/settle'
+import { sitemapPostPaths } from './_helpers/sitemap'
 
 /**
  * The id namespace of the blog sanitizer (src/lib/blog-sanitize.ts), against the
@@ -15,20 +16,9 @@ import { getOnly } from './_helpers/settle'
  * ViewBeacon never counts an automated browser. Chromium only.
  */
 
-const POST_PATH = /^\/blog\/(?!category\/)[^/]+$/
 const MIN_POSTS = 15
 
 const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-
-async function postPaths(request: APIRequestContext): Promise<string[]> {
-  const response = await request.get('/sitemap.xml')
-  expect(response.ok(), '/sitemap.xml responds').toBe(true)
-  const xml = await response.text()
-  const paths = [...xml.matchAll(/<loc>\s*([^<\s]+)\s*<\/loc>/g)].map(
-    (m) => new URL(m[1] as string).pathname,
-  )
-  return [...new Set(paths.filter((p) => POST_PATH.test(p)))]
-}
 
 /** Ids inside `.blog-content` and everywhere else on the page. */
 function pageIds(page: Page): Promise<{ shell: string[]; body: string[] }> {
@@ -42,6 +32,16 @@ function pageIds(page: Page): Promise<{ shell: string[]; body: string[] }> {
   })
 }
 
+/** Every body H2 carries a prefixed id and no id repeats inside the body. */
+async function expectHeadingIds(page: Page, where: string): Promise<void> {
+  const { headings, ids } = await page.evaluate(() => ({
+    headings: Array.from(document.querySelectorAll('.blog-content h2')).map((h) => h.id),
+    ids: Array.from(document.querySelectorAll('.blog-content [id]')).map((el) => el.id),
+  }))
+  expect(headings.filter((id) => !id.startsWith(BLOG_ID_PREFIX)), `${where}: H2 ids`).toEqual([])
+  expect(new Set(ids).size, `${where}: body ids are unique`).toBe(ids.length)
+}
+
 test.describe('blog content ids and the page shell', () => {
   test.beforeEach(async ({ request }, testInfo) => {
     test.skip(testInfo.project.name !== 'chromium', 'checked once, on chromium')
@@ -53,7 +53,7 @@ test.describe('blog content ids and the page shell', () => {
     request,
   }) => {
     test.setTimeout(120_000)
-    const paths = await postPaths(request)
+    const paths = await sitemapPostPaths(request)
     expect(paths.length, 'sitemap lists enough posts to be meaningful').toBeGreaterThanOrEqual(
       MIN_POSTS,
     )
@@ -70,6 +70,7 @@ test.describe('blog content ids and the page shell', () => {
         `${path}: shell ids must not use ${BLOG_ID_PREFIX}`,
       ).toEqual([])
       expect(ids.body.filter((id) => !id.startsWith(BLOG_ID_PREFIX)), path).toEqual([])
+      await expectHeadingIds(page, path)
       expect(ids.body.filter((id) => ids.shell.includes(id)), path).toEqual([])
     }
     await context.close()
@@ -90,6 +91,7 @@ test.describe('blog content ids and the page shell', () => {
       const ids = await pageIds(page)
       expect(ids.shell.filter((id) => id.startsWith(BLOG_ID_PREFIX)), href).toEqual([])
       expect(ids.body.filter((id) => !id.startsWith(BLOG_ID_PREFIX)), href).toEqual([])
+      await expectHeadingIds(page, href)
       expect(ids.body.filter((id) => ids.shell.includes(id)), href).toEqual([])
     }
   })
