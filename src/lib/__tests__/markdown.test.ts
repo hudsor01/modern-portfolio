@@ -1,7 +1,9 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { marked } from 'marked'
 import { describe, it, expect } from 'vitest'
 import { tableScrollOpen } from '@/lib/table-scroll'
+import { renderBlogBody } from '@/lib/blog-body'
 import { markdownToHtml, decodeHtmlEntities, stripLeadingTitleHeading } from '@/lib/markdown'
 
 describe('markdownToHtml', () => {
@@ -141,5 +143,61 @@ describe('markdownToHtml table scrolling (25.1)', () => {
   it('imports the wrapper from ./table-scroll', () => {
     const src = readFileSync(join(__dirname, '..', 'markdown.ts'), 'utf8')
     expect(src).toContain("from './table-scroll'")
+  })
+})
+
+describe('blank table header cells', () => {
+  const body = '\n|---|---:|\n| Row | 1 |'
+  const blanks: Record<string, string> = {
+    empty: '|   | Rate |',
+    spaces: '|     | Rate |',
+    nbsp: '| \u00A0 | Rate |',
+    'nbsp entity': '| &nbsp; | Rate |',
+    'decimal entity': '| &#160; | Rate |',
+    'hex entity': '| &#xA0; | Rate |',
+  }
+
+  for (const [name, head] of Object.entries(blanks)) {
+    it(`renders a ${name} header cell as td`, () => {
+      const html = markdownToHtml(head + body)
+      expect(html).toContain('<td></td>')
+      expect(html).not.toContain('<th></th>')
+      expect(html).not.toContain('<th>&nbsp;</th>')
+      expect(html).toContain('<th align="right">Rate</th>')
+    })
+  }
+
+  it('keeps align on a blank header cell', () => {
+    const html = markdownToHtml('|   | Rate |\n|--:|---|\n| 1 | 2 |')
+    expect(html).toContain('<td align="right"></td>')
+  })
+
+  it('leaves nbsp mixed with text as a th', () => {
+    expect(markdownToHtml('| &nbsp;x | Rate |' + body)).toContain('<th>&nbsp;x</th>')
+  })
+
+  it('leaves an image-only or inline-html header as a th', () => {
+    const img = markdownToHtml('| ![a](https://x.test/a.png) | Rate |' + body)
+    expect(img).toMatch(/<th><img/)
+    const inline = markdownToHtml('| <b>x</b> | Rate |' + body)
+    expect(inline).toContain('<th><b>x</b></th>')
+  })
+
+  it('keeps empty body cells as td', () => {
+    const html = markdownToHtml('| A | B |\n|---|---|\n|  | 1 |')
+    expect(html).toContain('<td></td>')
+    expect(html).toContain('<th>A</th>')
+  })
+
+  it('leaves the global marked untouched', () => {
+    const html = marked.parse('|   | Rate |' + body, { gfm: true, breaks: true }) as string
+    expect(html).toContain('<th></th>')
+  })
+
+  it('renderBlogBody output has no empty header cell', () => {
+    const parts = renderBlogBody({ content: '|   | Rate |' + body, contentType: 'MARKDOWN' })
+    const joined = JSON.stringify(parts)
+    expect(joined).toContain('<td></td>')
+    expect(joined).not.toMatch(/<th[^>]*>\s*(?:&nbsp;|&#160;|&#xA0;|\u00A0)?\s*<\/th>/i)
   })
 })
