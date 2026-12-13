@@ -1,16 +1,10 @@
 import { type NextRequest, NextResponse } from 'next/server'
 import { getProject } from '@/lib/projects'
-import { z } from 'zod'
-import { validationErrorResponse } from '@/lib/api-response'
 import { slugSchema } from '@/lib/schemas'
 import { checkRateLimitOrRespond, RateLimitPresets } from '@/lib/api-rate-limit'
 import { createContextLogger } from '@/lib/logger'
 
 const logger = createContextLogger('SlugAPI')
-
-// Canonical slug rules (lowercase + hyphens, max 100) shared with blog/entity
-// validation — see src/lib/schemas.ts.
-const slugParamsSchema = z.object({ slug: slugSchema })
 
 export async function GET(request: NextRequest, context: { params: Promise<{ slug: string }> }) {
   const { slug } = await context.params
@@ -24,10 +18,15 @@ export async function GET(request: NextRequest, context: { params: Promise<{ slu
   )
   if (rateLimitResponse) return rateLimitResponse
 
+  // Canonical slug rules (lowercase + hyphens, max 100), src/lib/schemas.ts.
+  // A malformed slug is visitor input: 400, never logged (no Sentry noise).
+  const parsed = slugSchema.safeParse(slug)
+  if (!parsed.success) {
+    return NextResponse.json({ success: false, error: 'Invalid project slug' }, { status: 400 })
+  }
+
   try {
-    // Validate slug parameter
-    const validatedParams = slugParamsSchema.parse({ slug })
-    const project = await getProject(validatedParams.slug)
+    const project = await getProject(parsed.data)
 
     if (!project) {
       return NextResponse.json(
@@ -48,10 +47,6 @@ export async function GET(request: NextRequest, context: { params: Promise<{ slu
       'Error fetching project:',
       error instanceof Error ? error : new Error(String(error))
     )
-
-    if (error instanceof z.ZodError) {
-      return validationErrorResponse(error)
-    }
 
     return NextResponse.json(
       {
