@@ -4,12 +4,13 @@ import { displayMonthStarts } from './base'
 
 export function generateLeadTrendData(
   monthsCount: number = 12,
-  rng: () => number = createSeededRandom('lead-trends')
+  rng: () => number = createSeededRandom('lead-trends'),
+  now: Date = new Date()
 ): LeadTrendData[] {
   const data: LeadTrendData[] = []
   const baseLeads = 950
   const baseConversionRate = 0.12
-  const monthStarts = displayMonthStarts(monthsCount)
+  const monthStarts = displayMonthStarts(monthsCount, now)
 
   for (const date of monthStarts) {
     const monthName = date.toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' })

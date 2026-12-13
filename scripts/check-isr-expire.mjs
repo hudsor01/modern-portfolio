@@ -3,7 +3,8 @@
  * check-isr-expire.mjs — every ISR route expires when it revalidates.
  *
  * WHY THIS EXISTS
- * `/projects/revenue-kpi` is ISR (`revalidate = 3600`). With Next's default
+ * `/projects/revenue-kpi`, `/projects/lead-attribution` and `/projects/churn-retention`
+ * are ISR (`revalidate = 3600`). With Next's default
  * `expireTime` (31536000) the build recorded `initialExpireSeconds: 31536000`, and
  * Vercel served that route's cache HITs with Next's own
  * `s-maxage=3600, stale-while-revalidate=31532400`, overriding the
@@ -18,14 +19,21 @@
  * `.next/prerender-manifest.json`: every prerendered route with a numeric
  * `initialRevalidateSeconds` has `initialExpireSeconds` equal to it, and every
  * dynamic route with a numeric `fallbackRevalidate` has `fallbackExpire` equal to
- * it. A manifest with no ISR route at all fails too: revenue-kpi is ISR, so that
- * means the manifest format changed and the check would prove nothing.
+ * it. It also fails when any of the three required routes is not ISR in the manifest
+ * (and on a manifest with no ISR route at all: the format changed, so the check
+ * would prove nothing).
  *
  * Usage: node scripts/check-isr-expire.mjs [projectRoot]
  */
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
+
+const REQUIRED_ISR_ROUTES = [
+  '/projects/revenue-kpi',
+  '/projects/lead-attribution',
+  '/projects/churn-retention',
+]
 
 /**
  * Problems in a parsed prerender manifest, and the ISR routes it checked.
@@ -53,8 +61,15 @@ export function isrExpireProblems(manifest) {
   }
   if (checked.length === 0) {
     problems.push(
-      'no ISR route in the prerender manifest (revenue-kpi revalidates hourly): the manifest format changed, so nothing was checked'
+      'no ISR route in the prerender manifest (the case-study pages revalidate hourly): the manifest format changed, so nothing was checked'
     )
+  }
+  for (const route of REQUIRED_ISR_ROUTES) {
+    if (!checked.includes(route)) {
+      problems.push(
+        `${route}: not an ISR route in the prerender manifest (it must revalidate hourly; see its page.tsx)`
+      )
+    }
   }
   return { problems, checked }
 }

@@ -23,7 +23,9 @@ vi.mock('@/components/charts/lazy-charts', () => ({
   LazyPieChart: ({ children }: { children: ReactNode }) => <div>{children}</div>,
 }))
 
-import LeadSourcePieChart, { SLICE_PAINTS } from '../LeadSourcePieChart'
+import LeadSourcePieChart from '../LeadSourcePieChart'
+import { LeadSourceLegend } from '../LeadSourceLegend'
+import { SLICE_PAINTS } from '../lead-source-paints'
 import {
   contrast,
   deltaEOk,
@@ -49,8 +51,7 @@ describe('LeadSourcePieChart', () => {
         ]}
       />
     )
-    // 50 / (50 + 150) = 25.0%. The legend shows the same share, so scope to
-    // the tooltip's "Share:" line.
+    // 50 / (50 + 150) = 25.0%.
     expect(screen.getByText('Share:', { exact: false }).textContent).toBe('Share: 25.0%')
   })
   it('lists every slice in the legend grid, not only the first four', () => {
@@ -66,8 +67,25 @@ describe('LeadSourcePieChart', () => {
     // Tooltip off, so each name can only come from the legend grid (getByText also
     // fails on a second match).
     tooltip.active = false
-    render(<LeadSourcePieChart data={names.map((name, i) => ({ name, value: 10 + i }))} />)
+    render(<LeadSourceLegend data={names.map((name, i) => ({ name, value: 10 + i }))} />)
     for (const name of names) expect(screen.getByText(name)).toBeTruthy()
+  })
+  it('keeps the share and growth text in each legend item', () => {
+    render(
+      <LeadSourceLegend
+        data={[
+          { name: 'Organic Search', value: 50, growth: '+12%' },
+          { name: 'Referral', value: 150, growth: '+3%' },
+        ]}
+      />
+    )
+    expect(screen.getByText('25.0% • +12%')).toBeTruthy()
+    expect(screen.getByText('75.0% • +3%')).toBeTruthy()
+  })
+  it('renders no legend inside the lazy pie module, so its box matches the skeleton', () => {
+    tooltip.active = false
+    render(<LeadSourcePieChart data={[{ name: 'Organic Search', value: 50 }]} />)
+    expect(screen.queryByText('Organic Search')).toBeNull()
   })
 })
 

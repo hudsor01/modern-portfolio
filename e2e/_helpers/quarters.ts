@@ -10,7 +10,7 @@
  */
 export const EXPECTED_TREND_QUARTERS = 7
 
-function chicagoYearMonth(now: Date): { year: number; month: number } {
+export function chicagoYearMonth(now: Date): { year: number; month: number } {
   const parts = new Intl.DateTimeFormat('en-US', {
     timeZone: 'America/Chicago',
     year: 'numeric',
@@ -45,7 +45,7 @@ export function expectedRevenueTrendTitle(now: Date = new Date()): string {
   return `Quarterly Revenue · ${labels[0]}–${labels[labels.length - 1]}`
 }
 
-/** Mirrors `revalidate` in src/app/projects/revenue-kpi/page.tsx (guarded by growth.test.ts). */
+/** Mirrors `revalidate` in the three ISR project pages: revenue-kpi, lead-attribution, churn-retention (guarded by growth.test.ts). */
 export const REVENUE_KPI_REVALIDATE_SECONDS = 3600
 
 /**

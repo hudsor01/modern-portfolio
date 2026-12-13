@@ -5,7 +5,7 @@ import { registerDomCleanup } from '@/lib/__tests__/_shared/dom-cleanup'
 import { generateYearOverYearData } from '@/lib/data-service/generators/year-over-year'
 import { BASE_METRICS } from '@/lib/data-service/generators/base'
 
-vi.mock('../ChartsGrid', () => ({ ChartsGrid: () => null }))
+vi.mock('../ChartsGrid', () => ({ ChartsGrid: () => null, ChartsGridSkeleton: () => null }))
 vi.mock('../NarrativeSections', () => ({ NarrativeSections: () => null }))
 vi.mock('@/components/projects/project-page-layout', () => ({
   ProjectPageLayout: ({ children, tags }: { children: React.ReactNode; tags: unknown }) => (

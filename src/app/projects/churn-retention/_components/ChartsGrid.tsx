@@ -3,6 +3,7 @@
 import dynamicImport from 'next/dynamic'
 import { ChartSkeleton } from '@/components/charts/chart-skeleton'
 import { ChartContainer } from '@/components/ui/chart-container'
+import type { ChurnMonthView } from '@/lib/data-service/project-views'
 
 const ChurnLineChart = dynamicImport(() => import('./ChurnLineChart'), {
   loading: () => <ChartSkeleton height="md" />,
@@ -13,19 +14,11 @@ const RetentionHeatmap = dynamicImport(() => import('./RetentionHeatmap'), {
   ssr: false,
 })
 
-type ChurnDataItem = {
-  month: string
-  churnRate: number
-  retained: number
-  churned: number
-}
-
 type ChartsGridProps = {
-  churnData: ChurnDataItem[]
-  isLoading?: boolean
+  churnData: ChurnMonthView[]
 }
 
-export function ChartsGrid({ churnData, isLoading = false }: ChartsGridProps) {
+export function ChartsGrid({ churnData }: ChartsGridProps) {
   return (
     <div className="space-y-8 mb-8">
       {/* Retention Heatmap */}
@@ -34,7 +27,6 @@ export function ChartsGrid({ churnData, isLoading = false }: ChartsGridProps) {
         title="Partner Retention Patterns"
         description="Monthly retention rates by partner cohort"
         size="md"
-        loading={isLoading}
       >
         <RetentionHeatmap data={churnData} />
       </ChartContainer>
@@ -45,7 +37,6 @@ export function ChartsGrid({ churnData, isLoading = false }: ChartsGridProps) {
         title="Churn Rate Trends"
         description="Historical churn rate analysis and projections"
         size="md"
-        loading={isLoading}
       >
         <ChurnLineChart data={churnData} />
       </ChartContainer>

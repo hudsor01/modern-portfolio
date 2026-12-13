@@ -44,7 +44,8 @@ export const metadata = genMeta({
  */
 export default async function RevenueKPI() {
   // Fetch all analytics data on the server
-  const analyticsData = await analyticsDataService.getAllAnalyticsData()
+  const now = new Date()
+  const analyticsData = await analyticsDataService.getAllAnalyticsData(now)
   const nonce = (await headers()).get('x-nonce')
 
   return (

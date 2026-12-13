@@ -15,81 +15,43 @@ import {
 import type { LucideIcon } from 'lucide-react'
 
 import { ProjectPageLayout } from '@/components/projects/project-page-layout'
-import { LoadingState } from '@/components/projects/loading-state'
 import { MetricsGrid } from '@/components/projects/metrics-grid'
 import { SectionCard } from '@/components/ui/section-card'
 import { ChartContainer } from '@/components/ui/chart-container'
 import { ProjectJsonLd } from '@/components/seo/json-ld/project-json-ld'
-import { useAnalyticsData } from '@/hooks/use-analytics-data'
 import { formatNumber, formatPercentage, formatTrend } from '@/lib/data-formatters'
-import { leadAttributionData } from '@/app/projects/data/partner-analytics'
-
-import { leadConversionData, monthlyTrendData } from '../data/constants'
 import { ChartsGrid } from './ChartsGrid'
 import { TrendsChart } from './TrendsChart'
 import { InsightsSection } from './InsightsSection'
 import { NarrativeSections } from './NarrativeSections'
+import type { LeadAttributionView } from '@/lib/data-service/project-views'
 
-export default function LeadAttribution() {
-  const { data: analyticsData, isLoading } = useAnalyticsData()
+const iconByChannel: Record<string, LucideIcon> = {
+  Website: Globe,
+  'Organic Search': Globe,
+  'Paid Search': DollarSign,
+  'Paid Social': Users,
+  'Social Media': Users,
+  Referrals: Share2,
+  Referral: Share2,
+  LinkedIn: Users,
+  Conferences: Users,
+  Email: Mail,
+  'Email Marketing': Mail,
+  'Google Ads': DollarSign,
+  'Content Marketing': Globe,
+  'Direct Traffic': Activity,
+}
 
-  const leadSources = (() => {
-    if (analyticsData?.leadAttribution?.length) {
-      return analyticsData.leadAttribution.map((item) => ({
-        name: item.channel,
-        value: item.leads,
-        growth: item.conversion_rate ? `+${item.conversion_rate.toFixed(1)}%` : undefined,
-      }))
-    }
-
-    return leadAttributionData.map((item) => ({
-      name: item.source,
-      value: item.leads,
-      growth: item.conversion ? `+${(item.conversion * 100).toFixed(1)}%` : undefined,
-    }))
-  })()
-
-  const conversionSources = (() => {
-    const iconByChannel: Record<string, LucideIcon> = {
-      Website: Globe,
-      'Organic Search': Globe,
-      'Paid Search': DollarSign,
-      'Paid Social': Users,
-      'Social Media': Users,
-      Referrals: Share2,
-      Referral: Share2,
-      LinkedIn: Users,
-      Conferences: Users,
-      Email: Mail,
-      'Email Marketing': Mail,
-      'Google Ads': DollarSign,
-      'Content Marketing': Globe,
-      'Direct Traffic': Activity,
-    }
-
-    if (analyticsData?.leadAttribution?.length) {
-      return analyticsData.leadAttribution.map((item) => ({
-        source: item.channel,
-        conversions: item.closed,
-        conversion_rate: item.conversion_rate / 100,
-        icon: iconByChannel[item.channel] || Activity,
-      }))
-    }
-
-    return leadConversionData
-  })()
-
-  const trendData = (() => {
-    if (analyticsData?.leadTrends?.length) {
-      return analyticsData.leadTrends.map((item) => ({
-        month: item.month,
-        leads: item.leads,
-        conversions: item.conversions,
-      }))
-    }
-
-    return monthlyTrendData
-  })()
+export default function LeadAttribution({
+  leadSources,
+  conversionSources: sources,
+  trendData,
+}: LeadAttributionView) {
+  const conversionSources = sources.map((s) => ({
+    ...s,
+    icon: iconByChannel[s.source] || Activity,
+  }))
 
   const totalLeads = leadSources.reduce((sum, source) => sum + (source.value || 0), 0)
   const totalConversions = conversionSources.reduce(
@@ -185,59 +147,53 @@ export default function LeadAttribution() {
           },
         ]}
       >
-        {isLoading ? (
-          <LoadingState />
-        ) : (
-          <>
-            {/* Key Metrics using standardized MetricsGrid */}
-            <MetricsGrid metrics={metrics} columns={4} loading={isLoading} className="mb-8" />
+        {/* Key Metrics using standardized MetricsGrid */}
+        <MetricsGrid metrics={metrics} columns={4} className="mb-8" />
 
-            {/* Charts Section wrapped in SectionCard */}
-            <SectionCard
-              title="Lead Source Analysis"
-              description="Breakdown of lead generation and conversion performance by source"
-              className="mb-8"
-            >
-              <ChartsGrid
-                bestSource={bestSource}
-                leadSources={leadSources}
-                conversionSources={conversionSources}
-              />
-            </SectionCard>
+        {/* Charts Section wrapped in SectionCard */}
+        <SectionCard
+          title="Lead Source Analysis"
+          description="Breakdown of lead generation and conversion performance by source"
+          className="mb-8"
+        >
+          <ChartsGrid
+            bestSource={bestSource}
+            leadSources={leadSources}
+            conversionSources={conversionSources}
+          />
+        </SectionCard>
 
-            {/* Monthly Trends wrapped in SectionCard */}
-            <SectionCard
-              title="Monthly Trends"
-              description="Lead generation trends and performance over time"
-              className="mb-8"
-            >
-              <ChartContainer
-                title="Lead Generation Trends"
-                description="Monthly lead volume and growth patterns"
-                size="lg"
-              >
-                <TrendsChart data={trendData} />
-              </ChartContainer>
-            </SectionCard>
+        {/* Monthly Trends wrapped in SectionCard */}
+        <SectionCard
+          title="Monthly Trends"
+          description="Lead generation trends and performance over time"
+          className="mb-8"
+        >
+          <ChartContainer
+            title="Lead Generation Trends"
+            description="Monthly lead volume and growth patterns"
+            size="lg"
+          >
+            <TrendsChart data={trendData} />
+          </ChartContainer>
+        </SectionCard>
 
-            {/* Insights Section wrapped in SectionCard */}
-            <SectionCard
-              title="Performance Insights"
-              description="Key insights and optimization recommendations"
-              className="mb-8"
-            >
-              <InsightsSection bestConversionRate={bestSource.conversion_rate * 100} />
-            </SectionCard>
+        {/* Insights Section wrapped in SectionCard */}
+        <SectionCard
+          title="Performance Insights"
+          description="Key insights and optimization recommendations"
+          className="mb-8"
+        >
+          <InsightsSection bestConversionRate={bestSource.conversion_rate * 100} />
+        </SectionCard>
 
-            {/* Professional Narrative Sections wrapped in SectionCard */}
-            <SectionCard
-              title="Project Narrative"
-              description="Comprehensive case study following the STAR methodology"
-            >
-              <NarrativeSections />
-            </SectionCard>
-          </>
-        )}
+        {/* Professional Narrative Sections wrapped in SectionCard */}
+        <SectionCard
+          title="Project Narrative"
+          description="Comprehensive case study following the STAR methodology"
+        >
+          <NarrativeSections />
+        </SectionCard>
       </ProjectPageLayout>
     </>
   )

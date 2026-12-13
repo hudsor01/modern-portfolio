@@ -5,6 +5,7 @@ import { CHART_BOX } from '@/components/charts/chart-skeleton'
 import { LazyPieChart as PieChart } from '@/components/charts/lazy-charts'
 import { Pie, Cell, Tooltip, ResponsiveContainer, type PieLabelRenderProps } from 'recharts'
 import { chartCssVars, TOOLTIP_SURFACE_CLASSES } from '@/lib/charts'
+import { withSlicePaints } from './lead-source-paints'
 import { cn } from '@/lib/utils'
 import { neutralPieLabel } from '@/components/charts/pie-label'
 
@@ -28,23 +29,6 @@ type LeadSourceDatum = {
   value: number
   growth?: string
 }
-
-type SlicePaint = { fill: string; fillOpacity: number }
-
-// The live dataset has 7 sources. chart-5 is too close to chart-1 to share a chart and
-// none of the sources is a loss (so no destructive), which leaves chart-1..chart-4 plus
-// three tints (fillOpacity over the chart surface), each kept off its own token's
-// neighbours. Measured against --color-card: chart-1 @ 0.6 = 3.63:1,
-// chart-2 @ 0.7 = 3.49:1, chart-3 @ 0.8 = 3.45:1.
-export const SLICE_PAINTS: readonly SlicePaint[] = [
-  { fill: chartCssVars.chart1, fillOpacity: 1 },
-  { fill: chartCssVars.chart2, fillOpacity: 1 },
-  { fill: chartCssVars.chart3, fillOpacity: 1 },
-  { fill: chartCssVars.chart4, fillOpacity: 1 },
-  { fill: chartCssVars.chart1, fillOpacity: 0.6 },
-  { fill: chartCssVars.chart2, fillOpacity: 0.7 },
-  { fill: chartCssVars.chart3, fillOpacity: 0.8 },
-]
 
 type LeadSourcePieChartProps = {
   data: LeadSourceDatum[]
@@ -78,11 +62,7 @@ export function LeadSourceTooltip({ total, active, payload }: LeadSourceTooltipP
 }
 
 const LeadSourcePieChart = memo(function LeadSourcePieChart({ data }: LeadSourcePieChartProps) {
-  // SLICE_PAINTS is the only source of slice colours (guarded for distinctness).
-  const leadSourceData = data.map((item, index) => {
-    const paint = SLICE_PAINTS[index % SLICE_PAINTS.length] as SlicePaint
-    return { ...item, color: paint.fill, fillOpacity: paint.fillOpacity }
-  })
+  const leadSourceData = withSlicePaints(data)
 
   const total = leadSourceData.reduce((sum, item) => sum + item.value, 0)
 
@@ -95,53 +75,29 @@ const LeadSourcePieChart = memo(function LeadSourcePieChart({ data }: LeadSource
   }
 
   return (
-    <div className="w-full">
-      <div className={CHART_BOX.lg}>
-        <ResponsiveContainer width="100%" height="100%">
-          <PieChart>
-            <Pie
-              data={leadSourceData}
-              cx="50%"
-              cy="50%"
-              labelLine={false}
-              label={neutralPieLabel(formatSliceLabel)}
-              outerRadius={120}
-              fill={chartCssVars.chart3}
-              stroke={chartCssVars.card}
-              dataKey="value"
-              animationBegin={0}
-              animationDuration={1500}
-            >
-              {leadSourceData.map((entry, index) => (
-                <Cell key={`cell-${index}`} fill={entry.color} fillOpacity={entry.fillOpacity} />
-              ))}
-            </Pie>
-            <Tooltip content={<LeadSourceTooltip total={total} />} />
-          </PieChart>
-        </ResponsiveContainer>
-      </div>
-
-      {/* Legend Grid */}
-      <div className="mt-6 grid grid-cols-2 gap-3">
-        {leadSourceData.map((source) => {
-          const percentage = ((source.value / total) * 100).toFixed(1)
-
-          return (
-            <div key={source.name} className="flex items-center gap-3 p-3">
-              <div
-                className="w-4 h-4 rounded-full shrink-0"
-                style={{ backgroundColor: source.color, opacity: source.fillOpacity }}
-              />
-              <div className="flex-1 min-w-0">
-                <p className="truncate">{source.name}</p>
-                <p className="typography-small">
-                  {percentage}% • {source.growth}
-                </p>
-              </div>
-            </div>
-          )
-        })}
-      </div>
+    <div className={CHART_BOX.lg}>
+      <ResponsiveContainer width="100%" height="100%">
+        <PieChart>
+          <Pie
+            data={leadSourceData}
+            cx="50%"
+            cy="50%"
+            labelLine={false}
+            label={neutralPieLabel(formatSliceLabel)}
+            outerRadius={120}
+            fill={chartCssVars.chart3}
+            stroke={chartCssVars.card}
+            dataKey="value"
+            animationBegin={0}
+            animationDuration={1500}
+          >
+            {leadSourceData.map((entry, index) => (
+              <Cell key={`cell-${index}`} fill={entry.color} fillOpacity={entry.fillOpacity} />
+            ))}
+          </Pie>
+          <Tooltip content={<LeadSourceTooltip total={total} />} />
+        </PieChart>
+      </ResponsiveContainer>
     </div>
   )
 })

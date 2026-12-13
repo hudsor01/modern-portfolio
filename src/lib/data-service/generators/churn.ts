@@ -5,12 +5,13 @@ import { displayMonthStarts, getBaseMetric } from './base'
 export function generateChurnData(
   baseMetrics: Map<string, number>,
   monthsCount: number = 12,
-  rng: () => number = createSeededRandom('churn')
+  rng: () => number = createSeededRandom('churn'),
+  now: Date = new Date()
 ): ChurnAnalyticsData[] {
   const data: ChurnAnalyticsData[] = []
   const baseChurn = getBaseMetric(baseMetrics, 'churn_baseline')
   const basePartners = getBaseMetric(baseMetrics, 'base_partners')
-  const monthStarts = displayMonthStarts(monthsCount)
+  const monthStarts = displayMonthStarts(monthsCount, now)
 
   for (const date of monthStarts) {
     const monthName = date.toLocaleDateString('en-US', {

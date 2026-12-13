@@ -1,3 +1,4 @@
+import { getDisplayYearMonth } from '@/lib/data-formatters'
 import { logger } from '@/lib/logger'
 import { TRANSACTION_GROWTH_VALUE } from '@/lib/stats'
 import type {
@@ -26,14 +27,19 @@ export class AnalyticsDataService {
   // `await Promise.all` in the generator yields the event loop between the
   // cache read and write, so without this two overlapping requests would
   // double-generate the bundle.
-  private inFlightAll: Promise<AllAnalyticsDataBundle> | null = null
+  private inFlightAll: { key: string; promise: Promise<AllAnalyticsDataBundle> } | null = null
 
   constructor() {
     this.cache = new DataCacheService()
   }
 
-  async getChurnData(months: number = 12, useCache: boolean = true): Promise<ChurnAnalyticsData[]> {
-    const cacheKey = `churn-data-${months}`
+  async getChurnData(
+    months: number = 12,
+    useCache: boolean = true,
+    now: Date = new Date()
+  ): Promise<ChurnAnalyticsData[]> {
+    const { year, month } = getDisplayYearMonth(now)
+    const cacheKey = `churn-data-${months}-${year}-${month}`
 
     if (useCache) {
       const cached = this.cache.get<ChurnAnalyticsData[]>(cacheKey)
@@ -41,7 +47,7 @@ export class AnalyticsDataService {
     }
 
     logger.info('Generating churn analytics data', { months })
-    const data = generateChurnData(BASE_METRICS, months)
+    const data = generateChurnData(BASE_METRICS, months, undefined, now)
 
     if (useCache) {
       this.cache.set(cacheKey, data, 10 * 60 * 1000) // Cache for 10 minutes
@@ -68,8 +74,13 @@ export class AnalyticsDataService {
     return data
   }
 
-  async getLeadTrendData(months: number = 12, useCache: boolean = true): Promise<LeadTrendData[]> {
-    const cacheKey = `lead-trend-data-${months}`
+  async getLeadTrendData(
+    months: number = 12,
+    useCache: boolean = true,
+    now: Date = new Date()
+  ): Promise<LeadTrendData[]> {
+    const { year, month } = getDisplayYearMonth(now)
+    const cacheKey = `lead-trend-data-${months}-${year}-${month}`
 
     if (useCache) {
       const cached = this.cache.get<LeadTrendData[]>(cacheKey)
@@ -77,7 +88,7 @@ export class AnalyticsDataService {
     }
 
     logger.info('Generating lead trend data', { months })
-    const data = generateLeadTrendData(months)
+    const data = generateLeadTrendData(months, undefined, now)
 
     if (useCache) {
       this.cache.set(cacheKey, data, 10 * 60 * 1000)
@@ -88,9 +99,12 @@ export class AnalyticsDataService {
 
   async getGrowthData(
     quarters: number = REVENUE_TREND_QUARTERS,
-    useCache: boolean = true
+    useCache: boolean = true,
+    now: Date = new Date()
   ): Promise<GrowthData[]> {
-    const cacheKey = `growth-data-${quarters}`
+    // The window ends at the last completed Chicago quarter, so the key carries it.
+    const { year, month } = getDisplayYearMonth(now)
+    const cacheKey = `growth-data-${quarters}-${year}-Q${Math.floor(month / 3) + 1}`
 
     if (useCache) {
       const cached = this.cache.get<GrowthData[]>(cacheKey)
@@ -98,7 +112,7 @@ export class AnalyticsDataService {
     }
 
     logger.info('Generating growth data', { quarters })
-    const data = generateGrowthData(BASE_METRICS, quarters)
+    const data = generateGrowthData(BASE_METRICS, quarters, undefined, now)
 
     if (useCache) {
       this.cache.set(cacheKey, data, 10 * 60 * 1000) // Cache for 10 minutes
@@ -152,8 +166,10 @@ export class AnalyticsDataService {
   }
 
   // Get all analytics data in one call for dashboard
-  async getAllAnalyticsData(): Promise<AllAnalyticsDataBundle> {
-    const cacheKey = 'all-analytics-data'
+  async getAllAnalyticsData(now: Date = new Date()): Promise<AllAnalyticsDataBundle> {
+    // Every child slice windows on the Chicago month, so the bundle is keyed by it.
+    const { year, month } = getDisplayYearMonth(now)
+    const cacheKey = `all-analytics-data-${year}-${month}`
     const cached = this.cache.get<AllAnalyticsDataBundle>(cacheKey)
 
     if (cached) {
@@ -161,24 +177,28 @@ export class AnalyticsDataService {
       return cached
     }
 
-    // Coalesce concurrent cache-miss callers onto a single generation pass.
-    if (this.inFlightAll) return this.inFlightAll
+    // Coalesce concurrent cache-miss callers (same month) onto a single generation pass.
+    if (this.inFlightAll?.key === cacheKey) return this.inFlightAll.promise
 
-    this.inFlightAll = this.generateAllAnalyticsData(cacheKey).finally(() => {
-      this.inFlightAll = null
+    const promise = this.generateAllAnalyticsData(cacheKey, now).finally(() => {
+      if (this.inFlightAll?.promise === promise) this.inFlightAll = null
     })
-    return this.inFlightAll
+    this.inFlightAll = { key: cacheKey, promise }
+    return promise
   }
 
-  private async generateAllAnalyticsData(cacheKey: string): Promise<AllAnalyticsDataBundle> {
+  private async generateAllAnalyticsData(
+    cacheKey: string,
+    now: Date
+  ): Promise<AllAnalyticsDataBundle> {
     logger.info('Generating complete analytics dataset')
 
     const [churn, leadAttribution, leadTrends, growth, yearOverYear, topPartners] =
       await Promise.all([
-        this.getChurnData(12, false),
+        this.getChurnData(12, false, now),
         this.getLeadAttributionData(false),
-        this.getLeadTrendData(12, false),
-        this.getGrowthData(REVENUE_TREND_QUARTERS, false),
+        this.getLeadTrendData(12, false, now),
+        this.getGrowthData(REVENUE_TREND_QUARTERS, false, now),
         this.getYearOverYearData(5, false),
         this.getTopPartnersData(15, false),
       ])
