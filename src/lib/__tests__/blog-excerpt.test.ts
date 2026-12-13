@@ -65,9 +65,12 @@ describe('stripMarkdownToPlain', () => {
 
 describe('resolveExcerpt', () => {
   it('returns a real excerpt unchanged', () => {
-    expect(resolveExcerpt({ excerpt: 'Forecasts miss because…', content: 'anything' })).toBe(
-      'Forecasts miss because…'
-    )
+    expect(
+      resolveExcerpt({
+        excerpt: `Forecasts miss because across every stage of the pipeline and every weekly review…`,
+        content: 'anything',
+      })
+    ).toBe(`Forecasts miss because across every stage of the pipeline and every weekly review…`)
   })
 
   it('derives the first real paragraph, skipping non-prose blocks', () => {
@@ -138,10 +141,13 @@ describe('resolveExcerpt', () => {
 describe('resolveExcerpt keeps real excerpts as plain text', () => {
   it('strips markdown and decodes entities in a kept excerpt', () => {
     const out = resolveExcerpt({
-      excerpt: 'Why **pipeline** reviews fail &amp; what to do about [forecasts](https://x.test).',
+      excerpt:
+        'Why **pipeline** reviews fail &amp; what to do about [forecasts](https://x.test) in a quarter, across every team.',
       content: '',
     })
-    expect(out).toBe('Why pipeline reviews fail & what to do about forecasts.')
+    expect(out).toBe(
+      'Why pipeline reviews fail & what to do about forecasts in a quarter, across every team.'
+    )
   })
 
   it('truncates a kept excerpt longer than 160 characters', () => {
@@ -197,11 +203,14 @@ describe('resolvePostLede', () => {
   it('uses the excerpt, else the body prefix, else the meta description, at LEDE_MAX', () => {
     expect(
       resolvePostLede({
-        excerpt: 'A perfectly good summary of the post.',
+        excerpt:
+          'A perfectly good summary of the post, long enough to be a real excerpt and not a fragment.',
         content: '',
         metaDescription: null,
       })
-    ).toBe('A perfectly good summary of the post.')
+    ).toBe(
+      'A perfectly good summary of the post, long enough to be a real excerpt and not a fragment.'
+    )
     expect(
       resolvePostLede({ excerpt: null, content: `# H\n\n${PARA}`, metaDescription: null })
     ).toBe(PARA)
@@ -209,9 +218,11 @@ describe('resolvePostLede', () => {
       resolvePostLede({
         excerpt: null,
         content: '',
-        metaDescription: `${'x'.repeat(10)} meta description text here.`,
+        metaDescription: `${'x'.repeat(10)} meta description text here, long enough to be a real stored meta description.`,
       })
-    ).toBe('xxxxxxxxxx meta description text here.')
+    ).toBe(
+      'xxxxxxxxxx meta description text here, long enough to be a real stored meta description.'
+    )
     const long = `${'word '.repeat(100)}end.`
     expect(
       resolvePostLede({ excerpt: long, content: null, metaDescription: null }).length

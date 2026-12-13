@@ -197,11 +197,14 @@ describe('resolveMetaDescription', () => {
   it('returns a stored meta as plain text', () => {
     expect(
       resolveMetaDescription({
-        metaDescription: 'Why **pipeline** reviews fail &amp; what to do.',
+        metaDescription:
+          'Why **pipeline** reviews fail &amp; what to do about them, week after week and quarter after quarter.',
         excerpt: null,
         content: null,
       })
-    ).toBe('Why pipeline reviews fail & what to do.')
+    ).toBe(
+      'Why pipeline reviews fail & what to do about them, week after week and quarter after quarter.'
+    )
   })
 })
 
@@ -427,17 +430,23 @@ describe('HTML entities in stored excerpts and metas', () => {
     expect(
       resolveMetaDescription({
         metaDescription:
-          'Stage drift&#8217;s real cost&#x2014;and the &ldquo;fix&rdquo;: owners &amp; audits&nbsp;weekly',
+          'Stage drift&#8217;s real cost&#x2014;and the &ldquo;fix&rdquo;: owners &amp; audits&nbsp;weekly, every quarter, across all of the teams',
         excerpt: null,
         content: null,
       })
-    ).toBe('Stage drift’s real cost—and the “fix”: owners & audits weekly')
+    ).toBe(
+      'Stage drift’s real cost—and the “fix”: owners & audits weekly, every quarter, across all of the teams'
+    )
   })
 
   it('treats a trailing &hellip; as the author’s ellipsis', () => {
     expect(
-      resolveExcerpt({ excerpt: 'Forecasts miss because every forecast&hellip;', content: '' })
-    ).toBe('Forecasts miss because every forecast…')
+      resolveExcerpt({
+        excerpt:
+          'Forecasts miss because every forecast leans on stale stages and guessed close dates&hellip;',
+        content: '',
+      })
+    ).toBe('Forecasts miss because every forecast leans on stale stages and guessed close dates…')
   })
 
   it('falls back when the stored meta is only an encoded ellipsis', () => {
@@ -462,21 +471,27 @@ describe('HTML entities in stored excerpts and metas', () => {
   it('decodes a double-encoded entity once', () => {
     expect(
       resolveMetaDescription({
-        metaDescription: 'Write &amp;nbsp; and &amp;amp; literally.',
+        metaDescription:
+          'Write &amp;nbsp; and &amp;amp; literally in the stage names, the field labels and the report titles.',
         excerpt: null,
         content: null,
       })
-    ).toBe('Write &nbsp; and &amp; literally.')
+    ).toBe(
+      'Write &nbsp; and &amp; literally in the stage names, the field labels and the report titles.'
+    )
   })
 
   it('leaves unknown names and invalid code points as written', () => {
     expect(
       resolveMetaDescription({
-        metaDescription: 'Keep &bogus; &constructor; &#0; &#xD800; &#1114112; as written.',
+        metaDescription:
+          'Keep &bogus; &constructor; &#0; &#xD800; &#1114112; as written, including every unknown entity name.',
         excerpt: null,
         content: null,
       })
-    ).toBe('Keep &bogus; &constructor; &#0; &#xD800; &#1114112; as written.')
+    ).toBe(
+      'Keep &bogus; &constructor; &#0; &#xD800; &#1114112; as written, including every unknown entity name.'
+    )
   })
 })
 
@@ -617,11 +632,14 @@ describe('markdown stripping keeps literal underscores, asterisks and code', () 
     )
     expect(
       resolveMetaDescription({
-        metaDescription: 'Use `Amount__c` and keep `Close_Date__c` honest.',
+        metaDescription:
+          'Use `Amount__c` and keep `Close_Date__c` honest, then review both fields in every weekly pipeline inspection.',
         excerpt: null,
         content: null,
       })
-    ).toBe('Use Amount__c and keep Close_Date__c honest.')
+    ).toBe(
+      'Use Amount__c and keep Close_Date__c honest, then review both fields in every weekly pipeline inspection.'
+    )
   })
 })
 

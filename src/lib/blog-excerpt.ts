@@ -10,6 +10,12 @@ import { decodeTextEntities } from '@/lib/text-entities'
 const EXCERPT_MAX = 160
 export const LEDE_MAX = 320
 export const META_MAX = 160
+/**
+ * Floor for STORED excerpts and metas, in code points (D-07). Shorter stored
+ * text is a fragment and is derived from the body instead. Derived paragraphs
+ * keep MIN_PARAGRAPH_LENGTH.
+ */
+export const MIN_SEO_TEXT_LENGTH = 80
 const MIN_PARAGRAPH_LENGTH = 40
 /** Body prefix, in code points, that every lede and feed description is derived from. */
 export const CONTENT_HEAD_CHARS = 4000
@@ -263,11 +269,26 @@ function firstParagraph(content: string): string {
 /**
  * Keep a real excerpt (normalised to plain text and truncated like a derived
  * one, so metadata never carries raw markdown, numeric entities or the common
- * named ones); replace boilerplate
- * or empty ones with the first real paragraph of the body, or '' when none
+ * named ones); replace bio, blank or shorter-than-MIN_SEO_TEXT_LENGTH ones with the first real paragraph of the body, or '' when none
  * qualifies. `maxLength` defaults to EXCERPT_MAX (cards, feeds); the post-page
  * lede passes LEDE_MAX.
  */
+function usablePlain(plain: string): boolean {
+  if (plain === '' || isBioBoilerplate(plain)) return false
+  if (plain.length < MIN_SEO_TEXT_LENGTH) return false
+  if (plain.length >= 2 * MIN_SEO_TEXT_LENGTH) return true
+  return Array.from(plain).length >= MIN_SEO_TEXT_LENGTH
+}
+
+/**
+ * True when stored excerpt/meta text is usable as is: after markdown stripping,
+ * entity decoding and whitespace collapsing it is not a bio opener and has at
+ * least MIN_SEO_TEXT_LENGTH code points.
+ */
+export function isUsableSeoText(raw: string | null | undefined): boolean {
+  return usablePlain(stripMarkdownToPlain(raw ?? ''))
+}
+
 export function resolveExcerpt(
   input: {
     excerpt: string | null | undefined
@@ -279,7 +300,7 @@ export function resolveExcerpt(
   // Bio detection runs on the plain text, so markup or a leading entity
   // (`**I spent…**`, `&nbsp;I spent…`) cannot hide the opener.
   const stored = stripMarkdownToPlain(input.excerpt ?? '')
-  if (!isBioBoilerplate(stored)) {
+  if (usablePlain(stored)) {
     // A stored excerpt that is only markup (e.g. a lone image) or only an
     // ellipsis leaves nothing; fall through to the body like an empty one.
     const out = truncateAtBoundary(stored, max)
@@ -320,7 +341,7 @@ export function resolvePostLede(input: {
 }
 
 /**
- * Meta description: the stored one when it is real (not bio, not blank),
+ * Meta description: the stored one when it is real (not bio, not blank, at least MIN_SEO_TEXT_LENGTH),
  * as plain text within META_MAX; otherwise derived like an excerpt.
  */
 export function resolveMetaDescription(input: {
@@ -329,7 +350,7 @@ export function resolveMetaDescription(input: {
   content: string | null | undefined
 }): string {
   const stored = stripMarkdownToPlain(input.metaDescription ?? '')
-  if (!isBioBoilerplate(stored)) {
+  if (usablePlain(stored)) {
     const out = truncateAtBoundary(stored, META_MAX)
     if (out !== '') return out
   }
@@ -357,7 +378,8 @@ function isOverLong(raw: string | null | undefined): raw is string {
  */
 export function fitMetaDescription(raw: string | null | undefined): string | null | undefined {
   if (!isOverLong(raw)) return raw
-  return resolveMetaDescription({ metaDescription: raw, excerpt: null, content: null }) || null
+  const plain = stripMarkdownToPlain(raw)
+  return (isBioBoilerplate(plain) ? '' : truncateAtBoundary(plain, META_MAX)) || null
 }
 
 /**
