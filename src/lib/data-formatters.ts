@@ -274,6 +274,68 @@ export function getDisplayYearMonth(
   return { year, month }
 }
 
+/** Latest instant Postgres timestamp encoding accepts from this app (year 9999). */
+const MAX_QUERYABLE = Date.parse('9999-12-31T23:59:59.999Z')
+
+let zoneClock: Intl.DateTimeFormat | undefined
+
+/** Offset (ms) of the display zone from UTC at `instant`; Intl only, no local-time methods. */
+function zoneOffsetMs(instant: number): number {
+  // iso8601 calendar: ICU otherwise reads dates before 1582 as Julian.
+  zoneClock ??= new Intl.DateTimeFormat('en-US', {
+    calendar: 'iso8601',
+    timeZone: DISPLAY_TIME_ZONE,
+    hourCycle: 'h23',
+    era: 'short',
+    year: 'numeric',
+    month: 'numeric',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: 'numeric',
+    second: 'numeric',
+  })
+  const parts = zoneClock.formatToParts(new Date(instant))
+  const get = (type: string) => Number(parts.find((p) => p.type === type)?.value)
+  const wall = new Date(0)
+  // Before year 1 the zone wall clock reads year 0 as "1 BC".
+  const bc = parts.find((p) => p.type === 'era')?.value.startsWith('B')
+  wall.setUTCFullYear(bc ? 1 - get('year') : get('year'), get('month') - 1, get('day'))
+  wall.setUTCHours(get('hour'), get('minute'), get('second'), 0)
+  return wall.getTime() - Math.floor(instant / 1000) * 1000
+}
+
+/** Start of the display-zone calendar day whose UTC midnight is `utcDayMs`. */
+function chicagoMidnight(utcDayMs: number): number {
+  const first = utcDayMs - zoneOffsetMs(utcDayMs)
+  return utcDayMs - zoneOffsetMs(first)
+}
+
+/**
+ * Resolve a query-string date bound to an instant. A date-only value
+ * (YYYY-MM-DD) is an America/Chicago calendar day: 'start' is its first
+ * millisecond, 'end' its last. Anything else is an exact instant via
+ * `new Date(value)`. Returns null when unparseable, impossible (2026-02-30)
+ * or outside UTC years 1-9999. The end of 9999-12-31 is clamped to
+ * 9999-12-31T23:59:59.999Z.
+ */
+export function resolveDateBound(value: string, edge: 'start' | 'end'): Date | null {
+  if (!DATE_ONLY.test(value)) {
+    const instant = new Date(value)
+    const year = instant.getUTCFullYear()
+    return Number.isNaN(instant.getTime()) || year < 1 || year > 9999 ? null : instant
+  }
+  const y = Number(value.slice(0, 4))
+  const m = Number(value.slice(5, 7))
+  const day = Number(value.slice(8, 10))
+  if (y < 1) return null
+  const d = new Date(0)
+  d.setUTCFullYear(y, m - 1, day)
+  if (d.getUTCFullYear() !== y || d.getUTCMonth() !== m - 1 || d.getUTCDate() !== day) return null
+  if (edge === 'start') return new Date(chicagoMidnight(d.getTime()))
+  d.setUTCDate(d.getUTCDate() + 1)
+  return new Date(Math.min(chicagoMidnight(d.getTime()) - 1, MAX_QUERYABLE))
+}
+
 /**
  * Format relative dates (e.g., "2 days ago", "in 3 weeks")
  */
