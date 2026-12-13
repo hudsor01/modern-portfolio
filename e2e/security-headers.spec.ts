@@ -134,7 +134,9 @@ test.describe('Security Headers', () => {
 
     test.describe('Permissions-Policy (HDR-06)', () => {
       const EXACT = 'camera=(), microphone=(), geolocation=()'
-      const PERMISSIONS_POLICY_MESSAGE = /permissions-policy/i
+      // Header parse problems say "Permissions-Policy"; feature violations say
+      // "Permissions policy violation" (Chromium, both from the console).
+      const PERMISSIONS_POLICY_MESSAGE = /permissions[- ]policy/i
       /** Wait after the last page's `load`, so a message logged late still lands. */
       const SETTLE_MS = 1000
 
@@ -205,7 +207,7 @@ test.describe('Security Headers', () => {
         expect(messages).toEqual([])
       })
 
-      test('negative control: a changed header and an unrecognised feature are both caught', async ({
+      test('negative control: a changed header, an unrecognised feature and a violation are caught', async ({
         context,
       }, testInfo) => {
         test.skip(
@@ -225,15 +227,34 @@ test.describe('Security Headers', () => {
           }),
           // A clean page loaded after it: the warning stays attributed to /about.
           await visit(context, '/'),
+          // Using a feature the real header denies: Chromium logs a
+          // "Permissions policy violation" (space, no hyphen).
+          await visit(context, '/tools', async (page) => {
+            await page.addInitScript(() =>
+              addEventListener('load', () =>
+                navigator.geolocation.getCurrentPosition(
+                  () => {},
+                  () => {},
+                ),
+              ),
+            )
+          }),
         ]
         const messages = await settleAndClose(visits)
         expect(visits.map((v) => [v.path, v.header])).toEqual([
           ['/about', altered],
           ['/', EXACT],
+          ['/tools', EXACT],
         ])
-        expect(messages.length).toBeGreaterThan(0)
-        expect(messages.every((m) => m.startsWith('/about: '))).toBe(true)
-        expect(messages.some((m) => /definitely-not-a-feature/.test(m))).toBe(true)
+        expect(messages.filter((m) => m.startsWith('/: '))).toEqual([])
+        expect(
+          messages.some((m) => m.startsWith('/about: ') && /definitely-not-a-feature/.test(m)),
+        ).toBe(true)
+        expect(
+          messages.some(
+            (m) => m.startsWith('/tools: ') && /permissions policy violation/i.test(m),
+          ),
+        ).toBe(true)
       })
     })
 
