@@ -439,12 +439,18 @@ test('a TOC row with a long unbroken word stays inside its box @320 and @1024', 
     injectTocProbe(html, browserName === 'firefox' ? null : SCROLLBAR_CSS),
   )
 
+  // The classic scrollbar takes its width from the layout viewport, and WebKit evaluates
+  // `(min-width: 64rem)` against that narrower width: a 1024px window with a 17px bar is
+  // below `lg`, the desktop card stays hidden and the aside is the single mobile column.
+  // Size the window so the content width is 1024, the width the test claims.
+  const gutter = browserName === 'firefox' ? 0 : SCROLLBAR
+
   const probeBox = (root: string) =>
     page.evaluate((sel) => {
       const row = document.querySelector(`${sel} [data-toc-probe]`)?.getBoundingClientRect()
       const box = document.querySelector(sel)?.getBoundingClientRect()
       const doc = document.documentElement
-      return row && box
+      return row && box && row.width > 0
         ? { left: row.left - box.left, right: box.right - row.right, fits: doc.scrollWidth <= doc.clientWidth }
         : null
     }, root)
@@ -460,7 +466,7 @@ test('a TOC row with a long unbroken word stays inside its box @320 and @1024', 
   expect(narrow?.right).toBeGreaterThanOrEqual(-1)
   expect(narrow?.fits, 'no sideways scroll at 320').toBe(true)
 
-  await page.setViewportSize({ width: 1024, height: 800 })
+  await page.setViewportSize({ width: 1024 + gutter, height: 800 })
   for (const root of ['nav[aria-labelledby="post-toc-label"]', 'article aside']) {
     const wide = await probeBox(root)
     expect(wide, `${root} holds the probe row`).not.toBeNull()
