@@ -8,7 +8,6 @@ import {
   META_MAX,
   metaDescriptionNeedsDerivation,
   normalizeStoredSeoText,
-  opensWithAuthorBio,
   resolveExcerpt,
   resolveMetaDescription,
   seoTextNeedsDerivation,
@@ -687,7 +686,7 @@ describe('normalizeStoredSeoText (what the admin API stores)', () => {
       const out = normalizeStoredSeoText({ metaDescription: meta, excerpt, content: body })
       for (const value of [out.metaDescription, out.excerpt]) {
         expect(typeof value).toBe('string')
-        expect(opensWithAuthorBio(value)).toBe(false)
+        expect(isBioBoilerplate(stripMarkdownToPlain(value ?? ''))).toBe(false)
         expect(value).not.toMatch(/National Guard|\.\.\.$/)
       }
       expect(out.excerpt).toBe(

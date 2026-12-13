@@ -358,16 +358,6 @@ export function resolveMetaDescription(input: {
 }
 
 /**
- * True when a raw stored excerpt or meta opens with the author bio as the
- * resolvers read it (markdown stripped, entities decoded). Blank or
- * markup-only text is not a bio: the resolvers already replace it.
- */
-export function opensWithAuthorBio(raw: string | null | undefined): boolean {
-  const plain = stripMarkdownToPlain(raw ?? '')
-  return plain.trim() !== '' && isBioBoilerplate(plain)
-}
-
-/**
  * True for non-blank stored text the resolvers would discard (bio opener,
  * markup-only, or under MIN_SEO_TEXT_LENGTH). `undefined` (field omitted) and
  * `null` (cleared) are never "needs derivation": they pass through as sent.

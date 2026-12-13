@@ -427,15 +427,14 @@ describe('PUT /api/blog/[slug]', () => {
 
     it('derives a short excerpt from sent content without reading the stored post', async () => {
       primeFindFirst(samplePost, samplePost)
-      const res = await PUT(
-        reqPut('hello', { content: STORED_BODY, excerpt: 'A clean short excerpt.' }),
-        ctx('hello')
-      )
+      const res = await putHello({ content: STORED_BODY, excerpt: 'A clean short excerpt.' })
       expect(res.status).toBe(200)
-      expect(dbMocks.findFirst).toHaveBeenCalledTimes(2)
-      expect(updatedSet()).toMatchObject({
-        excerpt: resolveExcerpt({ excerpt: null, content: STORED_BODY }, { maxLength: LEDE_MAX }),
-      })
+      expect(dbMocks.findFirst.mock.calls).toHaveLength(2)
+      const derived = resolveExcerpt(
+        { excerpt: null, content: STORED_BODY },
+        { maxLength: LEDE_MAX }
+      )
+      expect(updatedSet().excerpt).toBe(derived)
     })
   })
 
