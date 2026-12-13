@@ -23,12 +23,16 @@ export function markdownToHtml(markdown: string): string {
   return wrapTables(externalizeLinks(demoteHeadings(html)))
 }
 
-/** A header cell with no content: nothing, whitespace, U+00A0 or an nbsp entity. */
+/**
+ * A header cell with no content: nothing, whitespace, U+00A0 or an nbsp entity.
+ * An escape token is content: `\&nbsp;` is the literal text `&nbsp;` the author
+ * wants shown, never an entity to decode.
+ */
 function isBlankCell(token: Tokens.TableCell): boolean {
   if (token.tokens.length === 0) return true
   let text = ''
   for (const t of token.tokens) {
-    if (t.type !== 'text' && t.type !== 'escape') return false
+    if (t.type !== 'text') return false
     text += t.text
   }
   return decodeTextEntities(text).trim() === ''

@@ -177,6 +177,15 @@ describe('blank table header cells', () => {
     expect(markdownToHtml(`| &nbsp;x | Rate |${body}`)).toContain('<th>&nbsp;x</th>')
   })
 
+  it('keeps an escaped entity as literal header text in a th', () => {
+    const html = markdownToHtml(`| \\&nbsp; | Rate |${body}`)
+    expect(html).toContain('<th>&amp;nbsp;</th>')
+    expect(html).not.toContain('<td></td>')
+    // The same text the default renderer emits.
+    const plain = marked.parse(`| \\&nbsp; | Rate |${body}`, { gfm: true, breaks: true }) as string
+    expect(plain).toContain('<th>&amp;nbsp;</th>')
+  })
+
   it('leaves an image-only or inline-html header as a th', () => {
     const img = markdownToHtml(`| ![a](https://x.test/a.png) | Rate |${body}`)
     expect(img).toMatch(/<th><img/)
