@@ -13,20 +13,50 @@ import { buildJobRuns, packageScript } from './_shared/ci-build-job'
 
 const STATIC = { initialRevalidateSeconds: false, srcRoute: '/' }
 const KPI = { initialRevalidateSeconds: 3600, initialExpireSeconds: 3600 }
+const REQUIRED = {
+  '/projects/revenue-kpi': KPI,
+  '/projects/lead-attribution': KPI,
+  '/projects/churn-retention': KPI,
+}
 
 describe('isrExpireProblems', () => {
   it('passes when every ISR route expires when it revalidates, and names what it checked', () => {
     expect(
       isrExpireProblems({
-        routes: { '/': STATIC, '/projects/revenue-kpi': KPI },
+        routes: { '/': STATIC, ...REQUIRED },
         dynamicRoutes: {},
       })
-    ).toEqual({ problems: [], checked: ['/projects/revenue-kpi'] })
+    ).toEqual({
+      problems: [],
+      checked: ['/projects/revenue-kpi', '/projects/lead-attribution', '/projects/churn-retention'],
+    })
+  })
+
+  it('fails when a required ISR route is missing from the manifest', () => {
+    const { '/projects/lead-attribution': _omitted, ...rest } = REQUIRED
+    const { problems } = isrExpireProblems({ routes: { '/': STATIC, ...rest } })
+    expect(problems).toHaveLength(1)
+    expect(problems[0]).toMatch(
+      /^\/projects\/lead-attribution: not an ISR route in the prerender manifest/
+    )
+  })
+
+  it('fails when a required route is prerendered but no longer ISR', () => {
+    const { problems } = isrExpireProblems({
+      routes: {
+        ...REQUIRED,
+        '/projects/churn-retention': { initialRevalidateSeconds: false, srcRoute: '/x' },
+      },
+    })
+    expect(problems).toHaveLength(1)
+    expect(problems[0]).toMatch(
+      /^\/projects\/churn-retention: not an ISR route in the prerender manifest/
+    )
   })
 
   it('fails on the AUD-03 build output (default expireTime), naming the route', () => {
     const { problems } = isrExpireProblems({
-      routes: { '/projects/revenue-kpi': { ...KPI, initialExpireSeconds: 31536000 } },
+      routes: { ...REQUIRED, '/projects/revenue-kpi': { ...KPI, initialExpireSeconds: 31536000 } },
     })
     expect(problems).toHaveLength(1)
     expect(problems[0]).toMatch(
@@ -37,7 +67,7 @@ describe('isrExpireProblems', () => {
   it('fails on a second ISR route whose revalidate differs from the global expire', () => {
     const { problems } = isrExpireProblems({
       routes: {
-        '/projects/revenue-kpi': KPI,
+        ...REQUIRED,
         '/blog/fresh': { initialRevalidateSeconds: 600, initialExpireSeconds: 3600 },
         '/tools/slow': { initialRevalidateSeconds: 7200, initialExpireSeconds: 3600 },
       },
@@ -47,7 +77,7 @@ describe('isrExpireProblems', () => {
 
   it('fails on a missing expire and on a dynamic route whose fallback expire differs', () => {
     const { problems } = isrExpireProblems({
-      routes: { '/projects/revenue-kpi': { initialRevalidateSeconds: 3600 } },
+      routes: { ...REQUIRED, '/projects/revenue-kpi': { initialRevalidateSeconds: 3600 } },
       dynamicRoutes: { '/blog/[slug]': { fallbackRevalidate: 3600, fallbackExpire: 31536000 } },
     })
     expect(problems).toEqual([
@@ -59,9 +89,9 @@ describe('isrExpireProblems', () => {
   })
 
   it('fails when the manifest has no ISR route at all (a scan of nothing proves nothing)', () => {
-    expect(isrExpireProblems({ routes: { '/': STATIC } }).problems).toEqual([
-      expect.stringMatching(/^no ISR route in the prerender manifest /),
-    ])
+    expect(isrExpireProblems({ routes: { '/': STATIC } }).problems[0]).toMatch(
+      /^no ISR route in the prerender manifest /
+    )
   })
 })
 

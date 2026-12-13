@@ -17,14 +17,14 @@ const HAND_WRITTEN_REDIRECTS = readJson('src/data/redirects.json')
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  // Equals `revalidate` of /projects/revenue-kpi (the only ISR route; build output
-  // `1h 1h`). With the default (31536000) Vercel served that route's cache HITs with
+  // Equals `revalidate` of the three ISR project routes (revenue-kpi, lead-attribution,
+  // churn-retention; build output `1h 1h`). With the default (31536000) Vercel served that route's cache HITs with
   // Next's own `s-maxage=3600, stale-while-revalidate=31532400`, overriding the
   // /(projects|blog|tools) rule, while fresh renders carried the rule. With expire
   // equal to revalidate, HITs carry the rule's `max-age=0, s-maxage=3600`
   // (preview-verified 2026-12-07). One knob for every ISR route: the CI build job's
   // `bun run check:isr-expire` fails unless each route in the prerender manifest
-  // expires when it revalidates; growth.test.ts pins this value to revenue-kpi's.
+  // expires when it revalidates; growth.test.ts pins this value to all three pages'.
   expireTime: 3600,
   output: 'standalone',
   // /api/og reads its TTFs from disk at request time, so they must be traced into the function:

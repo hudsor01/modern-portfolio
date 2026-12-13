@@ -109,15 +109,17 @@ describe('generateGrowthData: last completed quarter', () => {
   })
 })
 
-describe('revenue-kpi regeneration (WR-04)', () => {
-  const page = readFileSync(join(process.cwd(), 'src/app/projects/revenue-kpi/page.tsx'), 'utf8')
-
-  it('prerenders the page and revalidates it on the window the e2e oracle allows for', () => {
-    expect(page).toMatch(/^export const dynamic = 'force-static'$/m)
-    expect(page).toMatch(
-      new RegExp(`^export const revalidate = ${REVENUE_KPI_REVALIDATE_SECONDS}$`, 'm')
-    )
-  })
+describe('ISR case-study pages regenerate (WR-04, HYD-06)', () => {
+  it.each(['revenue-kpi', 'lead-attribution', 'churn-retention'])(
+    '%s prerenders and revalidates on the window the e2e oracle allows for',
+    (slug) => {
+      const page = readFileSync(join(process.cwd(), `src/app/projects/${slug}/page.tsx`), 'utf8')
+      expect(page).toMatch(/^export const dynamic = 'force-static'$/m)
+      expect(page).toMatch(
+        new RegExp(`^export const revalidate = ${REVENUE_KPI_REVALIDATE_SECONDS}$`, 'm')
+      )
+    }
+  )
 
   it('next.config.js expireTime equals the page revalidate, so Vercel cache HITs carry no browser stale-while-revalidate (HDR-01)', () => {
     const config = readFileSync(join(process.cwd(), 'next.config.js'), 'utf8')
