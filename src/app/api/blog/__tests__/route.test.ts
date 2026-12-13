@@ -75,6 +75,7 @@ vi.mock('@/lib/logger', async () =>
 
 import { GET, POST } from '@/app/api/blog/route'
 import { recomputeTaxonomyCounts } from '@/lib/blog-counts'
+import { logger } from '@/lib/logger'
 import { validateCSRFOrRespond } from '@/lib/api-csrf'
 import { checkRateLimitOrRespond } from '@/lib/api-rate-limit'
 import { isAdminRequest } from '@/lib/api-admin-auth'
@@ -381,6 +382,24 @@ describe('GET /api/blog', () => {
         ],
       ],
       ['?dateFrom=2026-07-15T12:00:00Z', [['>=', '2026-07-15T12:00:00.000Z']]],
+      ['?dateTo=2026-07-15T12:00:00Z', [['<=', '2026-07-15T12:00:00.000Z']]],
+      [
+        '?dateFrom=2026-01-15&dateTo=2026-07-15T12:00:00-05:00',
+        [
+          ['>=', '2026-01-15T06:00:00.000Z'],
+          ['<=', '2026-07-15T17:00:00.000Z'],
+        ],
+      ],
+      [
+        '?dateFrom=2026-07-15T12:00:00Z&dateTo=2026-07-15',
+        [
+          ['>=', '2026-07-15T12:00:00.000Z'],
+          ['<=', '2026-07-16T04:59:59.999Z'],
+        ],
+      ],
+      // status and published are admin-only: the bounds apply, the gate stays.
+      ['?status=DRAFT&dateFrom=2026-01-15', [['>=', '2026-01-15T06:00:00.000Z']]],
+      ['?published=false&dateTo=2026-07-15', [['<=', '2026-07-16T04:59:59.999Z']]],
     ] as const)(
       'anonymous "%s" keeps the gate and applies only the bounds sent',
       async (query, bounds) => {
@@ -398,6 +417,27 @@ describe('GET /api/blog', () => {
         )
       }
     )
+
+    it.each([
+      '?dateTo=1',
+      '?dateFrom=garbage',
+      '?dateTo=2026-02-30T00:00:00Z',
+      '?dateFrom=2026-07-16&dateTo=2026-07-15',
+      '?status=DRAFT&dateFrom=2026-07-15T12:00:00Z&dateTo=2026-07-15T11:59:59Z',
+    ])('logs nothing on the date 400 for "%s"', async (query) => {
+      const res = await GET(reqGet(query))
+      expect(res.status).toBe(400)
+      for (const level of ['debug', 'info', 'warn', 'error'] as const) {
+        expect(vi.mocked(logger[level]), level).not.toHaveBeenCalled()
+      }
+    })
+
+    it('the logger spy sees a real failure (one error)', async () => {
+      dbMocks.findMany.mockRejectedValueOnce(new Error('boom'))
+      const res = await GET(reqGet('?dateFrom=2026-01-15'))
+      expect(res.status).toBe(500)
+      expect(vi.mocked(logger.error)).toHaveBeenCalledTimes(1)
+    })
 
     it('admin date filter has the clause and no status clause', async () => {
       vi.mocked(isAdminRequest).mockReturnValueOnce(true)
