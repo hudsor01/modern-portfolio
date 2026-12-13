@@ -15,7 +15,7 @@ export function LeadSourceLegend({ data }: LeadSourceLegendProps) {
   return (
     <div className="mt-6 grid grid-cols-2 gap-3">
       {leadSourceData.map((source) => {
-        const percentage = ((source.value / total) * 100).toFixed(1)
+        const percentage = total > 0 ? ((source.value / total) * 100).toFixed(1) : '0.0'
 
         return (
           <div key={source.name} className="flex items-center gap-3 p-3">
