@@ -14,9 +14,6 @@ const SPY_LINE_REM = 5
 const ROOT_FONT_PX = 14
 const SPY_LINE_PX = SPY_LINE_REM * ROOT_FONT_PX
 
-/** The card is `hidden lg:block`; Tailwind lg is 64rem (media queries use the 16px initial size). */
-const DESKTOP_QUERY = '(min-width: 64rem)'
-
 /**
  * Desktop table of contents. The list is complete and every link works without
  * JS; after mount an IntersectionObserver marks the current section. Server and
@@ -33,7 +30,8 @@ export function TocCard({ entries }: { entries: readonly TocEntry[] }) {
       setDisplayed(true)
       return undefined
     }
-    const mq = window.matchMedia(DESKTOP_QUERY)
+    // The card is `hidden lg:block`; Tailwind lg is 64rem (media queries use the 16px initial size).
+    const mq = window.matchMedia('(min-width: 64rem)')
     const sync = () => setDisplayed(mq.matches)
     sync()
     mq.addEventListener('change', sync)
