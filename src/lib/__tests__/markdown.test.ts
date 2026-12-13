@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { marked } from 'marked'
 import { describe, it, expect } from 'vitest'
 import { tableScrollOpen } from '@/lib/table-scroll'
+import { EDGE_INPUTS } from './blog-sanitize-fixtures'
 import { renderBlogBody } from '@/lib/blog-body'
 import { markdownToHtml, decodeHtmlEntities, stripLeadingTitleHeading } from '@/lib/markdown'
 
@@ -199,5 +200,15 @@ describe('blank table header cells', () => {
     const joined = JSON.stringify(parts)
     expect(joined).toContain('<td></td>')
     expect(joined).not.toMatch(/<th[^>]*>\s*(?:&nbsp;|&#160;|&#xA0;|\u00A0)?\s*<\/th>/i)
+  })
+})
+
+describe('corner-less table parity fixtures', () => {
+  const CORNERLESS_TABLE_MD = '|   | Rate |\n|---|---:|\n| Row | 1 |'
+  const CORNERLESS_NBSP_MD = '| &nbsp; | Q1 | Q2 |\n|:--|--|--|\n| Leads | 4 | 5 |'
+
+  it('keeps EDGE_INPUTS equal to the real renderer output', () => {
+    expect(EDGE_INPUTS).toContain(markdownToHtml(CORNERLESS_TABLE_MD))
+    expect(EDGE_INPUTS).toContain(markdownToHtml(CORNERLESS_NBSP_MD))
   })
 })
