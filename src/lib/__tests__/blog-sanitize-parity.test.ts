@@ -10,7 +10,7 @@ import {
   activeContent,
   EDGE_INPUTS,
   fuzzInputs,
-  HEADING_BODIES,
+  HEADING_BODY_INPUTS,
   LEGIT_FULL,
   LEGIT_INLINE,
   MARKDOWN_FIXTURE,
@@ -88,8 +88,7 @@ describe('renderBlogBody parts: server output === client output', () => {
     { content: PAYLOAD_BODIES.MARKDOWN, contentType: 'MARKDOWN' as const },
     { content: PAYLOAD_BODIES.HTML, contentType: 'HTML' as const },
     { content: LEGIT_FULL, contentType: 'HTML' as const },
-    { content: HEADING_BODIES.MARKDOWN, contentType: 'MARKDOWN' as const, title: 'Doc title' },
-    { content: HEADING_BODIES.HTML, contentType: 'HTML' as const },
+    ...HEADING_BODY_INPUTS,
   ]
   for (const [i, body] of bodies.entries()) {
     it(`body ${i} (${body.contentType})`, () => {

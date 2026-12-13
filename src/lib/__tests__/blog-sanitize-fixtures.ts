@@ -488,3 +488,9 @@ export const HEADING_BODIES = {
     '<table><tr><td>1</td></tr></table>',
   ].join(''),
 } as const
+
+/** The heading bodies as renderBlogBody inputs, shared by the parity unit test and the e2e cases. */
+export const HEADING_BODY_INPUTS = [
+  { content: HEADING_BODIES.MARKDOWN, contentType: 'MARKDOWN' as const, title: 'Doc title' },
+  { content: HEADING_BODIES.HTML, contentType: 'HTML' as const },
+]
