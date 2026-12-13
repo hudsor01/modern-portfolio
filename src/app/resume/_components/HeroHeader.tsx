@@ -7,10 +7,9 @@ import { RESUME_PDF_PATH } from '@/lib/resume-pdf'
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
 import { CONTROL_HOVER } from '@/components/ui/control'
-import { FileDown, Mail, Globe, Eye, EyeOff } from 'lucide-react'
+import { FileDown, Mail, Eye, EyeOff } from 'lucide-react'
 import { Github, Linkedin } from '@/components/ui/brand-icons'
 import { AvailabilityBadge } from '@/components/ui/availability-badge'
-import { SITE_ORIGIN } from '@/lib/absolute-url'
 import { CONTACT, mailtoHref, telHref } from '@/lib/contact-info'
 import { cn } from '@/lib/utils'
 import { headline } from '../data/constants'
@@ -27,7 +26,6 @@ const socials = [
     Icon: Linkedin,
   },
   { label: 'GitHub', href: CONTACT.github.url, external: true, Icon: Github },
-  { label: 'Website', href: SITE_ORIGIN, external: true, Icon: Globe },
 ]
 
 interface HeroHeaderProps {
