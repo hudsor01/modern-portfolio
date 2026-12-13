@@ -31,7 +31,7 @@ describe('isBioBoilerplate', () => {
 
   it('flags the live career-summary openers (first sentence states a tenure)', () => {
     for (const text of [
-      'I’ve spent eight years at Thryv and currently work as a Data Analyst at HomeVestors of America. Along the way, I’ve handled Salesforce integration and automation.',
+      'I’ve spent eight years at Thryv and currently work as a Franchise Operations Analyst at HomeVestors of America. Along the way, I’ve handled Salesforce integration and automation.',
       'I’ve spent 10+ years in revenue operations and business systems. I’ve seen what happens when you let data enter a CRM without a filter.',
       'When I was at Thryv, I managed Salesforce integration and automation for eight years. Later, as a Revenue Operations Consultant, I dealt with data quality.',
       "I've spent the last nine years fixing broken systems.",

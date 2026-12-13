@@ -11,7 +11,7 @@ export const dynamic = 'force-static'
 export const metadata = generateMetadata({
   title: 'Resume: Revenue Operations Professional',
   description:
-    'Richard Hudson resume: Data Analyst at HomeVestors, over eight years in revenue operations and business systems at Thryv and six years as an Army IT specialist.',
+    'Franchise Operations Analyst at HomeVestors, over eight years in revenue operations and business systems at Thryv and six years as an Army IT specialist.',
   path: '/resume',
   ogPage: 'resume',
 })
