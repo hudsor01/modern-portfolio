@@ -846,12 +846,19 @@ describe('over-long meta descriptions are trimmed, never rejected', () => {
     expect(out.length).toBeLessThanOrEqual(META_MAX)
   })
 
-  it('returns 160-char, short, null and undefined metas as sent', () => {
+  it('returns 160-char, usable, null and undefined metas as sent', () => {
     const exact = 'a'.repeat(160)
     expect(run(exact)).toBe(exact)
-    expect(run('Short **meta**')).toBe('Short **meta**')
+    expect(run(C_META)).toBe(C_META)
     expect(run(null)).toBeNull()
     expect(run(undefined)).toBeUndefined()
+  })
+
+  it('derives a short meta (D-09) instead of storing the fragment', () => {
+    expect(run('Short **meta**', null, '')).toBeNull()
+    expect(run('Short **meta**', C_EXCERPT)).toBe(
+      resolveMetaDescription({ metaDescription: null, excerpt: C_EXCERPT, content: '' })
+    )
   })
 
   it('falls back to the excerpt, then currentExcerpt, then the body, then null for markup-only', () => {

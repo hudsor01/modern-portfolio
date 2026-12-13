@@ -367,6 +367,15 @@ export function opensWithAuthorBio(raw: string | null | undefined): boolean {
   return plain.trim() !== '' && isBioBoilerplate(plain)
 }
 
+/**
+ * True for non-blank stored text the resolvers would discard (bio opener,
+ * markup-only, or under MIN_SEO_TEXT_LENGTH). `undefined` (field omitted) and
+ * `null` (cleared) are never "needs derivation": they pass through as sent.
+ */
+export function seoTextNeedsDerivation(raw: string | null | undefined): raw is string {
+  return typeof raw === 'string' && raw.trim() !== '' && !isUsableSeoText(raw)
+}
+
 function isOverLong(raw: string | null | undefined): raw is string {
   return typeof raw === 'string' && raw.length > META_MAX
 }
@@ -439,20 +448,20 @@ export function fitKeywords(items: readonly string[]): string[] {
 }
 
 /**
- * True when the stored meta must come from the excerpt/body: a bio opener, or
+ * True when the stored meta must come from the excerpt/body: unusable text
+ * (bio opener, markup-only, or under MIN_SEO_TEXT_LENGTH; never rejected), or
  * an over-long meta with no text of its own. PUT uses it to know when to read
  * the stored post.
  */
 export function metaDescriptionNeedsDerivation(raw: string | null | undefined): boolean {
-  if (opensWithAuthorBio(raw)) return true
-  return isOverLong(raw) && truncateAtBoundary(stripMarkdownToPlain(raw), META_MAX) === ''
+  return seoTextNeedsDerivation(raw) || (isOverLong(raw) && !isUsableSeoText(raw))
 }
 
 /**
  * SEO text as the admin API stores it: normalized, never rejected, so
  * publishing cannot fail on it (the same rule as `normalizeSeoTitle`). An
- * excerpt or meta description that opens with the author bio is replaced by
- * one derived from the body: the excerpt at `LEDE_MAX`, the meta at `META_MAX`
+ * excerpt or meta description that is unusable (author-bio opener, markup-only
+ * or under MIN_SEO_TEXT_LENGTH) is replaced by one derived from the body: the excerpt at `LEDE_MAX`, the meta at `META_MAX`
  * (from the kept or derived excerpt, else the body), each cut on a sentence,
  * else a word, boundary with one `…`; `null` when the body yields nothing.
  * A meta longer than `META_MAX` is trimmed the same way (markdown stripped, cut
@@ -471,11 +480,11 @@ export function normalizeStoredSeoText<
   /** Excerpt the meta may be derived from when `excerpt` was omitted (PUT). */
   currentExcerpt?: string | null
 }): { excerpt: E | string | null; metaDescription: M | string | null } {
-  const excerpt = opensWithAuthorBio(input.excerpt)
+  const excerpt = seoTextNeedsDerivation(input.excerpt)
     ? resolveExcerpt({ excerpt: null, content: input.content }, { maxLength: LEDE_MAX }) || null
     : fitStoredText(input.excerpt, STORED_TEXT_LIMITS.excerpt)
   const fallbackExcerpt = excerpt === undefined ? input.currentExcerpt : excerpt
-  const metaDescription = opensWithAuthorBio(input.metaDescription)
+  const metaDescription = seoTextNeedsDerivation(input.metaDescription)
     ? resolveMetaDescription({
         metaDescription: null,
         excerpt: fallbackExcerpt,
