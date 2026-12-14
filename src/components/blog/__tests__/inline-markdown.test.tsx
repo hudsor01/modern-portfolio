@@ -50,6 +50,9 @@ describe('InlineMarkdown', () => {
       </CardLink>
     )
     expect(screen.getAllByRole('link')).toHaveLength(1)
-    expect(screen.getByRole('link', { name: 'Bold move', exact: true })).toBeTruthy()
+    // dom-accessibility-api drops the inter-token space (browsers keep it, which
+    // e2e/card-links.spec.ts pins), so match the name without it here.
+    const link = screen.getByRole('link', { name: /^Bold ?move$/ })
+    expect(link.textContent).toBe('Bold move')
   })
 })
