@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { resolveDateBound } from '../data-formatters'
 
 const iso = (value: string, edge: 'start' | 'end') => resolveDateBound(value, edge)?.toISOString()
@@ -44,6 +44,46 @@ describe('resolveDateBound: date-only values are America/Chicago days', () => {
   it('clamps the end of 9999-12-31', () => {
     expect(iso('9999-12-31', 'end')).toBe('9999-12-31T23:59:59.999Z')
     expect(iso('9999-12-31', 'start')).toBe('9999-12-31T06:00:00.000Z')
+  })
+})
+
+describe('resolveDateBound: independent of how ICU renders years', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  // ICU versions disagree on years before 1 CE ("1 BC", "0", "-0"); CI's Node read
+  // 0001-01-01 as year 0 when the offset came from the year/era parts. Rewrite
+  // those parts the other ways and the bounds must not move.
+  it.each([
+    [
+      'era AD, year 0',
+      [
+        { type: 'era', value: 'AD' },
+        { type: 'year', value: '0' },
+      ],
+    ],
+    ['no era, year -0', [{ type: 'year', value: '-0' }]],
+    [
+      'era BC, year 0',
+      [
+        { type: 'era', value: 'BC' },
+        { type: 'year', value: '0' },
+      ],
+    ],
+  ] as const)('%s', (_label, yearParts) => {
+    const cases = ['0001-01-01', '0099-12-31', '2026-03-08', '2026-11-01'] as const
+    const expected = cases.flatMap((v) => [iso(v, 'start'), iso(v, 'end')])
+    const real = Intl.DateTimeFormat.prototype.formatToParts
+    vi.spyOn(Intl.DateTimeFormat.prototype, 'formatToParts').mockImplementation(function (
+      this: Intl.DateTimeFormat,
+      date
+    ) {
+      const parts = real.call(this, date).filter((p) => p.type !== 'era' && p.type !== 'year')
+      return [...yearParts, ...parts]
+    })
+    expect(cases.flatMap((v) => [iso(v, 'start'), iso(v, 'end')])).toEqual(expected)
+    expect(resolveDateBound('0001-01-01', 'start')?.getUTCFullYear()).toBe(1)
   })
 })
 

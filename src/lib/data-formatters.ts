@@ -281,14 +281,14 @@ let zoneClock: Intl.DateTimeFormat | undefined
 
 /** Offset (ms) of the display zone from UTC at `instant`; Intl only, no local-time methods. */
 function zoneOffsetMs(instant: number): number {
-  // iso8601 calendar: ICU otherwise reads dates before 1582 as Julian.
+  // Only the wall-clock day of month and time of day are read, never the year or
+  // era: ICU versions render years before 1 CE differently ("1 BC", "0", "-0"),
+  // and the offset never needs them. iso8601 keeps the day of month proleptic
+  // Gregorian (ICU's default calendar reads dates before 1582 as Julian).
   zoneClock ??= new Intl.DateTimeFormat('en-US', {
     calendar: 'iso8601',
     timeZone: DISPLAY_TIME_ZONE,
     hourCycle: 'h23',
-    era: 'short',
-    year: 'numeric',
-    month: 'numeric',
     day: 'numeric',
     hour: 'numeric',
     minute: 'numeric',
@@ -296,12 +296,14 @@ function zoneOffsetMs(instant: number): number {
   })
   const parts = zoneClock.formatToParts(new Date(instant))
   const get = (type: string) => Number(parts.find((p) => p.type === type)?.value)
-  const wall = new Date(0)
-  // Before year 1 the zone wall clock reads year 0 as "1 BC".
-  const bc = parts.find((p) => p.type === 'era')?.value.startsWith('B')
-  wall.setUTCFullYear(bc ? 1 - get('year') : get('year'), get('month') - 1, get('day'))
-  wall.setUTCHours(get('hour'), get('minute'), get('second'), 0)
-  return wall.getTime() - Math.floor(instant / 1000) * 1000
+  const utc = new Date(Math.floor(instant / 1000) * 1000)
+  const wallSeconds = (get('hour') * 60 + get('minute')) * 60 + get('second')
+  const utcSeconds = (utc.getUTCHours() * 60 + utc.getUTCMinutes()) * 60 + utc.getUTCSeconds()
+  const raw = wallSeconds - utcSeconds
+  // |offset| < 24 h, so a different day of month means the wall clock is on the
+  // previous day (raw > 0) or the next day (raw < 0).
+  const dayShift = get('day') === utc.getUTCDate() ? 0 : raw > 0 ? -86_400 : 86_400
+  return (raw + dayShift) * 1000
 }
 
 /** Start of the display-zone calendar day whose UTC midnight is `utcDayMs`. */
