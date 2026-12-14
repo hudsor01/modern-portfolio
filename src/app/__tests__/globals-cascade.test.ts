@@ -71,8 +71,12 @@ function utilityTwins(source: string): string[] {
   return [...utilities].filter((name) => plain.has(name))
 }
 
-/** The two carve-outs that may drop the outline under :focus-visible (D-F1). */
+/**
+ * The three carve-outs that may drop the outline under :focus-visible (D-F1, Phase 47 D-04:
+ * the card link's outline is drawn by its Card through FOCUS_PROXY).
+ */
 const OUTLINE_CARVE_OUTS = [
+  '[data-card-link]:focus-visible',
   '[data-focus-target]:focus-visible',
   'main[tabindex="-1"]:focus-visible',
 ]
@@ -262,7 +266,7 @@ describe('globals.css cascade', () => {
     ).toEqual([])
   })
 
-  it('G3: only the two carve-outs change the outline under :focus, and they only drop it', () => {
+  it('G3: only the three carve-outs change the outline under :focus, and they only drop it', () => {
     expect(outlineOverrides(rules)).toEqual(OUTLINE_CARVE_OUTS)
     for (const selector of OUTLINE_CARVE_OUTS) {
       const body = (rules.find((r) => r.selector === selector)?.body ?? '').trim()
@@ -292,6 +296,12 @@ describe('globals.css cascade', () => {
     const rule = rules.find((r) => r.selector === 'main[tabindex="-1"]:focus-visible')
     expect(rule?.parents).toEqual([])
     expect(rule?.body).toContain('outline: none')
+  })
+
+  it('keeps the card-link focus rule unlayered, so it beats *:focus-visible', () => {
+    const rule = rules.find((r) => r.selector === '[data-card-link]:focus-visible')
+    expect(rule?.parents).toEqual([])
+    expect((rule?.body ?? '').trim().replace(/\s+/g, ' ')).toBe('outline: none;')
   })
 
   it('keeps the on-load focus-target rule unlayered, so it beats *:focus-visible', () => {

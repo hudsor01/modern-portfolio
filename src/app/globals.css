@@ -515,6 +515,12 @@ main[tabindex="-1"]:focus-visible {
   outline: none;
 }
 
+/* Stretched card link (CardLink): the Card draws the outline through FOCUS_PROXY
+   (has-focus-visible), so the title link's own outline would be a second, smaller box. */
+[data-card-link]:focus-visible {
+  outline: none;
+}
+
 /* Transitions stay unlayered on purpose: unlayered element rules beat every layered
    utility, so these rules, not the transition utilities a control carries, decide what
    a link, button or field animates (delay and transition-behavior included: they are

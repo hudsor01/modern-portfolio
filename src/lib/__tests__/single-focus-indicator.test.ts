@@ -6,6 +6,8 @@ import {
   classRegions,
   classTokenList,
   constantClassRegions,
+  jsxAttributes,
+  openingTags,
   rel,
   splitVariants,
   stripComments,
@@ -156,6 +158,40 @@ function violations(path: string, source: string): string[] {
 
 const sources = () => walk('src').map((f) => ({ path: rel(f), source: readFileSync(f, 'utf8') }))
 
+/**
+ * F7 (Phase 47 D-04): `[data-card-link]:focus-visible { outline: none }` removes the title
+ * link's own outline, so the card-side outline must be statically guaranteed. Problems for one
+ * source file: (a) the `data-card-link` attribute outside card-link.tsx; (b) STRETCHED_CARD
+ * defined without FOCUS_PROXY; (c) more `<CardLink` elements than STRETCHED_CARD uses;
+ * (d) an aria-label / aria-labelledby on a `<CardLink` (its text is the name).
+ */
+const CARD_LINK_FILE = 'src/components/ui/card-link.tsx'
+
+function cardLinkProblems(path: string, source: string): string[] {
+  const out: string[] = []
+  const code = stripComments(source)
+  const isTest = /(^|\/)__tests__\//.test(path) || /\.test\.tsx?$/.test(path)
+  if (!isTest && path !== CARD_LINK_FILE && code.includes('data-card-link')) {
+    out.push(`F7a ${path} data-card-link outside card-link.tsx`)
+  }
+  const definition = /const STRETCHED_CARD\s*=\s*cn\(([^)]*)\)/.exec(code)
+  if (/const STRETCHED_CARD\b/.test(code) && !definition?.[1]?.includes('FOCUS_PROXY')) {
+    out.push(`F7b ${path} STRETCHED_CARD does not contain FOCUS_PROXY`)
+  }
+  const links = openingTags(code, 'CardLink')
+  const stretched = code.match(/\bSTRETCHED_CARD\b/g)?.length ?? 0
+  if (links.length > stretched) {
+    out.push(`F7c ${path} ${links.length} CardLink but ${stretched} STRETCHED_CARD`)
+  }
+  for (const tag of links) {
+    const attrs = jsxAttributes(tag)
+    if (attrs.has('aria-label') || attrs.has('aria-labelledby')) {
+      out.push(`F7d ${path} CardLink with an aria name`)
+    }
+  }
+  return out
+}
+
 const asClass = (...tokens: string[]) => `export const x = <div className="${tokens.join(' ')}" />`
 
 describe('single focus indicator (STATE-01, D-F1)', () => {
@@ -295,6 +331,44 @@ describe('single focus indicator (STATE-01, D-F1)', () => {
     })
     it('has at least 13 seeded negatives', () => {
       expect(negatives.length).toBeGreaterThanOrEqual(13)
+    })
+  })
+
+  describe('F7: stretched card links keep the card-side outline (Phase 47 D-04)', () => {
+    it('holds on the real tree', () => {
+      const hits = sources().flatMap((s) => cardLinkProblems(s.path, s.source))
+      expect(hits).toEqual([])
+    })
+
+    it('reports a CardLink on a Card without STRETCHED_CARD (c)', () => {
+      const source =
+        'export const X = () => <Card lift><h2><CardLink href="/x">t</CardLink></h2></Card>'
+      expect(cardLinkProblems('src/components/x.tsx', source).join()).toContain('F7c')
+    })
+
+    it('reports a raw data-card-link attribute elsewhere (a)', () => {
+      const source = 'export const X = () => <a data-card-link href="/x">t</a>'
+      expect(cardLinkProblems('src/components/x.tsx', source).join()).toContain('F7a')
+    })
+
+    it('reports a STRETCHED_CARD without FOCUS_PROXY (b)', () => {
+      const source = "export const STRETCHED_CARD = cn('group relative')"
+      expect(cardLinkProblems(CARD_LINK_FILE, source).join()).toContain('F7b')
+    })
+
+    it('reports an aria-label on a CardLink (d)', () => {
+      const source =
+        'const c = STRETCHED_CARD\nexport const X = () => <Card className={STRETCHED_CARD}><CardLink href="/x" aria-label="Read">t</CardLink></Card>'
+      expect(cardLinkProblems('src/components/x.tsx', source).join()).toContain('F7d')
+      const labelled = source.replace('aria-label="Read"', 'aria-labelledby="h"')
+      expect(cardLinkProblems('src/components/x.tsx', labelled).join()).toContain('F7d')
+    })
+
+    it('leaves a paired CardLink and the real primitive alone', () => {
+      const source =
+        'export const X = () => <Card className={STRETCHED_CARD}><CardLink href="/x">t</CardLink></Card>'
+      expect(cardLinkProblems('src/components/x.tsx', source)).toEqual([])
+      expect(cardLinkProblems(CARD_LINK_FILE, readFileSync(CARD_LINK_FILE, 'utf8'))).toEqual([])
     })
   })
 
