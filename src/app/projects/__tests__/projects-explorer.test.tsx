@@ -38,15 +38,13 @@ function renderLive(query: string, onUrlUpdate: UrlUpdate = () => {}) {
   )
 }
 
-const cards = (root: ParentNode) => root.querySelectorAll('a[href^="/projects/"] article')
+const cards = (root: ParentNode) => root.querySelectorAll('article')
 const trigger = () => screen.getByRole('combobox', { name: 'Filter by category' })
 const searchBox = () => screen.getByLabelText('Search projects') as HTMLInputElement
 
-/** The wrapper around each card: the parent of the link that contains the article. */
+/** The wrapper around each card: the article's parent (the fade div). */
 function cardWrappers(root: ParentNode): Element[] {
-  return Array.from(root.querySelectorAll('a[href^="/projects/"]'))
-    .filter((a) => a.querySelector('article'))
-    .map((a) => a.parentElement as Element)
+  return Array.from(root.querySelectorAll('article')).map((a) => a.parentElement as Element)
 }
 
 function expectNoFade(wrappers: Element[]) {

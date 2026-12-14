@@ -36,7 +36,7 @@ function unroundedCardLinks(src: string): string[] {
 
 /** Every card-wrapping link in src today (staleness pin: a new site must be added here). */
 const SITES: Record<string, number> = {
-  'src/components/projects/project-card.tsx': 1,
+  // project-card.tsx no longer wraps its Card in a Link (Phase 47, D-01); Plan 05 empties SITES.
   'src/app/blog/_components/blog-list.tsx': 1,
   'src/app/blog/category/[slug]/page.tsx': 1,
 }

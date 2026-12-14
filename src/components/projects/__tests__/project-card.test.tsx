@@ -2,6 +2,7 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { render, screen, cleanup } from '@testing-library/react'
 import { expectSinglePreviewImage } from '@/lib/__tests__/_shared/project-preview-assert'
+import { STRETCHED_CARD } from '@/components/ui/card-link'
 import { ProjectCard } from '../project-card'
 import type { Project } from '@/types/project'
 
@@ -113,28 +114,44 @@ describe('ProjectCard', () => {
     expectSinglePreviewImage(container, /^Results chart\./)
   })
 
-  it('names the link by the title and describes it with the preview label', () => {
+  it('names the link by its own title text and describes it with the preview label', () => {
     const { container } = render(<ProjectCard project={baseProject} />)
     const link = screen.getByRole('link', { name: baseProject.title })
     const title = container.querySelector('h3') as HTMLElement
     const preview = container.querySelector('[role="img"]') as HTMLElement
-    expect(link.getAttribute('aria-labelledby')).toBe(title.id)
-    expect(title.id).not.toBe('')
-    expect(link.getAttribute('aria-describedby')).toBe(preview.id)
-    expect(preview.id).not.toBe('')
-    // The accessible name stays the title: no chart label, chip, description or tags in it.
+    expect(container.querySelectorAll('a')).toHaveLength(1)
+    expect(link.hasAttribute('data-card-link')).toBe(true)
+    expect(link.parentElement).toBe(title)
+    expect(link.textContent).toBe(title.textContent)
+    expect(link.getAttribute('data-track')).toBe('Project Click')
+    expect(link.getAttribute('aria-labelledby')).toBeNull()
     expect(link.getAttribute('aria-label')).toBeNull()
+    expect(title.id).toBe('')
+    expect(preview.id).not.toBe('')
+    expect(link.getAttribute('aria-describedby')).toBe(preview.id)
   })
 
-  it('gives every card its own label and description ids', () => {
+  it('stretches the link over the card: the article carries the stretched-card tokens, no link wraps it', () => {
+    const { container } = render(<ProjectCard project={baseProject} />)
+    const card = container.querySelector('article[data-slot="card"]') as HTMLElement
+    for (const c of STRETCHED_CARD.split(/\s+/)) expect(card.classList.contains(c)).toBe(true)
+    for (const c of ['flex', 'h-full', 'flex-col', 'overflow-hidden'])
+      expect(card.classList.contains(c)).toBe(true)
+    expect(card.closest('a')).toBeNull()
+  })
+
+  it('gives every card its own preview id and no heading id', () => {
     const { container } = render(
       <>
         <ProjectCard project={baseProject} />
         <ProjectCard project={{ ...baseProject, slug: 'other', id: 'other' }} />
       </>
     )
-    const ids = [...container.querySelectorAll('h3, [role="img"]')].map((e) => e.id)
-    expect(new Set(ids).size).toBe(4)
+    const heads = [...container.querySelectorAll('h3')]
+    expect(heads.every((h) => h.id === '')).toBe(true)
+    const ids = [...container.querySelectorAll('[role="img"]')].map((e) => e.id)
+    expect(ids).toHaveLength(2)
+    expect(new Set(ids).size).toBe(2)
   })
 
   it('does not describe the link when the preview is empty', () => {
@@ -143,6 +160,13 @@ describe('ProjectCard', () => {
     expect(
       screen.getByRole('link', { name: baseProject.title }).getAttribute('aria-describedby')
     ).toBeNull()
+  })
+
+  it('lets clicks pass through the Featured badge to the overlay', () => {
+    const { container } = render(<ProjectCard project={{ ...baseProject, featured: true }} />)
+    const badge = container.querySelector('[data-slot="featured-badge"]')
+    expect(badge?.classList.contains('pointer-events-none')).toBe(true)
+    expect(badge?.className).toContain('top-3 left-3 z-10')
   })
 
   it('falls back to key metrics when only numeric displayMetrics exist', () => {
@@ -191,7 +215,7 @@ describe('ProjectCard', () => {
   })
 
   describe('entrance animation', () => {
-    const wrapper = () => screen.getByRole('link', { name: baseProject.title }).parentElement
+    const wrapper = () => document.querySelector('article')?.parentElement
 
     it('fades in with a staggered delay by default', () => {
       render(<ProjectCard project={baseProject} index={3} />)
@@ -213,15 +237,15 @@ describe('ProjectCard', () => {
       expect(el?.hasAttribute('style')).toBe(false)
     })
 
-    it('renders the same link markup with and without the fade', () => {
-      // useId makes the aria ids differ per render; normalise them.
+    it('renders the same card markup with and without the fade', () => {
+      // useId makes the preview ids differ per render; normalise them.
       const markup = (el: HTMLElement) =>
-        el.querySelector('a')?.outerHTML.replace(/_r_[a-z0-9]+_/g, 'ID')
+        el.querySelector('article')?.outerHTML.replace(/_r_[a-z0-9]+_/g, 'ID')
       const on = render(<ProjectCard project={baseProject} animate />)
-      const linkOn = markup(on.container)
+      const cardOn = markup(on.container)
       on.unmount()
       const off = render(<ProjectCard project={baseProject} animate={false} />)
-      expect(markup(off.container)).toBe(linkOn)
+      expect(markup(off.container)).toBe(cardOn)
     })
   })
 })
