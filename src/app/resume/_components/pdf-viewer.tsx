@@ -33,7 +33,7 @@ function PdfFallbackPanel({
         <div className="w-16 h-16 mx-auto rounded-full bg-primary/10 flex items-center justify-center">
           <FileText className="h-8 w-8 text-primary" aria-hidden="true" />
         </div>
-        <h3>{heading}</h3>
+        <h2 className="look-h3">{heading}</h2>
         <p>{body}</p>
         <div className="flex flex-col sm:flex-row gap-4 justify-center pt-4">
           <a
