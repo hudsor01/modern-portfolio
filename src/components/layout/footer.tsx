@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { getDisplayYearMonth } from '@/lib/data-formatters'
+import { LINK_HIT_AREA_PHONE, WORDMARK_HIT_AREA_PHONE } from '@/components/ui/control'
 import { cn } from '@/lib/utils'
 
 // Sitewide internal-link surface. Every page (including the handful Google has
@@ -62,7 +63,10 @@ export function Footer() {
         <div className="grid grid-cols-2 gap-8 md:grid-cols-4">
           {/* Brand / intro column */}
           <div className="col-span-2 md:col-span-1 md:row-span-2">
-            <Link href="/" className="font-display text-lg text-foreground">
+            <Link
+              href="/"
+              className={cn('font-display text-lg text-foreground', WORDMARK_HIT_AREA_PHONE)}
+            >
               Richard Hudson
             </Link>
             <p className="mt-2">
@@ -79,9 +83,11 @@ export function Footer() {
               // Each section is a two-row subgrid (heading row, list row), so sections side by
               // side share one heading-row height: when 'Revenue Operations' wraps at 320 the
               // neighbouring list still starts on the same line (25.1 audit). gap-y-3 is the
-              // heading-to-list space the list's mt-3 used to give.
+              // heading-to-list space the list's mt-3 used to give. Below md the gap is 14px
+              // (max-md:gap-y-4), so a link's 13.25px hit-area extension never covers the heading.
               className={cn(
                 'row-span-2 grid grid-rows-subgrid items-start gap-y-3',
+                'max-md:gap-y-4',
                 i === FOOTER_SECTIONS.length - 1 &&
                   FOOTER_SECTIONS.length % 2 === 1 &&
                   'col-span-2 md:col-span-1'
@@ -90,13 +96,18 @@ export function Footer() {
               <h2 className="font-sans text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 {section.heading}
               </h2>
-              <ul className="space-y-2">
+              {/* max-md:space-y-8 = 28px >= 44 - 17.5 = 26.5px between text-sm line boxes, so
+                  stacked phone hit boxes never overlap (phones only, owner-approved taller footer). */}
+              <ul className="space-y-2 max-md:space-y-8">
                 {section.links.map((link) => (
                   <li key={link.href}>
                     <Link
                       href={link.href}
                       prefetch={link.prefetch}
-                      className="text-sm text-muted-foreground hover:text-primary"
+                      className={cn(
+                        'text-sm text-muted-foreground hover:text-primary',
+                        LINK_HIT_AREA_PHONE
+                      )}
                     >
                       {link.label}
                     </Link>
@@ -107,10 +118,10 @@ export function Footer() {
           ))}
         </div>
 
-        <div className="mt-10 pt-6 border-t border-border flex flex-col md:flex-row justify-between items-center gap-3 text-sm text-muted-foreground">
-          <div className="flex flex-wrap items-baseline justify-center gap-x-4 gap-y-1">
+        <div className="mt-10 pt-6 border-t border-border flex flex-col md:flex-row justify-between items-center gap-3 text-sm text-muted-foreground max-md:gap-8">
+          <div className="flex flex-wrap items-baseline justify-center gap-x-4 gap-y-1 max-md:gap-y-4">
             <p>© {currentYear} Richard Hudson. All rights reserved.</p>
-            <Link href="/privacy" className="hover:text-primary">
+            <Link href="/privacy" className={cn('hover:text-primary', LINK_HIT_AREA_PHONE)}>
               Privacy Policy
             </Link>
           </div>
@@ -123,7 +134,7 @@ export function Footer() {
             // referral traffic from here. `noopener` still closes the
             // window.opener security hole.
             rel="noopener"
-            className="hover:text-primary"
+            className={cn('hover:text-primary', LINK_HIT_AREA_PHONE)}
           >
             Built by Hudson Digital Solutions
           </a>
