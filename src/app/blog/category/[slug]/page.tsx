@@ -11,6 +11,7 @@ import { BlogCategoryJsonLd } from '@/components/seo/blog-json-ld'
 import { BreadcrumbListJsonLd } from '@/components/seo/json-ld/breadcrumb-json-ld'
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card'
 import { CardLink, STRETCHED_CARD } from '@/components/ui/card-link'
+import { InlineMarkdown } from '@/components/blog/inline-markdown'
 import { CONTROL_HOVER, LINK_HIT_AREA } from '@/components/ui/control'
 import { and, desc, eq, isNull } from 'drizzle-orm'
 import { db } from '@/lib/db'
@@ -247,7 +248,7 @@ export default async function BlogCategoryPage({ params }: BlogCategoryPageProps
                             data-track-location="blog-category"
                             href={`/blog/${post.slug}`}
                           >
-                            {post.title}
+                            <InlineMarkdown value={post.title} />
                           </CardLink>
                         </CardTitle>
                         {post.excerpt && (

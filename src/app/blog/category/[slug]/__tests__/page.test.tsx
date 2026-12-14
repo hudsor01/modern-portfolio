@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ReactElement, ReactNode } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { ogPostUrl } from '@/lib/blog-cover-url'
 import { CATEGORY_CHIP_CLASSES } from '@/lib/blog-list'
 
@@ -57,6 +58,9 @@ function post(n: number, excerpt: string) {
     tags: [{ tag: { id: 't1', name: 'Forecasting' } }],
   }
 }
+
+const markupOf = (node: ReactNode) => renderToStaticMarkup(<>{node}</>)
+const textOf = (node: ReactNode) => markupOf(node).replace(/<[^>]+>/g, '')
 
 function walk(node: ReactNode, visit: (el: ReactElement<Record<string, unknown>>) => void) {
   if (!node || typeof node !== 'object') return
@@ -141,7 +145,7 @@ describe('category page cards', () => {
       expect(l['data-track-location']).toBe('blog-category')
       expect(l['aria-label']).toBeUndefined()
     }
-    expect(cardLinks.map((l) => l.children)).toEqual(['Post 1', 'Post 2'])
+    expect(cardLinks.map((l) => textOf(l.children as ReactNode))).toEqual(['Post 1', 'Post 2'])
     expect(cardClasses).toHaveLength(2)
     for (const c of cardClasses)
       for (const token of STRETCHED_CARD.split(/\s+/)) expect(c.split(/\s+/)).toContain(token)
@@ -225,8 +229,27 @@ describe('category page metadata', () => {
     const tree = await BlogCategoryPage({ params: Promise.resolve({ slug: 'revenue-operations' }) })
     const titles: string[] = []
     walk(tree, (el) => {
-      if (el.type === CardLink) titles.push(String(el.props.children))
+      if (el.type === CardLink) titles.push(textOf(el.props.children as ReactNode))
     })
     expect(titles).toEqual(['Pipeline Velocity'])
+  })
+
+  it('renders inline markdown in a card title with no literal markers', async () => {
+    mocks.findFirst.mockResolvedValue({
+      id: 'c1',
+      name: 'Revenue Operations',
+      slug: 'revenue-operations',
+      description: null,
+      postCount: 1,
+      posts: [{ ...post(1, 'a'), title: '**Bold** move' }],
+    })
+    const tree = await BlogCategoryPage({ params: Promise.resolve({ slug: 'revenue-operations' }) })
+    const html: string[] = []
+    walk(tree, (el) => {
+      if (el.type === CardLink) html.push(markupOf(el.props.children as ReactNode))
+    })
+    expect(html).toHaveLength(1)
+    expect(html[0]).toContain('<strong class="text-foreground">Bold</strong>')
+    expect(html[0]).not.toContain('*')
   })
 })

@@ -1,5 +1,3 @@
-'use client'
-
 const INLINE_MARKDOWN_PATTERN = /(\*\*[^*]+?\*\*|__[^_]+?__|\*[^*]+?\*|_[^_]+?_)/g
 
 interface InlineMarkdownProps {

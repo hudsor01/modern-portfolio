@@ -4,6 +4,7 @@ import { createContextLogger } from '@/lib/logger'
 import { getRelatedPostRows } from '@/lib/related-posts-query'
 import { Card } from '@/components/ui/card'
 import { CardLink, STRETCHED_CARD } from '@/components/ui/card-link'
+import { InlineMarkdown } from '@/components/blog/inline-markdown'
 import { cn } from '@/lib/utils'
 
 const logger = createContextLogger('RelatedPosts')
@@ -65,7 +66,7 @@ export async function RelatedPosts({
                   data-track-location="blog-related"
                   href={`/blog/${post.slug}`}
                 >
-                  {post.title}
+                  <InlineMarkdown value={post.title} />
                 </CardLink>
               </h3>
               {post.excerpt && <p className="line-clamp-2">{post.excerpt}</p>}

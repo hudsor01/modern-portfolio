@@ -12,7 +12,7 @@ import {
   paginationLinkClass,
 } from '@/lib/blog-pagination'
 import { BlogTagFilter } from './blog-tag-filter'
-import { InlineMarkdown } from './inline-markdown'
+import { InlineMarkdown } from '@/components/blog/inline-markdown'
 import { BlogCardCover } from '@/components/blog/blog-card-cover'
 import { CardLink, STRETCHED_CARD } from '@/components/ui/card-link'
 import { CONTROL_HOVER, controlVariants, FIELD_STATE } from '@/components/ui/control'

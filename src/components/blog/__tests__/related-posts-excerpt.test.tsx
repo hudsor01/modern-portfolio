@@ -62,9 +62,20 @@ describe('RelatedPosts excerpts', () => {
       { ...row('a', NORMAL_EXCERPT), title: 'Pipeline Velocity | Richard Hudson' },
     ])
     const tree = await RelatedPosts(PROPS)
-    const all = texts(tree)
-    expect(all).toContain('Pipeline Velocity')
-    expect(all.join(' ')).not.toContain('Richard Hudson')
+    const html = renderToStaticMarkup(tree as ReactElement)
+    const linkText = /<h3[^>]*><a [^>]*data-card-link[^>]*>([\s\S]*?)<\/a><\/h3>/
+      .exec(html)?.[1]
+      ?.replace(/<[^>]+>/g, '')
+    expect(linkText).toBe('Pipeline Velocity')
+    expect(html).not.toContain('Richard Hudson')
+  })
+
+  it('renders inline markdown in a related title with no literal markers', async () => {
+    mocks.rows.mockResolvedValue([{ ...row('a', NORMAL_EXCERPT), title: '**Bold** move' }])
+    const html = renderToStaticMarkup((await RelatedPosts(PROPS)) as ReactElement)
+    const link = /<a [^>]*data-card-link[^>]*>([\s\S]*?)<\/a>/.exec(html)?.[1] ?? ''
+    expect(link).toContain('<strong class="text-foreground">Bold</strong>')
+    expect(link).not.toContain('*')
   })
 
   // Phase 47 (D-02): a lifted, stretched card with one title link; the article stays a Card.
@@ -93,7 +104,9 @@ describe('RelatedPosts excerpts', () => {
       const anchors = article.match(/<a /g) ?? []
       expect(anchors).toHaveLength(1)
       const slug = i === 0 ? 'a' : 'b'
-      expect(article).toMatch(new RegExp(`<h3[^>]*><a [^>]*data-card-link[^>]*>${slug}</a></h3>`))
+      expect(article).toMatch(
+        new RegExp(`<h3[^>]*><a [^>]*data-card-link[^>]*><span>${slug}</span></a></h3>`)
+      )
       expect(article).toContain('data-track-location="blog-related"')
       expect(article).toContain(`href="/blog/${slug}"`)
       expect(article).toMatch(/<\/h3><p /)
