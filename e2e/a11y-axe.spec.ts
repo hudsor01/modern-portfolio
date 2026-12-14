@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright'
 import { expect, type Page, test } from '@playwright/test'
 import { firstPostHref } from './_helpers/blog'
 import { databaseAvailable, NEEDS_DATABASE } from './_helpers/database'
-import { PROJECT_COUNT, PROJECT_SLUGS_ON_DISK } from './_helpers/project-slugs'
+import { PROJECT_SLUGS_ON_DISK } from './_helpers/project-slugs'
 import { getOnly, settlePage, settleTransitions } from './_helpers/settle'
 import { routeGroup, sitemapPaths } from './_helpers/sitemap'
 
@@ -140,7 +140,8 @@ test.describe('axe: résumé view and case studies', () => {
   // Routes come from disk like every other e2e spec; the catalog (showcaseProjects) equals
   // these directories by src/data/__tests__/project-client-labels.test.ts.
   test('the case-study scan covers every project route on disk', () => {
-    expect(PROJECT_COUNT).toBe(14)
+    expect(PROJECT_SLUGS_ON_DISK.length).toBeGreaterThan(0)
+    expect(routes).toHaveLength(PROJECT_SLUGS_ON_DISK.length + 1)
   })
 })
 

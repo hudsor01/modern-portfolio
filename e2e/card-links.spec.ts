@@ -9,6 +9,7 @@ import {
   scrollToCardPoint,
 } from './_helpers/card-links'
 import { databaseAvailable, NEEDS_DATABASE } from './_helpers/database'
+import { PROJECT_COUNT } from './_helpers/project-slugs'
 import { getOnly, settlePage, settleTransitions } from './_helpers/settle'
 import { sitemapPaths, sitemapPostPaths } from './_helpers/sitemap'
 import { resolveColor } from './_helpers/style-probes'
@@ -77,7 +78,7 @@ const SITES: CardSite[] = [
     cards: PROJECT_CARDS,
     eventName: 'Project Click',
     location: null,
-    expected: 14,
+    expected: PROJECT_COUNT,
     cover: false,
     needsDatabase: false,
     interact: true,
