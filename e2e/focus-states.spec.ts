@@ -48,6 +48,12 @@ interface FocusTarget {
   setup?: (page: Page) => Promise<void>
 }
 
+const STRETCHED_CARD_ROUTES = [
+  { route: '/projects', db: false },
+  { route: '/blog', db: true },
+  { route: 'category', db: true },
+]
+
 const PAGINATION_KINDS: PaginationLinkKind[] = ['step', 'page', 'current']
 
 const PAGINATION_PROBE = '/__pagination-probe'
@@ -314,37 +320,48 @@ test.describe('focus states: one outline per control type', () => {
     expect(new Set(FOCUS_TARGETS.map((target) => target.id)).size).toBe(FOCUS_TARGETS.length)
   })
 
-  test('a stretched card draws the focus outline around the whole card', async ({
-    page,
-  }, testInfo) => {
-    // Blog index and category cases are added in Plan 06 (DB-gated).
-    await getOnly(page)
-    await page.setViewportSize(DESKTOP)
-    await page.goto('/projects')
-    await page.waitForLoadState('networkidle')
-    const link = page.locator('main a[data-card-link][href^="/projects/"]').first()
-    const card = page.locator('main [data-slot="card"]:has(a[data-card-link])').first()
-    await focusByKeyboard(page, testInfo.project.name, link, false)
-    await settleTransitions(page)
-    const state = await card.evaluate((el) => {
-      const s = getComputedStyle(el)
-      return {
-        style: s.outlineStyle,
-        width: s.outlineWidth,
-        offset: s.outlineOffset,
-        color: s.outlineColor,
-        radius: s.borderTopLeftRadius,
+  for (const target of STRETCHED_CARD_ROUTES) {
+    test(`a stretched card draws the focus outline around the whole card (${target.route})`, async ({
+      page,
+      request,
+    }, testInfo) => {
+      if (target.db) test.skip(!(await databaseAvailable(request)), NEEDS_DATABASE)
+      await getOnly(page)
+      await page.setViewportSize(DESKTOP)
+      let route = target.route
+      if (route === 'category') {
+        // /blog has no category links inside <main>; the footer's link is the stable entry.
+        await page.goto('/blog')
+        await page.waitForLoadState('networkidle')
+        route = (await page.locator('a[href^="/blog/category/"]').first().getAttribute('href')) ?? ''
+        expect(route).toMatch(/^\/blog\/category\//)
       }
+      await page.goto(route)
+      await page.waitForLoadState('networkidle')
+      const link = page.locator('main a[data-card-link]').first()
+      const card = link.locator('xpath=ancestor::*[@data-slot="card"][1]')
+      await focusByKeyboard(page, testInfo.project.name, link, false)
+      await settleTransitions(page)
+      const state = await card.evaluate((el) => {
+        const s = getComputedStyle(el)
+        return {
+          style: s.outlineStyle,
+          width: s.outlineWidth,
+          offset: s.outlineOffset,
+          color: s.outlineColor,
+          radius: s.borderTopLeftRadius,
+        }
+      })
+      expect(state.style).toBe('solid')
+      expect(state.width).toBe('2px')
+      expect(state.offset).toBe('2px')
+      expect(state.color).toBe(await resolveColor(page, 'var(--color-ring)'))
+      expect(state.radius).toBe('14px')
+      expect(await link.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe('none')
+      // No link wraps a card any more.
+      await expect(page.locator('main a:has([data-slot="card"])')).toHaveCount(0)
     })
-    expect(state.style).toBe('solid')
-    expect(state.width).toBe('2px')
-    expect(state.offset).toBe('2px')
-    expect(state.color).toBe(await resolveColor(page, 'var(--color-ring)'))
-    expect(state.radius).toBe('14px')
-    expect(await link.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe('none')
-    // No link wraps a card any more.
-    await expect(page.locator('main a:has([data-slot="card"])')).toHaveCount(0)
-  })
+  }
 
   test('the pagination probe carries the shipped class strings', async ({ page }, testInfo) => {
     await getOnly(page)
