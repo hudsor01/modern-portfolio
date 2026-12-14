@@ -208,16 +208,20 @@ const PHONE_TOKEN_SETS = [LINK_HIT_AREA_PHONE, WORDMARK_HIT_AREA_PHONE].map((c) 
   c.split(/\s+/)
 )
 
+async function openFooterPage(page: Page, width: number) {
+  await getOnly(page)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.setViewportSize({ width, height: 900 })
+  await page.goto('/about')
+  await page.waitForLoadState('networkidle')
+  expect(await settleLayout(page), 'layout settles').toBe(true)
+}
+
 for (const width of FOOTER_PHONE_WIDTHS) {
   test(`footer links have 44px hit areas that take the click @${width}px (A11Y-10)`, async ({
     page,
   }) => {
-    await getOnly(page)
-    await page.emulateMedia({ reducedMotion: 'reduce' })
-    await page.setViewportSize({ width, height: 900 })
-    await page.goto('/about')
-    await page.waitForLoadState('networkidle')
-    expect(await settleLayout(page), 'layout settles').toBe(true)
+    await openFooterPage(page, width)
 
     const links = await standaloneLinks(page, 'footer')
     const failures: string[] = []
@@ -256,12 +260,7 @@ for (const width of FOOTER_PHONE_WIDTHS) {
 
 for (const width of FOOTER_DESKTOP_WIDTHS) {
   test(`footer keeps its desktop geometry @${width}px (A11Y-10, D-01)`, async ({ page }) => {
-    await getOnly(page)
-    await page.emulateMedia({ reducedMotion: 'reduce' })
-    await page.setViewportSize({ width, height: 900 })
-    await page.goto('/about')
-    await page.waitForLoadState('networkidle')
-    expect(await settleLayout(page), 'layout settles').toBe(true)
+    await openFooterPage(page, width)
 
     const m = await page.evaluate(() => {
       const links = [...document.querySelectorAll<HTMLElement>('footer a[href]')].map((a) => {
