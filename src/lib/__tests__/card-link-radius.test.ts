@@ -75,10 +75,7 @@ describe('card-wrapping links round their focus outline', () => {
   })
 
   it.each([
-    [
-      'rounded-card',
-      '<Link href="/x" className="group block h-full rounded-card"><Card>x</Card></Link>',
-    ],
+    ['rounded-card', '<Link href="/x" className="group block rounded-card"><Card>x</Card></Link>'],
     [
       'rounded-card in cn()',
       '<Link href="/x" className={cn("group block", "rounded-card")}><Card>x</Card></Link>',
