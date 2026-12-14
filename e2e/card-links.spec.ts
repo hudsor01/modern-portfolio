@@ -330,10 +330,14 @@ test.describe('card links: tracking', () => {
       await openSite(page, request, site)
       const card = page.locator(site.cards).first()
       const href = await card.locator('a[data-card-link]').getAttribute('href')
+      // A post page also sends `Post Read` (read-complete.tsx) once the reader scrolls past the
+      // article end, which reaching the related-reading cards does. It is the page's event, not
+      // the card's, so it is set aside here; any other extra or misnamed call still fails.
       const read = () =>
         page.evaluate(() => {
           const w = window as unknown as { __clicks: unknown[]; __events: unknown[][] }
-          return { clicks: w.__clicks, events: w.__events }
+          const pageEvent = (e: unknown[]) => (e[1] as { name?: string } | undefined)?.name === 'Post Read'
+          return { clicks: w.__clicks, events: w.__events.filter((e) => !pageEvent(e)) }
         })
       for (const point of CARD_POINTS) {
         const before = (await read()).events.length
