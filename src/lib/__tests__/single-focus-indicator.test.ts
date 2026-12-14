@@ -340,6 +340,23 @@ describe('single focus indicator (STATE-01, D-F1)', () => {
       expect(hits).toEqual([])
     })
 
+    it('pins the CardLink users to the four card files, one each, each passing F7c', () => {
+      const users: Record<string, number> = {}
+      for (const s of sources()) {
+        if (s.path === CARD_LINK_FILE || /(^|\/)__tests__\//.test(s.path)) continue
+        const n = openingTags(stripComments(s.source), 'CardLink').length
+        if (n) users[s.path] = n
+        if (n) expect(cardLinkProblems(s.path, s.source), s.path).toEqual([])
+      }
+      // Phase 47 (D-04): a fifth user must add its card here on purpose.
+      expect(users).toEqual({
+        'src/components/projects/project-card.tsx': 1,
+        'src/app/blog/_components/blog-list.tsx': 1,
+        'src/app/blog/category/[slug]/page.tsx': 1,
+        'src/components/blog/related-posts.tsx': 1,
+      })
+    })
+
     it('reports a CardLink on a Card without STRETCHED_CARD (c)', () => {
       const source =
         'export const X = () => <Card lift><h2><CardLink href="/x">t</CardLink></h2></Card>'

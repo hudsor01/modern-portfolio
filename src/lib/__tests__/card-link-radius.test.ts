@@ -4,11 +4,12 @@ import { describe, expect, it } from 'vitest'
 import { firstChildTag, jsxAttributes, openingTags, rel, stripComments, walk } from './source-scan'
 
 /**
- * STATE-01: the one focus indicator is the global `*:focus-visible` outline, and an
- * outline follows its element's border-radius. A link that wraps a Card (the project,
- * blog-index and blog-category cards) has no chrome of its own, so without the card's
- * radius its outline draws a square box around a 14px-cornered card. Such a link must
- * carry `rounded-card`. (A `Card asChild` link is the card itself and is not a site.)
+ * STATE-01 / Phase 47 (D-12): an outline follows its element's border-radius, so a Link that
+ * wraps a Card needs `rounded-card` on itself. No Link may wrap a Card any more: the cards
+ * (project, blog index, category, related reading) are stretched-link cards whose own Card
+ * draws the outline (STRETCHED_CARD -> FOCUS_PROXY, with `rounded-card` from card.tsx).
+ * The detector stays so a returning wrapper is reported, and SITES pins "none".
+ * (A `Card asChild` link is the card itself and is not a site.)
  */
 
 const RADIUS = /(?<![\w:/-])rounded-card(?![\w/-])/
@@ -34,15 +35,11 @@ function unroundedCardLinks(src: string): string[] {
   )
 }
 
-/** Every card-wrapping link in src today (staleness pin: a new site must be added here). */
-const SITES: Record<string, number> = {
-  // project-card.tsx no longer wraps its Card in a Link (Phase 47, D-01); Plan 05 empties SITES.
-  'src/app/blog/_components/blog-list.tsx': 1,
-  'src/app/blog/category/[slug]/page.tsx': 1,
-}
+/** Every card-wrapping link in src today: none (Phase 47, D-12; was project, blog index, category). */
+const SITES: Record<string, number> = {}
 
 describe('card-wrapping links round their focus outline', () => {
-  it('every Link that wraps a Card carries rounded-card', () => {
+  it('no Link wraps a Card (Phase 47: the Card draws its own outline)', () => {
     const offenders: string[] = []
     const found: Record<string, number> = {}
     for (const abs of walk('src')) {
@@ -98,6 +95,10 @@ describe('card-wrapping links round their focus outline', () => {
     ],
     ['Link wrapping a non-Card element', '<Link href="/x" className="block"><div>x</div></Link>'],
     ['Link wrapping a CardTitle', '<Link href="/x"><CardTitle>x</CardTitle></Link>'],
+    [
+      'stretched Card asChild with a CardLink in its title',
+      '<Card asChild lift className={STRETCHED_CARD}><article><h3><CardLink href="/x">x</CardLink></h3></article></Card>',
+    ],
   ])('not a site: %s', (_name, src) => {
     expect(cardWrappingLinks(src)).toEqual([])
   })

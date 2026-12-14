@@ -599,22 +599,49 @@ function ghostTokens(path: string, source: string): string[] {
 }
 
 /**
- * C8: `<Card lift>` without `asChild` puts the lift on a non-link element. The only
- * legal sites sit directly inside a `<Link>` (the whole card is the link). Returns each
- * such site with the tag that encloses it.
+ * C8 (Phase 47, D-12): a lifted Card is one of two shapes. (1) A stretched card: its class
+ * carries STRETCHED_CARD and it holds exactly one `<CardLink>` and no other link, never
+ * enclosed by a Link (the project, blog index, category and related-reading cards).
+ * (2) A whole-card link: `<Card asChild lift>` whose child is a `<Link>` (case-study footer,
+ * project CTA section). A Card wrapped in a Link is gone (the Card draws its own outline).
  */
-function liftCardSites(path: string, source: string): Array<{ path: string; enclosing: string }> {
+interface LiftCard {
+  path: string
+  stretched: boolean
+  enclosedByLink: boolean
+  cardLinks: number
+  otherLinks: number
+  asChildLink: boolean
+  /** asChild Card over an `<article>` that is not STRETCHED_CARD (the tool card, see below). */
+  handRolled: boolean
+}
+
+/** Source between a Card's opening tag and its matching `</Card>` (nesting-aware). */
+function cardBody(src: string, from: number): string {
+  const tag = /<(\/?)Card(?=[\s/>])/g
+  tag.lastIndex = from
+  let depth = 1
+  for (let m = tag.exec(src); m; m = tag.exec(src)) {
+    if (m[1]) depth -= 1
+    else if (!openingTags(src.slice(m.index), 'Card')[0]?.endsWith('/>')) depth += 1
+    if (depth === 0) return src.slice(from, m.index)
+  }
+  return src.slice(from)
+}
+
+function liftCards(path: string, source: string): LiftCard[] {
   const src = stripComments(source)
-  const out: Array<{ path: string; enclosing: string }> = []
+  const out: LiftCard[] = []
   let from = 0
   for (const open of openingTags(src, 'Card')) {
     const at = src.indexOf(open, from)
     from = at + open.length
     const attrs = jsxAttributes(open)
-    if (!attrs.has('lift') || attrs.has('asChild')) continue
+    if (!attrs.has('lift')) continue
     const stack: string[] = []
     const tag = /<(\/?)([A-Za-z][\w.]*)(?=[\s/>])/g
-    for (let m = tag.exec(src.slice(0, at)); m; m = tag.exec(src.slice(0, at))) {
+    const before = src.slice(0, at)
+    for (let m = tag.exec(before); m; m = tag.exec(before)) {
       const name = m[2]!
       if (m[1]) {
         const i = stack.lastIndexOf(name)
@@ -624,22 +651,57 @@ function liftCardSites(path: string, source: string): Array<{ path: string; encl
       const full = openingTags(src.slice(m.index), name.replace(/\./g, '\\.'))[0] ?? ''
       if (!full.endsWith('/>')) stack.push(name)
     }
-    out.push({ path, enclosing: stack.at(-1) ?? '' })
+    const body = open.endsWith('/>') ? '' : cardBody(src, from)
+    const child = attrs.has('asChild') ? firstChildTag(src, from) : null
+    const stretched = /\bSTRETCHED_CARD\b/.test(attrs.get('className') ?? '')
+    out.push({
+      path,
+      stretched,
+      enclosedByLink: stack.includes('Link'),
+      cardLinks: openingTags(body, 'CardLink').length,
+      otherLinks: openingTags(body, 'Link').length + openingTags(body, 'a').length,
+      asChildLink: child !== null && /^<Link(?=[\s/>])/.test(child),
+      handRolled: !stretched && child !== null && /^<article(?=[\s/>])/.test(child),
+    })
   }
   return out
 }
 
-/** C8 violations: a lifted non-asChild Card whose enclosing tag is not a Link. */
-function unlinkedLift(path: string, source: string): string[] {
-  return liftCardSites(path, source)
-    .filter((s) => s.enclosing !== 'Link')
-    .map((s) => `${path}: <Card lift> inside <${s.enclosing || 'nothing'}>, not a Link`)
+/**
+ * The tool card predates CardLink: its own hand-rolled `after:inset-0` overlay link (the
+ * precedent STRETCHED_CARD copies, 47-UI-SPEC). It is the one non-stretched lifted article
+ * Card allowed, pinned by path; migrating it is outside Phase 47's card sites.
+ */
+const HAND_ROLLED_CARD_FILE = 'src/components/tools/tool-card.tsx'
+
+/** C8 violations for one source file. */
+function liftCardViolations(path: string, source: string): string[] {
+  return liftCards(path, source).flatMap((c) => {
+    const out: string[] = []
+    if (c.enclosedByLink) out.push(`${path}: lifted Card inside a Link`)
+    if (c.stretched) {
+      if (c.cardLinks !== 1) out.push(`${path}: stretched Card holds ${c.cardLinks} CardLink`)
+      if (c.otherLinks > 0) out.push(`${path}: stretched Card holds another link`)
+    } else if (c.handRolled && path === HAND_ROLLED_CARD_FILE) {
+      // pinned in the C8 test
+    } else if (!c.asChildLink) {
+      out.push(`${path}: lifted Card is neither stretched nor an asChild Link`)
+    } else if (c.cardLinks > 0) {
+      out.push(`${path}: asChild Link Card holds a CardLink`)
+    }
+    return out
+  })
 }
 
-const LIFT_CARD_FILES = [
-  'src/app/blog/_components/blog-list.tsx',
-  'src/app/blog/category/[slug]/page.tsx',
-]
+/** Lifted cards per file, by shape. */
+function liftShapeCounts(
+  shape: 'stretched' | 'asChildLink' | 'handRolled'
+): Record<string, number> {
+  const out: Record<string, number> = {}
+  for (const s of sources())
+    for (const c of liftCards(s.path, s.source)) if (c[shape]) out[s.path] = (out[s.path] ?? 0) + 1
+  return out
+}
 
 function sources(): Array<{ path: string; source: string }> {
   return walk('src').map((f) => ({ path: rel(f), source: readFileSync(f, 'utf8') }))
@@ -686,30 +748,73 @@ describe('no ad-hoc card chrome (SCALE-03)', () => {
     expect(hits).toEqual([])
   })
 
-  it('C8: non-asChild <Card lift> is exactly the two blog cards, each inside a Link', () => {
-    const sites = sources().flatMap((s) => liftCardSites(s.path, s.source))
-    expect(sites.map((s) => s.path).sort()).toEqual([...LIFT_CARD_FILES].sort())
-    expect(sources().flatMap((s) => unlinkedLift(s.path, s.source))).toEqual([])
+  it('C8: every lifted Card is a stretched CardLink card or an asChild whole-card link', () => {
+    expect(sources().flatMap((s) => liftCardViolations(s.path, s.source))).toEqual([])
+    // Phase 47 (D-12): the four stretched cards (project, blog index, category, related).
+    expect(liftShapeCounts('stretched')).toEqual({
+      'src/components/projects/project-card.tsx': 1,
+      'src/app/blog/_components/blog-list.tsx': 1,
+      'src/app/blog/category/[slug]/page.tsx': 1,
+      'src/components/blog/related-posts.tsx': 1,
+    })
+    // The whole-card links that stay (out of D-02): case-study footer, project CTA section.
+    expect(liftShapeCounts('asChildLink')).toEqual({
+      'src/components/projects/case-study-footer.tsx': 1,
+      'src/components/projects/project-cta-section.tsx': 3,
+    })
+    // The one hand-rolled stretched article card (precedent for STRETCHED_CARD).
+    expect(liftShapeCounts('handRolled')).toEqual({ [HAND_ROLLED_CARD_FILE]: 1 })
   })
 
-  it('C8 seeded: a lifted Card outside a Link is reported', () => {
-    const FILE = 'src/app/example.tsx'
-    expect(
-      unlinkedLift(FILE, '<div><Card lift padding="md">x</Card></div>').length
-    ).toBeGreaterThan(0)
-    expect(
-      unlinkedLift(FILE, '<Link href="/x"><Link2 /><Card lift>x</Card></Link><Card lift>y</Card>')
-        .length
-    ).toBe(1)
+  const FILE = 'src/app/example.tsx'
+  const STRETCHED_OK =
+    '<Card lift className={STRETCHED_CARD}><h2><CardLink href="/x">t</CardLink></h2></Card>'
+
+  it.each([
+    [
+      'a lifted Card in a div without STRETCHED_CARD',
+      '<div><Card lift padding="md">x</Card></div>',
+    ],
+    ['a stretched Card inside a Link', `<Link href="/x">${STRETCHED_OK}</Link>`],
+    [
+      'a Card wrapped in a Link without STRETCHED_CARD',
+      '<Link href="/x"><Card lift>x</Card></Link>',
+    ],
+    [
+      'a stretched Card with two CardLinks',
+      '<Card lift className={STRETCHED_CARD}><CardLink href="/a">a</CardLink><CardLink href="/b">b</CardLink></Card>',
+    ],
+    [
+      'a hand-rolled asChild article Card outside the pinned file',
+      '<Card asChild lift><article><a href="/x">x</a></article></Card>',
+    ],
+    ['a stretched Card with no CardLink', '<Card lift className={STRETCHED_CARD}>x</Card>'],
+    [
+      'a stretched Card with an extra Link',
+      '<Card lift className={STRETCHED_CARD}><CardLink href="/a">a</CardLink><Link href="/b">b</Link></Card>',
+    ],
+    [
+      'a stretched Card with an extra anchor',
+      '<Card lift className={STRETCHED_CARD}><CardLink href="/a">a</CardLink><a href="/b">b</a></Card>',
+    ],
+    [
+      'an asChild Link Card holding a CardLink',
+      '<Card asChild lift><Link href="/x"><CardLink href="/y">y</CardLink></Link></Card>',
+    ],
+  ])('C8 seeded: %s is reported', (_name, src) => {
+    expect(liftCardViolations(FILE, src).length).toBeGreaterThan(0)
   })
 
-  it('C8 positive: a lifted Card inside a Link, and asChild lift, pass', () => {
-    const FILE = 'src/app/example.tsx'
-    expect(unlinkedLift(FILE, '<Link href="/x"><Card lift>x</Card></Link>')).toEqual([])
-    expect(
-      unlinkedLift(FILE, '<div><Card asChild lift><Link href="/x">x</Link></Card></div>')
-    ).toEqual([])
-    expect(unlinkedLift(FILE, '<div><Card padding="md">x</Card></div>')).toEqual([])
+  it.each([
+    ['a stretched Card with one CardLink', STRETCHED_OK],
+    [
+      'a stretched asChild article Card',
+      '<Card asChild lift className={cn(STRETCHED_CARD, "p")}><article><h3><CardLink href="/x">x</CardLink></h3></article></Card>',
+    ],
+    ['an asChild whole-card Link', '<Card asChild lift><Link href="/x">x</Link></Card>'],
+    ['a Card without lift', '<div><Card padding="md">x</Card></div>'],
+  ])('C8 positive: %s passes', (_name, src) => {
+    expect(liftCardViolations(FILE, src)).toEqual([])
   })
 
   it('C4: every allowlist entry is justified and still present', () => {
