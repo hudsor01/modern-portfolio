@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
+import { LINK_HIT_AREA_PHONE, WORDMARK_HIT_AREA_PHONE } from '../src/components/ui/control'
 import { databaseAvailable, NEEDS_DATABASE } from './_helpers/database'
 import {
   extensionShift,
@@ -28,8 +29,10 @@ import {
  * display), and keeps
  * its focus outline unclipped. Sized controls (Button links, BackButton: fixed control
  * heights) are measured against the 24px floor only. Running-text links, nav,
- * breadcrumbs, header, footer, card and tile links are excluded by rule in
- * `standaloneLinks`, never by route (D-10). Each route loads once at 390 and is resized
+ * breadcrumbs, header, card and tile links are excluded by rule in `standaloneLinks`,
+ * never by route (D-10). The footer is covered by its own blocks at the end of this file
+ * (A11Y-10): phones get the same checks on its 16 links, and 768/1024 prove the desktop
+ * footer is unchanged (D-01). Each route loads once at 390 and is resized
  * to 320. The sweep is split into route groups so CI's count-based shards balance; a
  * coverage test proves no route is dropped. GET-only.
  */
@@ -100,19 +103,14 @@ test('route groups cover every sitemap URL and extra route exactly once', async 
   }
 })
 
-/** Measures every standalone link on the loaded page and returns the failures. */
-async function sweep(page: Page, route: string, width: number, expected: Expected[]) {
+/** Height, overlap, clip, shift and click checks for already-tagged links. */
+async function linkFailures(
+  page: Page,
+  links: Awaited<ReturnType<typeof standaloneLinks>>,
+  where: string,
+  tokenSets?: string[][]
+) {
   const failures: string[] = []
-  const links = await standaloneLinks(page)
-  const where = `${route} at ${width}px`
-
-  for (const { selector, count } of expected) {
-    const found = await page.locator(`${selector}[data-hit-probe]`).count()
-    if (found !== count) {
-      failures.push(`${where}: expected ${count} swept link(s) for ${selector}, found ${found}`)
-    }
-  }
-
   const overlaps = await otherTargets(page)
   for (const link of links) {
     const label = `${where}: "${link.label}" (${link.selectorHint})`
@@ -128,7 +126,8 @@ async function sweep(page: Page, route: string, width: number, expected: Expecte
     if (hit.length > 0) failures.push(`${label} overlaps ${hit.join('; ')}`)
     if (link.clipped) failures.push(`${label} focus outline clipped by ${link.clipped}`)
     if (!link.sized) {
-      const shift = await extensionShift(page, link.index)
+      const shift = await extensionShift(page, link.index, tokenSets)
+      if (tokenSets && !shift.constant) failures.push(`${label} carries none of the expected hit-area class sets`)
       if (
         shift.top > TOLERANCE ||
         shift.left > TOLERANCE ||
@@ -137,7 +136,7 @@ async function sweep(page: Page, route: string, width: number, expected: Expecte
         shift.scrollHeight !== 0
       ) {
         failures.push(
-          `${label} extension moves its text by ${shift.top.toFixed(1)}/${shift.left.toFixed(1)}px, the boxes before/after it by ${shift.prev.toFixed(1)}/${shift.next.toFixed(1)}px and the page by ${shift.scrollHeight}px (LINK_HIT_AREA ${shift.constant ? 'removed' : 'absent'})`
+          `${label} extension moves its text by ${shift.top.toFixed(1)}/${shift.left.toFixed(1)}px, the boxes before/after it by ${shift.prev.toFixed(1)}/${shift.next.toFixed(1)}px and the page by ${shift.scrollHeight}px (hit-area classes ${shift.constant ? 'removed' : 'absent'})`
         )
       }
     }
@@ -148,6 +147,23 @@ async function sweep(page: Page, route: string, width: number, expected: Expecte
       failures.push(`${where}: "${link.label}" (${link.selectorHint}) ${miss}`)
     }
   }
+  return failures
+}
+
+/** Measures every standalone link on the loaded page and returns the failures. */
+async function sweep(page: Page, route: string, width: number, expected: Expected[]) {
+  const failures: string[] = []
+  const links = await standaloneLinks(page)
+  const where = `${route} at ${width}px`
+
+  for (const { selector, count } of expected) {
+    const found = await page.locator(`${selector}[data-hit-probe]`).count()
+    if (found !== count) {
+      failures.push(`${where}: expected ${count} swept link(s) for ${selector}, found ${found}`)
+    }
+  }
+
+  failures.push(...(await linkFailures(page, links, where)))
   await page.evaluate(() => window.scrollTo({ top: 0, left: 0, behavior: 'instant' }))
   return failures
 }
@@ -181,5 +197,121 @@ for (let index = 0; index < GROUPS; index += 1) {
       }
     }
     expect(failures, `every standalone link in group ${index + 1}`).toEqual([])
+  })
+}
+
+const FOOTER_LINKS = 16
+/** 320 minus a 17px classic scrollbar: no breakpoint lies between 303 and 320, so this reproduces it. */
+const FOOTER_PHONE_WIDTHS = [390, 320, 303] as const
+const FOOTER_DESKTOP_WIDTHS = [768, 1024] as const
+const PHONE_TOKEN_SETS = [LINK_HIT_AREA_PHONE, WORDMARK_HIT_AREA_PHONE].map((c) =>
+  c.split(/\s+/)
+)
+
+for (const width of FOOTER_PHONE_WIDTHS) {
+  test(`footer links have 44px hit areas that take the click @${width}px (A11Y-10)`, async ({
+    page,
+  }) => {
+    await getOnly(page)
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto('/about')
+    await page.waitForLoadState('networkidle')
+    expect(await settleLayout(page), 'layout settles').toBe(true)
+
+    const links = await standaloneLinks(page, 'footer')
+    const failures: string[] = []
+    if (links.length !== FOOTER_LINKS) {
+      failures.push(`expected ${FOOTER_LINKS} footer links, found ${links.length}`)
+    }
+    failures.push(...(await linkFailures(page, links, `footer at ${width}px`, PHONE_TOKEN_SETS)))
+    if (width <= 320) {
+      const tops = await page.evaluate(() => {
+        const top = (sel: string) =>
+          document.querySelector(sel)?.getBoundingClientRect().top ?? Number.NaN
+        return {
+          h2: [
+            top('footer nav[aria-label="Explore"] h2'),
+            top('footer nav[aria-label="Revenue Operations"] h2'),
+          ],
+          link: [
+            top('footer nav[aria-label="Explore"] li a'),
+            top('footer nav[aria-label="Revenue Operations"] li a'),
+          ],
+        }
+      })
+      for (const [name, [a, b]] of Object.entries(tops) as Array<[string, [number, number]]>) {
+        if (!(Math.abs(a - b) <= TOLERANCE)) {
+          failures.push(`footer ${name} tops differ at ${width}px: ${a} vs ${b}`)
+        }
+      }
+    }
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth
+    )
+    if (overflow > 0) failures.push(`footer page scrolls sideways by ${overflow}px at ${width}px`)
+    expect(failures, `every footer link at ${width}px`).toEqual([])
+  })
+}
+
+for (const width of FOOTER_DESKTOP_WIDTHS) {
+  test(`footer keeps its desktop geometry @${width}px (A11Y-10, D-01)`, async ({ page }) => {
+    await getOnly(page)
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto('/about')
+    await page.waitForLoadState('networkidle')
+    expect(await settleLayout(page), 'layout settles').toBe(true)
+
+    const m = await page.evaluate(() => {
+      const links = [...document.querySelectorAll<HTMLElement>('footer a[href]')].map((a) => {
+        const cs = getComputedStyle(a)
+        return {
+          label: (a.textContent ?? '').trim(),
+          // A flex item is blockified: Privacy and Built-by compute `block` in the flex row.
+          display:
+            cs.display === 'block' && getComputedStyle(a.parentElement as Element).display === 'flex'
+              ? 'inline'
+              : cs.display,
+          pad: [cs.paddingTop, cs.paddingBottom, cs.marginTop, cs.marginBottom],
+          // One line box at most: a label that wraps at 768 is two of them.
+          height: Math.max(...[...a.getClientRects()].map((r) => r.height)),
+        }
+      })
+      const gaps = [...document.querySelectorAll('footer ul')].flatMap((ul) => {
+        const items = [...ul.children]
+        return items.slice(1).map((li, i) => {
+          const prev = (items[i] as Element).getBoundingClientRect()
+          return li.getBoundingClientRect().top - prev.bottom
+        })
+      })
+      const gap = (el: Element | null, prop: 'rowGap' | 'columnGap') =>
+        el ? getComputedStyle(el)[prop] : 'missing'
+      const bottom = document.querySelector('footer .border-t.flex')
+      return {
+        links,
+        gaps,
+        navRowGaps: [...document.querySelectorAll('footer nav')].map((n) => gap(n, 'rowGap')),
+        bottomGap: gap(bottom, 'columnGap'),
+        innerRowGap: gap(bottom?.firstElementChild ?? null, 'rowGap'),
+      }
+    })
+
+    const failures: string[] = []
+    if (m.links.length !== FOOTER_LINKS) failures.push(`found ${m.links.length} footer links`)
+    for (const l of m.links) {
+      if (l.display !== 'inline') failures.push(`"${l.label}" display ${l.display}`)
+      if (l.pad.some((v) => v !== '0px')) failures.push(`"${l.label}" padding/margin ${l.pad}`)
+      if (l.height >= 30) failures.push(`"${l.label}" is ${l.height.toFixed(1)}px tall`)
+    }
+    for (const g of m.gaps) {
+      if (Math.abs(g - 7) > TOLERANCE) failures.push(`list item gap ${g.toFixed(2)}px, want 7`)
+    }
+    if (m.navRowGaps.length !== 3 || m.navRowGaps.some((g) => g !== '10.5px')) {
+      failures.push(`nav row-gaps ${m.navRowGaps}, want 10.5px x3`)
+    }
+    if (m.bottomGap !== '10.5px') failures.push(`bottom row column-gap ${m.bottomGap}`)
+    if (m.innerRowGap !== '3.5px') failures.push(`copyright row row-gap ${m.innerRowGap}`)
+    expect(failures, `footer at ${width}px`).toEqual([])
   })
 }
