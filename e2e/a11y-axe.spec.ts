@@ -146,6 +146,8 @@ test.describe('axe: résumé view and case studies', () => {
 
 const POST_GROUPS = 8
 const POST_MAX_PER_GROUP = 12
+// Per page per viewport: goto + settle + full-tag axe, with headroom for a slow CI runner.
+const POST_PAGE_BUDGET_MS = 30_000
 
 async function postAndCategoryPaths(request: Parameters<typeof sitemapPaths>[0]): Promise<string[]> {
   const all = await sitemapPaths(request)
@@ -167,9 +169,10 @@ test.describe('axe: every published post and category page', () => {
     test(`posts and categories group ${i + 1}/${POST_GROUPS}`, async ({ page, request }, testInfo) => {
       test.skip(testInfo.project.name !== 'chromium', 'axe gate runs once, in Chromium')
       test.skip(!(await databaseAvailable(request)), NEEDS_DATABASE)
-      test.setTimeout(240_000)
       const paths = await postAndCategoryPaths(request)
       const group = routeGroup(paths, i, POST_GROUPS)
+      // Every page is loaded, settled and scanned at each viewport: the budget scales with the group.
+      test.setTimeout(POST_PAGE_BUDGET_MS * group.length * VIEWPORTS.length + POST_PAGE_BUDGET_MS)
       if (group.length === 0) {
         expect(paths.length).toBeLessThanOrEqual(i)
         return
