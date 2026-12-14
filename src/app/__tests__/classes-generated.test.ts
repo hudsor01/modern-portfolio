@@ -10,7 +10,11 @@ import {
   scannedSources,
   stripComments,
 } from '../../lib/__tests__/source-scan'
-import { LINK_HIT_AREA } from '../../components/ui/control'
+import {
+  LINK_HIT_AREA,
+  LINK_HIT_AREA_PHONE,
+  WORDMARK_HIT_AREA_PHONE,
+} from '../../components/ui/control'
 import { stripCssComments, tailwindStylesheetLoader } from './css-rules'
 
 /**
@@ -414,6 +418,37 @@ describe('every class token generates CSS', () => {
     expect(css).toContain('margin-block: calc((1lh - var(--hit-target)) / 2)')
     expect(css).toContain('display: inline-flex')
     expect(css).toContain('align-items: center')
+  })
+
+  it('the phone hit areas are LINK_HIT_AREA behind max-md: (A11Y-10, D-01)', () => {
+    expect(LINK_HIT_AREA_PHONE).toBe(
+      'max-md:inline-flex max-md:items-center max-md:py-[calc((var(--hit-target)-1lh)/2)] max-md:my-[calc((1lh-var(--hit-target))/2)]'
+    )
+    expect(LINK_HIT_AREA_PHONE).toBe(
+      LINK_HIT_AREA.split(' ')
+        .map((t) => `max-md:${t}`)
+        .join(' ')
+    )
+    expect(WORDMARK_HIT_AREA_PHONE).toBe(
+      'max-md:flex max-md:w-fit max-md:py-[calc((var(--hit-target)-1lh)/2)] max-md:my-[calc((1lh-var(--hit-target))/2)]'
+    )
+    expect(WORDMARK_HIT_AREA_PHONE.split(' ').slice(-2)).toEqual(
+      LINK_HIT_AREA.split(' ')
+        .slice(-2)
+        .map((t) => `max-md:${t}`)
+    )
+    for (const [constant, display] of [
+      [LINK_HIT_AREA_PHONE, 'display: inline-flex'],
+      [WORDMARK_HIT_AREA_PHONE, 'display: flex'],
+    ] as const) {
+      const css = generates(constant.split(' ')).join('\n')
+      expect(css).toContain('@media (width < 48rem)')
+      expect(css).toContain('padding-block: calc((var(--hit-target) - 1lh) / 2)')
+      expect(css).toContain('margin-block: calc((1lh - var(--hit-target)) / 2)')
+      expect(css).toContain(display)
+    }
+    expect(generates(LINK_HIT_AREA_PHONE.split(' ')).join('\n')).toContain('align-items: center')
+    expect(generates(WORDMARK_HIT_AREA_PHONE.split(' ')).join('\n')).toContain('width: fit-content')
   })
 
   it('src has no dead class token', () => {
