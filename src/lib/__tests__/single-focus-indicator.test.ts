@@ -162,7 +162,7 @@ const sources = () => walk('src').map((f) => ({ path: rel(f), source: readFileSy
  * F7 (Phase 47 D-04): `[data-card-link]:focus-visible { outline: none }` removes the title
  * link's own outline, so the card-side outline must be statically guaranteed. Problems for one
  * source file: (a) the `data-card-link` attribute outside card-link.tsx; (b) STRETCHED_CARD
- * defined without FOCUS_PROXY; (c) more `<CardLink` elements than STRETCHED_CARD uses;
+ * defined without FOCUS_PROXY; (c) more `<CardLink` elements than Cards carrying STRETCHED_CARD in a className;
  * (d) an aria-label / aria-labelledby on a `<CardLink` (its text is the name).
  */
 const CARD_LINK_FILE = 'src/components/ui/card-link.tsx'
@@ -179,7 +179,8 @@ function cardLinkProblems(path: string, source: string): string[] {
     out.push(`F7b ${path} STRETCHED_CARD does not contain FOCUS_PROXY`)
   }
   const links = openingTags(code, 'CardLink')
-  const stretched = code.match(/\bSTRETCHED_CARD\b/g)?.length ?? 0
+  // Usages in a className / cn(...) argument, never the import or a const alias.
+  const stretched = code.match(/className=\{[^}]*\bSTRETCHED_CARD\b/g)?.length ?? 0
   if (links.length > stretched) {
     out.push(`F7c ${path} ${links.length} CardLink but ${stretched} STRETCHED_CARD`)
   }
@@ -360,6 +361,17 @@ describe('single focus indicator (STATE-01, D-F1)', () => {
     it('reports a CardLink on a Card without STRETCHED_CARD (c)', () => {
       const source =
         'export const X = () => <Card lift><h2><CardLink href="/x">t</CardLink></h2></Card>'
+      expect(cardLinkProblems('src/components/x.tsx', source).join()).toContain('F7c')
+    })
+
+    it('reports a second CardLink when STRETCHED_CARD is imported and used once (c)', () => {
+      const source = [
+        "import { CardLink, STRETCHED_CARD } from '@/components/ui/card-link'",
+        'export const X = () => (<>',
+        '<Card className={cn(STRETCHED_CARD, "h-full")}><h2><CardLink href="/a">a</CardLink></h2></Card>',
+        '<Card lift><h2><CardLink href="/b">b</CardLink></h2></Card>',
+        '</>)',
+      ].join('\n')
       expect(cardLinkProblems('src/components/x.tsx', source).join()).toContain('F7c')
     })
 
