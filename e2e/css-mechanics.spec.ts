@@ -248,7 +248,10 @@ test.describe('css mechanics', () => {
 
       // Hover steps need a pointer: mobile-chrome has none.
       if (canHover && width === 1440 && url === '/projects') {
-        await page.locator('a[href^="/projects/"] [data-slot="card"]').first().hover()
+        await page
+          .locator('[data-slot="card"]:has(a[data-card-link][href^="/projects/"])')
+          .first()
+          .hover()
       }
       if (canHover && width === 1440 && url === '/projects/lead-attribution') {
         // Recharts re-mounts its sectors while the entrance animation runs, so re-resolve the

@@ -381,7 +381,13 @@ test.describe('axe: hover and focus contrast', () => {
       for (const probe of probes) {
         const sel = `[data-axe-probe="${probe.n}"]`
         const el = page.locator(sel)
-        const hoverTarget = probe.group ? el.locator('xpath=ancestor-or-self::*[contains(@class,"group")][1]') : el
+        // Inside a card the stretched link's overlay covers the probe, so the pointer
+        // reaches the card (the hover the visitor gets); hover that, not the covered element.
+        const hoverTarget = probe.inCard
+          ? el.locator('xpath=ancestor::article[1]')
+          : probe.group
+            ? el.locator('xpath=ancestor-or-self::*[contains(@class,"group")][1]')
+            : el
         if (probe.hoverable) {
           const applied = await checkContrastInState(
             page, sel, probe.className, 'hover', () => hoverTarget.first().hover({ timeout: 5000 }), failures,

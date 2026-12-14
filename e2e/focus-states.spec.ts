@@ -136,7 +136,10 @@ const FOCUS_TARGETS: FocusTarget[] = [
   {
     id: 'card-link',
     route: '/projects',
-    locate: (page) => page.locator('main a[href^="/projects/"]').first(),
+    // The link holds focus; the enclosing card draws the outline (stretched pattern, D-04).
+    locate: (page) =>
+      page.locator('main [data-slot="card"]:has(a[data-card-link][href^="/projects/"])').first(),
+    focusable: (page) => page.locator('main a[data-card-link][href^="/projects/"]').first(),
   },
   { id: 'text-input', route: '/contact', text: true, locate: (page) => page.locator('#name') },
   { id: 'textarea', route: '/contact', text: true, locate: (page) => page.locator('#message') },
@@ -298,6 +301,10 @@ test.describe('focus states: one outline per control type', () => {
       await settleTransitions(page)
       await expect(outlined).toHaveCount(1)
       await expectRingOutline(page, await readOutline(outlined, focusable), rest)
+      // A stretched card's link carries no outline of its own: the card draws it (D-04).
+      if (target.id === 'card-link') {
+        expect(await focusable.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe('none')
+      }
     })
   }
 
@@ -307,24 +314,36 @@ test.describe('focus states: one outline per control type', () => {
     expect(new Set(FOCUS_TARGETS.map((target) => target.id)).size).toBe(FOCUS_TARGETS.length)
   })
 
-  test('a link that wraps a card rounds its outline to the card corners', async ({ page }) => {
-    // The outline follows the link's own border-radius; a bare wrapper would draw a square
-    // box around the 14px card (guard: card-link-radius.test.ts covers the blog sites too).
+  test('a stretched card draws the focus outline around the whole card', async ({
+    page,
+  }, testInfo) => {
+    // Blog index and category cases are added in Plan 06 (DB-gated).
     await getOnly(page)
     await page.setViewportSize(DESKTOP)
     await page.goto('/projects')
     await page.waitForLoadState('networkidle')
-    const radii = await page.locator('main a:has(> [data-slot="card"])').evaluateAll((links) =>
-      links.map((link) => [
-        getComputedStyle(link).borderTopLeftRadius,
-        getComputedStyle(link.querySelector(':scope > [data-slot="card"]')!).borderTopLeftRadius,
-      ]),
-    )
-    expect(radii.length).toBeGreaterThan(0)
-    for (const [link, card] of radii) {
-      expect(card).toBe('14px')
-      expect(link).toBe(card)
-    }
+    const link = page.locator('main a[data-card-link][href^="/projects/"]').first()
+    const card = page.locator('main [data-slot="card"]:has(a[data-card-link])').first()
+    await focusByKeyboard(page, testInfo.project.name, link, false)
+    await settleTransitions(page)
+    const state = await card.evaluate((el) => {
+      const s = getComputedStyle(el)
+      return {
+        style: s.outlineStyle,
+        width: s.outlineWidth,
+        offset: s.outlineOffset,
+        color: s.outlineColor,
+        radius: s.borderTopLeftRadius,
+      }
+    })
+    expect(state.style).toBe('solid')
+    expect(state.width).toBe('2px')
+    expect(state.offset).toBe('2px')
+    expect(state.color).toBe(await resolveColor(page, 'var(--color-ring)'))
+    expect(state.radius).toBe('14px')
+    expect(await link.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe('none')
+    // No link wraps a card any more.
+    await expect(page.locator('main a:has([data-slot="card"])')).toHaveCount(0)
   })
 
   test('the pagination probe carries the shipped class strings', async ({ page }, testInfo) => {
@@ -402,7 +421,7 @@ test.describe('focus states: carve-outs', () => {
 
 test.describe('focus states: forced colors', () => {
   const FORCED = FOCUS_TARGETS.filter((target) =>
-    ['cta-primary', 'input', 'scorecard-proxy'].includes(target.id),
+    ['cta-primary', 'input', 'scorecard-proxy', 'card-link'].includes(target.id),
   )
   for (const target of FORCED) {
     test(`${target.id} keeps a solid 2px outline under forced colours`, async ({
