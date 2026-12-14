@@ -1,6 +1,6 @@
 import { test, expect, type Locator, type Page } from '@playwright/test'
 import { expectNoAxeViolations } from './_helpers/axe'
-import { postCards } from './_helpers/blog'
+import { postCardRoot, postCards } from './_helpers/blog'
 import { databaseAvailable, NEEDS_DATABASE } from './_helpers/database'
 
 const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -96,7 +96,7 @@ test.describe('Blog Listing Page', () => {
 
   test('post cards show a title and publish date', async ({ page }) => {
     test.skip(!(await databaseAvailable(page.request)), NEEDS_DATABASE)
-    const card = postCards(page).first()
+    const card = postCardRoot(postCards(page).first())
     await expect(card.getByRole('heading', { level: 2 })).not.toBeEmpty()
     await expect(card.locator('time')).not.toBeEmpty()
   })
@@ -108,7 +108,7 @@ test.describe('Blog Listing Page', () => {
 
 test.describe('Blog search (server-side full text)', () => {
   const cards = (page: import('@playwright/test').Page) =>
-    page.locator('a.group.block[href^="/blog/"]')
+    page.locator('main [data-slot="card"]:has(a[data-card-link][href^="/blog/"])')
   // The card heading is CardTitle, which is polymorphic — assert on its stable
   // data-slot rather than a tag name, so a future `as=` change doesn't break this.
   const cardTitles = (page: import('@playwright/test').Page) =>
@@ -551,18 +551,19 @@ test.describe('Blog list cards (UI-07)', () => {
     const checkPage = async (url: string) => {
       await page.goto(url)
       const cards = postCards(page)
+      const cardRoots = postCardRoot(cards)
       await expect(cards.first()).toBeVisible()
       const count = await cards.count()
       for (let i = 0; i < count; i++) {
-        const card = cards.nth(i)
+        const card = postCardRoot(cards.nth(i))
         const chip = card.locator('span.uppercase.text-primary')
         await expect(chip).toHaveCount(1)
         expect(((await chip.textContent()) ?? '').trim().length).toBeGreaterThan(0)
         await expect(card.locator('h2')).toHaveClass(/line-clamp-3/)
       }
-      expectDistinctCovers(await page.locator('main a[href^="/blog/"] img').evaluateAll(coverKeys))
+      expectDistinctCovers(await page.locator('main [data-slot="card"]:has(a[data-card-link]) img').evaluateAll(coverKeys))
       // No card excerpt may open with the author-bio boilerplate.
-      await expect(cards.filter({ hasText: /Texas Army National Guard/ })).toHaveCount(0)
+      await expect(cardRoots.filter({ hasText: /Texas Army National Guard/ })).toHaveCount(0)
     }
 
     await checkPage('/blog')
@@ -578,7 +579,7 @@ test.describe('Blog list cards (UI-07)', () => {
     await expect(link).toBeAttached()
     const href = (await link.getAttribute('href')) ?? ''
     await page.goto(href)
-    const cards = page.locator('main a.group[href^="/blog/"]')
+    const cards = page.locator('main [data-slot="card"]:has(a[data-card-link][href^="/blog/"])')
     await expect(cards.first()).toBeVisible()
     const count = await cards.count()
     for (let i = 0; i < count; i++) {
