@@ -184,13 +184,25 @@ test.describe('axe: résumé panel heading-order', () => {
       await getOnly(page)
       await page.setViewportSize({ width: c.width, height: c.height })
       await page.goto(c.path)
-      if (c.preview) await page.getByRole('button', { name: 'Preview PDF' }).click()
-      if (c.width === 1440) {
-        const object = page.locator('object[type="application/pdf"]')
-        await object.waitFor({ state: 'attached' })
-        await object.evaluate((el) => el.dispatchEvent(new Event('error')))
+      if (c.preview) {
+        // A click before hydration does nothing: retry until the disclosure reports open.
+        const toggle = page.getByRole('button', { name: /preview/i })
+        await expect(async () => {
+          if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click()
+          await expect(toggle).toHaveAttribute('aria-expanded', 'true', { timeout: 500 })
+        }).toPass({ timeout: 15_000 })
       }
       const heading = page.getByRole('heading', { name: c.name })
+      if (c.width === 1440) {
+        // PdfViewer attaches its native `error` listener in an effect, after hydration; the
+        // server-rendered <object> is attached long before. Re-dispatch until the panel
+        // appears (the listener is live then), bounded by toPass.
+        const object = page.locator('object[type="application/pdf"]')
+        await expect(async () => {
+          await object.evaluate((el) => el.dispatchEvent(new Event('error')))
+          await expect(heading).toBeVisible({ timeout: 500 })
+        }).toPass({ timeout: 15_000 })
+      }
       await expect(heading).toBeVisible()
       const results = await new AxeBuilder({ page }).withRules(['heading-order']).analyze()
       expect(violations(results)).toEqual([])
