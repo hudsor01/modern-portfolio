@@ -55,7 +55,7 @@ async function expectSettledCards(page: Page): Promise<void> {
     .poll(() =>
       page.evaluate(() =>
         [...document.querySelectorAll('main article')].every((article) => {
-          const wrapper = article.closest('a')?.parentElement
+          const wrapper = article.parentElement
           return (
             wrapper !== null &&
             wrapper !== undefined &&
@@ -198,7 +198,7 @@ for (const url of [`/projects?category=${FIRST}&search=forecast`, `/projects?cat
 
       const wrappers = await page.evaluate(() =>
         [...document.querySelectorAll('main article')].map((article) => {
-          const wrapper = article.closest('a')?.parentElement
+          const wrapper = article.parentElement
           return {
             fade: wrapper?.classList.contains('animate-fade-in-up') ?? null,
             opacity: wrapper ? getComputedStyle(wrapper).opacity : null,

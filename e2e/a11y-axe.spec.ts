@@ -2,20 +2,27 @@ import AxeBuilder from '@axe-core/playwright'
 import { expect, type Page, test } from '@playwright/test'
 import { firstPostHref } from './_helpers/blog'
 import { databaseAvailable, NEEDS_DATABASE } from './_helpers/database'
+import { PROJECT_SLUGS_ON_DISK } from './_helpers/project-slugs'
 import { getOnly, settlePage, settleTransitions } from './_helpers/settle'
+import { routeGroup, sitemapPaths } from './_helpers/sitemap'
 
 /**
  * Phase 11 axe gate (A11Y-01, A11Y-02, A11Y-06).
  *
- * Runs axe (wcag2a, wcag2aa, wcag21aa, wcag22aa, best-practice) on all 14
+ * Runs axe (wcag2a, wcag21a, wcag2aa, wcag21aa, wcag22aa, best-practice) on all 14
  * audited pages at 1440x900 and 390x844 and requires zero violations. No
  * rules are disabled and nothing is left out of any scan. Interactive states
  * (mobile menu, category listbox, contact focus/error) and a hover/focus
  * contrast pass are covered too. Every non-GET request is aborted, so the
  * contact tests can never send email or write to the database.
+ *
+ * `wcag21a` adds exactly one rule in axe 4.14.1, label-content-name-mismatch
+ * (WCAG 2.5.3), guarded by src/lib/__tests__/axe-wcag21a-rule.test.ts. Extra
+ * describes scan /resume/view, every case study, and every published post and
+ * category page from the sitemap (D-09, D-14).
  */
 
-const TAGS = ['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa', 'best-practice']
+const TAGS = ['wcag2a', 'wcag21a', 'wcag2aa', 'wcag21aa', 'wcag22aa', 'best-practice']
 
 const BLOG_POST = '__first_blog_post__'
 const PAGES = [
@@ -108,6 +115,82 @@ test.describe('axe: 14 pages', () => {
           expect(violations(results), `${target} @${viewport.width}`).toEqual([])
         })
       }
+    })
+  }
+})
+
+test.describe('axe: résumé view and case studies', () => {
+  const routes = ['/resume/view', ...PROJECT_SLUGS_ON_DISK.map((slug) => `/projects/${slug}`)]
+  for (const viewport of VIEWPORTS) {
+    test.describe(`@${viewport.width}`, () => {
+      test.use({ viewport })
+      for (const path of routes) {
+        test(`${path} @${viewport.width}`, async ({ page }, testInfo) => {
+          test.skip(testInfo.project.name !== 'chromium', 'axe gate runs once, in Chromium')
+          await getOnly(page)
+          await page.goto(path, { waitUntil: 'load' })
+          await settle(page, path)
+          const results = await new AxeBuilder({ page }).withTags(TAGS).analyze()
+          expect(violations(results), `${path} @${viewport.width}`).toEqual([])
+        })
+      }
+    })
+  }
+
+  // Routes come from disk like every other e2e spec; the catalog (showcaseProjects) equals
+  // these directories by src/data/__tests__/project-client-labels.test.ts.
+  test('the case-study scan covers every project route on disk', () => {
+    expect(PROJECT_SLUGS_ON_DISK.length).toBeGreaterThan(0)
+    expect(routes).toHaveLength(PROJECT_SLUGS_ON_DISK.length + 1)
+  })
+})
+
+const POST_GROUPS = 8
+const POST_MAX_PER_GROUP = 12
+// Per page per viewport: goto + settle + full-tag axe, with headroom for a slow CI runner.
+const POST_PAGE_BUDGET_MS = 30_000
+
+async function postAndCategoryPaths(request: Parameters<typeof sitemapPaths>[0]): Promise<string[]> {
+  const all = await sitemapPaths(request)
+  return [...new Set(all.filter((p) => /^\/blog\/[^/]+$/.test(p) || /^\/blog\/category\/[^/]+$/.test(p)))].sort()
+}
+
+test.describe('axe: every published post and category page', () => {
+  test('the post scan covers every sitemap post and category', async ({ request }, testInfo) => {
+    test.skip(testInfo.project.name !== 'chromium', 'axe gate runs once, in Chromium')
+    test.skip(!(await databaseAvailable(request)), NEEDS_DATABASE)
+    const paths = await postAndCategoryPaths(request)
+    expect(paths.length).toBeGreaterThan(0)
+    expect(paths.length).toBeLessThanOrEqual(POST_GROUPS * POST_MAX_PER_GROUP)
+    const seen = Array.from({ length: POST_GROUPS }, (_, i) => routeGroup(paths, i, POST_GROUPS)).flat()
+    expect([...seen].sort()).toEqual(paths)
+  })
+
+  for (let i = 0; i < POST_GROUPS; i += 1) {
+    test(`posts and categories group ${i + 1}/${POST_GROUPS}`, async ({ page, request }, testInfo) => {
+      test.skip(testInfo.project.name !== 'chromium', 'axe gate runs once, in Chromium')
+      test.skip(!(await databaseAvailable(request)), NEEDS_DATABASE)
+      const paths = await postAndCategoryPaths(request)
+      const group = routeGroup(paths, i, POST_GROUPS)
+      // Every page is loaded, settled and scanned at each viewport: the budget scales with the group.
+      test.setTimeout(POST_PAGE_BUDGET_MS * group.length * VIEWPORTS.length + POST_PAGE_BUDGET_MS)
+      if (group.length === 0) {
+        expect(paths.length).toBeLessThanOrEqual(i)
+        return
+      }
+      console.log(`axe posts group ${i + 1}: ${group.length} pages`)
+      await getOnly(page)
+      const failures: { path: string; width: number; violations: ReturnType<typeof violations> }[] = []
+      for (const path of group) {
+        for (const viewport of VIEWPORTS) {
+          await page.setViewportSize(viewport)
+          await page.goto(path, { waitUntil: 'load' })
+          await settlePage(page)
+          const found = violations(await new AxeBuilder({ page }).withTags(TAGS).analyze())
+          if (found.length > 0) failures.push({ path, width: viewport.width, violations: found })
+        }
+      }
+      expect(failures).toEqual([])
     })
   }
 })
@@ -283,7 +366,7 @@ test.describe('axe: hover and focus contrast', () => {
             group: cls.includes('group-hover:'),
             focusable,
             hoverable,
-            inCard: Boolean(el.closest('article')),
+            inCard: Boolean(el.closest('[data-slot="card"]:has(a[data-card-link])')),
           })
         }
         return found
@@ -301,7 +384,14 @@ test.describe('axe: hover and focus contrast', () => {
       for (const probe of probes) {
         const sel = `[data-axe-probe="${probe.n}"]`
         const el = page.locator(sel)
-        const hoverTarget = probe.group ? el.locator('xpath=ancestor-or-self::*[contains(@class,"group")][1]') : el
+        // Inside a stretched card (project, blog index/category, related: a Card holding an
+        // a[data-card-link]) the link's overlay covers the probe, so the pointer reaches the card
+        // (the hover the visitor gets); hover that, not the covered element.
+        const hoverTarget = probe.inCard
+          ? el.locator('xpath=ancestor::*[@data-slot="card"][.//a[@data-card-link]][1]')
+          : probe.group
+            ? el.locator('xpath=ancestor-or-self::*[contains(@class,"group")][1]')
+            : el
         if (probe.hoverable) {
           const applied = await checkContrastInState(
             page, sel, probe.className, 'hover', () => hoverTarget.first().hover({ timeout: 5000 }), failures,

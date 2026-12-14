@@ -12,6 +12,7 @@ vi.mock('@/components/blog/blog-featured-image', async () =>
   (await import('@/lib/__tests__/_shared/blog-page-mocks')).nullComponents('BlogFeaturedImage')
 )
 
+import { STRETCHED_CARD } from '@/components/ui/card-link'
 import { CATEGORY_CHIP_CLASSES } from '@/lib/blog-list'
 import { paginationLinkClass } from '@/lib/blog-pagination'
 import { BlogList } from '../blog-list'
@@ -56,7 +57,7 @@ describe('BlogList cards', () => {
       post({ id: 'b', slug: 'b', tags: [{ id: 't', name: 'Forecasting' }] }),
       post({ id: 'c', slug: 'c' }),
     ])
-    const cards = container.querySelectorAll('a[href^="/blog/"]')
+    const cards = container.querySelectorAll('[data-slot="card"]')
     expect(cards).toHaveLength(3)
     const labels = Array.from(cards).map((card) => {
       const chips = card.querySelectorAll(`span[class="${CHIP_CLASSES}"]`)
@@ -68,10 +69,52 @@ describe('BlogList cards', () => {
 
   it('keeps the chip out of links and headings', () => {
     const { container } = renderList([post({ categoryName: 'Analytics' })])
-    const card = container.querySelector('a[href^="/blog/"]')
-    expect(card?.querySelectorAll('a')).toHaveLength(0)
+    const card = container.querySelector('[data-slot="card"]')
     expect(card?.querySelectorAll('h2')).toHaveLength(1)
     expect(card?.querySelector('h2')?.querySelector('span[class*="uppercase"]')).toBeNull()
+    const link = card?.querySelector('a[data-card-link]')
+    expect(link?.querySelector('span[class*="uppercase"]')).toBeNull()
+  })
+
+  // Phase 47 (D-01, D-02, D-07): one stretched link inside the title names the card.
+  it('names each card by one stretched link inside its title (D-01)', () => {
+    const { container } = renderList([
+      post({ id: 'a', slug: 'a-slug', title: 'Alpha' }),
+      post({ id: 'b', slug: 'b-slug', title: 'Beta' }),
+    ])
+    const cards = Array.from(container.querySelectorAll('[data-slot="card"]'))
+    expect(cards).toHaveLength(2)
+    for (const [i, card] of cards.entries()) {
+      const slug = i === 0 ? 'a-slug' : 'b-slug'
+      const links = card.querySelectorAll('a')
+      expect(links).toHaveLength(1)
+      const link = links[0] as HTMLAnchorElement
+      expect(link.hasAttribute('data-card-link')).toBe(true)
+      expect(link.closest('h2')).not.toBeNull()
+      expect(link.getAttribute('href')).toBe(`/blog/${slug}`)
+      expect(link.getAttribute('data-track')).toBe('Post Click')
+      expect(link.getAttribute('data-track-location')).toBe('blog-index')
+      expect(link.hasAttribute('aria-label')).toBe(false)
+      expect(link.hasAttribute('aria-labelledby')).toBe(false)
+      expect(link.textContent).toBe(card.querySelector('h2')?.textContent)
+      expect(link.contains(card.querySelector('[data-slot="card-description"]'))).toBe(false)
+      expect(link.contains(card.querySelector('time'))).toBe(false)
+      for (const token of STRETCHED_CARD.split(/\s+/))
+        expect(card.classList.contains(token)).toBe(true)
+      expect(card.closest('a')).toBeNull()
+    }
+  })
+
+  it('names the link by the title with its markdown markers stripped', () => {
+    const { getByRole } = renderList([post({ title: '**Bold**' })])
+    expect(getByRole('link', { name: 'Bold' })).toBeTruthy()
+    cleanup()
+    // dom-accessibility-api trims each inline text node (browsers do not), so the mixed
+    // title is pinned by its text, which is what a browser concatenates into the name.
+    const mixed = renderList([post({ title: 'A **bold** and _em_ title' })])
+    expect(mixed.container.querySelector('a[data-card-link]')?.textContent).toBe(
+      'A bold and em title'
+    )
   })
 
   it('keeps the cover flush and pins the date to the card bottom (B-1, B-2)', () => {

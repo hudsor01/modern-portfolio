@@ -55,6 +55,9 @@ export function standaloneLinks(
       if (getComputedStyle(a).visibility !== 'visible') continue
       // Footer section links sit in a nav, so the exclusion applies to main only.
       if (root === 'main' && a.closest('header, footer, nav, .blog-content')) continue
+      // A card's title link is not a standalone text link: its hit area is the whole card
+      // through the overlay (Phase 47).
+      if (a.matches('[data-card-link]')) continue
       // Card and tile links (block content inside), and icon-only decorations that
       // are hidden from assistive tech, are not standalone text links.
       if (a.querySelector('h1, h2, h3, h4, [data-slot="card"], div, p, ul, ol, li, section, img')) {

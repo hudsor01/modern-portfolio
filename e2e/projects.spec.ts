@@ -343,8 +343,7 @@ test.describe('Projects showcase (UI-05, UI-06)', () => {
     await expect(badges).toHaveCount(4)
 
     const cardHrefs = await page
-      .locator('main a[href^="/projects/"]')
-      .filter({ has: page.locator('article') })
+      .locator('main a[data-card-link][href^="/projects/"]')
       .evaluateAll((els) => els.map((el) => el.getAttribute('href')))
     expect(cardHrefs).toHaveLength(PROJECT_COUNT)
     expect(cardHrefs.slice(0, 4)).toEqual(FEATURED_ORDER)
@@ -406,7 +405,9 @@ test.describe('Partnership card preview (D-13)', () => {
 
     const card = page
       .locator('main article')
-      .filter({ has: page.locator('xpath=ancestor::a[@href="/projects/partnership-program-implementation"]') })
+      .filter({
+        has: page.locator('a[data-card-link][href="/projects/partnership-program-implementation"]'),
+      })
     await expect(card).toHaveCount(1)
     const row = card.locator('[data-slot="metrics-row"]')
     await expect(row).toHaveCount(1)

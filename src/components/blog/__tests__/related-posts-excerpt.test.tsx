@@ -11,6 +11,7 @@ vi.mock('@/lib/logger', () => {
   return { logger: log, createContextLogger: () => log }
 })
 
+import { STRETCHED_CARD } from '@/components/ui/card-link'
 import { RelatedPosts } from '../related-posts'
 
 const NORMAL_EXCERPT =
@@ -66,21 +67,36 @@ describe('RelatedPosts excerpts', () => {
     expect(all.join(' ')).not.toContain('Richard Hudson')
   })
 
-  // Whole-card links lift (CONTEXT: interactive card hover), like the blog and project cards.
-  it('renders each related post as a lifted Card link', async () => {
+  // Phase 47 (D-02): a lifted, stretched card with one title link; the article stays a Card.
+  it('renders each related post as a lifted stretched Card with one title link', async () => {
     mocks.rows.mockResolvedValue([row('a', 'One.'), row('b', 'Two.')])
     const tree = await RelatedPosts(PROPS)
     const html = renderToStaticMarkup(tree as ReactElement)
-    const links = [...html.matchAll(/<a [^>]*data-track-location="blog-related"[^>]*>/g)].map(
-      (m) => m[0]
-    )
-    expect(links).toHaveLength(2)
-    for (const a of links) {
-      expect(a).toContain('data-slot="card"')
-      const classes = /class="([^"]*)"/.exec(a)?.[1]?.split(/\s+/) ?? []
+    const articles = [...html.matchAll(/<article [^>]*>[\s\S]*?<\/article>/g)].map((m) => m[0])
+    expect(articles).toHaveLength(2)
+    for (const [i, article] of articles.entries()) {
+      const open = /<article [^>]*>/.exec(article)?.[0] ?? ''
+      expect(open).toContain('data-slot="card"')
+      const classes = /class="([^"]*)"/.exec(open)?.[1]?.split(/\s+/) ?? []
       expect(classes).toEqual(
-        expect.arrayContaining(['rounded-card', 'hover-lift', 'hover:border-primary/40', 'p-6'])
+        expect.arrayContaining([
+          'rounded-card',
+          'hover-lift',
+          'hover:border-primary/40',
+          'p-6',
+          'flex',
+          'h-full',
+          'flex-col',
+          ...STRETCHED_CARD.split(/\s+/),
+        ])
       )
+      const anchors = article.match(/<a /g) ?? []
+      expect(anchors).toHaveLength(1)
+      const slug = i === 0 ? 'a' : 'b'
+      expect(article).toMatch(new RegExp(`<h3[^>]*><a [^>]*data-card-link[^>]*>${slug}</a></h3>`))
+      expect(article).toContain('data-track-location="blog-related"')
+      expect(article).toContain(`href="/blog/${slug}"`)
+      expect(article).toMatch(/<\/h3><p /)
     }
   })
 

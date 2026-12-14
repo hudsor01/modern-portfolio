@@ -1,8 +1,10 @@
 import { expect, type Locator, type Page } from '@playwright/test'
 
 /**
- * The post cards on a blog listing: each is a link to `/blog/<slug>` wrapping
- * the post's `<h2>` title (src/app/blog/_components/blog-list.tsx).
+ * The post cards on a blog listing, as their title links: since Phase 47 each
+ * card has exactly one link to `/blog/<slug>` (`a[data-card-link]`, inside the
+ * `<h2>`), stretched over the card (src/app/blog/_components/blog-list.tsx).
+ * Use `postCardRoot` to read the chip, heading, excerpt, date or cover.
  *
  * A bare `a[href*="/blog/"]` is not a substitute. It also matches the footer's
  * hard-coded post and category links (src/components/layout/footer.tsx), so
@@ -10,9 +12,15 @@ import { expect, type Locator, type Page } from '@playwright/test'
  * passed because their assertions sat behind `if (await link.isVisible())`.
  */
 export function postCards(page: Page): Locator {
-  return page
-    .locator('main a[href^="/blog/"]')
-    .filter({ has: page.getByRole('heading', { level: 2 }) })
+  return page.locator('main a[data-card-link][href^="/blog/"]')
+}
+
+/**
+ * The card that holds a post's title link: it carries the chip, heading,
+ * excerpt, date and cover; the link holds only the title.
+ */
+export function postCardRoot(link: Locator): Locator {
+  return link.locator('xpath=ancestor::*[@data-slot="card"][1]')
 }
 
 /**

@@ -183,7 +183,9 @@ test.describe('/ homepage', () => {
         'partnership-program-implementation',
         'sales-enablement',
       ]) {
-        const card = section.locator(`a[href="/projects/${slug}"]`).first()
+        const card = section.locator('article').filter({
+          has: page.locator(`a[data-card-link][href="/projects/${slug}"]`),
+        })
         await expect(card).toBeVisible()
         await expect(card.locator('img')).toHaveCount(0)
         const preview = card.locator('[data-slot="project-preview"][role="img"]')
