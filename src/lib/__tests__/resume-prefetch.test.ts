@@ -201,7 +201,7 @@ describe('seeded negatives', () => {
     ['a trailing slash', '<Link href="/resume/">x</Link>'],
     ['a braced literal with a suffix', "<Link href={'/resume#a'}>x</Link>"],
     ['a template literal', '<Link href={`/resume`}>x</Link>'],
-    ['a template literal with an interpolation', '<Link href={`/resume${q}`}>x</Link>'],
+    ['a template literal with an interpolation', `<Link href={\`/resume\${q}\`}>x</Link>`],
     ['an object href', "<Link href={{ pathname: '/resume' }}>x</Link>"],
     [
       'an object href with a query',
