@@ -1,9 +1,10 @@
-import Link from 'next/link'
 import { resolveExcerpt } from '@/lib/blog-excerpt'
 import { displayPostTitle } from '@/lib/brand'
 import { createContextLogger } from '@/lib/logger'
 import { getRelatedPostRows } from '@/lib/related-posts-query'
 import { Card } from '@/components/ui/card'
+import { CardLink, STRETCHED_CARD } from '@/components/ui/card-link'
+import { cn } from '@/lib/utils'
 
 const logger = createContextLogger('RelatedPosts')
 
@@ -50,15 +51,25 @@ export async function RelatedPosts({
       </h2>
       <div className="grid items-stretch gap-6 md:grid-cols-3">
         {related.map((post) => (
-          <Card key={post.slug} asChild lift padding="md" className="group flex h-full flex-col">
-            <Link
-              data-track="Post Click"
-              data-track-location="blog-related"
-              href={`/blog/${post.slug}`}
-            >
-              <h3 className="mb-2 transition-colors">{post.title}</h3>
+          <Card
+            key={post.slug}
+            asChild
+            lift
+            padding="md"
+            className={cn(STRETCHED_CARD, 'flex h-full flex-col')}
+          >
+            <article>
+              <h3 className="mb-2 transition-colors">
+                <CardLink
+                  data-track="Post Click"
+                  data-track-location="blog-related"
+                  href={`/blog/${post.slug}`}
+                >
+                  {post.title}
+                </CardLink>
+              </h3>
               {post.excerpt && <p className="line-clamp-2">{post.excerpt}</p>}
-            </Link>
+            </article>
           </Card>
         ))}
       </div>

@@ -10,6 +10,7 @@ import { BlogCardCover } from '@/components/blog/blog-card-cover'
 import { BlogCategoryJsonLd } from '@/components/seo/blog-json-ld'
 import { BreadcrumbListJsonLd } from '@/components/seo/json-ld/breadcrumb-json-ld'
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card'
+import { CardLink, STRETCHED_CARD } from '@/components/ui/card-link'
 import { CONTROL_HOVER, LINK_HIT_AREA } from '@/components/ui/control'
 import { and, desc, eq, isNull } from 'drizzle-orm'
 import { db } from '@/lib/db'
@@ -227,41 +228,41 @@ export default async function BlogCategoryPage({ params }: BlogCategoryPageProps
               {category.posts.length > 0 ? (
                 <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
                   {cards.map((post, index) => (
-                    <Link
+                    <Card
                       key={post.id}
-                      data-track="Post Click"
-                      data-track-location="blog-category"
-                      href={`/blog/${post.slug}`}
-                      className="group block h-full rounded-card"
+                      lift
+                      className={cn(STRETCHED_CARD, 'h-full overflow-hidden')}
                     >
-                      <Card lift className="h-full overflow-hidden">
-                        {post.featuredImage && (
-                          <BlogCardCover
-                            post={{ ...post, featuredImage: post.featuredImage }}
-                            index={index}
-                          />
-                        )}
-                        <CardHeader>
-                          <span className={`${CATEGORY_CHIP_CLASSES} mb-2`}>{category.name}</span>
-                          <CardTitle as="h2" className="line-clamp-3 transition-colors">
-                            {post.title}
-                          </CardTitle>
-                          {post.excerpt && (
-                            <CardDescription className="line-clamp-3">
-                              {post.excerpt}
-                            </CardDescription>
-                          )}
-                        </CardHeader>
-                        <CardContent>
-                          <time
-                            className="text-sm text-muted-foreground"
-                            dateTime={post.publishedAt?.toISOString()}
+                      {post.featuredImage && (
+                        <BlogCardCover
+                          post={{ ...post, featuredImage: post.featuredImage }}
+                          index={index}
+                        />
+                      )}
+                      <CardHeader>
+                        <span className={`${CATEGORY_CHIP_CLASSES} mb-2`}>{category.name}</span>
+                        <CardTitle as="h2" className="line-clamp-3 transition-colors">
+                          <CardLink
+                            data-track="Post Click"
+                            data-track-location="blog-category"
+                            href={`/blog/${post.slug}`}
                           >
-                            {formatPublishedDate(post.publishedAt)}
-                          </time>
-                        </CardContent>
-                      </Card>
-                    </Link>
+                            {post.title}
+                          </CardLink>
+                        </CardTitle>
+                        {post.excerpt && (
+                          <CardDescription className="line-clamp-3">{post.excerpt}</CardDescription>
+                        )}
+                      </CardHeader>
+                      <CardContent>
+                        <time
+                          className="text-sm text-muted-foreground"
+                          dateTime={post.publishedAt?.toISOString()}
+                        >
+                          {formatPublishedDate(post.publishedAt)}
+                        </time>
+                      </CardContent>
+                    </Card>
                   ))}
                 </div>
               ) : (

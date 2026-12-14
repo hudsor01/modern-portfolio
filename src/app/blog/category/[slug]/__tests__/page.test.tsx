@@ -34,6 +34,7 @@ vi.mock('@/components/seo/json-ld/breadcrumb-json-ld', async () =>
 import BlogCategoryPage from '../page'
 import { BlogFeaturedImage } from '@/components/blog/blog-featured-image'
 import { BlogCardCover } from '@/components/blog/blog-card-cover'
+import { CardLink, STRETCHED_CARD } from '@/components/ui/card-link'
 
 const NORMAL_EXCERPT =
   'A normal excerpt that describes the post well and is long enough to be kept as stored.'
@@ -96,6 +97,9 @@ describe('category page cards', () => {
     const descriptions: string[] = []
     const titleClasses: string[] = []
     let hasBadge = false
+    const coverAlts: unknown[] = []
+    const cardClasses: string[] = []
+    const cardLinks: Array<Record<string, unknown>> = []
     const visit = (el: Parameters<Parameters<typeof walk>[1]>[0]) => {
       // The card cover is a plain wrapper: expand it so its BlogFeaturedImage is seen.
       if (el.type === BlogCardCover)
@@ -103,7 +107,11 @@ describe('category page cards', () => {
       if (el.type === BlogFeaturedImage) {
         images.push(String(el.props.src))
         variants.push(el.props.fallbackVariant)
+        coverAlts.push(el.props.alt)
       }
+      if (typeof el.type === 'function' && el.type.name === 'Card')
+        cardClasses.push(String(el.props.className ?? ''))
+      if (el.type === CardLink) cardLinks.push(el.props)
       const cls = String(el.props.className ?? '')
       if (el.type === 'span' && cls.includes('bg-primary/8')) {
         chips.push(String(el.props.children))
@@ -125,6 +133,18 @@ describe('category page cards', () => {
     expect(descriptions[1]).not.toContain('National Guard')
     expect(titleClasses.every((c) => c.includes('line-clamp-3'))).toBe(true)
     expect(hasBadge).toBe(false)
+    // Phase 47: the cover is decorative; one CardLink per card names it by the title.
+    expect(coverAlts).toEqual(['', ''])
+    expect(cardLinks.map((l) => l.href)).toEqual(['/blog/p1', '/blog/p2'])
+    for (const l of cardLinks) {
+      expect(l['data-track']).toBe('Post Click')
+      expect(l['data-track-location']).toBe('blog-category')
+      expect(l['aria-label']).toBeUndefined()
+    }
+    expect(cardLinks.map((l) => l.children)).toEqual(['Post 1', 'Post 2'])
+    expect(cardClasses).toHaveLength(2)
+    for (const c of cardClasses)
+      for (const token of STRETCHED_CARD.split(/\s+/)) expect(c.split(/\s+/)).toContain(token)
   })
 })
 
@@ -205,8 +225,7 @@ describe('category page metadata', () => {
     const tree = await BlogCategoryPage({ params: Promise.resolve({ slug: 'revenue-operations' }) })
     const titles: string[] = []
     walk(tree, (el) => {
-      if (typeof el.type === 'function' && el.type.name === 'CardTitle')
-        titles.push(String(el.props.children))
+      if (el.type === CardLink) titles.push(String(el.props.children))
     })
     expect(titles).toEqual(['Pipeline Velocity'])
   })

@@ -8,14 +8,15 @@ export function BlogCardCover({
   post,
   index,
 }: {
-  post: { slug: string; title: string; featuredImage: string }
+  post: { slug: string; featuredImage: string }
   index: number
 }) {
   return (
     <div className="relative aspect-16/10 overflow-hidden">
       <BlogFeaturedImage
         src={post.featuredImage}
-        alt={post.title}
+        // Decorative: the title link that follows names the card once (WCAG H67).
+        alt=""
         postSlug={post.slug}
         fallbackVariant="card"
         fill

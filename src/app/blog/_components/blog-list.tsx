@@ -14,6 +14,7 @@ import {
 import { BlogTagFilter } from './blog-tag-filter'
 import { InlineMarkdown } from './inline-markdown'
 import { BlogCardCover } from '@/components/blog/blog-card-cover'
+import { CardLink, STRETCHED_CARD } from '@/components/ui/card-link'
 import { CONTROL_HOVER, controlVariants, FIELD_STATE } from '@/components/ui/control'
 import { cn } from '@/lib/utils'
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card'
@@ -172,40 +173,42 @@ export function BlogList({
       {posts.length > 0 ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {posts.map((post, index) => (
-            <Link
+            <Card
               key={post.id}
-              data-track="Post Click"
-              data-track-location="blog-index"
-              href={`/blog/${post.slug}`}
-              className="group block h-full rounded-card"
+              lift
+              className={cn(STRETCHED_CARD, 'h-full overflow-hidden', post.featuredImage && 'pt-0')}
             >
-              <Card lift className={cn('h-full overflow-hidden', post.featuredImage && 'pt-0')}>
-                {post.featuredImage && (
-                  <BlogCardCover
-                    post={{ ...post, featuredImage: post.featuredImage }}
-                    index={index}
-                  />
-                )}
-                <CardHeader>
-                  <span className={`${CATEGORY_CHIP_CLASSES} mb-2`}>
-                    {getCategoryChipLabel(post)}
-                  </span>
-                  <CardTitle as="h2" className="line-clamp-3 transition-colors">
-                    <InlineMarkdown value={post.title} />
-                  </CardTitle>
-                  {/* resolveExcerpt output (blog/page.tsx), already plain text. */}
-                  <CardDescription className="line-clamp-3">{post.excerpt ?? ''}</CardDescription>
-                </CardHeader>
-                <CardContent className="mt-auto">
-                  <time
-                    className="typography-small text-muted-foreground"
-                    dateTime={post.publishedAt ?? undefined}
+              {post.featuredImage && (
+                <BlogCardCover
+                  post={{ ...post, featuredImage: post.featuredImage }}
+                  index={index}
+                />
+              )}
+              <CardHeader>
+                <span className={`${CATEGORY_CHIP_CLASSES} mb-2`}>
+                  {getCategoryChipLabel(post)}
+                </span>
+                <CardTitle as="h2" className="line-clamp-3 transition-colors">
+                  <CardLink
+                    data-track="Post Click"
+                    data-track-location="blog-index"
+                    href={`/blog/${post.slug}`}
                   >
-                    {formatPublishedDate(post.publishedAt ?? undefined)}
-                  </time>
-                </CardContent>
-              </Card>
-            </Link>
+                    <InlineMarkdown value={post.title} />
+                  </CardLink>
+                </CardTitle>
+                {/* resolveExcerpt output (blog/page.tsx), already plain text. */}
+                <CardDescription className="line-clamp-3">{post.excerpt ?? ''}</CardDescription>
+              </CardHeader>
+              <CardContent className="mt-auto">
+                <time
+                  className="typography-small text-muted-foreground"
+                  dateTime={post.publishedAt ?? undefined}
+                >
+                  {formatPublishedDate(post.publishedAt ?? undefined)}
+                </time>
+              </CardContent>
+            </Card>
           ))}
         </div>
       ) : (
