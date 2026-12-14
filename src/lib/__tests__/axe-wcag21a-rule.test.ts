@@ -1,5 +1,5 @@
 import { createRequire } from 'node:module'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 
 /**
  * The axe spec's `wcag21a` tag maps to a single rule in axe 4.14.1,
@@ -56,6 +56,10 @@ describe('axe wcag21a tag (D-11)', () => {
     expect(wcag21aProblems([{ ruleId: RULE, tags: ['wcag21a', 'experimental'] }])).toEqual([
       `${RULE} is experimental`,
     ])
+  })
+
+  afterEach(() => {
+    document.body.innerHTML = ''
   })
 
   it('the rule runs under runOnly wcag21a', async () => {
