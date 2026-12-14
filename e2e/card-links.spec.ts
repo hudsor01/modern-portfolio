@@ -460,8 +460,12 @@ test.describe('card links: seeded negatives', () => {
     const structure = await cardStructureProblems(page, FIXTURE_CARDS)
     expect(structure.some((p) => p.startsWith('/fixture/norelative:') && p.includes('position: relative'))).toBe(true)
     expect(structure.some((p) => p.startsWith('/fixture/ok:'))).toBe(false)
-    const hit: Locator = page.locator(FIXTURE_CARDS).first()
-    expect((await cardHitProblems(page, hit)).length).toBeGreaterThan(0)
+    // The broken card itself: its escaped overlay shows just outside the card.
+    const broken: Locator = page.locator(FIXTURE_CARDS).last()
+    const hit = await cardHitProblems(page, broken)
+    expect(hit.some((p) => p.startsWith('/fixture/norelative') && p.includes('outside'))).toBe(true)
+    // And its neighbour, which the escaped overlay paints over.
+    expect((await cardHitProblems(page, page.locator(FIXTURE_CARDS).first())).length).toBeGreaterThan(0)
   })
 
   test('a card with a second link is reported', async ({ page }) => {

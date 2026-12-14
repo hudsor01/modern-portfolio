@@ -78,7 +78,7 @@ export async function cardStructureProblems(page: Page, cards: string): Promise<
   }, cards)
 }
 
-/** The link must be the element at the card's corners, centre and (when present) featured badge. */
+/** The link must be the element at the card's corners, centre and (when present) featured badge, and nothing just outside the card. */
 export async function cardHitProblems(page: Page, card: Locator): Promise<string[]> {
   // The pointer must not have moved onto the page: hovering an escaped overlay lifts its card
   // (hover-lift's transform makes the card its containing block) and hides the escape.
@@ -100,6 +100,16 @@ export async function cardHitProblems(page: Page, card: Locator): Promise<string
     if (hit) problems.push(`${id} ${name}: ${hit}`)
   }
   for (const name of CARD_POINTS) await check(name, await scrollToCardPoint(card, name))
+  // Just outside the card the link must not be hit: an overlay that escaped the card (no positioned
+  // ancestor) is the link's own ::after, so it passes every point inside and is only visible out here.
+  await scrollToCardPoint(card, 'centre')
+  const outside = await card.evaluate((el) => {
+    const link = el.querySelector('a[data-card-link]')
+    const r = el.getBoundingClientRect()
+    const top = document.elementFromPoint(r.left + r.width / 2, r.top - 2)
+    return !!link && !!top && (top === link || link.contains(top))
+  })
+  if (outside) problems.push(`${id} outside: the link overlay extends past the card`)
   const badge = card.locator('[data-slot="featured-badge"]')
   if ((await badge.count()) > 0) {
     await badge.first().scrollIntoViewIfNeeded()
