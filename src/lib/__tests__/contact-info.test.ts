@@ -12,7 +12,6 @@ import {
   telHref,
 } from '@/lib/contact-info'
 import { REDIRECT_MAP } from '@/lib/redirects'
-import { siteConfig } from '@/lib/site'
 
 /**
  * Guard for CONTENT-02. The literals below are the independent oracle for
@@ -90,7 +89,6 @@ describe('CONTACT', () => {
 
   it('lists no X/Twitter profile (the owner has no account)', () => {
     expect(Object.keys(CONTACT)).not.toContain('twitter')
-    expect(Object.keys(siteConfig.links)).not.toContain('twitter')
   })
 
   it('derives mailto and tel hrefs', () => {
@@ -101,12 +99,6 @@ describe('CONTACT', () => {
   it('imports nothing', () => {
     const source = readFileSync(join(ROOT, 'src/lib/contact-info.ts'), 'utf8')
     expect(source).not.toMatch(/^\s*import\s/m)
-  })
-
-  it('feeds siteConfig', () => {
-    expect(siteConfig.links.github).toBe(CONTACT.github.url)
-    expect(siteConfig.links.linkedin).toBe(CONTACT.linkedin.url)
-    expect(siteConfig.author.email).toBe(CONTACT.email)
   })
 })
 
