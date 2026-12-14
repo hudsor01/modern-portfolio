@@ -52,7 +52,12 @@ export function PersonalInfo({ personalInfo, className = '' }: PersonalInfoProps
               </Link>
             </Button>
             <Button asChild variant="outline" size="lg" className="px-8 text-base font-semibold">
-              <Link data-track="CTA Click" data-track-location="about-hero" href="/resume">
+              <Link
+                data-track="CTA Click"
+                data-track-location="about-hero"
+                href="/resume"
+                prefetch={false}
+              >
                 <Eye className="mr-2 h-5 w-5" />
                 View Resume
               </Link>

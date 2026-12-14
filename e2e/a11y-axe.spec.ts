@@ -168,6 +168,71 @@ test.describe('axe: interactive states', () => {
   }
 })
 
+// The PAGES loop scans /resume with the preview closed only; this block covers the PDF
+// fallback panel in both locations (A11Y-09, D-09). At 1440 the panel only appears on the
+// object's native error, which Playwright's headless engines never fire on their own.
+test.describe('axe: résumé panel heading-order', () => {
+  const CASES = [
+    { width: 390, height: 844, path: '/resume/view', preview: false, name: 'View the résumé PDF' },
+    { width: 390, height: 844, path: '/resume', preview: true, name: 'View the résumé PDF' },
+    { width: 1440, height: 900, path: '/resume/view', preview: false, name: 'PDF preview unavailable' },
+    { width: 1440, height: 900, path: '/resume', preview: true, name: 'PDF preview unavailable' },
+  ]
+  for (const c of CASES) {
+    test(`${c.path}${c.preview ? ' (preview open)' : ''} @${c.width}`, async ({ page }, testInfo) => {
+      test.skip(testInfo.project.name !== 'chromium', 'axe gate runs once, in Chromium')
+      await getOnly(page)
+      await page.setViewportSize({ width: c.width, height: c.height })
+      await page.goto(c.path)
+      if (c.preview) {
+        // A click before hydration does nothing: retry until the disclosure reports open.
+        const toggle = page.getByRole('button', { name: /preview/i })
+        await expect(async () => {
+          if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click()
+          await expect(toggle).toHaveAttribute('aria-expanded', 'true', { timeout: 500 })
+        }).toPass({ timeout: 15_000 })
+      }
+      const heading = page.getByRole('heading', { name: c.name })
+      if (c.width === 1440) {
+        // PdfViewer attaches its native `error` listener in an effect, after hydration; the
+        // server-rendered <object> is attached long before. Re-dispatch until the panel
+        // appears (the listener is live then), bounded by toPass.
+        const object = page.locator('object[type="application/pdf"]')
+        await expect(async () => {
+          await object.evaluate((el) => el.dispatchEvent(new Event('error')))
+          await expect(heading).toBeVisible({ timeout: 500 })
+        }).toPass({ timeout: 15_000 })
+      }
+      await expect(heading).toBeVisible()
+      const results = await new AxeBuilder({ page }).withRules(['heading-order']).analyze()
+      expect(violations(results)).toEqual([])
+      // The panel's h2 carries `look-h3`: its typography must equal a real h3 beside it (margins are the component's own spacing).
+      // Inject a reference h3 as the heading's sibling so both sit under the same cascade.
+      const { heading: actual, h3: reference } = await heading.evaluate((el) => {
+        const read = (node: Element) => {
+          const s = getComputedStyle(node)
+          return {
+            fontSize: s.fontSize,
+            fontWeight: s.fontWeight,
+            lineHeight: s.lineHeight,
+            fontFamily: s.fontFamily,
+            letterSpacing: s.letterSpacing,
+            color: s.color,
+          }
+        }
+        const h3 = document.createElement('h3')
+        h3.textContent = 'reference'
+        el.parentElement?.appendChild(h3)
+        const out = { heading: read(el), h3: read(h3) }
+        h3.remove()
+        return out
+      })
+      expect(actual).toEqual(reference)
+      expect(actual.fontFamily).toContain('Playfair')
+    })
+  }
+})
+
 test.describe('axe: hover and focus contrast', () => {
   test.use({ viewport: DESKTOP })
   for (const path of PAGES) {

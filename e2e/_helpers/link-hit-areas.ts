@@ -32,9 +32,12 @@ interface LinkBox {
   clipped: string | null
 }
 
-/** Every standalone text link and sized-control link in `<main>`, in document order. */
-export function standaloneLinks(page: Page): Promise<LinkBox[]> {
-  return page.evaluate(() => {
+/** Every standalone text link and sized-control link in `<main>` (or the footer), in document order. */
+export function standaloneLinks(
+  page: Page,
+  scope: 'main' | 'footer' = 'main'
+): Promise<LinkBox[]> {
+  return page.evaluate((root) => {
     const OUTLINE = 4 // 2px outline + 2px offset
     const describe = (el: Element) =>
       `${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : ''}${
@@ -46,11 +49,12 @@ export function standaloneLinks(page: Page): Promise<LinkBox[]> {
       stale.removeAttribute('data-hit-probe')
     }
     const out: LinkBox[] = []
-    for (const a of document.querySelectorAll<HTMLAnchorElement>('main a[href]')) {
+    for (const a of document.querySelectorAll<HTMLAnchorElement>(`${root} a[href]`)) {
       const r = a.getBoundingClientRect()
       if (r.width <= 1 || r.height <= 1) continue
       if (getComputedStyle(a).visibility !== 'visible') continue
-      if (a.closest('header, footer, nav, .blog-content')) continue
+      // Footer section links sit in a nav, so the exclusion applies to main only.
+      if (root === 'main' && a.closest('header, footer, nav, .blog-content')) continue
       // Card and tile links (block content inside), and icon-only decorations that
       // are hidden from assistive tech, are not standalone text links.
       if (a.querySelector('h1, h2, h3, h4, [data-slot="card"], div, p, ul, ol, li, section, img')) {
@@ -73,7 +77,7 @@ export function standaloneLinks(page: Page): Promise<LinkBox[]> {
         a.dataset.slot === 'button' ||
         [...a.classList].some((c) => c.startsWith('h-control-') || c.startsWith('min-h-control-'))
       let clipped: string | null = null
-      for (let p = a.parentElement; p && p.tagName !== 'MAIN' && !clipped; p = p.parentElement) {
+      for (let p = a.parentElement; p && p.tagName !== root.toUpperCase() && !clipped; p = p.parentElement) {
         const cs = getComputedStyle(p)
         const pr = p.getBoundingClientRect()
         const xClips = cs.overflowX === 'hidden' || cs.overflowX === 'clip'
@@ -103,7 +107,7 @@ export function standaloneLinks(page: Page): Promise<LinkBox[]> {
       })
     }
     return out
-  })
+  }, scope)
 }
 
 /**
@@ -146,13 +150,22 @@ export function otherTargets(page: Page): Promise<Array<{ label: string; overlap
  */
 const PRE_HIT_AREA_DISPLAY: Array<{
   selector: string
-  display: 'inline-flex' | 'inline-block'
+  display: 'inline-flex' | 'inline-block' | 'flex'
+  width?: string
 }> = [
   // home "View all projects" and the blog post's two back links: inline-flex items-center.
   { selector: 'a[data-track-location="home-featured"][href="/projects"]', display: 'inline-flex' },
   { selector: 'article a[href="/blog"]', display: 'inline-flex' },
   // NotFoundShell's link: inline-block.
   { selector: 'a[data-track-location="not-found"]', display: 'inline-block' },
+  // The footer wordmark: the UI-SPEC checker resolution makes the phone wordmark a `flex w-fit`
+  // box, so its check isolates the padding/negative-margin pair (the owner accepted a taller
+  // phone footer, D-02). Other footer links restore the default `inline`.
+  { selector: 'footer a[href="/"]', display: 'flex', width: 'fit-content' },
+  // The other footer links: the phone footer is inline-flex (owner-accepted taller phone footer, D-02),
+  // so the check isolates the padding/negative-margin pair. Against a plain inline link a wrapped
+  // label's list item is 5px taller (strut line box), which is the display change, not the extension.
+  { selector: 'footer a[href]', display: 'inline-flex' },
 ]
 
 /**
@@ -166,7 +179,8 @@ const PRE_HIT_AREA_DISPLAY: Array<{
  */
 export function extensionShift(
   page: Page,
-  index: number
+  index: number,
+  tokenSets: string[][] = [LINK_HIT_AREA.split(/\s+/)]
 ): Promise<{
   top: number
   left: number
@@ -176,7 +190,7 @@ export function extensionShift(
   constant: boolean
 }> {
   return page.evaluate(
-    ({ i, tokens, baselines }) => {
+    ({ i, tokenSets: sets, baselines }) => {
       const link = document.querySelector<HTMLElement>(`[data-hit-probe="${i}"]`)
       if (!link) throw new Error(`no tagged link ${i}`)
       const walker = document.createTreeWalker(link, NodeFilter.SHOW_TEXT)
@@ -185,7 +199,9 @@ export function extensionShift(
       if (!text) throw new Error(`tagged link ${i} has no text`)
       let prev: Element | null = null
       let next: Element | null = null
-      for (let el: Element | null = link; el && el.tagName !== 'MAIN'; el = el.parentElement) {
+      for (let el: Element | null = link; el && el.tagName !== 'MAIN' && el.tagName !== 'FOOTER';
+        el = el.parentElement
+      ) {
         prev ??= el.previousElementSibling
         next ??= el.nextElementSibling
       }
@@ -205,12 +221,15 @@ export function extensionShift(
       const before = measure()
       const savedStyle = link.getAttribute('style')
       const savedClass = link.getAttribute('class')
-      const constant = tokens.every((t) => link.classList.contains(t))
+      const tokens = sets.find((set) => set.every((t) => link.classList.contains(t))) ?? []
+      const constant = tokens.length > 0
       if (constant) {
         link.classList.remove(...tokens)
         const display = baselines.find((b) => link.matches(b.selector))?.display ?? 'inline'
         link.style.display = display
         if (display === 'inline-flex') link.style.alignItems = 'center'
+        const width = baselines.find((b) => link.matches(b.selector))?.width
+        if (width) link.style.width = width
       } else {
         link.style.paddingBlock = '0px'
         link.style.marginBlock = '0px'
@@ -229,7 +248,7 @@ export function extensionShift(
         constant,
       }
     },
-    { i: index, tokens: LINK_HIT_AREA.split(/\s+/), baselines: PRE_HIT_AREA_DISPLAY }
+    { i: index, tokenSets, baselines: PRE_HIT_AREA_DISPLAY }
   )
 }
 

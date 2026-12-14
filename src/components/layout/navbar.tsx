@@ -6,7 +6,6 @@ import { usePathname } from 'next/navigation'
 import { Menu, X } from 'lucide-react'
 import { CONTROL_HOVER, controlVariants } from '@/components/ui/control'
 import { cn } from '@/lib/utils'
-import { asRoute, getRouteKey } from '@/lib/route-utils'
 import { navConfig } from '@/lib/site'
 import { useScrollLock } from '@/hooks/use-scroll-lock'
 
@@ -82,13 +81,14 @@ export function Navbar() {
           <nav aria-label="Main" className="hidden md:flex justify-self-center items-center">
             <div className="bg-card rounded-xl px-2 py-2 shadow-sm border border-border">
               <div data-testid="main-nav-list" className="flex items-center space-x-1">
-                {navItems.map((item, index) => {
+                {navItems.map((item) => {
                   const current = currentState(pathname, item.href)
                   const isActive = current !== undefined
                   return (
                     <Link
-                      key={getRouteKey(item.href, index)}
-                      href={asRoute(item.href)}
+                      key={item.href}
+                      href={item.href}
+                      prefetch={item.prefetch}
                       aria-current={current}
                       className={cn(
                         'relative text-sm px-2 lg:text-base lg:px-4 py-2 rounded-control',
@@ -169,12 +169,13 @@ export function Navbar() {
           className="md:hidden absolute top-16 left-0 right-0 bg-card border-b border-border shadow-lg max-h-[calc(100dvh-4rem)] overflow-y-auto overscroll-contain"
         >
           <div className="px-4 py-4 space-y-2">
-            {navItems.map((item, index) => {
+            {navItems.map((item) => {
               const current = currentState(pathname, item.href)
               return (
                 <Link
-                  key={getRouteKey(item.href, index)}
-                  href={asRoute(item.href)}
+                  key={item.href}
+                  href={item.href}
+                  prefetch={item.prefetch}
                   onClick={() => setIsMobileMenuOpen(false)}
                   aria-current={current}
                   className={cn(

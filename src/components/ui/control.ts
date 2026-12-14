@@ -70,6 +70,22 @@ export const LINK_HIT_AREA =
   'inline-flex items-center py-[calc((var(--hit-target)-1lh)/2)] my-[calc((1lh-var(--hit-target))/2)]'
 
 /**
+ * LINK_HIT_AREA behind `max-md:`, for links that must keep their desktop box exactly (the
+ * footer, owner 2026-12-14, D-01): the same 44px hit box below md, nothing from md up. Below
+ * md neighbours need at least 44px - 1lh between their line boxes (26.5px at text-sm), so the
+ * footer lists use `max-md:space-y-8`. WORDMARK_HIT_AREA_PHONE is for a link that is the only
+ * inline content of its block (the footer wordmark): a `flex w-fit` box instead of
+ * `inline-flex`, so it is not placed on a strut-sized line box. Never compose a spacing,
+ * height or display utility beside either (hover-roles.test.ts fails on one); LINK_HIT_AREA
+ * itself is unchanged.
+ */
+export const LINK_HIT_AREA_PHONE =
+  'max-md:inline-flex max-md:items-center max-md:py-[calc((var(--hit-target)-1lh)/2)] max-md:my-[calc((1lh-var(--hit-target))/2)]'
+
+export const WORDMARK_HIT_AREA_PHONE =
+  'max-md:flex max-md:w-fit max-md:py-[calc((var(--hit-target)-1lh)/2)] max-md:my-[calc((1lh-var(--hit-target))/2)]'
+
+/**
  * The one hover string per role (D-H1). Every literal sits here verbatim so the
  * Tailwind scanner emits it; consumers compose with `cn(...)`. Hover utilities are
  * wrapped in `@media (hover: hover)` by Tailwind, so touch devices never stick.

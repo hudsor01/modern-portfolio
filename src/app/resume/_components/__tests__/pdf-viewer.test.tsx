@@ -81,7 +81,10 @@ describe('PdfViewer', () => {
     const { container } = render(<PdfViewer location={location} />)
     fireEvent.error(getObject(container))
     expect(getObject(container)).toBeNull()
-    expect(screen.getByRole('heading', { level: 3 }).textContent).toBe('PDF preview unavailable')
+    const heading = screen.getByRole('heading', { level: 2 })
+    expect(heading.textContent).toBe('PDF preview unavailable')
+    expect(heading.className).toBe('look-h3')
+    expect(screen.queryByRole('heading', { level: 3 })).toBeNull()
     expect(
       screen.getByText(
         "Your browser couldn't display the résumé here. Open it in a new tab or download it instead."
@@ -116,7 +119,10 @@ describe('PdfViewer', () => {
     stubMatchMedia(true)
     const { container } = render(<PdfViewer location="resume-view" />)
     expect(getObject(container)).toBeNull()
-    expect(screen.getByRole('heading', { level: 3 }).textContent).toBe('View the résumé PDF')
+    const heading = screen.getByRole('heading', { level: 2 })
+    expect(heading.textContent).toBe('View the résumé PDF')
+    expect(heading.className).toBe('look-h3')
+    expect(screen.queryByRole('heading', { level: 3 })).toBeNull()
     expect(
       screen.getByText(
         "Inline PDF preview isn't supported on most phones. Open it in a new tab or download a copy."

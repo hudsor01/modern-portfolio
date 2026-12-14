@@ -1,7 +1,12 @@
 // @vitest-environment node
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { CONTROL_HOVER, FIELD_STATE } from '../../components/ui/control'
+import {
+  CONTROL_HOVER,
+  FIELD_STATE,
+  LINK_HIT_AREA_PHONE,
+  WORDMARK_HIT_AREA_PHONE,
+} from '../../components/ui/control'
 import {
   classRegions,
   classTokenList,
@@ -445,12 +450,12 @@ const ownBoxProblems = (file: string, label: string, open: string) =>
     .filter((t) => OWN_BOX_UTILITY.test(splitVariants(t).utility))
     .map((t) => `${file}: "${label}" writes its own box utility ${t} beside LINK_HIT_AREA`)
 
-/** `LINK_HIT_AREA` uses in `source`, imports and comments excluded. */
-const hitAreaUses = (source: string) =>
+/** Uses of the constant(s) `names` (a regex alternation) in `source`, imports and comments excluded. */
+const hitAreaUses = (source: string, names = 'LINK_HIT_AREA') =>
   [
     ...stripComments(source)
       .replace(/^import[^;]*?from\s+['"][^'"]+['"]/gm, '')
-      .matchAll(/\bLINK_HIT_AREA\b/g),
+      .matchAll(new RegExp(`\\b(?:${names})\\b`, 'g')),
   ].length
 
 /** Problems with the `tag` link located by `label` in `source`. */
@@ -470,12 +475,13 @@ function hitAreaProblems(file: string, source: string, label: string, tag: strin
  * Every LINK_HIT_AREA use in `source` must sit in the className of the nearest opening tag
  * before it, and that tag may write no own spacing, height or display utility.
  */
-function hitAreaSiteProblems(file: string, source: string): string[] {
+function hitAreaSiteProblems(file: string, source: string, names = 'LINK_HIT_AREA'): string[] {
+  const named = new RegExp(`\\b(?:${names})\\b`)
   const code = stripComments(source).replace(/^import[^;]*?from\s+['"][^'"]+['"]/gm, (m) =>
     ' '.repeat(m.length)
   )
   const out: string[] = []
-  for (const use of code.matchAll(/\bLINK_HIT_AREA\b/g)) {
+  for (const use of code.matchAll(new RegExp(named, 'g'))) {
     const before = code.slice(0, use.index)
     const tags = [...before.matchAll(/<([A-Za-z][\w.]*)(?=[\s/>])/g)]
     const last = tags.at(-1)
@@ -484,8 +490,8 @@ function hitAreaSiteProblems(file: string, source: string): string[] {
       : ''
     const className = jsxAttributes(open).get('className') ?? ''
     const line = before.split('\n').length
-    if (!last || last.index + open.length < use.index || !/\bLINK_HIT_AREA\b/.test(className)) {
-      out.push(`${file}:${line}: LINK_HIT_AREA outside a JSX className`)
+    if (!last || last.index + open.length < use.index || !named.test(className)) {
+      out.push(`${file}:${line}: ${use[0]} outside a JSX className`)
       continue
     }
     out.push(...ownBoxProblems(file, `<${last[1]}> at line ${line}`, open))
@@ -931,6 +937,137 @@ describe('hover roles (STATE-01, D-H1, D-H3)', () => {
       const allow = [{ file: path, set: ['text-primary', 'bg-primary/10'], reason: 'probe' }]
       expect(roleSetProblems(path, code, allow)).toEqual([])
       expect(roleSetProblems(path, code, [])).toHaveLength(1)
+    })
+  })
+})
+
+/**
+ * A11Y-10 (D-01..D-04): below md every footer link carries the phone-only hit area
+ * (`LINK_HIT_AREA_PHONE`, or `WORDMARK_HIT_AREA_PHONE` for the wordmark), and from md up the
+ * footer's class strings stay exactly what they were: only `max-md:` tokens and the two
+ * constants may be added.
+ */
+describe('footer phone hit areas (A11Y-10, D-01..D-04)', () => {
+  const FOOTER = 'src/components/layout/footer.tsx'
+  const PHONE = 'LINK_HIT_AREA_PHONE|WORDMARK_HIT_AREA_PHONE'
+
+  // Every class token the footer wrote before A11Y-10, in source order, constants and
+  // `max-md:` tokens excluded.
+  const DESKTOP_FOOTER_CLASSES = [
+    'bg-card border-t border-border print:hidden',
+    'w-full mx-auto px-4 sm:px-6 lg:px-8 max-w-7xl py-12',
+    'grid grid-cols-2 gap-8 md:grid-cols-4',
+    'col-span-2 md:col-span-1 md:row-span-2',
+    'font-display text-lg text-foreground',
+    'mt-2',
+    'row-span-2 grid grid-rows-subgrid items-start gap-y-3',
+    'col-span-2 md:col-span-1',
+    'font-sans text-xs font-semibold uppercase tracking-wider text-muted-foreground',
+    'space-y-2',
+    'text-sm text-muted-foreground hover:text-primary',
+    'mt-10 pt-6 border-t border-border flex flex-col md:flex-row justify-between items-center gap-3 text-sm text-muted-foreground',
+    'flex flex-wrap items-baseline justify-center gap-x-4 gap-y-1',
+    'hover:text-primary',
+    'hover:text-primary',
+  ]
+    .join(' ')
+    .split(' ')
+
+  /** Class tokens of `source` that are not `max-md:` additions, in source order. */
+  const desktopTokens = (source: string) => {
+    let end = 0
+    return classRegions(stripComments(source))
+      .filter((r) => {
+        // A cn( region nested in its className region would count its literals twice.
+        const outer = r.index < end
+        end = Math.max(end, r.index + r.text.length)
+        return !outer
+      })
+      .flatMap((r) => classTokenList(r.literals))
+      .filter((t) => !splitVariants(t).variants.includes('max-md'))
+  }
+
+  const footer = () => readFileSync(FOOTER, 'utf8')
+
+  /** Opening tags of every `<Link` and `<a` in `source` that lack a phone constant. */
+  const bareLinks = (source: string) => {
+    const code = stripComments(source)
+    return [...openingTags(code, 'Link'), ...openingTags(code, 'a')].filter(
+      (t) => !new RegExp(`\\b(?:${PHONE})\\b`).test(t)
+    )
+  }
+
+  it('the constants are the max-md: forms, not LINK_HIT_AREA itself', () => {
+    expect(LINK_HIT_AREA_PHONE).toContain('max-md:inline-flex')
+    expect(WORDMARK_HIT_AREA_PHONE).toContain('max-md:flex max-md:w-fit')
+  })
+
+  it('footer.tsx uses the section/Privacy/Built-by constant 3 times and the wordmark one once', () => {
+    expect(hitAreaUses(footer(), 'LINK_HIT_AREA_PHONE')).toBe(3)
+    expect(hitAreaUses(footer(), 'WORDMARK_HIT_AREA_PHONE')).toBe(1)
+  })
+
+  it('no other scanned file uses either constant', () => {
+    const problems = scanned()
+      .filter((s) => s.path !== CONTROL && s.path !== FOOTER)
+      .filter((s) => hitAreaUses(s.source, PHONE) > 0)
+      .map((s) => `${s.path} uses a phone hit-area constant but is not the footer`)
+    expect(problems).toEqual([])
+  })
+
+  it('every constant sits in a className with no own spacing, height or display', () => {
+    expect(hitAreaSiteProblems(FOOTER, footer(), PHONE)).toEqual([])
+  })
+
+  it('every footer link carries a phone constant (3 Link in the map/Privacy/wordmark, 1 a)', () => {
+    const code = stripComments(footer())
+    expect(openingTags(code, 'Link')).toHaveLength(3)
+    expect(openingTags(code, 'a')).toHaveLength(1)
+    expect(bareLinks(footer())).toEqual([])
+  })
+
+  it('from md up the footer classes are unchanged', () => {
+    expect(desktopTokens(footer())).toEqual(DESKTOP_FOOTER_CLASSES)
+  })
+
+  describe('seeded negatives (each is reported)', () => {
+    const at = FOOTER
+    const link = (className: string) => `<Link href="/p" className=${className}>Back</Link>`
+    it('a footer link without a constant', () => {
+      expect(bareLinks(link(`"hover:text-primary"`))).toHaveLength(1)
+    })
+    it('a constant plus max-md:py-2', () => {
+      const src = link(`{cn('hover:text-primary', LINK_HIT_AREA_PHONE, 'max-md:py-2')}`)
+      expect(hitAreaSiteProblems(at, src, PHONE)).toEqual([
+        expect.stringMatching(/writes its own box utility max-md:py-2/),
+      ])
+    })
+    it('a constant plus block', () => {
+      const src = link(`{cn('hover:text-primary', LINK_HIT_AREA_PHONE, 'block')}`)
+      expect(hitAreaSiteProblems(at, src, PHONE)).toEqual([
+        expect.stringMatching(/writes its own box utility block/),
+      ])
+    })
+    it('a desktop token change', () => {
+      const changed = footer().replace('"space-y-2', '"space-y-3')
+      expect(changed).not.toBe(footer())
+      expect(desktopTokens(changed)).not.toEqual(DESKTOP_FOOTER_CLASSES)
+    })
+    it('an added unprefixed token', () => {
+      const changed = footer().replace('className="space-y-2', 'className="py-2 space-y-2')
+      expect(changed).not.toBe(footer())
+      expect(desktopTokens(changed)).not.toEqual(DESKTOP_FOOTER_CLASSES)
+    })
+    it('the constant used in another file', () => {
+      const other = `export const x = <a className={cn('x', LINK_HIT_AREA_PHONE)}>t</a>`
+      expect(hitAreaUses(other, PHONE)).toBe(1)
+    })
+    it('the constant beside a colour and a hover is clean', () => {
+      const ok = link(
+        `{cn('text-sm text-muted-foreground hover:text-primary', LINK_HIT_AREA_PHONE)}`
+      )
+      expect(hitAreaSiteProblems(at, ok, PHONE)).toEqual([])
+      expect(bareLinks(ok)).toEqual([])
     })
   })
 })
