@@ -208,6 +208,75 @@ const PHONE_TOKEN_SETS = [LINK_HIT_AREA_PHONE, WORDMARK_HIT_AREA_PHONE].map((c) 
   c.split(/\s+/)
 )
 
+/** Phone footer arithmetic (14px root): `max-md:space-y-8` between items, `max-md:gap-y-4` under a heading. */
+const PHONE_LIST_GAP = 28
+const PHONE_HEADING_GAP = 14
+/** A list item is its text lines plus the strut slack of an inline-flex link in a line box. */
+const ITEM_STRUT_SLACK = 4
+
+/**
+ * Per-section height arithmetic for the phone footer, so a spacing regression that still
+ * clears 44px (a larger gap, a taller item) fails: each list is its items plus the 28px
+ * gaps, each item is its line count x 1lh plus the strut slack, each nav is heading + 14px
+ * + list.
+ */
+async function footerHeightFailures(page: Page, width: number): Promise<string[]> {
+  const sections = await page.evaluate(() =>
+    [...document.querySelectorAll('footer nav')].map((nav) => {
+      const h = (el: Element) => el.getBoundingClientRect().height
+      const items = [...nav.querySelectorAll('li')].map((li) => {
+        const a = li.querySelector('a') as HTMLElement
+        const range = document.createRange()
+        range.selectNodeContents(a)
+        const tops = new Set([...range.getClientRects()].map((r) => Math.round(r.top)))
+        return {
+          height: h(li),
+          lines: tops.size,
+          lh: Number.parseFloat(getComputedStyle(a).lineHeight),
+        }
+      })
+      return {
+        label: nav.getAttribute('aria-label') ?? '',
+        nav: h(nav),
+        heading: h(nav.querySelector('h2') as Element),
+        list: h(nav.querySelector('ul') as Element),
+        items,
+      }
+    })
+  )
+  const failures: string[] = []
+  if (sections.length !== 3) failures.push(`expected 3 footer sections, found ${sections.length}`)
+  for (const s of sections) {
+    const at = `footer ${s.label} at ${width}px`
+    for (const item of s.items) {
+      const max = item.lines * item.lh + ITEM_STRUT_SLACK
+      if (item.height > max + TOLERANCE) {
+        failures.push(`${at}: item ${item.height}px exceeds ${item.lines} line(s) + slack (${max}px)`)
+      }
+    }
+    const list = s.items.reduce((sum, i) => sum + i.height, 0) + (s.items.length - 1) * PHONE_LIST_GAP
+    if (Math.abs(s.list - list) > TOLERANCE) {
+      failures.push(`${at}: list is ${s.list}px, items + 28px gaps are ${list}px`)
+    }
+  }
+  // The first two sections share subgrid rows (the tallest heading, then the tallest list); the
+  // odd last one spans the full row and sizes itself.
+  const rows = [sections.slice(0, 2), sections.slice(2)]
+  for (const row of rows) {
+    const heading = Math.max(...row.map((s) => s.heading))
+    const list = Math.max(...row.map((s) => s.list))
+    for (const s of row) {
+      const expected = heading + PHONE_HEADING_GAP + list
+      if (Math.abs(s.nav - expected) > TOLERANCE) {
+        failures.push(
+          `footer ${s.label} at ${width}px: nav ${s.nav}px, heading + 14px + list is ${expected}px`
+        )
+      }
+    }
+  }
+  return failures
+}
+
 async function openFooterPage(page: Page, width: number) {
   await getOnly(page)
   await page.emulateMedia({ reducedMotion: 'reduce' })
@@ -254,6 +323,7 @@ for (const width of FOOTER_PHONE_WIDTHS) {
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth
     )
     if (overflow > 0) failures.push(`footer page scrolls sideways by ${overflow}px at ${width}px`)
+    failures.push(...(await footerHeightFailures(page, width)))
     expect(failures, `every footer link at ${width}px`).toEqual([])
   })
 }
