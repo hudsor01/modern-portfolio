@@ -252,6 +252,37 @@ test.describe('card links: click anywhere navigates', () => {
   })
 })
 
+// /projects has its own walk above (it enters from the search field); this covers the blog sites.
+for (const site of SITES.filter((s) => s.interact && s.needsDatabase)) {
+  test.describe(`card links: Tab walk, ${site.name}`, () => {
+    test('Tab visits one stop per card, on the card link', async ({ page, request }, testInfo) => {
+      test.skip(testInfo.project.name === 'webkit', "WebKit's Tab skips links; focus-states covers it with focus()")
+      await skipWithoutDatabase(request, site)
+      await openSite(page, request, site)
+      const hrefs = await page.locator(site.cards).evaluateAll((cards) =>
+        cards.map((c) => c.querySelector('a[data-card-link]')?.getAttribute('href') ?? ''),
+      )
+      expect(hrefs.length).toBeGreaterThan(0)
+      // Start on the first card's link, then every Tab must land on the next card's link: a second
+      // focusable element inside a card would repeat an href, and a stop outside the cards would differ.
+      await page.locator(site.cards).first().locator('a[data-card-link]').focus()
+      const stops: string[] = []
+      const stopOf = () =>
+        page.evaluate(() => {
+          const el = document.activeElement
+          if (!el?.closest('[data-slot="card"]:has(a[data-card-link])')) return `outside: ${el?.tagName}`
+          return el.matches('a[data-card-link]') ? (el.getAttribute('href') ?? '') : `non-link ${el.tagName}`
+        })
+      stops.push(await stopOf())
+      for (let i = 1; i < hrefs.length; i += 1) {
+        await page.keyboard.press('Tab')
+        stops.push(await stopOf())
+      }
+      expect(stops).toEqual(hrefs)
+    })
+  })
+}
+
 /**
  * Records each click's `[data-track]` hosts the way `trackedEvent` finds them, and stubs
  * `window.va` (the Vercel Analytics queue `track()` writes to, which `initQueue` keeps when
