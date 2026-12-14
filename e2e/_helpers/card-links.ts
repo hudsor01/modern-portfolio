@@ -9,8 +9,8 @@ import { settleTransitions } from './settle'
  * document-level CSS selector for the card roots (e.g. `main [data-slot="card"]:has(...)`).
  */
 
-/** The three click points of a card: 16 px inside the corners (a 4 px inset lands in the rounded, clipped corner) and the centre. */
-export const CARD_POINTS = ['top-left', 'centre', 'bottom-right'] as const
+/** The five click points of a card: 16 px inside each corner (a 4 px inset lands in the rounded, clipped corner) and the centre. */
+export const CARD_POINTS = ['top-left', 'top-right', 'centre', 'bottom-left', 'bottom-right'] as const
 type CardPoint = (typeof CARD_POINTS)[number]
 
 const INSET = 16
@@ -25,6 +25,8 @@ export async function scrollToCardPoint(card: Locator, point: CardPoint): Promis
       const r = el.getBoundingClientRect()
       const at = {
         'top-left': { x: r.left + args.inset, y: r.top + args.inset },
+        'top-right': { x: r.right - args.inset, y: r.top + args.inset },
+        'bottom-left': { x: r.left + args.inset, y: r.bottom - args.inset },
         centre: { x: r.left + r.width / 2, y: r.top + r.height / 2 },
         'bottom-right': { x: r.right - args.inset, y: r.bottom - args.inset },
       }[args.point]
