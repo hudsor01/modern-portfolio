@@ -5,7 +5,6 @@ import { databaseAvailable, NEEDS_DATABASE } from './_helpers/database'
 import { PROJECT_COUNT, PROJECT_SLUGS_ON_DISK } from './_helpers/project-slugs'
 import { getOnly, settlePage, settleTransitions } from './_helpers/settle'
 import { routeGroup, sitemapPaths } from './_helpers/sitemap'
-import { showcaseProjects } from '../src/data/projects'
 
 /**
  * Phase 11 axe gate (A11Y-01, A11Y-02, A11Y-06).
@@ -121,7 +120,7 @@ test.describe('axe: 14 pages', () => {
 })
 
 test.describe('axe: résumé view and case studies', () => {
-  const routes = ['/resume/view', ...showcaseProjects.map((p) => `/projects/${p.slug}`)]
+  const routes = ['/resume/view', ...PROJECT_SLUGS_ON_DISK.map((slug) => `/projects/${slug}`)]
   for (const viewport of VIEWPORTS) {
     test.describe(`@${viewport.width}`, () => {
       test.use({ viewport })
@@ -138,9 +137,9 @@ test.describe('axe: résumé view and case studies', () => {
     })
   }
 
-  test('the case-study scan covers the catalog and every project route on disk', () => {
-    expect(showcaseProjects.map((p) => p.slug).sort()).toEqual(PROJECT_SLUGS_ON_DISK)
-    expect(showcaseProjects.length).toBe(PROJECT_COUNT)
+  // Routes come from disk like every other e2e spec; the catalog (showcaseProjects) equals
+  // these directories by src/data/__tests__/project-client-labels.test.ts.
+  test('the case-study scan covers every project route on disk', () => {
     expect(PROJECT_COUNT).toBe(14)
   })
 })
