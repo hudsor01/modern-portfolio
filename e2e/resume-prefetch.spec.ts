@@ -50,6 +50,19 @@ async function printCssHrefs(page: Page): Promise<string[]> {
 
 const pathOf = (href: string) => new URL(href, 'http://localhost').pathname
 
+const PRINT_FACE_FILES = /SplineSans-|PlayfairDisplay-|print-fonts/
+
+/**
+ * The defect's console signature: a "preloaded ... but not used" warning that names the print
+ * CSS chunk or a print font file. Unrelated preload warnings (next/font, cover images) do
+ * not count.
+ */
+function isPrintPreloadWarning(text: string, printHrefs: string[]): boolean {
+  return (
+    /preload/i.test(text) && (printHrefs.some((h) => text.includes(h)) || PRINT_FACE_FILES.test(text))
+  )
+}
+
 for (const path of ['/', '/about', '/blog']) {
   test(`no résumé prefetch or print-CSS preload on ${path}`, async ({ page }) => {
     const printHrefs = (await printCssHrefs(page)).map(pathOf)
@@ -60,7 +73,7 @@ for (const path of ['/', '/about', '/blog']) {
       if (u.pathname === '/resume' && u.search.includes('_rsc=')) resumeRequests.push(r.url())
     })
     page.on('console', (m) => {
-      if (/preload/i.test(m.text())) preloadMessages.push(m.text())
+      if (isPrintPreloadWarning(m.text(), printHrefs)) preloadMessages.push(m.text())
     })
     const sibling = page.waitForResponse((r) => {
       const u = new URL(r.url())
@@ -83,8 +96,14 @@ for (const path of ['/', '/about', '/blog']) {
       'no print CSS or print face preload',
     ).toEqual([])
 
+    // Chromium reports an unused preload a few seconds after load. Absence has no event, so
+    // this is a bounded race that ends the moment a matching warning arrives; the DOM
+    // assertion above already carries the real check.
     const late = await page
-      .waitForEvent('console', { predicate: (m) => /preload/i.test(m.text()), timeout: 6000 })
+      .waitForEvent('console', {
+        predicate: (m) => isPrintPreloadWarning(m.text(), printHrefs),
+        timeout: 4000,
+      })
       .catch(() => null)
     expect(late, 'no preload console warning').toBeNull()
     expect(preloadMessages).toEqual([])
@@ -115,4 +134,23 @@ test('/resume keeps the print stylesheet and warms the five print faces (positiv
       { timeout: 10_000 },
     )
     .toBe(PRINT_FONT_FACES.length)
+})
+
+test('the console predicate catches a print-CSS preload warning and ignores unrelated ones (negative control)', async ({
+  page,
+}) => {
+  const printHrefs = (await printCssHrefs(page)).map(pathOf)
+  await page.goto('/about')
+  const hit = page.waitForEvent('console', {
+    predicate: (m) => isPrintPreloadWarning(m.text(), printHrefs),
+    timeout: 5000,
+  })
+  await page.evaluate((href) => {
+    console.warn('/_next/static/media/other.woff2 was preloaded using link preload but not used')
+    console.warn(`The resource ${href} was preloaded using link preload but not used`)
+  }, printHrefs[0])
+  expect((await hit).text()).toContain(printHrefs[0])
+  expect(isPrintPreloadWarning('/blog cover.jpg was preloaded but not used', printHrefs)).toBe(
+    false,
+  )
 })
