@@ -5,8 +5,10 @@ import { jsxAttributes, openingTags, scannedSources, stripComments } from './sou
 // PERF-02: prefetching /resume makes React preload its print-font CSS on the current page,
 // which nothing there uses. Every Link to /resume must opt out of prefetching.
 
-const RESUME_HREF = /^(?:"\/resume"|\{\s*(?:'\/resume'|"\/resume"|`\/resume`)\s*\})$|^'\/resume'$/
-const QUOTED_RESUME = /(['"`])\/resume\1/
+// A string naming the /resume page: bare, with a trailing slash, or with a ? or # suffix. A
+// template literal may also continue with an interpolation. /resume/view and the PDF path are
+// other routes and do not match.
+const QUOTED_RESUME = /(['"`])\/resume\/?(?:[?#][^'"`]*|\$\{[^'"`]*)?\1/
 
 const PINNED_LITERAL_FILES: Record<string, 'link' | 'nav-data' | 'metadata'> = {
   'src/components/layout/home-page-content.tsx': 'link',
@@ -26,11 +28,37 @@ const NAVCONFIG_IMPORTERS: Record<string, 'consumer' | 'no-link'> = {
   'src/components/seo/json-ld/navigation-json-ld.tsx': 'no-link',
 }
 
+/** Local names the file gives next/link's default export (`Link` when it is not renamed). */
+function linkNames(src: string): string[] {
+  const names = new Set(['Link'])
+  const fromLink = /import\s+([^;]*?)\s+from\s+['"]next\/link['"]/g
+  for (const m of src.matchAll(fromLink)) {
+    const clause = m[1]!
+    const def = /^(\w+)\s*(?:,|$)/.exec(clause.trim())
+    if (def) names.add(def[1]!)
+    const named = /\bdefault\s+as\s+(\w+)/.exec(clause)
+    if (named) names.add(named[1]!)
+  }
+  return [...names]
+}
+
 function resumeLinks(source: string): string[] {
-  return openingTags(stripComments(source), 'Link').filter((tag) => {
-    const href = jsxAttributes(tag).get('href')
-    return href !== undefined && RESUME_HREF.test(href.trim())
-  })
+  const src = stripComments(source)
+  return linkNames(src)
+    .flatMap((name) => openingTags(src, name))
+    .filter((tag) => {
+      const href = jsxAttributes(tag).get('href')
+      return href !== undefined && QUOTED_RESUME.test(href)
+    })
+}
+
+/** `router.prefetch('/resume…')` and `useRouter().prefetch(…)` are forbidden outright. */
+function prefetchCallProblems(file: string, source: string): string[] {
+  const problems: string[] = []
+  for (const m of stripComments(source).matchAll(/\bprefetch\s*\(([^)]*)\)/g)) {
+    if (QUOTED_RESUME.test(m[1]!)) problems.push(`${file}: prefetch call for /resume: ${m[0]}`)
+  }
+  return problems
 }
 
 function literalLinkProblems(file: string, source: string): string[] {
@@ -114,6 +142,10 @@ describe('/resume Links never prefetch (PERF-02)', () => {
     }
   })
 
+  it('no file prefetches /resume programmatically', () => {
+    expect(files.flatMap((f) => prefetchCallProblems(f.path, f.source))).toEqual([])
+  })
+
   it('every file with a quoted /resume literal is pinned by kind', () => {
     expect(resumeLiteralFiles(files)).toEqual([])
   })
@@ -162,6 +194,61 @@ describe('seeded negatives', () => {
   it('reports an unpinned file with a /resume literal', () => {
     const problems = resumeLiteralFiles([{ path: 'src/x.tsx', source: "const a = '/resume'" }])
     expect(problems.some((p) => p.includes('src/x.tsx') && p.includes('pin it'))).toBe(true)
+  })
+  it.each([
+    ['a # suffix', '<Link href="/resume#print">x</Link>'],
+    ['a ? suffix', '<Link href="/resume?download=1">x</Link>'],
+    ['a trailing slash', '<Link href="/resume/">x</Link>'],
+    ['a braced literal with a suffix', "<Link href={'/resume#a'}>x</Link>"],
+    ['a template literal', '<Link href={`/resume`}>x</Link>'],
+    ['a template literal with an interpolation', '<Link href={`/resume${q}`}>x</Link>'],
+    ['an object href', "<Link href={{ pathname: '/resume' }}>x</Link>"],
+    [
+      'an object href with a query',
+      "<Link href={{ pathname: '/resume', query: { a: 1 } }}>x</Link>",
+    ],
+    ['a ternary href', "<Link href={ok ? '/resume' : '/'}>x</Link>"],
+    [
+      'a renamed import',
+      'import NextLink from \'next/link\'\n<NextLink href="/resume">x</NextLink>',
+    ],
+    [
+      'a default-as import',
+      'import { default as L2 } from \'next/link\'\n<L2 href="/resume">x</L2>',
+    ],
+  ])('reports %s without prefetch', (_name, src) => {
+    expect(literalLinkProblems('f.tsx', src)).toHaveLength(1)
+  })
+  it('accepts the broadened forms once prefetch={false}', () => {
+    expect(
+      literalLinkProblems(
+        'f.tsx',
+        "import NextLink from 'next/link'\n<NextLink href={{ pathname: '/resume' }} prefetch={false}>x</NextLink>"
+      )
+    ).toEqual([])
+  })
+  it.each([
+    "router.prefetch('/resume')",
+    'router.prefetch(`/resume`)',
+    "useRouter().prefetch('/resume#top')",
+  ])('reports %s', (call) => {
+    expect(prefetchCallProblems('f.tsx', call)).toHaveLength(1)
+  })
+  it('does not flag /resume/view, the PDF path or an unrelated prefetch', () => {
+    const other = [
+      '<Link href="/resume/view">x</Link>',
+      '<Link href="/Richard_Hudson_Revenue_Operations.pdf">x</Link>',
+      "<Link href={{ pathname: '/resume/view' }}>x</Link>",
+      "router.prefetch('/resume/view')",
+      "router.prefetch('/contact')",
+    ].join('\n')
+    expect(literalLinkProblems('f.tsx', other)).toEqual([])
+    expect(prefetchCallProblems('f.tsx', other)).toEqual([])
+    expect(
+      resumeLiteralFiles([{ path: 'src/x.tsx', source: "const a = '/resume/view'" }]).some((p) =>
+        p.includes('src/x.tsx')
+      )
+    ).toBe(false)
   })
   it('reports a clean positive control as clean', () => {
     expect(literalLinkProblems('f.tsx', link('prefetch={false}'))).toEqual([])
