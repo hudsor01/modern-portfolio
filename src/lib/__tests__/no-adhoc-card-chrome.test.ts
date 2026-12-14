@@ -668,9 +668,11 @@ function liftCards(path: string, source: string): LiftCard[] {
 }
 
 /**
- * The tool card predates CardLink: its own hand-rolled `after:inset-0` overlay link (the
- * precedent STRETCHED_CARD copies, 47-UI-SPEC). It is the one non-stretched lifted article
- * Card allowed, pinned by path; migrating it is outside Phase 47's card sites.
+ * The tool card is a different pattern, not a pending migration: its link is the visible
+ * "Open <tool>" primary button (name = its own text, WCAG 2.5.3 holds), stretched over the
+ * card with `after:inset-0`, and that button draws its own focus outline. CardLink would
+ * carve the outline off the button and title the card instead, so it stays the one
+ * non-stretched lifted article Card allowed, pinned by path.
  */
 const HAND_ROLLED_CARD_FILE = 'src/components/tools/tool-card.tsx'
 
