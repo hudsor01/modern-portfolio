@@ -88,6 +88,7 @@ export function Navbar() {
                     <Link
                       key={item.href}
                       href={item.href}
+                      prefetch={item.prefetch}
                       aria-current={current}
                       className={cn(
                         'relative text-sm px-2 lg:text-base lg:px-4 py-2 rounded-control',
@@ -174,6 +175,7 @@ export function Navbar() {
                 <Link
                   key={item.href}
                   href={item.href}
+                  prefetch={item.prefetch}
                   onClick={() => setIsMobileMenuOpen(false)}
                   aria-current={current}
                   className={cn(

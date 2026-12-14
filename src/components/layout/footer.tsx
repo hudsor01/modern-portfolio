@@ -9,7 +9,7 @@ import { cn } from '@/lib/utils'
 // indexed" backlog. Curated to GSC-confirmed-live URLs only (no 404 risk).
 const FOOTER_SECTIONS: ReadonlyArray<{
   heading: string
-  links: ReadonlyArray<{ label: string; href: string }>
+  links: ReadonlyArray<{ label: string; href: string; prefetch?: false }>
 }> = [
   {
     heading: 'Explore',
@@ -17,7 +17,7 @@ const FOOTER_SECTIONS: ReadonlyArray<{
       { label: 'About', href: '/about' },
       { label: 'Projects', href: '/projects' },
       { label: 'Tools', href: '/tools' },
-      { label: 'Resume', href: '/resume' },
+      { label: 'Resume', href: '/resume', prefetch: false },
       { label: 'Contact', href: '/contact' },
     ],
   },
@@ -95,6 +95,7 @@ export function Footer() {
                   <li key={link.href}>
                     <Link
                       href={link.href}
+                      prefetch={link.prefetch}
                       className="text-sm text-muted-foreground hover:text-primary"
                     >
                       {link.label}

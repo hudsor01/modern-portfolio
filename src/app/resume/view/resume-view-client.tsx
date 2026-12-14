@@ -58,7 +58,7 @@ const ResumeViewClient = React.memo(function ResumeViewClient() {
               </Button>
 
               <Button variant="outline" size="lg" asChild className="px-8 text-base font-semibold">
-                <Link href="/resume" className="flex items-center">
+                <Link href="/resume" prefetch={false} className="flex items-center">
                   <FileText className="mr-2 h-5 w-5" />
                   View Web Version
                 </Link>

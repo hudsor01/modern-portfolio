@@ -183,7 +183,12 @@ export default function HomePageContent({ featuredProjects }: { featuredProjects
                     size="lg"
                     className="px-8 text-base font-semibold w-full sm:w-auto"
                   >
-                    <Link data-track="CTA Click" data-track-location="home-hero" href="/resume">
+                    <Link
+                      data-track="CTA Click"
+                      data-track-location="home-hero"
+                      href="/resume"
+                      prefetch={false}
+                    >
                       <FileText className="w-5 h-5" />
                       Resume
                     </Link>
@@ -442,7 +447,12 @@ export default function HomePageContent({ featuredProjects }: { featuredProjects
                   size="lg"
                   className="px-8 text-base font-semibold"
                 >
-                  <Link data-track="CTA Click" data-track-location="home-cta" href="/resume">
+                  <Link
+                    data-track="CTA Click"
+                    data-track-location="home-cta"
+                    href="/resume"
+                    prefetch={false}
+                  >
                     <FileText className="w-5 h-5" />
                     View Resume
                   </Link>
