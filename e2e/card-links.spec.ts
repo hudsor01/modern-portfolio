@@ -252,11 +252,21 @@ test.describe('card links: click anywhere navigates', () => {
   })
 })
 
-/** Records each click's `[data-track]` hosts the way `trackedEvent` finds them, then keeps the page. */
+/**
+ * Records each click's `[data-track]` hosts the way `trackedEvent` finds them, and stubs
+ * `window.va` (the Vercel Analytics queue `track()` writes to, which `initQueue` keeps when
+ * it is already defined) so the real TrackClicks handler's calls are counted per click.
+ */
 async function recordClicks(page: Page): Promise<void> {
   await page.addInitScript(() => {
     const clicks: unknown[] = []
-    ;(window as unknown as { __clicks: unknown[] }).__clicks = clicks
+    const events: unknown[][] = []
+    const w = window as unknown as { __clicks: unknown[]; __events: unknown[][]; va: (...args: unknown[]) => void }
+    w.__clicks = clicks
+    w.__events = events
+    w.va = (...args: unknown[]) => {
+      if (args[0] === 'event') events.push(args)
+    }
     window.addEventListener(
       'click',
       (event) => {
@@ -280,7 +290,7 @@ async function recordClicks(page: Page): Promise<void> {
 
 test.describe('card links: tracking', () => {
   for (const site of SITES.filter((s) => s.interact)) {
-    test(`${site.name}: a click anywhere yields one tracked host with the card's event`, async ({
+    test(`${site.name}: a click anywhere yields one tracked host and one tracker call with the card's event`, async ({
       page,
       request,
     }) => {
@@ -289,14 +299,25 @@ test.describe('card links: tracking', () => {
       await openSite(page, request, site)
       const card = page.locator(site.cards).first()
       const href = await card.locator('a[data-card-link]').getAttribute('href')
+      const read = () =>
+        page.evaluate(() => {
+          const w = window as unknown as { __clicks: unknown[]; __events: unknown[][] }
+          return { clicks: w.__clicks, events: w.__events }
+        })
       for (const point of CARD_POINTS) {
+        const before = (await read()).events.length
         const { x, y } = await scrollToCardPoint(card, point)
         await page.mouse.click(x, y)
+        // One real tracker call per click: a double-registered handler would add a second.
+        const after = (await read()).events
+        expect(after.length - before, `tracker calls for a click at ${point}`).toBe(1)
       }
-      const clicks = await page.evaluate(() => (window as unknown as { __clicks: unknown[] }).__clicks)
+      const { clicks, events } = await read()
       expect(clicks).toEqual(
         CARD_POINTS.map(() => ({ hosts: 1, name: site.eventName, location: site.location, href })),
       )
+      const data = { ...(site.location ? { location: site.location } : {}), target: href }
+      expect(events).toEqual(CARD_POINTS.map(() => ['event', { name: site.eventName, data, options: undefined }]))
     })
   }
 })
