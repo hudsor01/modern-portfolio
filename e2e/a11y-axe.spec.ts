@@ -2,20 +2,28 @@ import AxeBuilder from '@axe-core/playwright'
 import { expect, type Page, test } from '@playwright/test'
 import { firstPostHref } from './_helpers/blog'
 import { databaseAvailable, NEEDS_DATABASE } from './_helpers/database'
+import { PROJECT_COUNT, PROJECT_SLUGS_ON_DISK } from './_helpers/project-slugs'
 import { getOnly, settlePage, settleTransitions } from './_helpers/settle'
+import { routeGroup, sitemapPaths } from './_helpers/sitemap'
+import { showcaseProjects } from '../src/data/projects'
 
 /**
  * Phase 11 axe gate (A11Y-01, A11Y-02, A11Y-06).
  *
- * Runs axe (wcag2a, wcag2aa, wcag21aa, wcag22aa, best-practice) on all 14
+ * Runs axe (wcag2a, wcag21a, wcag2aa, wcag21aa, wcag22aa, best-practice) on all 14
  * audited pages at 1440x900 and 390x844 and requires zero violations. No
  * rules are disabled and nothing is left out of any scan. Interactive states
  * (mobile menu, category listbox, contact focus/error) and a hover/focus
  * contrast pass are covered too. Every non-GET request is aborted, so the
  * contact tests can never send email or write to the database.
+ *
+ * `wcag21a` adds exactly one rule in axe 4.14.1, label-content-name-mismatch
+ * (WCAG 2.5.3), guarded by src/lib/__tests__/axe-wcag21a-rule.test.ts. Extra
+ * describes scan /resume/view, every case study, and every published post and
+ * category page from the sitemap (D-09, D-14).
  */
 
-const TAGS = ['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa', 'best-practice']
+const TAGS = ['wcag2a', 'wcag21a', 'wcag2aa', 'wcag21aa', 'wcag22aa', 'best-practice']
 
 const BLOG_POST = '__first_blog_post__'
 const PAGES = [
@@ -108,6 +116,78 @@ test.describe('axe: 14 pages', () => {
           expect(violations(results), `${target} @${viewport.width}`).toEqual([])
         })
       }
+    })
+  }
+})
+
+test.describe('axe: résumé view and case studies', () => {
+  const routes = ['/resume/view', ...showcaseProjects.map((p) => `/projects/${p.slug}`)]
+  for (const viewport of VIEWPORTS) {
+    test.describe(`@${viewport.width}`, () => {
+      test.use({ viewport })
+      for (const path of routes) {
+        test(`${path} @${viewport.width}`, async ({ page }, testInfo) => {
+          test.skip(testInfo.project.name !== 'chromium', 'axe gate runs once, in Chromium')
+          await getOnly(page)
+          await page.goto(path, { waitUntil: 'load' })
+          await settle(page, path)
+          const results = await new AxeBuilder({ page }).withTags(TAGS).analyze()
+          expect(violations(results), `${path} @${viewport.width}`).toEqual([])
+        })
+      }
+    })
+  }
+
+  test('the case-study scan covers the catalog and every project route on disk', () => {
+    expect(showcaseProjects.map((p) => p.slug).sort()).toEqual(PROJECT_SLUGS_ON_DISK)
+    expect(showcaseProjects.length).toBe(PROJECT_COUNT)
+    expect(PROJECT_COUNT).toBe(14)
+  })
+})
+
+const POST_GROUPS = 8
+const POST_MAX_PER_GROUP = 12
+
+async function postAndCategoryPaths(request: Parameters<typeof sitemapPaths>[0]): Promise<string[]> {
+  const all = await sitemapPaths(request)
+  return [...new Set(all.filter((p) => /^\/blog\/[^/]+$/.test(p) || /^\/blog\/category\/[^/]+$/.test(p)))].sort()
+}
+
+test.describe('axe: every published post and category page', () => {
+  test('the post scan covers every sitemap post and category', async ({ request }, testInfo) => {
+    test.skip(testInfo.project.name !== 'chromium', 'axe gate runs once, in Chromium')
+    test.skip(!(await databaseAvailable(request)), NEEDS_DATABASE)
+    const paths = await postAndCategoryPaths(request)
+    expect(paths.length).toBeGreaterThan(0)
+    expect(paths.length).toBeLessThanOrEqual(POST_GROUPS * POST_MAX_PER_GROUP)
+    const seen = Array.from({ length: POST_GROUPS }, (_, i) => routeGroup(paths, i, POST_GROUPS)).flat()
+    expect([...seen].sort()).toEqual(paths)
+  })
+
+  for (let i = 0; i < POST_GROUPS; i += 1) {
+    test(`posts and categories group ${i + 1}/${POST_GROUPS}`, async ({ page, request }, testInfo) => {
+      test.skip(testInfo.project.name !== 'chromium', 'axe gate runs once, in Chromium')
+      test.skip(!(await databaseAvailable(request)), NEEDS_DATABASE)
+      test.setTimeout(240_000)
+      const paths = await postAndCategoryPaths(request)
+      const group = routeGroup(paths, i, POST_GROUPS)
+      if (group.length === 0) {
+        expect(paths.length).toBeLessThanOrEqual(i)
+        return
+      }
+      console.log(`axe posts group ${i + 1}: ${group.length} pages`)
+      await getOnly(page)
+      const failures: { path: string; width: number; violations: ReturnType<typeof violations> }[] = []
+      for (const path of group) {
+        for (const viewport of VIEWPORTS) {
+          await page.setViewportSize(viewport)
+          await page.goto(path, { waitUntil: 'load' })
+          await settlePage(page)
+          const found = violations(await new AxeBuilder({ page }).withTags(TAGS).analyze())
+          if (found.length > 0) failures.push({ path, width: viewport.width, violations: found })
+        }
+      }
+      expect(failures).toEqual([])
     })
   }
 })
