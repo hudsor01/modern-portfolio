@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
+import { RESUME_PDF_PATH } from '@/lib/resume-pdf'
 import { jsxAttributes, openingTags, scannedSources, stripComments } from './source-scan'
 
 // PERF-02: prefetching /resume makes React preload its print-font CSS on the current page,
@@ -237,7 +238,7 @@ describe('seeded negatives', () => {
   it('does not flag /resume/view, the PDF path or an unrelated prefetch', () => {
     const other = [
       '<Link href="/resume/view">x</Link>',
-      '<Link href="/Richard_Hudson_Revenue_Operations.pdf">x</Link>',
+      `<Link href="${RESUME_PDF_PATH}">x</Link>`,
       "<Link href={{ pathname: '/resume/view' }}>x</Link>",
       "router.prefetch('/resume/view')",
       "router.prefetch('/contact')",
