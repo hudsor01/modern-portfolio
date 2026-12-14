@@ -69,7 +69,7 @@ export function Footer() {
             >
               Richard Hudson
             </Link>
-            <p className="mt-2">
+            <p className="mt-2 max-md:mt-3">
               Revenue Operations — forecasting, pipeline, and GTM analytics for B2B SaaS.
             </p>
           </div>
