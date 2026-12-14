@@ -1,6 +1,9 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+const GOOD_SUMMARY =
+  'A perfectly good summary of the post that is long enough to be kept as the stored excerpt.'
+
 const mocks = vi.hoisted(() => ({ findFirst: vi.fn() }))
 
 vi.mock('@/lib/db', async () =>
@@ -73,9 +76,9 @@ describe('getBlogPost excerpt resolution (via generateMetadata)', () => {
   })
 
   it('keeps a normal excerpt unchanged', async () => {
-    mocks.findFirst.mockResolvedValue(row('A perfectly good summary of the post.'))
+    mocks.findFirst.mockResolvedValue(row(GOOD_SUMMARY))
     const meta = await generateMetadata({ params: Promise.resolve({ slug: 'normal' }) })
-    expect(meta.description).toBe('A perfectly good summary of the post.')
+    expect(meta.description).toBe(GOOD_SUMMARY)
   })
 })
 

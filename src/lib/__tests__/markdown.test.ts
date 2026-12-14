@@ -1,7 +1,10 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { marked } from 'marked'
 import { describe, it, expect } from 'vitest'
 import { tableScrollOpen } from '@/lib/table-scroll'
+import { EDGE_INPUTS } from './blog-sanitize-fixtures'
+import { renderBlogBody } from '@/lib/blog-body'
 import { markdownToHtml, decodeHtmlEntities, stripLeadingTitleHeading } from '@/lib/markdown'
 
 describe('markdownToHtml', () => {
@@ -142,4 +145,112 @@ describe('markdownToHtml table scrolling (25.1)', () => {
     const src = readFileSync(join(__dirname, '..', 'markdown.ts'), 'utf8')
     expect(src).toContain("from './table-scroll'")
   })
+})
+
+describe('blank table header cells', () => {
+  const body = '\n|---|---:|\n| Row | 1 |'
+  const blanks: Record<string, string> = {
+    empty: '|   | Rate |',
+    spaces: '|     | Rate |',
+    nbsp: '| \u00A0 | Rate |',
+    'nbsp entity': '| &nbsp; | Rate |',
+    'decimal entity': '| &#160; | Rate |',
+    'hex entity': '| &#xA0; | Rate |',
+    comment: '| <!-- --> | Rate |',
+    'text comment': '| <!-- corner --> | Rate |',
+    br: '| <br> | Rate |',
+    'self-closing br': '| <br/> | Rate |',
+    'spaced self-closing BR': '| <BR /> | Rate |',
+    'comment, space and br': '| <!-- a --> <br> | Rate |',
+    'zero-width space': '| ​ | Rate |',
+    'zero-width space entity': '| &#8203; | Rate |',
+    'BOM entity': '| &#xFEFF; | Rate |',
+    'word joiner': '| ⁠ | Rate |',
+    'word joiner entity': '| &#x2060; | Rate |',
+    'zero-width and nbsp entities': '| &#8203;&nbsp;&#xFEFF; | Rate |',
+  }
+
+  for (const [name, head] of Object.entries(blanks)) {
+    it(`renders a ${name} header cell as td`, () => {
+      const html = markdownToHtml(head + body)
+      expect(html).toContain('<td></td>')
+      expect(html).not.toContain('<th></th>')
+      expect(html).not.toContain('<th>&nbsp;</th>')
+      expect(html).toContain('<th align="right">Rate</th>')
+    })
+  }
+
+  it('keeps align on a blank header cell', () => {
+    const html = markdownToHtml('|   | Rate |\n|--:|---|\n| 1 | 2 |')
+    expect(html).toContain('<td align="right"></td>')
+  })
+
+  it('leaves nbsp mixed with text as a th', () => {
+    expect(markdownToHtml(`| &nbsp;x | Rate |${body}`)).toContain('<th>&nbsp;x</th>')
+  })
+
+  it('leaves a comment or br next to text, or other inline html, as a th', () => {
+    expect(markdownToHtml(`| <!-- x -->Stage | Rate |${body}`)).toContain(
+      '<th><!-- x -->Stage</th>'
+    )
+    expect(markdownToHtml(`| Stage<br>Name | Rate |${body}`)).toContain('<th>Stage<br>Name</th>')
+    expect(markdownToHtml(`| <br clear="all"> | Rate |${body}`)).toContain(
+      '<th><br clear="all"></th>'
+    )
+    expect(markdownToHtml(`| <span></span> | Rate |${body}`)).toContain('<th><span></span></th>')
+    expect(markdownToHtml(`| &#8203;x | Rate |${body}`)).toMatch(/<th>(?:&#8203;|​)x<\/th>/)
+  })
+
+  it('keeps an escaped entity as literal header text in a th', () => {
+    const html = markdownToHtml(`| \\&nbsp; | Rate |${body}`)
+    expect(html).toContain('<th>&amp;nbsp;</th>')
+    expect(html).not.toContain('<td></td>')
+    // The same text the default renderer emits.
+    const plain = marked.parse(`| \\&nbsp; | Rate |${body}`, { gfm: true, breaks: true }) as string
+    expect(plain).toContain('<th>&amp;nbsp;</th>')
+  })
+
+  it('leaves an image-only or inline-html header as a th', () => {
+    const img = markdownToHtml(`| ![a](https://x.test/a.png) | Rate |${body}`)
+    expect(img).toMatch(/<th><img/)
+    const inline = markdownToHtml(`| <b>x</b> | Rate |${body}`)
+    expect(inline).toContain('<th><b>x</b></th>')
+  })
+
+  it('keeps empty body cells as td', () => {
+    const html = markdownToHtml('| A | B |\n|---|---|\n|  | 1 |')
+    expect(html).toContain('<td></td>')
+    expect(html).toContain('<th>A</th>')
+  })
+
+  it('leaves the global marked untouched', () => {
+    const html = marked.parse(`|   | Rate |${body}`, { gfm: true, breaks: true }) as string
+    expect(html).toContain('<th></th>')
+  })
+
+  it('renderBlogBody output has no empty header cell', () => {
+    const parts = renderBlogBody({ content: `|   | Rate |${body}`, contentType: 'MARKDOWN' })
+    const joined = JSON.stringify(parts)
+    expect(joined).toContain('<td></td>')
+    expect(joined).not.toMatch(/<th[^>]*>\s*(?:&nbsp;|&#160;|&#xA0;|\u00A0)?\s*<\/th>/i)
+  })
+})
+
+describe('corner-less table parity fixtures', () => {
+  const CORNERLESS_TABLE_MD = '|   | Rate |\n|---|---:|\n| Row | 1 |'
+  const CORNERLESS_NBSP_MD = '| &nbsp; | Q1 | Q2 |\n|:--|--|--|\n| Leads | 4 | 5 |'
+
+  it('keeps EDGE_INPUTS equal to the real renderer output', () => {
+    expect(EDGE_INPUTS).toContain(markdownToHtml(CORNERLESS_TABLE_MD))
+    expect(EDGE_INPUTS).toContain(markdownToHtml(CORNERLESS_NBSP_MD))
+  })
+
+  it.each(['<!-- -->', '<BR />', '&#8203;', '⁠'])(
+    'renders a %j corner to the fixture already in EDGE_INPUTS (no new parity case needed)',
+    (corner) => {
+      expect(EDGE_INPUTS).toContain(
+        markdownToHtml(CORNERLESS_TABLE_MD.replace('   ', ` ${corner} `))
+      )
+    }
+  )
 })

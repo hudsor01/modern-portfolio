@@ -1,45 +1,4 @@
-import { NextResponse } from 'next/server'
-import type { ZodError } from 'zod'
 import { logger } from '@/lib/logger'
-
-// Body shape specific to validationErrorResponse — the field-keyed {success,
-// status, error, errors} envelope this helper returns. Local by design.
-type ValidationErrorBody = {
-  success: false
-  status: number
-  error: string
-  errors: Record<string, string[]>
-}
-
-export function validationErrorResponse(error: ZodError): NextResponse<ValidationErrorBody> {
-  const errors = error.issues.reduce(
-    (acc: Record<string, string[]>, curr) => {
-      // Get a safe string key from the path, defaulting to 'general'
-      let key = 'general'
-
-      if (curr.path.length > 0 && curr.path[0] !== undefined) {
-        key = String(curr.path[0])
-      }
-
-      // Create a new object with the existing properties and the new array
-      return {
-        ...acc,
-        [key]: [...(acc[key] || []), curr.message],
-      }
-    },
-    {} as Record<string, string[]>
-  )
-
-  return NextResponse.json(
-    {
-      success: false,
-      status: 400,
-      error: 'Validation error',
-      errors,
-    },
-    { status: 400 }
-  )
-}
 
 /**
  * Generic error messages for production

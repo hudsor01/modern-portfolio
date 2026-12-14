@@ -3,13 +3,14 @@ import { describe, expect, it } from 'vitest'
 import {
   fitMetaDescription,
   isBioBoilerplate,
+  isUsableSeoText,
   LEDE_MAX,
   META_MAX,
   metaDescriptionNeedsDerivation,
   normalizeStoredSeoText,
-  opensWithAuthorBio,
   resolveExcerpt,
   resolveMetaDescription,
+  seoTextNeedsDerivation,
   stripMarkdownToPlain,
   truncateAtBoundary,
 } from '../blog-excerpt'
@@ -196,11 +197,14 @@ describe('resolveMetaDescription', () => {
   it('returns a stored meta as plain text', () => {
     expect(
       resolveMetaDescription({
-        metaDescription: 'Why **pipeline** reviews fail &amp; what to do.',
+        metaDescription:
+          'Why **pipeline** reviews fail &amp; what to do about them, week after week and quarter after quarter.',
         excerpt: null,
         content: null,
       })
-    ).toBe('Why pipeline reviews fail & what to do.')
+    ).toBe(
+      'Why pipeline reviews fail & what to do about them, week after week and quarter after quarter.'
+    )
   })
 })
 
@@ -426,17 +430,23 @@ describe('HTML entities in stored excerpts and metas', () => {
     expect(
       resolveMetaDescription({
         metaDescription:
-          'Stage drift&#8217;s real cost&#x2014;and the &ldquo;fix&rdquo;: owners &amp; audits&nbsp;weekly',
+          'Stage drift&#8217;s real cost&#x2014;and the &ldquo;fix&rdquo;: owners &amp; audits&nbsp;weekly, every quarter, across all of the teams',
         excerpt: null,
         content: null,
       })
-    ).toBe('Stage drift’s real cost—and the “fix”: owners & audits weekly')
+    ).toBe(
+      'Stage drift’s real cost—and the “fix”: owners & audits weekly, every quarter, across all of the teams'
+    )
   })
 
   it('treats a trailing &hellip; as the author’s ellipsis', () => {
     expect(
-      resolveExcerpt({ excerpt: 'Forecasts miss because every forecast&hellip;', content: '' })
-    ).toBe('Forecasts miss because every forecast…')
+      resolveExcerpt({
+        excerpt:
+          'Forecasts miss because every forecast leans on stale stages and guessed close dates&hellip;',
+        content: '',
+      })
+    ).toBe('Forecasts miss because every forecast leans on stale stages and guessed close dates…')
   })
 
   it('falls back when the stored meta is only an encoded ellipsis', () => {
@@ -461,21 +471,27 @@ describe('HTML entities in stored excerpts and metas', () => {
   it('decodes a double-encoded entity once', () => {
     expect(
       resolveMetaDescription({
-        metaDescription: 'Write &amp;nbsp; and &amp;amp; literally.',
+        metaDescription:
+          'Write &amp;nbsp; and &amp;amp; literally in the stage names, the field labels and the report titles.',
         excerpt: null,
         content: null,
       })
-    ).toBe('Write &nbsp; and &amp; literally.')
+    ).toBe(
+      'Write &nbsp; and &amp; literally in the stage names, the field labels and the report titles.'
+    )
   })
 
   it('leaves unknown names and invalid code points as written', () => {
     expect(
       resolveMetaDescription({
-        metaDescription: 'Keep &bogus; &constructor; &#0; &#xD800; &#1114112; as written.',
+        metaDescription:
+          'Keep &bogus; &constructor; &#0; &#xD800; &#1114112; as written, including every unknown entity name.',
         excerpt: null,
         content: null,
       })
-    ).toBe('Keep &bogus; &constructor; &#0; &#xD800; &#1114112; as written.')
+    ).toBe(
+      'Keep &bogus; &constructor; &#0; &#xD800; &#1114112; as written, including every unknown entity name.'
+    )
   })
 })
 
@@ -616,15 +632,18 @@ describe('markdown stripping keeps literal underscores, asterisks and code', () 
     )
     expect(
       resolveMetaDescription({
-        metaDescription: 'Use `Amount__c` and keep `Close_Date__c` honest.',
+        metaDescription:
+          'Use `Amount__c` and keep `Close_Date__c` honest, then review both fields in every weekly pipeline inspection.',
         excerpt: null,
         content: null,
       })
-    ).toBe('Use Amount__c and keep Close_Date__c honest.')
+    ).toBe(
+      'Use Amount__c and keep Close_Date__c honest, then review both fields in every weekly pipeline inspection.'
+    )
   })
 })
 
-describe('opensWithAuthorBio agrees with the resolvers', () => {
+describe('isUsableSeoText agrees with the resolvers', () => {
   const OPENER = 'served in the National Guard for six years before moving into RevOps.'
   it.each([
     `&#73; ${OPENER}`,
@@ -639,19 +658,38 @@ describe('opensWithAuthorBio agrees with the resolvers', () => {
     `\`&#73;\` ${OPENER}`,
     F1_META,
     'Forecasts miss because stages are fiction.',
+    '—'.repeat(200),
+    '-'.repeat(90),
+    '.'.repeat(170),
+    '🚀'.repeat(90),
+    '😀'.repeat(80),
+    `${'😀'.repeat(79)}a`,
+    `Short fragment${' …'.repeat(40)}`,
+    `Short fragment${'...'.repeat(30)}`,
+    `${'a'.repeat(79)} ...`,
+    `${'a'.repeat(80)} ...`,
+    `${'Pipeline reviews drift. '.repeat(4)}…`,
   ])('judges %j the same way', (metaDescription) => {
     const resolverDiscards = !resolveMetaDescription({
       metaDescription,
       excerpt: null,
       content: null,
     })
-    expect(opensWithAuthorBio(metaDescription)).toBe(resolverDiscards)
+    expect(isUsableSeoText(metaDescription)).toBe(!resolverDiscards)
+    // The excerpt resolvers apply the same rule at both lengths.
+    for (const maxLength of [undefined, LEDE_MAX]) {
+      const excerptDiscarded = !resolveExcerpt(
+        { excerpt: metaDescription, content: null },
+        { maxLength }
+      )
+      expect(excerptDiscarded, String(maxLength)).toBe(resolverDiscards)
+    }
   })
 
   it.each(['', '   ', '&nbsp;', '&#160; &nbsp;', '—', null, undefined])(
-    'does not call blank or markup-only %j a bio',
+    'does not call blank or markup-only %j usable',
     (text) => {
-      expect(opensWithAuthorBio(text)).toBe(false)
+      expect(isUsableSeoText(text)).toBe(false)
     }
   )
 })
@@ -667,7 +705,7 @@ describe('normalizeStoredSeoText (what the admin API stores)', () => {
       const out = normalizeStoredSeoText({ metaDescription: meta, excerpt, content: body })
       for (const value of [out.metaDescription, out.excerpt]) {
         expect(typeof value).toBe('string')
-        expect(opensWithAuthorBio(value)).toBe(false)
+        expect(isBioBoilerplate(stripMarkdownToPlain(value ?? ''))).toBe(false)
         expect(value).not.toMatch(/National Guard|\.\.\.$/)
       }
       expect(out.excerpt).toBe(
@@ -681,9 +719,12 @@ describe('normalizeStoredSeoText (what the admin API stores)', () => {
     }
   )
 
-  it('derives the meta from a kept non-bio excerpt before the body', () => {
+  it.each([
+    ['a bio meta', F1_META],
+    ['a short meta (D-09)', 'Short meta'],
+  ])('derives the meta from a kept non-bio excerpt before the body: %s', (_label, meta) => {
     const out = normalizeStoredSeoText({
-      metaDescription: F1_META,
+      metaDescription: meta,
       excerpt: C_EXCERPT,
       content: F1_BODY,
     })
@@ -719,12 +760,55 @@ describe('normalizeStoredSeoText (what the admin API stores)', () => {
     [C_META, C_EXCERPT],
     [null, null],
     [undefined, undefined],
-    ['&nbsp;', '—'],
   ])('keeps non-bio, cleared and omitted values as sent (%j)', (meta, excerpt) => {
     expect(normalizeStoredSeoText({ metaDescription: meta, excerpt, content: F1_BODY })).toEqual({
       metaDescription: meta,
       excerpt,
     })
+  })
+})
+
+describe('seoTextNeedsDerivation and short SEO text (D-09)', () => {
+  const SHORT = 'A clean short excerpt.'
+
+  it.each([SHORT, '&nbsp;', '![x](https://x.test/a.png)', F1_META])(
+    'is true for non-blank unusable %j',
+    (raw) => {
+      expect(seoTextNeedsDerivation(raw)).toBe(true)
+    }
+  )
+
+  it.each([undefined, null, '', '   ', C_EXCERPT])('is false for %j', (raw) => {
+    expect(seoTextNeedsDerivation(raw)).toBe(false)
+  })
+
+  it('replaces a short excerpt with the body-derived one, or null with no body', () => {
+    expect(
+      normalizeStoredSeoText({ excerpt: SHORT, metaDescription: undefined, content: F1_BODY })
+        .excerpt
+    ).toBe(resolveExcerpt({ excerpt: null, content: F1_BODY }, { maxLength: LEDE_MAX }))
+    expect(
+      normalizeStoredSeoText({ excerpt: SHORT, metaDescription: undefined, content: '' }).excerpt
+    ).toBeNull()
+  })
+
+  it('derives a short meta from currentExcerpt when the excerpt was omitted', () => {
+    const out = normalizeStoredSeoText({
+      excerpt: undefined,
+      metaDescription: 'Short meta',
+      content: F1_BODY,
+      currentExcerpt: C_EXCERPT,
+    })
+    expect(out.excerpt).toBeUndefined()
+    expect(out.metaDescription).toBe(
+      resolveMetaDescription({ metaDescription: null, excerpt: C_EXCERPT, content: F1_BODY })
+    )
+  })
+
+  it('treats a blank-markup value as unusable and derives it', () => {
+    expect(
+      normalizeStoredSeoText({ excerpt: '&nbsp;', metaDescription: '—', content: '' })
+    ).toEqual({ excerpt: null, metaDescription: null })
   })
 })
 
@@ -771,12 +855,19 @@ describe('over-long meta descriptions are trimmed, never rejected', () => {
     expect(out.length).toBeLessThanOrEqual(META_MAX)
   })
 
-  it('returns 160-char, short, null and undefined metas as sent', () => {
+  it('returns 160-char, usable, null and undefined metas as sent', () => {
     const exact = 'a'.repeat(160)
     expect(run(exact)).toBe(exact)
-    expect(run('Short **meta**')).toBe('Short **meta**')
+    expect(run(C_META)).toBe(C_META)
     expect(run(null)).toBeNull()
     expect(run(undefined)).toBeUndefined()
+  })
+
+  it('derives a short meta (D-09) instead of storing the fragment', () => {
+    expect(run('Short **meta**', null, '')).toBeNull()
+    expect(run('Short **meta**', C_EXCERPT)).toBe(
+      resolveMetaDescription({ metaDescription: null, excerpt: C_EXCERPT, content: '' })
+    )
   })
 
   it('falls back to the excerpt, then currentExcerpt, then the body, then null for markup-only', () => {
@@ -800,6 +891,12 @@ describe('over-long meta descriptions are trimmed, never rejected', () => {
 })
 
 describe('fitMetaDescription', () => {
+  it('is not floored: a short derived value is kept (characterization)', () => {
+    expect(fitMetaDescription(`[Pipeline hygiene](https://example.com/${'a'.repeat(200)})`)).toBe(
+      'Pipeline hygiene'
+    )
+  })
+
   it('returns null, undefined and short values as sent', () => {
     expect(fitMetaDescription(null)).toBeNull()
     expect(fitMetaDescription(undefined)).toBeUndefined()
@@ -827,9 +924,12 @@ describe('metaDescriptionNeedsDerivation', () => {
     expect(metaDescriptionNeedsDerivation('&nbsp;'.repeat(40))).toBe(true)
   })
 
-  it('is false for an over-long meta with text, a short meta, null and undefined', () => {
+  it('is true for a short meta (D-09: under MIN_SEO_TEXT_LENGTH)', () => {
+    expect(metaDescriptionNeedsDerivation('Short meta')).toBe(true)
+  })
+
+  it('is false for an over-long meta with text, null and undefined', () => {
     expect(metaDescriptionNeedsDerivation(LONG_PROSE)).toBe(false)
-    expect(metaDescriptionNeedsDerivation('Short meta')).toBe(false)
     expect(metaDescriptionNeedsDerivation(null)).toBe(false)
     expect(metaDescriptionNeedsDerivation(undefined)).toBe(false)
   })

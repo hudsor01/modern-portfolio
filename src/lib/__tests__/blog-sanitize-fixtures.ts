@@ -301,6 +301,11 @@ export const EDGE_INPUTS: readonly string[] = [
   '<svg></svg><div class="table-scroll" tabindex="0" role="region"><p>x<table><tr><td>1</td></tr></table></p></div>',
   // DOMPurify's markup probe: no element child, markup-like text next to a comment.
   '<p>Use &lt;div&gt; tags<!-- note --></p><p>kept</p>',
+  // Corner-less tables as markdownToHtml renders them (BLOG-08 renderer): a td in the header row.
+  '<div class="table-scroll" tabindex="0" role="region" aria-label="Table 1"><table>\n<thead>\n<tr>\n<td></td>\n<th align="right">Rate</th>\n</tr>\n</thead>\n<tbody><tr>\n<td>Row</td>\n<td align="right">1</td>\n</tr>\n</tbody></table></div>\n',
+  '<div class="table-scroll" tabindex="0" role="region" aria-label="Table 1"><table>\n<thead>\n<tr>\n<td align="left"></td>\n<th>Q1</th>\n<th>Q2</th>\n</tr>\n</thead>\n<tbody><tr>\n<td align="left">Leads</td>\n<td>4</td>\n<td>5</td>\n</tr>\n</tbody></table></div>\n',
+  '<table><thead><tr><td></td><th>Rate</th></tr></thead><tbody><tr><th>Row</th><td>1</td></tr></tbody></table>',
+  '<table><thead><tr><td align="right"></td><th>Rate</th></tr></thead><tbody><tr><td>1</td><td>2</td></tr></tbody></table>',
 ]
 
 /** A MARKDOWN body exercising every post-pass (tables, raw pre, fences, links, title). */

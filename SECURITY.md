@@ -72,7 +72,7 @@ Defensive controls currently in place:
 - `X-Frame-Options: DENY`
 - `X-Content-Type-Options: nosniff`
 - `Referrer-Policy: strict-origin-when-cross-origin`
-- `Permissions-Policy`: camera, microphone, geolocation denied
+- `Permissions-Policy: camera=(), microphone=(), geolocation=()` (exact value, pinned in e2e/security-headers.spec.ts and src/lib/__tests__/permissions-policy.test.ts)
 
 ### Application
 

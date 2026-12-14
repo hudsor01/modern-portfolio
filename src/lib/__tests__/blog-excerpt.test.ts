@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { describe, expect, it } from 'vitest'
+import { describe, expect, expectTypeOf, it } from 'vitest'
 import {
   CONTENT_HEAD_CHARS,
   contentHeadOf,
@@ -7,10 +7,14 @@ import {
   fitMetaDescription,
   fitStoredText,
   isBioBoilerplate,
+  isUsableSeoText,
   LEDE_MAX,
+  MIN_SEO_TEXT_LENGTH,
+  resolveMetaDescription,
   resolveExcerpt,
   normalizeStoredSeoText,
   resolvePostLede,
+  seoTextNeedsDerivation,
   STORED_TEXT_LIMITS,
   stripMarkdownToPlain,
 } from '../blog-excerpt'
@@ -62,9 +66,12 @@ describe('stripMarkdownToPlain', () => {
 
 describe('resolveExcerpt', () => {
   it('returns a real excerpt unchanged', () => {
-    expect(resolveExcerpt({ excerpt: 'Forecasts miss because…', content: 'anything' })).toBe(
-      'Forecasts miss because…'
-    )
+    expect(
+      resolveExcerpt({
+        excerpt: `Forecasts miss because across every stage of the pipeline and every weekly review…`,
+        content: 'anything',
+      })
+    ).toBe(`Forecasts miss because across every stage of the pipeline and every weekly review…`)
   })
 
   it('derives the first real paragraph, skipping non-prose blocks', () => {
@@ -135,10 +142,13 @@ describe('resolveExcerpt', () => {
 describe('resolveExcerpt keeps real excerpts as plain text', () => {
   it('strips markdown and decodes entities in a kept excerpt', () => {
     const out = resolveExcerpt({
-      excerpt: 'Why **pipeline** reviews fail &amp; what to do about [forecasts](https://x.test).',
+      excerpt:
+        'Why **pipeline** reviews fail &amp; what to do about [forecasts](https://x.test) in a quarter, across every team.',
       content: '',
     })
-    expect(out).toBe('Why pipeline reviews fail & what to do about forecasts.')
+    expect(out).toBe(
+      'Why pipeline reviews fail & what to do about forecasts in a quarter, across every team.'
+    )
   })
 
   it('truncates a kept excerpt longer than 160 characters', () => {
@@ -150,11 +160,19 @@ describe('resolveExcerpt keeps real excerpts as plain text', () => {
     expect(out.endsWith('matters.')).toBe(true)
   })
 
-  it('leaves a clean short excerpt unchanged', () => {
-    expect(resolveExcerpt({ excerpt: 'A clean short excerpt.', content: '' })).toBe(
-      'A clean short excerpt.'
-    )
+  it('replaces a clean short stored excerpt with the body paragraph (D-08)', () => {
+    const content = 'A real opening paragraph that is long enough to qualify as an excerpt.'
+    expect(resolveExcerpt({ excerpt: 'A clean short excerpt.', content })).toBe(content)
+    expect(resolveExcerpt({ excerpt: 'A clean short excerpt.', content: '' })).toBe('')
   })
+
+  it('keeps a usable long stored excerpt, floor measured before truncation', () => {
+    const long = 'Forecast accuracy depends on stage hygiene. '.repeat(12)
+    const out = resolveExcerpt({ excerpt: long, content: 'x' })
+    expect(out.length).toBeLessThanOrEqual(160)
+    expect(out.startsWith('Forecast accuracy depends')).toBe(true)
+  })
+
   it('falls back to the body when a stored excerpt strips to nothing', () => {
     const content = 'A real opening paragraph that is long enough to qualify as an excerpt.'
     expect(resolveExcerpt({ excerpt: '![cover](https://x.test/a.png)', content })).toBe(content)
@@ -186,11 +204,14 @@ describe('resolvePostLede', () => {
   it('uses the excerpt, else the body prefix, else the meta description, at LEDE_MAX', () => {
     expect(
       resolvePostLede({
-        excerpt: 'A perfectly good summary of the post.',
+        excerpt:
+          'A perfectly good summary of the post, long enough to be a real excerpt and not a fragment.',
         content: '',
         metaDescription: null,
       })
-    ).toBe('A perfectly good summary of the post.')
+    ).toBe(
+      'A perfectly good summary of the post, long enough to be a real excerpt and not a fragment.'
+    )
     expect(
       resolvePostLede({ excerpt: null, content: `# H\n\n${PARA}`, metaDescription: null })
     ).toBe(PARA)
@@ -198,9 +219,11 @@ describe('resolvePostLede', () => {
       resolvePostLede({
         excerpt: null,
         content: '',
-        metaDescription: `${'x'.repeat(10)} meta description text here.`,
+        metaDescription: `${'x'.repeat(10)} meta description text here, long enough to be a real stored meta description.`,
       })
-    ).toBe('xxxxxxxxxx meta description text here.')
+    ).toBe(
+      'xxxxxxxxxx meta description text here, long enough to be a real stored meta description.'
+    )
     const long = `${'word '.repeat(100)}end.`
     expect(
       resolvePostLede({ excerpt: long, content: null, metaDescription: null }).length
@@ -340,5 +363,88 @@ describe('fitMetaDescription keeps a topical first-person meta', () => {
     expect(typeof out).toBe('string')
     expect((out as string).length).toBeLessThanOrEqual(160)
     expect(out).toMatch(/^Most teams I work with/)
+  })
+})
+
+describe('isUsableSeoText (D-07)', () => {
+  const plain = (n: number) => 'a'.repeat(n)
+  it.each([
+    [null],
+    [undefined],
+    [''],
+    ['   '],
+    ['&nbsp;'],
+    [BIO],
+    ['A clean short excerpt.'],
+    [plain(MIN_SEO_TEXT_LENGTH - 1)],
+    [`**${plain(70)}** [x](https://example.com/${'b'.repeat(40)})`],
+    [`&nbsp;&nbsp;${plain(MIN_SEO_TEXT_LENGTH - 1)}&nbsp;&nbsp;`],
+    ['😀'.repeat(40)],
+    // No letter or number: the resolvers render nothing, whatever the length.
+    ['😀'.repeat(80)],
+    ['🚀'.repeat(90)],
+    ['—'.repeat(200)],
+    ['-'.repeat(90)],
+    ['.'.repeat(170)],
+    ['… '.repeat(90)],
+    [`${'— '.repeat(50)}${'😀 '.repeat(50)}`],
+    // A trailing ellipsis run is dropped before the floor is measured.
+    [`Short fragment${' …'.repeat(40)}`],
+    [`Short fragment${'...'.repeat(30)}`],
+    [`Short fragment${' ... …'.repeat(20)}`],
+    [`${plain(MIN_SEO_TEXT_LENGTH - 1)}…`],
+    [`${plain(MIN_SEO_TEXT_LENGTH - 1)} ...`],
+  ])('is false for %j', (raw) => {
+    expect(isUsableSeoText(raw)).toBe(false)
+  })
+
+  it.each([
+    [plain(MIN_SEO_TEXT_LENGTH)],
+    [`${plain(MIN_SEO_TEXT_LENGTH)}…`],
+    [`${plain(MIN_SEO_TEXT_LENGTH)} ...`],
+    [`${'😀'.repeat(MIN_SEO_TEXT_LENGTH - 1)}a`],
+    [
+      'Pipeline data drifts from reality in seven predictable ways, and each one has a report that catches it.',
+    ],
+  ])('is true for %j', (raw) => {
+    expect(isUsableSeoText(raw)).toBe(true)
+  })
+
+  it('floors the stored meta and the lede', () => {
+    const content = 'A real opening paragraph that is long enough to qualify as an excerpt.'
+    expect(resolveMetaDescription({ metaDescription: 'Short meta', excerpt: null, content })).toBe(
+      content
+    )
+    expect(
+      resolvePostLede({ excerpt: 'A clean short excerpt.', content, metaDescription: 'Short meta' })
+    ).toBe(content)
+    expect(
+      resolvePostLede({
+        excerpt: 'A clean short excerpt.',
+        content: '',
+        metaDescription: 'Short meta',
+      })
+    ).toBe('')
+  })
+})
+
+describe('seoTextNeedsDerivation is a plain boolean, not a type guard (WR-03)', () => {
+  // Compile-time: `bun run typecheck` fails if the false branch is narrowed
+  // (a `raw is string` guard types usable text there as `null | undefined`).
+  it('leaves both branches typed as the input', () => {
+    for (const raw of [
+      'A clean short excerpt.',
+      'Pipeline data drifts from reality in seven predictable ways, and each one has a report that catches it.',
+      null,
+      undefined,
+    ] as (string | null | undefined)[]) {
+      if (seoTextNeedsDerivation(raw)) {
+        expectTypeOf(raw).toEqualTypeOf<string | null | undefined>()
+        expect(typeof raw).toBe('string')
+      } else {
+        expectTypeOf(raw).toEqualTypeOf<string | null | undefined>()
+      }
+    }
+    expect(seoTextNeedsDerivation('A clean short excerpt.')).toBe(true)
   })
 })

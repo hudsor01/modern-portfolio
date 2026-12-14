@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { NextRequest, NextResponse } from 'next/server'
 import { PgDialect } from 'drizzle-orm/pg-core'
 import type { SQL } from 'drizzle-orm'
-import { normalizeStoredSeoText } from '@/lib/blog-excerpt'
+import { LEDE_MAX, normalizeStoredSeoText, resolveExcerpt } from '@/lib/blog-excerpt'
 
 // Disable rate limiting and CSRF guards by default — exercise them via
 // explicit overrides per test.
@@ -75,6 +75,7 @@ vi.mock('@/lib/logger', async () =>
 
 import { GET, POST } from '@/app/api/blog/route'
 import { recomputeTaxonomyCounts } from '@/lib/blog-counts'
+import { logger } from '@/lib/logger'
 import { validateCSRFOrRespond } from '@/lib/api-csrf'
 import { checkRateLimitOrRespond } from '@/lib/api-rate-limit'
 import { isAdminRequest } from '@/lib/api-admin-auth'
@@ -275,14 +276,14 @@ describe('GET /api/blog', () => {
     expect(res.status).toBe(200)
   })
 
+  const listWhere = () => dbMocks.findMany.mock.calls[0]?.[0]?.where
+  const whereSql = () => new PgDialect().sqlToQuery(listWhere())
+
   // Regression: the gate used to apply only when a caller sent neither
   // `status` nor `published`, so anonymous `?status=DRAFT` / `?published=false`
   // listed unpublished posts with full content. These compile the WHERE clause
   // that actually reached the query, not the intermediate filters object.
   describe('public visibility gate', () => {
-    const listWhere = () => dbMocks.findMany.mock.calls[0]?.[0]?.where
-    const whereSql = () => new PgDialect().sqlToQuery(listWhere())
-
     it.each([
       '',
       '?status=DRAFT',
@@ -323,20 +324,129 @@ describe('GET /api/blog', () => {
     })
   })
 
-  it.each([
-    '?dateFrom=garbage&dateTo=2030-01-01',
-    '?dateFrom=2026-01-01&dateTo=not-a-date',
-    '?dateFrom=0000-01-01&dateTo=2030-01-01',
-    '?dateFrom=2026-01-01&dateTo=%2B010000-01-01',
-  ])('rejects an unqueryable date range "%s" with 400, not a 500', async (query) => {
-    const res = await GET(reqGet(query))
-    expect(res.status).toBe(400)
-    expect(dbMocks.findMany).not.toHaveBeenCalled()
-  })
+  const BAD_BOUND = 'Invalid dateFrom/dateTo; must be ISO 8601 dates in years 1-9999'
 
-  it('accepts a valid ISO date range', async () => {
-    const res = await GET(reqGet('?dateFrom=2026-01-01&dateTo=2026-12-31'))
-    expect(res.status).toBe(200)
+  describe('date bounds (BLOG-09)', () => {
+    it.each([
+      '?dateFrom=garbage&dateTo=2030-01-01',
+      '?dateFrom=2026-01-01&dateTo=not-a-date',
+      '?dateFrom=0000-01-01&dateTo=2030-01-01',
+      '?dateFrom=2026-01-01&dateTo=%2B010000-01-01',
+      '?dateTo=garbage',
+      '?dateFrom=garbage',
+      '?dateFrom=0000-01-01',
+      '?dateTo=%2B010000-01-01',
+      '?dateFrom=2026-02-30',
+      '?dateTo=1',
+      '?dateTo=2026-01',
+      '?dateTo=2026-02-30T00:00:00Z',
+      '?dateTo=2026-02-30T23:59:59Z',
+      '?dateTo=2026-01-15T10:00',
+      '?dateFrom=2026/01/15',
+      '?dateFrom=Jan%2015%202026',
+      '?dateFrom=2026-1-5',
+    ])('rejects an unqueryable bound "%s" with 400, not a 500', async (query) => {
+      const res = await GET(reqGet(query))
+      expect(res.status).toBe(400)
+      expect((await res.json()).error).toBe(BAD_BOUND)
+      expect(dbMocks.findMany).not.toHaveBeenCalled()
+    })
+
+    it.each([
+      '?dateFrom=2026-07-16&dateTo=2026-07-15',
+      '?dateFrom=2026-07-15T12:00:00Z&dateTo=2026-07-15T11:59:59Z',
+    ])('rejects a reversed range "%s" with 400', async (query) => {
+      const res = await GET(reqGet(query))
+      expect(res.status).toBe(400)
+      expect((await res.json()).error).toBe('dateFrom must be on or before dateTo')
+      expect(dbMocks.findMany).not.toHaveBeenCalled()
+    })
+
+    it.each([
+      ['', undefined],
+      ['?dateFrom=&dateTo=', undefined],
+      ['?dateFrom=2026-01-15', [['>=', '2026-01-15T06:00:00.000Z']]],
+      ['?dateTo=2026-07-15', [['<=', '2026-07-16T04:59:59.999Z']]],
+      [
+        '?dateFrom=2026-01-15&dateTo=2026-07-15',
+        [
+          ['>=', '2026-01-15T06:00:00.000Z'],
+          ['<=', '2026-07-16T04:59:59.999Z'],
+        ],
+      ],
+      [
+        '?dateFrom=2026-07-15&dateTo=2026-07-15',
+        [
+          ['>=', '2026-07-15T05:00:00.000Z'],
+          ['<=', '2026-07-16T04:59:59.999Z'],
+        ],
+      ],
+      ['?dateFrom=2026-07-15T12:00:00Z', [['>=', '2026-07-15T12:00:00.000Z']]],
+      ['?dateTo=2026-07-15T12:00:00Z', [['<=', '2026-07-15T12:00:00.000Z']]],
+      [
+        '?dateFrom=2026-01-15&dateTo=2026-07-15T12:00:00-05:00',
+        [
+          ['>=', '2026-01-15T06:00:00.000Z'],
+          ['<=', '2026-07-15T17:00:00.000Z'],
+        ],
+      ],
+      [
+        '?dateFrom=2026-07-15T12:00:00Z&dateTo=2026-07-15',
+        [
+          ['>=', '2026-07-15T12:00:00.000Z'],
+          ['<=', '2026-07-16T04:59:59.999Z'],
+        ],
+      ],
+      // status and published are admin-only: the bounds apply, the gate stays.
+      ['?status=DRAFT&dateFrom=2026-01-15', [['>=', '2026-01-15T06:00:00.000Z']]],
+      ['?published=false&dateTo=2026-07-15', [['<=', '2026-07-16T04:59:59.999Z']]],
+    ] as const)(
+      'anonymous "%s" keeps the gate and applies only the bounds sent',
+      async (query, bounds) => {
+        const res = await GET(reqGet(query))
+        expect(res.status).toBe(200)
+        const { sql, params } = whereSql()
+        // Date clauses come first, so the status param is last.
+        expect(sql).toMatch(/"blog_posts"\."status" = \$\d+ and "blog_posts"\."deletedAt" is null/)
+        expect(params.at(-1)).toBe('PUBLISHED')
+        const ops = (bounds ?? []).map(([op]) => op)
+        expect(sql.includes('"publishedAt" >=')).toBe(ops.includes('>='))
+        expect(sql.includes('"publishedAt" <=')).toBe(ops.includes('<='))
+        expect(params.slice(0, -1).map((p) => (p instanceof Date ? p.toISOString() : p))).toEqual(
+          (bounds ?? []).map(([, iso]) => iso)
+        )
+      }
+    )
+
+    it.each([
+      '?dateTo=1',
+      '?dateFrom=garbage',
+      '?dateTo=2026-02-30T00:00:00Z',
+      '?dateFrom=2026-07-16&dateTo=2026-07-15',
+      '?status=DRAFT&dateFrom=2026-07-15T12:00:00Z&dateTo=2026-07-15T11:59:59Z',
+    ])('logs nothing on the date 400 for "%s"', async (query) => {
+      const res = await GET(reqGet(query))
+      expect(res.status).toBe(400)
+      for (const level of ['debug', 'info', 'warn', 'error'] as const) {
+        expect(vi.mocked(logger[level]), level).not.toHaveBeenCalled()
+      }
+    })
+
+    it('the logger spy sees a real failure (one error)', async () => {
+      dbMocks.findMany.mockRejectedValueOnce(new Error('boom'))
+      const res = await GET(reqGet('?dateFrom=2026-01-15'))
+      expect(res.status).toBe(500)
+      expect(vi.mocked(logger.error)).toHaveBeenCalledTimes(1)
+    })
+
+    it('admin date filter has the clause and no status clause', async () => {
+      vi.mocked(isAdminRequest).mockReturnValueOnce(true)
+      const res = await GET(reqGet('?dateFrom=2026-01-15'))
+      expect(res.status).toBe(200)
+      const { sql } = whereSql()
+      expect(sql).toContain('"publishedAt" >=')
+      expect(sql).not.toContain('"status"')
+    })
   })
 
   // BLOG-02: anonymous list pages carry no post bodies and at most 50 posts.
@@ -515,15 +625,39 @@ describe('POST /api/blog', () => {
     expect(values.metaDescription ?? null).toBeNull()
   })
 
-  it('stores a normal meta and excerpt exactly as sent', async () => {
+  it('stores a body-derived excerpt for a short excerpt (D-09, normalize never reject)', async () => {
+    const content =
+      'Win rates fall when discovery skips the economic buyer. Fix the qualification step first.'
+    const res = await POST(reqPost({ ...validBody, content, excerpt: 'A clean short excerpt.' }))
+    expect(res.status).toBe(201)
+    expect(insertedValues(dbMocks.insertValues)?.excerpt).toBe(
+      resolveExcerpt({ excerpt: null, content }, { maxLength: LEDE_MAX })
+    )
+  })
+
+  it('stores a null excerpt when a short excerpt has no usable body paragraph, still 201', async () => {
+    const res = await POST(
+      reqPost({ ...validBody, content: 'Tiny.\n\nAlso tiny.', excerpt: 'A clean short excerpt.' })
+    )
+    expect(res.status).toBe(201)
+    expect(insertedValues(dbMocks.insertValues)?.excerpt ?? null).toBeNull()
+  })
+
+  it('stores a usable (80+ character) meta and excerpt exactly as sent', async () => {
     const meta =
       'Seven ways CRM pipeline data drifts from reality, the reports that catch each one, and the systems that keep it accurate.'
     const res = await POST(
-      reqPost({ ...validBody, excerpt: 'A short, real excerpt.', metaDescription: meta })
+      reqPost({
+        ...validBody,
+        excerpt:
+          'A real excerpt that describes the post and is long enough to be stored exactly as it was sent.',
+        metaDescription: meta,
+      })
     )
     expect(res.status).toBe(201)
     expect(insertedValues(dbMocks.insertValues)).toMatchObject({
-      excerpt: 'A short, real excerpt.',
+      excerpt:
+        'A real excerpt that describes the post and is long enough to be stored exactly as it was sent.',
       metaDescription: meta,
     })
   })
@@ -558,11 +692,11 @@ describe('POST /api/blog', () => {
   })
 
   it('stores the real text when a long run of entities precedes it', async () => {
-    const meta = `${'&nbsp;'.repeat(170)} Real meta description for the post.`
+    const meta = `${'&nbsp;'.repeat(170)} Real meta description for the post, long enough to be stored once the entities are decoded away.`
     const res = await POST(reqPost({ ...validBody, metaDescription: meta }))
     expect(res.status).toBe(201)
     expect(insertedValues(dbMocks.insertValues)?.metaDescription).toBe(
-      'Real meta description for the post.'
+      'Real meta description for the post, long enough to be stored once the entities are decoded away.'
     )
   })
 

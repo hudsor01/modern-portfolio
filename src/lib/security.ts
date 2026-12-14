@@ -7,7 +7,7 @@
  * next.config.js `headers()` (the values that actually ship) and are
  * regression-pinned end-to-end in e2e/security-headers.spec.ts against the live
  * response. A parallel copy here previously drifted out of sync (xssProtection
- * true vs the live '0', interest-cohort vs the live browsing-topics) without any
+ * true vs the live '0', and an obsolete interest-cohort token) without any
  * consumer — so it was removed to keep one source of truth for the header policy.
  */
 

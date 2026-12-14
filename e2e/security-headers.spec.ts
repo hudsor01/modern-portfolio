@@ -1,5 +1,14 @@
-import { type APIRequestContext, type APIResponse, test, expect } from '@playwright/test'
+import {
+  type APIRequestContext,
+  type APIResponse,
+  type BrowserContext,
+  type Page,
+  test,
+  expect,
+} from '@playwright/test'
+import { guardRequests } from './_helpers/hydration'
 import { fetchResumePdf } from './_helpers/resume-pdf'
+import { EXTRA_ROUTES, sweptSitemapPaths } from './_helpers/sitemap'
 
 /**
  * Security Headers E2E Tests
@@ -123,11 +132,130 @@ test.describe('Security Headers', () => {
       expect(scriptSrc).not.toContain("'unsafe-eval'")
     })
 
-    test('home page returns Permissions-Policy header', async ({ request }) => {
-      const response = await request.get('/')
-      const permissionsPolicy = response.headers()['permissions-policy']
-      expect(permissionsPolicy).toBeDefined()
-      expect(permissionsPolicy).toContain('camera=()')
+    test.describe('Permissions-Policy (HDR-06)', () => {
+      const EXACT = 'camera=(), microphone=(), geolocation=()'
+      // Header parse problems say "Permissions-Policy"; feature violations say
+      // "Permissions policy violation" (Chromium, both from the console).
+      const PERMISSIONS_POLICY_MESSAGE = /permissions[- ]policy/i
+      /** Wait after the last page's `load`, so a message logged late still lands. */
+      const SETTLE_MS = 1000
+
+      interface Visit {
+        path: string
+        page: Page
+        /** Permissions-Policy on the main-document response. */
+        header: string | undefined
+        /** Matching console messages from this page only. */
+        messages: string[]
+      }
+
+      /**
+       * Load `path` in its own page with its own console listener, so every
+       * message is attributed to the page that logged it. The page stays open
+       * (and keeps collecting) until settleAndClose.
+       */
+      async function visit(
+        context: BrowserContext,
+        path: string,
+        prepare?: (page: Page) => Promise<void>,
+      ): Promise<Visit> {
+        const page = await context.newPage()
+        const messages: string[] = []
+        page.on('console', (m) => {
+          if (PERMISSIONS_POLICY_MESSAGE.test(m.text())) messages.push(m.text())
+        })
+        await guardRequests(page)
+        await prepare?.(page)
+        const response = await page.goto(path, { waitUntil: 'load' })
+        return { path, page, header: response?.headers()['permissions-policy'], messages }
+      }
+
+      /** Settle after the last load, then close every page; returns `path: message` lines. */
+      async function settleAndClose(visits: Visit[]): Promise<string[]> {
+        await visits.at(-1)?.page.waitForTimeout(SETTLE_MS)
+        const lines = visits.flatMap((v) => v.messages.map((text) => `${v.path}: ${text}`))
+        for (const v of visits) await v.page.close()
+        return lines
+      }
+
+      test('is exactly camera, microphone, geolocation on pages and the API', async ({
+        request,
+      }) => {
+        for (const path of ['/', '/blog', '/api/health']) {
+          const response = await request.get(path)
+          expect(response.headers()['permissions-policy'], path).toBe(EXACT)
+        }
+      })
+
+      test('every swept page has the exact header and logs no Permissions-Policy warning in Chromium', async ({
+        context,
+        request,
+      }, testInfo) => {
+        test.skip(
+          testInfo.project.name !== 'chromium',
+          'only Chromium reports Permissions-Policy parse problems to the console',
+        )
+        test.setTimeout(240_000)
+        const paths = [...(await sweptSitemapPaths(request)), ...EXTRA_ROUTES]
+        const visits: Visit[] = []
+        for (const path of paths) visits.push(await visit(context, path))
+        const messages = await settleAndClose(visits)
+        expect(
+          visits.filter((v) => v.header !== EXACT).map((v) => `${v.path}: ${v.header}`),
+          'main-document Permissions-Policy',
+        ).toEqual([])
+        expect(messages).toEqual([])
+      })
+
+      test('negative control: a changed header, an unrecognised feature and a violation are caught', async ({
+        context,
+      }, testInfo) => {
+        test.skip(
+          testInfo.project.name !== 'chromium',
+          'only Chromium reports Permissions-Policy parse problems to the console',
+        )
+        const altered = 'camera=(), definitely-not-a-feature=()'
+        const visits = [
+          await visit(context, '/about', async (page) => {
+            await page.route('**/about', async (route) => {
+              const res = await route.fetch()
+              await route.fulfill({
+                response: res,
+                headers: { ...res.headers(), 'permissions-policy': altered },
+              })
+            })
+          }),
+          // A clean page loaded after it: the warning stays attributed to /about.
+          await visit(context, '/'),
+          // Using a feature the real header denies: Chromium logs a
+          // "Permissions policy violation" (space, no hyphen).
+          await visit(context, '/tools', async (page) => {
+            await page.addInitScript(() =>
+              addEventListener('load', () =>
+                navigator.geolocation.getCurrentPosition(
+                  () => {},
+                  () => {},
+                ),
+              ),
+            )
+          }),
+        ]
+        const messages = await settleAndClose(visits)
+        expect(visits.map((v) => [v.path, v.header])).toEqual([
+          ['/about', altered],
+          ['/', EXACT],
+          ['/tools', EXACT],
+        ])
+        expect(messages.filter((m) => m.startsWith('/: '))).toEqual([])
+        expect(
+          messages.some((m) => m.startsWith('/about: ') && /definitely-not-a-feature/.test(m)),
+        ).toBe(true)
+        expect(
+          messages.some(
+            (m) => m.startsWith('/tools: ') && /permissions policy violation/i.test(m),
+          ),
+        ).toBe(true)
+      })
     })
 
     test('blog page returns same core security headers', async ({ request }) => {

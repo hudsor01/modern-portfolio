@@ -143,8 +143,8 @@ export interface BlogPostFilters {
   tagIds?: string[]
   search?: string
   dateRange?: {
-    from: string
-    to: string
+    from?: string
+    to?: string
   }
   published?: boolean
 }

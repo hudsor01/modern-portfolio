@@ -2,6 +2,31 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { NextRequest } from 'next/server'
 
+const { loggerDebugMock, loggerInfoMock, loggerWarnMock, loggerErrorMock, loggerFatalMock } =
+  vi.hoisted(() => ({
+    loggerDebugMock: vi.fn(),
+    loggerInfoMock: vi.fn(),
+    loggerWarnMock: vi.fn(),
+    loggerErrorMock: vi.fn(),
+    loggerFatalMock: vi.fn(),
+  }))
+
+vi.mock('@/lib/logger', () => ({
+  logger: {
+    debug: loggerDebugMock,
+    info: loggerInfoMock,
+    warn: loggerWarnMock,
+    error: loggerErrorMock,
+    fatal: loggerFatalMock,
+  },
+  createContextLogger: () => ({
+    debug: loggerDebugMock,
+    info: loggerInfoMock,
+    warn: loggerWarnMock,
+    error: loggerErrorMock,
+    fatal: loggerFatalMock,
+  }),
+}))
 vi.mock('@/lib/projects', () => ({
   getProject: vi.fn(),
 }))
@@ -23,6 +48,18 @@ function req(slug: string) {
   })
 }
 
+function expectNoLogs() {
+  for (const spy of [
+    loggerDebugMock,
+    loggerInfoMock,
+    loggerWarnMock,
+    loggerErrorMock,
+    loggerFatalMock,
+  ]) {
+    expect(spy).not.toHaveBeenCalled()
+  }
+}
+
 describe('GET /api/projects/[slug]', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -40,6 +77,7 @@ describe('GET /api/projects/[slug]', () => {
     expect(res.status).toBe(200)
     const body = await res.json()
     expect(body).toMatchObject({ success: true, data: { slug: 'revenue-kpi' } })
+    expectNoLogs()
   })
 
   it('returns 404 with success:false when project not found', async () => {
@@ -47,33 +85,26 @@ describe('GET /api/projects/[slug]', () => {
     const res = await GET(req('nope'), ctx('nope'))
     expect(res.status).toBe(404)
     const body = await res.json()
-    expect(body).toMatchObject({ success: false, error: 'Project not found' })
+    expect(body).toEqual({ success: false, error: 'Project not found' })
+    expectNoLogs()
   })
 
-  it('returns 400 with validation error on slug containing illegal characters', async () => {
-    // Route applies the canonical slugSchema (lowercase + hyphens only). A slash
-    // is rejected with a Zod validation error response (400).
-    const res = await GET(req('bad/slug'), ctx('bad/slug'))
-    expect(res.status).toBe(400)
-    const body = await res.json()
-    expect(body.success).toBe(false)
-  })
-
-  it('returns 400 for uppercase/underscore slugs (canonical schema is stricter)', async () => {
-    const res = await GET(req('Foo_Bar'), ctx('Foo_Bar'))
-    expect(res.status).toBe(400)
-    const body = await res.json()
-    expect(body.success).toBe(false)
-  })
-
-  it('returns 400 on empty slug', async () => {
-    const res = await GET(req(''), ctx(''))
-    expect(res.status).toBe(400)
-  })
+  it.each(['bad/slug', 'Foo_Bar', '', 'a--b', 'x'.repeat(101)])(
+    'returns an unlogged 400 for malformed slug %j',
+    async (slug) => {
+      const res = await GET(req(slug), ctx(slug))
+      expect(res.status).toBe(400)
+      expect(await res.json()).toEqual({ success: false, error: 'Invalid project slug' })
+      expect(getProject).not.toHaveBeenCalled()
+      expectNoLogs()
+    }
+  )
 
   it('returns 500 with sanitized error when getProject throws', async () => {
     vi.mocked(getProject).mockRejectedValueOnce(new Error('boom at /usr/local'))
     const res = await GET(req('foo'), ctx('foo'))
     await expectSanitized500(res, ['/usr/local'], true)
+    expect(loggerErrorMock).toHaveBeenCalledTimes(1)
+    expect(loggerErrorMock.mock.calls[0]?.[1]).toBeInstanceOf(Error)
   })
 })

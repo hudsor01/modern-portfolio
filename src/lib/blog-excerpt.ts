@@ -10,6 +10,12 @@ import { decodeTextEntities } from '@/lib/text-entities'
 const EXCERPT_MAX = 160
 export const LEDE_MAX = 320
 export const META_MAX = 160
+/**
+ * Floor for STORED excerpts and metas, in code points (D-07). Shorter stored
+ * text is a fragment and is derived from the body instead. Derived paragraphs
+ * keep MIN_PARAGRAPH_LENGTH.
+ */
+export const MIN_SEO_TEXT_LENGTH = 80
 const MIN_PARAGRAPH_LENGTH = 40
 /** Body prefix, in code points, that every lede and feed description is derived from. */
 export const CONTENT_HEAD_CHARS = 4000
@@ -261,12 +267,49 @@ function firstParagraph(content: string): string {
 }
 
 /**
+ * The floor test on already-plain text: not a bio opener, and what
+ * truncateAtBoundary would keep has a letter or number and at least
+ * MIN_SEO_TEXT_LENGTH code points.
+ */
+function usablePlain(plain: string): boolean {
+  if (plain === '' || isBioBoilerplate(plain)) return false
+  // Measure what truncateAtBoundary keeps: a trailing ellipsis run is dropped,
+  // and text with no letter or number renders as nothing.
+  const core = plain.slice(0, trailingEllipsis(plain).start).trimEnd()
+  if (!LETTER_OR_NUMBER.test(core)) return false
+  if (core.length < MIN_SEO_TEXT_LENGTH) return false
+  if (core.length >= 2 * MIN_SEO_TEXT_LENGTH) return true
+  return Array.from(core).length >= MIN_SEO_TEXT_LENGTH
+}
+
+/**
+ * Stored excerpt/meta text as every resolver renders it at `max`, or '' when it
+ * is unusable. The one floor rule: `isUsableSeoText` and the resolvers both go
+ * through it, so they cannot disagree.
+ */
+function storedSeoText(raw: string | null | undefined, max: number): string {
+  // Bio detection runs on the plain text, so markup or a leading entity
+  // (`**I spent…**`, `&nbsp;I spent…`) cannot hide the opener.
+  const plain = stripMarkdownToPlain(raw ?? '')
+  return usablePlain(plain) ? truncateAtBoundary(plain, max) : ''
+}
+
+/**
+ * True when stored excerpt/meta text is usable as is: after markdown stripping,
+ * entity decoding and whitespace collapsing it is not a bio opener, has a letter
+ * or number, and keeps at least MIN_SEO_TEXT_LENGTH code points once a trailing
+ * ellipsis run is dropped.
+ */
+export function isUsableSeoText(raw: string | null | undefined): boolean {
+  return storedSeoText(raw, META_MAX) !== ''
+}
+
+/**
  * Keep a real excerpt (normalised to plain text and truncated like a derived
  * one, so metadata never carries raw markdown, numeric entities or the common
- * named ones); replace boilerplate
- * or empty ones with the first real paragraph of the body, or '' when none
- * qualifies. `maxLength` defaults to EXCERPT_MAX (cards, feeds); the post-page
- * lede passes LEDE_MAX.
+ * named ones); replace an unusable one (see `isUsableSeoText`) with the first
+ * real paragraph of the body, or '' when none qualifies. `maxLength` defaults
+ * to EXCERPT_MAX (cards, feeds); the post-page lede passes LEDE_MAX.
  */
 export function resolveExcerpt(
   input: {
@@ -276,16 +319,12 @@ export function resolveExcerpt(
   opts: { maxLength?: number } = {}
 ): string {
   const max = opts.maxLength ?? EXCERPT_MAX
-  // Bio detection runs on the plain text, so markup or a leading entity
-  // (`**I spent…**`, `&nbsp;I spent…`) cannot hide the opener.
-  const stored = stripMarkdownToPlain(input.excerpt ?? '')
-  if (!isBioBoilerplate(stored)) {
-    // A stored excerpt that is only markup (e.g. a lone image) or only an
-    // ellipsis leaves nothing; fall through to the body like an empty one.
-    const out = truncateAtBoundary(stored, max)
-    if (out !== '') return out
-  }
-  return truncateAtBoundary(firstParagraph(input.content ?? ''), max)
+  // Unusable stored text (bio, blank, markup- or ellipsis-only, under the
+  // floor) falls through to the body like an empty one.
+  return (
+    storedSeoText(input.excerpt, max) ||
+    truncateAtBoundary(firstParagraph(input.content ?? ''), max)
+  )
 }
 
 /**
@@ -320,7 +359,7 @@ export function resolvePostLede(input: {
 }
 
 /**
- * Meta description: the stored one when it is real (not bio, not blank),
+ * Meta description: the stored one when it is usable (see `isUsableSeoText`),
  * as plain text within META_MAX; otherwise derived like an excerpt.
  */
 export function resolveMetaDescription(input: {
@@ -328,25 +367,24 @@ export function resolveMetaDescription(input: {
   excerpt: string | null | undefined
   content: string | null | undefined
 }): string {
-  const stored = stripMarkdownToPlain(input.metaDescription ?? '')
-  if (!isBioBoilerplate(stored)) {
-    const out = truncateAtBoundary(stored, META_MAX)
-    if (out !== '') return out
-  }
-  return resolveExcerpt({ excerpt: input.excerpt, content: input.content }, { maxLength: META_MAX })
+  return (
+    storedSeoText(input.metaDescription, META_MAX) ||
+    resolveExcerpt({ excerpt: input.excerpt, content: input.content }, { maxLength: META_MAX })
+  )
 }
 
 /**
- * True when a raw stored excerpt or meta opens with the author bio as the
- * resolvers read it (markdown stripped, entities decoded). Blank or
- * markup-only text is not a bio: the resolvers already replace it.
+ * True for non-blank stored text the resolvers would discard (bio opener,
+ * markup-only, no letter or number, or under MIN_SEO_TEXT_LENGTH). `undefined`
+ * (field omitted) and `null` (cleared) are never "needs derivation": they pass
+ * through as sent. A plain boolean, not a type guard: false does not mean
+ * "not a string", so callers narrow with `typeof` where they need one.
  */
-export function opensWithAuthorBio(raw: string | null | undefined): boolean {
-  const plain = stripMarkdownToPlain(raw ?? '')
-  return plain.trim() !== '' && isBioBoilerplate(plain)
+export function seoTextNeedsDerivation(raw: string | null | undefined): boolean {
+  return typeof raw === 'string' && raw.trim() !== '' && !isUsableSeoText(raw)
 }
 
-function isOverLong(raw: string | null | undefined): raw is string {
+function isOverLong(raw: string | null | undefined): boolean {
   return typeof raw === 'string' && raw.length > META_MAX
 }
 
@@ -356,8 +394,9 @@ function isOverLong(raw: string | null | undefined): raw is string {
  * (`null` when it has no text). Taxonomy has no excerpt/body to fall back to.
  */
 export function fitMetaDescription(raw: string | null | undefined): string | null | undefined {
-  if (!isOverLong(raw)) return raw
-  return resolveMetaDescription({ metaDescription: raw, excerpt: null, content: null }) || null
+  if (typeof raw !== 'string' || !isOverLong(raw)) return raw
+  const plain = stripMarkdownToPlain(raw)
+  return (isBioBoilerplate(plain) ? '' : truncateAtBoundary(plain, META_MAX)) || null
 }
 
 /**
@@ -417,21 +456,21 @@ export function fitKeywords(items: readonly string[]): string[] {
 }
 
 /**
- * True when the stored meta must come from the excerpt/body: a bio opener, or
+ * True when the stored meta must come from the excerpt/body: unusable text
+ * (bio opener, markup-only, or under MIN_SEO_TEXT_LENGTH; never rejected), or
  * an over-long meta with no text of its own. PUT uses it to know when to read
  * the stored post.
  */
 export function metaDescriptionNeedsDerivation(raw: string | null | undefined): boolean {
-  if (opensWithAuthorBio(raw)) return true
-  return isOverLong(raw) && truncateAtBoundary(stripMarkdownToPlain(raw), META_MAX) === ''
+  return seoTextNeedsDerivation(raw) || (isOverLong(raw) && !isUsableSeoText(raw))
 }
 
 /**
  * SEO text as the admin API stores it: normalized, never rejected, so
  * publishing cannot fail on it (the same rule as `normalizeSeoTitle`). An
- * excerpt or meta description that opens with the author bio is replaced by
- * one derived from the body: the excerpt at `LEDE_MAX`, the meta at `META_MAX`
- * (from the kept or derived excerpt, else the body), each cut on a sentence,
+ * excerpt or meta description that is unusable (see `isUsableSeoText`) is
+ * replaced by one derived from the body: the excerpt at `LEDE_MAX`, the meta at
+ * `META_MAX` (from the kept or derived excerpt, else the body), each cut on a sentence,
  * else a word, boundary with one `…`; `null` when the body yields nothing.
  * A meta longer than `META_MAX` is trimmed the same way (markdown stripped, cut
  * on a sentence, else a word, boundary with one `…`), falling back to the
@@ -449,11 +488,11 @@ export function normalizeStoredSeoText<
   /** Excerpt the meta may be derived from when `excerpt` was omitted (PUT). */
   currentExcerpt?: string | null
 }): { excerpt: E | string | null; metaDescription: M | string | null } {
-  const excerpt = opensWithAuthorBio(input.excerpt)
+  const excerpt = seoTextNeedsDerivation(input.excerpt)
     ? resolveExcerpt({ excerpt: null, content: input.content }, { maxLength: LEDE_MAX }) || null
     : fitStoredText(input.excerpt, STORED_TEXT_LIMITS.excerpt)
   const fallbackExcerpt = excerpt === undefined ? input.currentExcerpt : excerpt
-  const metaDescription = opensWithAuthorBio(input.metaDescription)
+  const metaDescription = seoTextNeedsDerivation(input.metaDescription)
     ? resolveMetaDescription({
         metaDescription: null,
         excerpt: fallbackExcerpt,

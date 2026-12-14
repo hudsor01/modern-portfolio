@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import type { SQL } from 'drizzle-orm'
 import { PgDialect } from 'drizzle-orm/pg-core'
 import { BLOG_POST_COLUMNS, BLOG_LIST_COLUMNS } from '@/lib/blog-columns'
 
@@ -330,7 +331,13 @@ describe('listBlogPosts', () => {
   })
 
   it('anonymous items carry no content or searchVector and match the full mapper otherwise', async () => {
-    findMany.mockResolvedValue([{ ...base, excerpt: 'Stored excerpt.' }])
+    findMany.mockResolvedValue([
+      {
+        ...base,
+        excerpt:
+          'Stored excerpt and long enough to be kept as a real summary of the post in every list.',
+      },
+    ])
     const [item] = await listBlogPosts({ limit: 5 }, false)
     expect(item).toBeDefined()
     expect('content' in (item as object)).toBe(false)
@@ -340,7 +347,8 @@ describe('listBlogPosts', () => {
     )
     expect(item).toEqual({
       ...full,
-      excerpt: 'Stored excerpt.',
+      excerpt:
+        'Stored excerpt and long enough to be kept as a real summary of the post in every list.',
       author: { id: 'a1', name: 'Jane', slug: 'jane', avatar: undefined },
     })
     // Even when the row carries the whole author, the item keeps only its public profile.
@@ -360,10 +368,24 @@ describe('listBlogPosts', () => {
     expect(item?.excerpt).toContain('Forecast accuracy')
   })
 
+  it('derives from the body head when the stored excerpt is a 22-character fragment (D-08)', async () => {
+    findMany.mockResolvedValue([
+      { ...base, excerpt: 'A clean short excerpt.', contentHead: `# H\n\n${PARA}` },
+    ])
+    const [item] = await listBlogPosts({ limit: 5 }, false)
+    expect(item?.excerpt).toBe(PARA)
+  })
+
   it('leaves excerpt undefined when nothing resolves', async () => {
     findMany.mockResolvedValue([{ ...base, contentHead: '' }])
     const [item] = await listBlogPosts({ limit: 5 }, false)
     expect(item?.excerpt).toBeUndefined()
+  })
+
+  it('admin: a short stored excerpt is returned as written (no derivation)', async () => {
+    findMany.mockResolvedValue([{ ...base, excerpt: 'A clean short excerpt.' }])
+    const [item] = await listBlogPosts({ limit: 100 }, true)
+    expect(item?.excerpt).toBe('A clean short excerpt.')
   })
 
   it('admin: full columns, no extras, content kept', async () => {
@@ -403,15 +425,16 @@ describe('buildBlogWhereClause', () => {
     expect(buildBlogWhereClause({ search: 'react' })).toBeDefined()
   })
 
-  it('returns a SQL clause for date range', () => {
-    expect(
-      buildBlogWhereClause({
-        dateRange: { from: new Date(), to: new Date() } as unknown as {
-          from: string
-          to: string
-        },
-      })
-    ).toBeDefined()
+  it.each([
+    [{ from: '2026-01-15T06:00:00.000Z' }, '"blog_posts"."publishedAt" >= $1'],
+    [{ to: '2026-07-16T04:59:59.999Z' }, '"blog_posts"."publishedAt" <= $1'],
+    [
+      { from: '2026-01-15T06:00:00.000Z', to: '2026-07-16T04:59:59.999Z' },
+      '("blog_posts"."publishedAt" >= $1 and "blog_posts"."publishedAt" <= $2)',
+    ],
+  ])('compiles dateRange %j to open or closed bounds', (dateRange, expected) => {
+    const where = buildBlogWhereClause({ dateRange })
+    expect(new PgDialect().sqlToQuery(where as SQL).sql).toBe(expected)
   })
 
   it('returns a SQL clause for published=true (PUBLISHED + not deleted)', () => {

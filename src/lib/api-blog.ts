@@ -175,13 +175,11 @@ export function buildBlogWhereClause(filters?: BlogPostFilters): SQL | undefined
     if (searchOr) conditions.push(searchOr)
   }
 
-  if (filters.dateRange) {
-    conditions.push(
-      and(
-        gte(blogPosts.publishedAt, new Date(filters.dateRange.from)),
-        lte(blogPosts.publishedAt, new Date(filters.dateRange.to))
-      ) as SQL
-    )
+  if (filters.dateRange?.from) {
+    conditions.push(gte(blogPosts.publishedAt, new Date(filters.dateRange.from)))
+  }
+  if (filters.dateRange?.to) {
+    conditions.push(lte(blogPosts.publishedAt, new Date(filters.dateRange.to)))
   }
 
   if (filters.published !== undefined) {

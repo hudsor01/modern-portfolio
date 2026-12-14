@@ -10,9 +10,11 @@ function quietLogger() {
   return { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() }
 }
 
-// `@/lib/logger`: the `logger` singleton plus `createContextLogger`, both silent.
+// `@/lib/logger`: the `logger` singleton plus `createContextLogger`, both silent. Every context
+// logger is the singleton, so a test can import `logger` and assert on what the route logged.
 export function contextLoggerModule() {
-  return { logger: quietLogger(), createContextLogger: quietLogger }
+  const logger = quietLogger()
+  return { logger, createContextLogger: () => logger }
 }
 
 // `@/lib/api-rate-limit`: never limits unless a test overrides the mock.

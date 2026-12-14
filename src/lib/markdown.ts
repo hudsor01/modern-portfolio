@@ -1,4 +1,5 @@
-import { marked } from 'marked'
+import { Marked, type Tokens } from 'marked'
+import { decodeTextEntities } from './text-entities'
 import { wrapTables } from './table-scroll'
 
 /**
@@ -18,9 +19,49 @@ import { wrapTables } from './table-scroll'
  * Tables are wrapped in a focusable scroll region (see ./table-scroll).
  */
 export function markdownToHtml(markdown: string): string {
-  const html = marked.parse(markdown, { gfm: true, breaks: true }) as string
+  const html = blogMarked.parse(markdown) as string
   return wrapTables(externalizeLinks(demoteHeadings(html)))
 }
+
+const BR_TAG = /^<br\s*\/?>$/i
+/** `\s` (which covers U+00A0 and U+FEFF) plus the zero-width U+200B and U+2060. */
+const BLANK_TEXT = /^[\s\u200B\u2060]*$/
+
+/** An inline HTML token that renders nothing visible: one comment, or a `<br>` in any case or form. */
+function isInvisibleHtml(html: string): boolean {
+  if (html.startsWith('<!--')) return html.indexOf('-->', 2) === html.length - 3
+  return BR_TAG.test(html)
+}
+
+/**
+ * A header cell with no content: nothing, whitespace (U+00A0 and the
+ * zero-width U+200B, U+2060, U+FEFF included, as characters or entities), an
+ * HTML comment or a `<br>`. An escape token is content: `\&nbsp;` is the
+ * literal text `&nbsp;` the author wants shown, never an entity to decode.
+ */
+function isBlankCell(token: Tokens.TableCell): boolean {
+  let text = ''
+  for (const t of token.tokens) {
+    if (t.type === 'html' && isInvisibleHtml(t.text)) continue
+    if (t.type !== 'text') return false
+    text += t.text
+  }
+  return BLANK_TEXT.test(decodeTextEntities(text))
+}
+
+// Dedicated instance (the global `marked` is never mutated). A blank header
+// cell becomes a <td>: an empty <th> fails axe `empty-table-header`, and the
+// Phase 47 per-post sweep needs a fixed renderer. Other cells use the default.
+const blogMarked = new Marked({
+  gfm: true,
+  breaks: true,
+  renderer: {
+    tablecell(token) {
+      if (!token.header || !isBlankCell(token)) return false
+      return `<td${token.align ? ` align="${token.align}"` : ''}></td>\n`
+    },
+  },
+})
 
 // Heading-demotion passes, ordered high→low so a heading demoted on one pass
 // isn't demoted again. Compiled once at module load rather than rebuilding 10

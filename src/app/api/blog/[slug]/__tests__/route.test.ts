@@ -58,6 +58,7 @@ import { GET, PUT, DELETE } from '@/app/api/blog/[slug]/route'
 import { validateCSRFOrRespond } from '@/lib/api-csrf'
 import { isAdminRequest } from '@/lib/api-admin-auth'
 import { recomputeTaxonomyCounts } from '@/lib/blog-counts'
+import { LEDE_MAX, resolveExcerpt, resolveMetaDescription } from '@/lib/blog-excerpt'
 import { expectStoppedByAdmin, expectStoppedByCsrf } from '@/lib/__tests__/_shared/admin-route'
 import {
   expectRecomputedBetween,
@@ -322,7 +323,7 @@ describe('PUT /api/blog/[slug]', () => {
   it('derives a bio-opener meta from the stored excerpt and leaves the omitted excerpt alone', async () => {
     const bio = 'I served in the National Guard for six years before moving into RevOps.'
     const storedExcerpt =
-      'Stage definitions drift from how buyers decide. Here is how to pin them down.'
+      'Stage definitions drift from how buyers decide. Here is how to pin them down, stage by stage, in one quarter.'
     primeFindFirst(
       samplePost,
       {
@@ -341,7 +342,7 @@ describe('PUT /api/blog/[slug]', () => {
   it('reads the stored excerpt for a bio meta sent with new content but no excerpt', async () => {
     const bio = 'I served in the National Guard for six years before moving into RevOps.'
     const storedExcerpt =
-      'Coverage is a ratio, not a promise. Track it weekly against weighted quota.'
+      'Coverage is a ratio, not a promise. Track it weekly against weighted quota, by segment and by quarter.'
     primeFindFirst(samplePost, { content: 'old body', excerpt: storedExcerpt }, samplePost)
     const res = await PUT(
       reqPut('hello', {
@@ -357,20 +358,88 @@ describe('PUT /api/blog/[slug]', () => {
     expect(set).not.toHaveProperty('excerpt')
   })
 
-  it('derives a bio-opener meta and excerpt from new content without reading the stored body', async () => {
-    const bio = 'I served in the National Guard for six years before moving into RevOps.'
-    const lede =
-      'Pipeline coverage is a ratio, not a promise. Track it weekly against stage-weighted quota.'
-    primeFindFirst(samplePost, samplePost)
-    const res = await PUT(
-      reqPut('hello', { content: `${bio}\n\n${lede}`, excerpt: bio, metaDescription: bio }),
-      ctx('hello')
-    )
-    expect(res.status).toBe(200)
-    expect(dbMocks.findFirst).toHaveBeenCalledTimes(2)
-    expect(updatedSet()).toMatchObject({
-      excerpt: lede,
-      metaDescription: lede,
+  const BIO_OPENER = 'I served in the National Guard for six years before moving into RevOps.'
+  const LEDE =
+    'Pipeline coverage is a ratio, not a promise. Track it weekly against stage-weighted quota.'
+  const SHORT_PARAGRAPH = 'A different opening paragraph from the body.'
+  it.each([
+    ['a bio-opener', BIO_OPENER, `${BIO_OPENER}\n\n${LEDE}`, LEDE],
+    // Letterless: unusable however long, so it is derived like a bio opener.
+    ['a letterless', '-'.repeat(501), SHORT_PARAGRAPH, SHORT_PARAGRAPH],
+  ])(
+    'derives %s excerpt and a bio-opener meta from new content without reading the stored body',
+    async (_kind, excerpt, content, derived) => {
+      primeFindFirst(samplePost, samplePost)
+      const res = await PUT(
+        reqPut('hello', { content, excerpt, metaDescription: BIO_OPENER }),
+        ctx('hello')
+      )
+      expect(res.status).toBe(200)
+      expect(dbMocks.findFirst).toHaveBeenCalledTimes(2)
+      expect(updatedSet()).toMatchObject({ excerpt: derived, metaDescription: derived })
+    }
+  )
+
+  describe('without new content', () => {
+    const STORED_BODY =
+      'Pipeline coverage is a ratio, not a promise. Track it weekly against weighted quota, by segment.\n\nA second paragraph with more detail about how to apply the ratio.'
+    const STORED_EXCERPT =
+      'Stage definitions drift from how buyers decide. Here is how to pin them down, stage by stage, in one quarter.'
+
+    it('derives an unusable short excerpt from the stored body', async () => {
+      primeFindFirst(samplePost, { content: STORED_BODY, excerpt: null }, samplePost)
+      const res = await putHello({ excerpt: 'A clean short excerpt.' })
+      expect(res.status).toBe(200)
+      expectStoredBodyRead()
+      expect(updatedSet()).toMatchObject({
+        excerpt: resolveExcerpt({ excerpt: null, content: STORED_BODY }, { maxLength: LEDE_MAX }),
+      })
+    })
+
+    it('keeps the stored excerpt when the stored body yields nothing, never 400', async () => {
+      primeFindFirst(samplePost, { content: 'Short.', excerpt: STORED_EXCERPT }, samplePost)
+      const res = await putHello({ excerpt: 'A clean short excerpt.' })
+      expect(res.status).toBe(200)
+      expect(updatedSet()).not.toHaveProperty('excerpt')
+    })
+
+    it('derives a too-short meta from the stored excerpt', async () => {
+      primeFindFirst(samplePost, { content: STORED_BODY, excerpt: STORED_EXCERPT }, samplePost)
+      const res = await putHello({ metaDescription: 'Short meta' })
+      expect(res.status).toBe(200)
+      expectStoredBodyRead()
+      expect(updatedSet()).toMatchObject({
+        metaDescription: resolveMetaDescription({
+          metaDescription: null,
+          excerpt: STORED_EXCERPT,
+          content: STORED_BODY,
+        }),
+      })
+    })
+
+    it('does not read the stored post for a usable excerpt', async () => {
+      const usable =
+        'Pipeline coverage is a ratio, not a promise. Track it weekly against weighted quota, by segment and by quarter, and review it with finance.'
+      primeFindFirst(samplePost, samplePost)
+      const res = await putHello({ excerpt: usable })
+      expect(res.status).toBe(200)
+      expect(dbMocks.findFirst).toHaveBeenCalledTimes(2)
+      expect(dbMocks.findFirst.mock.calls[1]?.[0]).not.toMatchObject({
+        columns: { content: true, excerpt: true },
+      })
+      expect(updatedSet()).toMatchObject({ excerpt: usable })
+    })
+
+    it('derives a short excerpt from sent content without reading the stored post', async () => {
+      primeFindFirst(samplePost, samplePost)
+      const res = await putHello({ content: STORED_BODY, excerpt: 'A clean short excerpt.' })
+      expect(res.status).toBe(200)
+      expect(dbMocks.findFirst.mock.calls).toHaveLength(2)
+      const derived = resolveExcerpt(
+        { excerpt: null, content: STORED_BODY },
+        { maxLength: LEDE_MAX }
+      )
+      expect(updatedSet().excerpt).toBe(derived)
     })
   })
 
@@ -404,14 +473,33 @@ describe('PUT /api/blog/[slug]', () => {
       samplePost,
       {
         content: 'Body text.',
-        excerpt: 'A real stored excerpt that describes the post.',
+        excerpt:
+          'A real stored excerpt that describes the post, long enough to be kept as the derived meta description.',
       },
       samplePost
     )
     const res = await PUT(reqPut('hello', { metaDescription: '&nbsp;'.repeat(40) }), ctx('hello'))
     expect(res.status).toBe(200)
     expect(dbMocks.findFirst).toHaveBeenCalledTimes(3)
-    expect(updatedSet()?.metaDescription).toBe('A real stored excerpt that describes the post.')
+    expect(updatedSet()?.metaDescription).toBe(
+      'A real stored excerpt that describes the post, long enough to be kept as the derived meta description.'
+    )
+  })
+
+  it.each([
+    ['dashes', '—'.repeat(200)],
+    ['dots', '.'.repeat(170)],
+    ['emoji', '🚀'.repeat(90)],
+    ['ellipsis-padded fragment', `Short fragment${' …'.repeat(40)}`],
+  ])('loads the stored post and derives a letterless or padded %s meta', async (_name, meta) => {
+    const storedExcerpt =
+      'A real stored excerpt that describes the post, long enough to be kept as the derived meta description.'
+    primeFindFirst(samplePost, { content: 'Body text.', excerpt: storedExcerpt }, samplePost)
+    const res = await PUT(reqPut('hello', { metaDescription: meta }), ctx('hello'))
+    expect(res.status).toBe(200)
+    expectStoredBodyRead()
+    expect(dbMocks.findFirst).toHaveBeenCalledTimes(3)
+    expect(updatedSet()?.metaDescription).toBe(storedExcerpt)
   })
 
   it('normalizes a too-long SEO title to 43 chars and derives a cleared one from the title', async () => {
@@ -501,11 +589,13 @@ describe('PUT /api/blog/[slug]', () => {
       },
       samplePost
     )
+    // A letterless excerpt is derived from the sent body, which has no usable
+    // paragraph, so it normalizes away and the stored excerpt is kept.
     const res = await PUT(
       reqPut('hello', {
         excerpt: '-'.repeat(501),
         metaDescription: bio,
-        content: 'A different opening paragraph from the body.',
+        content: 'Short.',
       }),
       ctx('hello')
     )
