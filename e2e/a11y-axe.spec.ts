@@ -168,6 +168,53 @@ test.describe('axe: interactive states', () => {
   }
 })
 
+// The PAGES loop scans /resume with the preview closed only; this block covers the PDF
+// fallback panel in both locations (A11Y-09, D-09). At 1440 the panel only appears on the
+// object's native error, which Playwright's headless engines never fire on their own.
+test.describe('axe: résumé panel heading-order', () => {
+  const CASES = [
+    { width: 390, height: 844, path: '/resume/view', preview: false, name: 'View the résumé PDF' },
+    { width: 390, height: 844, path: '/resume', preview: true, name: 'View the résumé PDF' },
+    { width: 1440, height: 900, path: '/resume/view', preview: false, name: 'PDF preview unavailable' },
+    { width: 1440, height: 900, path: '/resume', preview: true, name: 'PDF preview unavailable' },
+  ]
+  for (const c of CASES) {
+    test(`${c.path}${c.preview ? ' (preview open)' : ''} @${c.width}`, async ({ page }, testInfo) => {
+      test.skip(testInfo.project.name !== 'chromium', 'axe gate runs once, in Chromium')
+      await getOnly(page)
+      await page.setViewportSize({ width: c.width, height: c.height })
+      await page.goto(c.path)
+      if (c.preview) await page.getByRole('button', { name: 'Preview PDF' }).click()
+      if (c.width === 1440) {
+        const object = page.locator('object[type="application/pdf"]')
+        await object.waitFor({ state: 'attached' })
+        await object.evaluate((el) => el.dispatchEvent(new Event('error')))
+      }
+      const heading = page.getByRole('heading', { name: c.name })
+      await expect(heading).toBeVisible()
+      const results = await new AxeBuilder({ page }).withRules(['heading-order']).analyze()
+      expect(violations(results)).toEqual([])
+      const style = await heading.evaluate((el) => {
+        const s = getComputedStyle(el)
+        return {
+          fontSize: s.fontSize,
+          fontWeight: s.fontWeight,
+          lineHeight: s.lineHeight,
+          fontFamily: s.fontFamily,
+          marginTop: s.marginTop,
+          marginBottom: s.marginBottom,
+        }
+      })
+      expect(style.fontSize).toBe('17.5px')
+      expect(style.fontWeight).toBe('500')
+      expect(style.lineHeight).toBe('24.0625px')
+      expect(style.fontFamily).toContain('Playfair')
+      expect(style.marginTop).toBe('0px')
+      expect(style.marginBottom).toBe('14px')
+    })
+  }
+})
+
 test.describe('axe: hover and focus contrast', () => {
   test.use({ viewport: DESKTOP })
   for (const path of PAGES) {

@@ -100,7 +100,7 @@ test.describe('/resume/view page', () => {
     test.skip(testInfo.project.name !== 'mobile-chrome', 'the panel is the phone viewer; other projects are desktop')
     await page.goto('/resume/view')
     await expect(page.locator('object[type="application/pdf"]')).toHaveCount(0)
-    await expect(page.getByRole('heading', { level: 3, name: 'View the résumé PDF' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 2, name: 'View the résumé PDF' })).toBeVisible()
     await expect(page.locator('[data-pdf-overlay]')).toHaveCount(0)
     await expect(page.getByText('For the best mobile experience')).toHaveCount(0)
 
@@ -130,7 +130,7 @@ test.describe('/resume/view page', () => {
       await getOnly(page)
       await page.setViewportSize({ width, height: 800 })
       await page.goto('/resume/view')
-      const heading = page.getByRole('heading', { level: 3, name: 'View the résumé PDF' })
+      const heading = page.getByRole('heading', { level: 2, name: 'View the résumé PDF' })
       await expect(heading).toBeVisible()
       await expect(page.locator('object[type="application/pdf"]')).toHaveCount(0)
 

@@ -70,7 +70,7 @@ test.describe('Resume Page', () => {
     if (testInfo.project.name === 'mobile-chrome') {
       // Phones get the Open/Download panel (PdfViewer swaps it in after mount).
       await expect(
-        preview.getByRole('heading', { level: 3, name: 'View the résumé PDF' })
+        preview.getByRole('heading', { level: 2, name: 'View the résumé PDF' })
       ).toBeVisible()
       await expect(preview.locator('object[type="application/pdf"]')).toHaveCount(0)
     } else {
