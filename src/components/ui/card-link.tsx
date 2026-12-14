@@ -19,6 +19,8 @@ const CARD_LINK = "[font-weight:inherit] after:absolute after:inset-0 after:cont
  * The one link of a card: its text is the title and is the accessible name (never pass
  * aria-label), and its ::after covers the whole Card so the card is one click target.
  */
-export function CardLink({ className, ...props }: ComponentProps<typeof Link>) {
+type CardLinkProps = Omit<ComponentProps<typeof Link>, 'aria-label' | 'aria-labelledby'>
+
+export function CardLink({ className, ...props }: CardLinkProps) {
   return <Link data-card-link="" className={cn(CARD_LINK, className)} {...props} />
 }
