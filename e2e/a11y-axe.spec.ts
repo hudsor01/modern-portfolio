@@ -206,23 +206,29 @@ test.describe('axe: résumé panel heading-order', () => {
       await expect(heading).toBeVisible()
       const results = await new AxeBuilder({ page }).withRules(['heading-order']).analyze()
       expect(violations(results)).toEqual([])
-      const style = await heading.evaluate((el) => {
-        const s = getComputedStyle(el)
-        return {
-          fontSize: s.fontSize,
-          fontWeight: s.fontWeight,
-          lineHeight: s.lineHeight,
-          fontFamily: s.fontFamily,
-          marginTop: s.marginTop,
-          marginBottom: s.marginBottom,
+      // The panel's h2 carries `look-h3`: its typography must equal a real h3 beside it (margins are the component's own spacing).
+      // Inject a reference h3 as the heading's sibling so both sit under the same cascade.
+      const { heading: actual, h3: reference } = await heading.evaluate((el) => {
+        const read = (node: Element) => {
+          const s = getComputedStyle(node)
+          return {
+            fontSize: s.fontSize,
+            fontWeight: s.fontWeight,
+            lineHeight: s.lineHeight,
+            fontFamily: s.fontFamily,
+            letterSpacing: s.letterSpacing,
+            color: s.color,
+          }
         }
+        const h3 = document.createElement('h3')
+        h3.textContent = 'reference'
+        el.parentElement?.appendChild(h3)
+        const out = { heading: read(el), h3: read(h3) }
+        h3.remove()
+        return out
       })
-      expect(style.fontSize).toBe('17.5px')
-      expect(style.fontWeight).toBe('500')
-      expect(style.lineHeight).toBe('24.0625px')
-      expect(style.fontFamily).toContain('Playfair')
-      expect(style.marginTop).toBe('0px')
-      expect(style.marginBottom).toBe('14px')
+      expect(actual).toEqual(reference)
+      expect(actual.fontFamily).toContain('Playfair')
     })
   }
 })
