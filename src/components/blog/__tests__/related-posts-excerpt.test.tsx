@@ -104,9 +104,7 @@ describe('RelatedPosts excerpts', () => {
       const anchors = article.match(/<a /g) ?? []
       expect(anchors).toHaveLength(1)
       const slug = i === 0 ? 'a' : 'b'
-      expect(article).toMatch(
-        new RegExp(`<h3[^>]*><a [^>]*data-card-link[^>]*><span>${slug}</span></a></h3>`)
-      )
+      expect(article).toMatch(new RegExp(`<h3[^>]*><a [^>]*data-card-link[^>]*>${slug}</a></h3>`))
       expect(article).toContain('data-track-location="blog-related"')
       expect(article).toContain(`href="/blog/${slug}"`)
       expect(article).toMatch(/<\/h3><p /)

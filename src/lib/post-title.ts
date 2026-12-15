@@ -1,4 +1,5 @@
-import { brandTitle, stripBrandSuffix } from '@/lib/brand'
+import { brandTitle, displayPostTitle, stripBrandSuffix } from '@/lib/brand'
+import { stripInlineEmphasis } from '@/lib/inline-emphasis'
 
 /**
  * Roughly what Google shows of a title before truncating (it measures pixels,
@@ -80,6 +81,22 @@ function graphemeCut(s: string, max: number): string {
   return s.slice(0, end)
 }
 
+/**
+ * Emphasis markers stripped to a fixed point. One pass can leave markers that a
+ * second pass would read (`_a _b_._` -> `_a b._` -> `a b.`), and the title rule
+ * must be idempotent on write; each pass that changes the text removes
+ * characters, so the loop ends.
+ */
+function searchText(s: string): string {
+  let previous = ''
+  let current = s
+  while (current !== previous) {
+    previous = current
+    current = stripInlineEmphasis(current)
+  }
+  return current
+}
+
 function tidy(s: string): string {
   return s.replace(/\s+/g, ' ').trim()
 }
@@ -127,8 +144,9 @@ export interface SeoTitle {
  */
 export function resolveSeoTitle(metaTitle: string | null | undefined, title: string): SeoTitle {
   const max = SEO_TITLE_MAX
-  const plain = tidy(stripBrandSuffix(title))
-  const seo = tidy(stripBrandSuffix(metaTitle || '')) || plain
+  // A search title is text: emphasis markers go by the InlineMarkdown rules.
+  const plain = tidy(searchText(stripBrandSuffix(title)))
+  const seo = tidy(searchText(stripBrandSuffix(metaTitle || ''))) || plain
   const branded = (text: string): SeoTitle => ({ text, branded: true })
   if (seo.length <= max) return branded(seo)
   if (plain && plain.length <= max) return branded(plain)
@@ -161,4 +179,14 @@ export function seoTitleMetadata(resolved: SeoTitle): {
   return resolved.branded
     ? { title: resolved.text, shareTitle: brandTitle(resolved.text) }
     : { title: { absolute: resolved.text }, shareTitle: resolved.text }
+}
+
+/**
+ * `displayPostTitle` as plain text: inline emphasis markers removed by the rules
+ * InlineMarkdown renders them with (one pass, as it does), so every surface that
+ * shows a title as text (JSON-LD, breadcrumbs, the /api/og card, RSS, image alt)
+ * reads exactly what the visible title shows.
+ */
+export function plainPostTitle(title: string): string {
+  return stripInlineEmphasis(displayPostTitle(title))
 }

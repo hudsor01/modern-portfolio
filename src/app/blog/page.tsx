@@ -33,6 +33,7 @@ import { resolveExcerpt } from '@/lib/blog-excerpt'
 import { resolveListCovers } from '@/lib/blog-list'
 import { BLOG_CONTENT_HEAD_EXTRAS } from '@/lib/blog-content-head'
 import { displayPostTitle } from '@/lib/brand'
+import { plainPostTitle } from '@/lib/post-title'
 import { DecorativeBlob } from '@/components/ui/decorative-blob'
 
 const logger = createContextLogger('BlogIndex')
@@ -484,7 +485,7 @@ export default async function BlogHomePage({
           nonce={nonce}
           name="Blog posts by Richard Hudson"
           items={listing.posts.map((post) => ({
-            name: displayPostTitle(post.title),
+            name: plainPostTitle(post.title),
             url: canonicalUrl(`/blog/${post.slug}`),
           }))}
         />

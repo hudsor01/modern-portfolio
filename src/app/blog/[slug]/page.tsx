@@ -19,8 +19,7 @@ import { SITE_DESCRIPTION } from '@/app/shared-metadata'
 import { resolveMetaDescription, resolvePostLede } from '@/lib/blog-excerpt'
 import { safeFeaturedImageUrl } from '@/lib/featured-image-url'
 import { BLOG_POST_COLUMNS } from '@/lib/blog-columns'
-import { displayPostTitle } from '@/lib/brand'
-import { resolveSeoTitle, seoTitleMetadata } from '@/lib/post-title'
+import { plainPostTitle, resolveSeoTitle, seoTitleMetadata } from '@/lib/post-title'
 
 // Force runtime rendering. notFound() inside Next.js 16's ISR-rendered
 // Server Components doesn't propagate HTTP 404 status to Vercel — the
@@ -122,8 +121,8 @@ export async function generateMetadata({ params }: BlogPostPageProps): Promise<M
   //
   // The fallback card is keyed by slug: /api/og draws the post's own DB title
   // and category.
-  // Full title without a stored brand suffix: the card is not a search title.
-  const cardTitle = displayPostTitle(post.title)
+  // Full title as plain text, without a stored brand suffix: the card is not a search title.
+  const cardTitle = plainPostTitle(post.title)
   const ogImage = safeFeaturedImageUrl(post.featuredImage, { slug: post.slug })
   // Alt-text contract: when ogImage.url IS the fallback card, the
   // stored featuredImageAlt describes the absent hero (not the card),
@@ -193,7 +192,7 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
         items={[
           { name: 'Home', url: canonicalUrl('/') },
           { name: 'Blog', url: canonicalUrl('/blog') },
-          { name: displayPostTitle(post.title), url: canonicalUrl(`/blog/${post.slug}`) },
+          { name: plainPostTitle(post.title), url: canonicalUrl(`/blog/${post.slug}`) },
         ]}
       />
       <div className="min-h-screen bg-background">

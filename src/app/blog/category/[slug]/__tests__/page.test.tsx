@@ -59,7 +59,7 @@ function post(n: number, excerpt: string) {
   }
 }
 
-const markupOf = (node: ReactNode) => renderToStaticMarkup(<>{node}</>)
+const markupOf = (node: ReactNode) => renderToStaticMarkup(node)
 const textOf = (node: ReactNode) => markupOf(node).replace(/<[^>]+>/g, '')
 
 function walk(node: ReactNode, visit: (el: ReactElement<Record<string, unknown>>) => void) {

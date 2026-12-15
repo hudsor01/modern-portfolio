@@ -1,6 +1,7 @@
 import { isBioBoilerplate } from '@/lib/bio-boilerplate'
 import { endsWithAbbreviation, SENTENCE_END } from '@/lib/sentence-boundary'
 import { decodeTextEntities } from '@/lib/text-entities'
+import { parseInlineEmphasis } from '@/lib/inline-emphasis'
 
 /**
  * Excerpt helpers for blog cards. Pure, so they run on the server page and
@@ -22,86 +23,9 @@ export const CONTENT_HEAD_CHARS = 4000
 
 export { isBioBoilerplate }
 
-const ESCAPE_OPEN = '\uE000'
-const ESCAPE_CLOSE = '\uE001'
-const CODE_OPEN = '\uE002'
-const CODE_CLOSE = '\uE003'
-// Placeholder characters are removed from the input first, so every
-// placeholder in the working text is one this function inserted.
-const PLACEHOLDER_CHAR = /[\uE000-\uE003]/g
-const ESCAPE_PLACEHOLDER = new RegExp(`${ESCAPE_OPEN}(\\d+)${ESCAPE_CLOSE}`, 'g')
-const CODE_PLACEHOLDER = new RegExp(`${CODE_OPEN}(\\d+)${CODE_CLOSE}`)
-const ESCAPABLE = new Set('\\`*_{}[]()#+-.!')
-
-// Emphasis, CommonMark-style: an opening marker must be followed by a
-// non-space and a closing marker preceded by one, so `2 * 3 * 4` and
-// `a ** b` stay literal. `_` and `__` also never open or close inside a word,
-// so `Stage__c`, `Forecast_Category__c` and `lead_source` stay literal.
-// Each body stops at the next marker that could open or close (an intraword
-// `_`/`__` can do neither, so it may sit inside), which keeps every rule linear:
-// an opener never rescans the text past a marker that failed to close it.
-// Bodies may span a soft line break (`[\s\S]`), as single emphasis already can.
-const STRONG_STAR = /\*\*(?=\S)((?:(?!\*\*)[\s\S])+?)(?<=\S)\*\*/g
-const STRONG_UNDERSCORE =
-  /(^|[^\p{L}\p{N}_])__(?=\S)((?:(?!__)[\s\S]|(?<=[\p{L}\p{N}])__(?=[\p{L}\p{N}]))+?)(?<=\S)__(?![\p{L}\p{N}_])/gu
-const EM_STAR = /(?<!\*)\*(?=[^\s*])([^*]*?[^\s*])\*(?!\*)/g
-const EM_UNDERSCORE =
-  /(^|[^\p{L}\p{N}_])_(?=[^\s_])((?:[^_]|(?<=[\p{L}\p{N}])_(?=[\p{L}\p{N}]))*?[^\s_])_(?![\p{L}\p{N}_])/gu
-
-/**
- * Replace backslash escapes and code spans with placeholders, scanning left to
- * right as CommonMark does: an escaped backtick opens nothing, and a backslash
- * inside a code span is literal. A code span is a run of N backticks closed by
- * the next run of exactly N; a run with no closer is literal text. Code span
- * contents are pushed to `codeSpans` and restored verbatim at the end.
- */
-function protectLiterals(markdown: string, codeSpans: string[]): string {
-  // Run lengths known to have no closer from some point on. Text only moves
-  // forward, so a length with no closer stays closer-less, which keeps the
-  // scan from re-searching the rest of the text for every unmatched run.
-  const unclosed = new Set<number>()
-  let out = ''
-  let i = 0
-  while (i < markdown.length) {
-    const ch = markdown[i] as string
-    const next = markdown[i + 1]
-    if (ch === '\\' && next !== undefined && ESCAPABLE.has(next)) {
-      out += `${ESCAPE_OPEN}${next.charCodeAt(0)}${ESCAPE_CLOSE}`
-      i += 2
-      continue
-    }
-    if (ch !== '`') {
-      out += ch
-      i++
-      continue
-    }
-    let runEnd = i
-    while (markdown[runEnd] === '`') runEnd++
-    const length = runEnd - i
-    const close = unclosed.has(length) ? -1 : closingRun(markdown, runEnd, length)
-    if (close < 0) {
-      unclosed.add(length)
-      out += markdown.slice(i, runEnd)
-      i = runEnd
-      continue
-    }
-    out += `${CODE_OPEN}${codeSpans.push(markdown.slice(runEnd, close)) - 1}${CODE_CLOSE}`
-    i = close + length
-  }
-  return out
-}
-
-/** Index of the next run of exactly `length` backticks at or after `from`, or -1. */
-function closingRun(text: string, from: number, length: number): number {
-  let start = text.indexOf('`', from)
-  while (start >= 0) {
-    let end = start
-    while (text[end] === '`') end++
-    if (end - start === length) return start
-    start = text.indexOf('`', end)
-  }
-  return -1
-}
+// Escapes, code spans and emphasis are parsed by inline-emphasis.ts, shared
+// with the title renderer (InlineMarkdown), so a title is styled and stripped
+// by one parser.
 
 // Inline images and links. The text may not contain a bracket. The destination
 // allows a lone `]` and one level of balanced parentheses or brackets
@@ -118,24 +42,22 @@ const MD_LINK = new RegExp(String.raw`\[([^[\]]*)\]` + MD_DESTINATION, 'g')
  * decoding); only their backticks are dropped.
  */
 export function stripMarkdownToPlain(markdown: string): string {
-  const codeSpans: string[] = []
-  const stripped = protectLiterals(markdown.replace(PLACEHOLDER_CHAR, ''), codeSpans)
-    .replace(MD_IMAGE, '')
-    .replace(MD_LINK, '$1')
-    .replace(STRONG_STAR, '$1')
-    .replace(STRONG_UNDERSCORE, '$1$2')
-    .replace(EM_STAR, '$1')
-    .replace(EM_UNDERSCORE, '$1$2')
-    .replace(ESCAPE_PLACEHOLDER, (_m, code: string) => String.fromCharCode(Number(code)))
-  // split() with a capture group puts each code span index at an odd position.
-  // Decoding the text between spans separately means a decoded entity can
-  // never be read back as a placeholder.
-  const plain = stripped
-    .split(CODE_PLACEHOLDER)
-    .map((part, index) =>
-      index % 2 === 0 ? decodeTextEntities(part) : (codeSpans[Number(part)] ?? '')
-    )
-    .join('')
+  const runs = parseInlineEmphasis(markdown, (text) =>
+    text.replace(MD_IMAGE, '').replace(MD_LINK, '$1')
+  )
+  // Entities decode across emphasis boundaries but never inside a code span, and
+  // a decoded entity is never read as markup again.
+  let plain = ''
+  let pending = ''
+  for (const run of runs) {
+    if (run.code) {
+      plain += decodeTextEntities(pending) + run.text
+      pending = ''
+    } else {
+      pending += run.text
+    }
+  }
+  plain += decodeTextEntities(pending)
   return plain.replace(/\s+/g, ' ').trim()
 }
 

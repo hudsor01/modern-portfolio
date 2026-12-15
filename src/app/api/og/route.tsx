@@ -4,7 +4,7 @@ import type { NextRequest } from 'next/server'
 import { blogPosts } from '@/db/schema'
 import { OG_PAGES, resolveOgPage } from '@/data/og-pages'
 import { type ShowcaseProject, showcaseProjects } from '@/data/projects'
-import { displayPostTitle } from '@/lib/brand'
+import { plainPostTitle } from '@/lib/post-title'
 import { db } from '@/lib/db'
 import { withDbRetry } from '@/lib/db-retry'
 import { logger } from '@/lib/logger'
@@ -64,7 +64,7 @@ async function lookupPost(slug: string): Promise<PostCard | null> {
     )
     if (!row) return null
     return {
-      title: displayPostTitle(row.title).slice(0, 120),
+      title: plainPostTitle(row.title).slice(0, 120),
       category: (row.category?.name ?? '').slice(0, 40),
     }
   } catch (error) {
