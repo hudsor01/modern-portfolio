@@ -118,6 +118,18 @@ describe('stripLeadingTitleHeading (B-3)', () => {
     expect(stripLeadingTitleHeading(html, "it's here")).not.toContain('Here')
   })
 
+  // v1.8 integration check: the title is markdown, so it is read by the InlineMarkdown parser
+  // before comparing (an escaped marker is a literal character, a code span is its text).
+  it.each([
+    ['Use \\*literal\\* stars', '# Use \\*literal\\* stars'],
+    ['Fix `A*B` totals', '# Fix `A*B` totals'],
+    ['Use Stage__c', '# Use Stage__c'],
+    ['**Bold** move', '# Bold move'],
+  ])('drops a body heading that repeats the title %j', (t, heading) => {
+    const html = markdownToHtml(`${heading}\n\nBody text`)
+    expect(stripLeadingTitleHeading(html, t)).not.toMatch(/<h[1-3]/)
+  })
+
   it('keeps an opening heading that is not the title, and a repeated title further down', () => {
     const other = markdownToHtml('## The Foundation\n\nBody')
     expect(stripLeadingTitleHeading(other, title)).toBe(other)

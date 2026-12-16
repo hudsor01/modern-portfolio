@@ -134,6 +134,21 @@ describe('BlogPostLayout', () => {
     expect(container.querySelector('h1')?.textContent).toBe('Pipeline Velocity')
   })
 
+  // v1.8 integration check: the title is read as markdown before it is compared with the alt.
+  it('drops a caption that repeats a title with an escaped marker', () => {
+    const { container } = render(
+      <BlogPostLayout
+        post={makePost({
+          title: 'Use \\*literal\\* stars',
+          featuredImage: '/x.jpg',
+          featuredImageAlt: 'Use *literal* stars',
+        })}
+      />
+    )
+    expect(container.querySelector('h1')?.textContent).toBe('Use *literal* stars')
+    expect(container.querySelectorAll('figcaption')).toHaveLength(0)
+  })
+
   it('keeps a caption that adds information beyond the title', () => {
     const { container } = render(
       <BlogPostLayout

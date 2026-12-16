@@ -9,7 +9,7 @@ import { formatReads } from '@/lib/format-reads'
 import type { ContentType } from '@/types/blog'
 import { Badge } from '@/components/ui/badge'
 import { CATEGORY_CHIP_CLASSES } from '@/lib/blog-list'
-import { normalizeTitle } from '@/lib/markdown'
+import { normalizePostTitle, normalizeTitle } from '@/lib/markdown'
 import { displayPostTitle } from '@/lib/brand'
 import { plainPostTitle } from '@/lib/post-title'
 import { Card } from '@/components/ui/card'
@@ -47,7 +47,7 @@ export function BlogPostLayout({ post }: PostLayoutProps) {
   // A caption that only repeats the title is a third copy of it above the fold.
   const showCaption =
     Boolean(post.featuredImageAlt) &&
-    normalizeTitle(post.featuredImageAlt ?? '') !== normalizeTitle(title)
+    normalizeTitle(post.featuredImageAlt ?? '') !== normalizePostTitle(title)
 
   // One render + sanitize per request: the table of contents is read from the same
   // sanitized parts the body serves, so every link targets a heading that exists.
