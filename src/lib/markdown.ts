@@ -1,4 +1,5 @@
 import { Marked, type Tokens } from 'marked'
+import { stripInlineEmphasis } from './inline-emphasis'
 import { decodeTextEntities } from './text-entities'
 import { wrapTables } from './table-scroll'
 
@@ -126,6 +127,15 @@ export function normalizeTitle(value: string): string {
 }
 
 /**
+ * `normalizeTitle` of a post title, which is markdown: read first by the parser
+ * InlineMarkdown renders it with, so an escaped marker counts as its character
+ * and a code span as its text, as they do in a rendered heading or in alt text.
+ */
+export function normalizePostTitle(title: string): string {
+  return normalizeTitle(stripInlineEmphasis(title))
+}
+
+/**
  * Drop a leading `<h1>` to `<h3>` whose text repeats the post title. The page header
  * already renders the title as the H1, and stored bodies often open with the same
  * line again. Render-time only: the stored post is never touched. Any other
@@ -134,7 +144,7 @@ export function normalizeTitle(value: string): string {
 export function stripLeadingTitleHeading(html: string, title: string): string {
   const m = /^\s*<h([1-3])(?:\s[^>]*)?>([\s\S]*?)<\/h\1>/i.exec(html)
   if (!m) return html
-  const target = normalizeTitle(title)
+  const target = normalizePostTitle(title)
   if (target && normalizeTitle(m[2] ?? '') === target)
     return promoteHeadings(html.slice(m[0].length))
   return html
