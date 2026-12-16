@@ -10,7 +10,7 @@ import { CONTACT } from '@/lib/contact-info'
 import { getDisplayYearMonth } from '@/lib/data-formatters'
 import { BLOG_CONTENT_HEAD_EXTRAS } from '@/lib/blog-content-head'
 import { resolvePostLede } from '@/lib/blog-excerpt'
-import { displayPostTitle } from '@/lib/brand'
+import { plainPostTitle } from '@/lib/post-title'
 
 const logger = createContextLogger('RssAPI')
 
@@ -109,7 +109,7 @@ export async function GET(request: NextRequest) {
       language: 'en-us',
       posts: posts.map((post) => ({
         // Full title, minus a stored " | Richard Hudson" the reader already shows.
-        title: displayPostTitle(post.title),
+        title: plainPostTitle(post.title),
         link: `${SITE_URL}/blog/${post.slug}`,
         // Equal to the post-page lede: same resolver, LEDE_MAX and 4000-code-point
         // body prefix (contentHead), so no bio boilerplate reaches a feed reader.

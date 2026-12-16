@@ -11,6 +11,7 @@ import { Badge } from '@/components/ui/badge'
 import { CATEGORY_CHIP_CLASSES } from '@/lib/blog-list'
 import { normalizeTitle } from '@/lib/markdown'
 import { displayPostTitle } from '@/lib/brand'
+import { plainPostTitle } from '@/lib/post-title'
 import { Card } from '@/components/ui/card'
 import { CONTROL_HOVER, LINK_HIT_AREA } from '@/components/ui/control'
 import { cn } from '@/lib/utils'
@@ -142,7 +143,7 @@ export function BlogPostLayout({ post }: PostLayoutProps) {
             <figure className="relative mt-10 aspect-video overflow-hidden rounded-md border border-border shadow-sm">
               <BlogFeaturedImage
                 src={post.featuredImage}
-                alt={post.featuredImageAlt || title}
+                alt={post.featuredImageAlt || plainPostTitle(post.title)}
                 postSlug={post.slug}
                 fill
                 className="object-cover"

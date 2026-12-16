@@ -9,50 +9,74 @@ function renderValue(value: string) {
     <div data-testid="out">
       <InlineMarkdown value={value} />
     </div>
-  ).container
+  ).container.firstElementChild as HTMLElement
 }
 
 describe('InlineMarkdown', () => {
   it('renders **bold** as strong.text-foreground with no markers', () => {
     const c = renderValue('**Bold** move')
-    const strong = c.querySelectorAll('strong')
-    expect(strong).toHaveLength(1)
-    expect(strong[0]?.textContent).toBe('Bold')
-    expect(strong[0]?.className).toContain('text-foreground')
-    expect(c.textContent).toBe('Bold move')
-    expect(c.textContent).not.toContain('*')
+    expect(c.innerHTML).toBe('<strong class="text-foreground">Bold</strong> move')
   })
 
   it.each(['*Soft* sell', '_Soft_ sell'])('renders %s as em.italic', (value) => {
-    const c = renderValue(value)
-    const em = c.querySelectorAll('em.italic')
-    expect(em).toHaveLength(1)
-    expect(em[0]?.textContent).toBe('Soft')
-    expect(c.textContent).toBe('Soft sell')
+    expect(renderValue(value).innerHTML).toBe('<em class="italic">Soft</em> sell')
   })
 
-  it('leaves a plain title unchanged', () => {
-    const c = renderValue('Pipeline Velocity')
-    expect(c.textContent).toBe('Pipeline Velocity')
-    expect(c.querySelector('strong, em')).toBeNull()
+  it('renders nested emphasis as strong > em', () => {
+    expect(renderValue('**a *b* c**').innerHTML).toBe(
+      '<strong class="text-foreground">a </strong><strong class="text-foreground"><em class="italic">b</em></strong><strong class="text-foreground"> c</strong>'
+    )
+  })
+
+  // CR-01 (phase 48 review): titles with no emphasis render exactly as stored.
+  it.each([
+    'Pipeline Velocity',
+    'Mapping Stage__c to Forecast__c in Salesforce',
+    'Use Stage__c',
+    'snake_case_field cleanup',
+    'Why 2 * 3 * 4 matters',
+    'A stray ** pair',
+  ])('renders %j as its own text, unwrapped', (value) => {
+    const c = renderValue(value)
+    expect(c.textContent).toBe(value)
+    expect(c.children).toHaveLength(0)
+  })
+
+  // WR-03 (phase 48 re-review): a code span or escape never turns into emphasis.
+  it.each([
+    ['Fix `IF(A*B > C*D)` in formulas', 'Fix IF(A*B > C*D) in formulas'],
+    ['Use \\*literal\\* stars', 'Use *literal* stars'],
+  ])('renders %j as the plain text %j', (value, text) => {
+    const c = renderValue(value)
+    expect(c.textContent).toBe(text)
+    expect(c.children).toHaveLength(0)
+  })
+
+  it('emits no empty elements (IN-01)', () => {
+    for (const value of ['*a**', '**Bold** move', '__x__ y _z_', '**a *b* c**']) {
+      for (const el of renderValue(value).querySelectorAll('*')) expect(el.textContent).not.toBe('')
+    }
   })
 
   it('renders markup-looking text as literal text (T-48-01)', () => {
     const c = renderValue('<img src=x onerror=alert(1)> **x**')
     expect(c.querySelector('img')).toBeNull()
-    expect(c.textContent).toContain('<img src=x onerror=alert(1)>')
+    expect(c.textContent).toBe('<img src=x onerror=alert(1)> x')
   })
 
-  it('keeps a CardLink named by the visible text without markers', () => {
+  // WR-01 (phase 48 review): the accessible name keeps the space between runs. A string
+  // `name` is an exact, whole-name match for role queries.
+  it.each([
+    ['**Bold** move', 'Bold move'],
+    ['A __bold__ move', 'A bold move'],
+    ['Use Stage__c', 'Use Stage__c'],
+  ])('names a CardLink around %j exactly %j', (value, name) => {
     render(
       <CardLink href="/x">
-        <InlineMarkdown value="**Bold** move" />
+        <InlineMarkdown value={value} />
       </CardLink>
     )
     expect(screen.getAllByRole('link')).toHaveLength(1)
-    // dom-accessibility-api drops the inter-token space (browsers keep it, which
-    // e2e/card-links.spec.ts pins), so match the name without it here.
-    const link = screen.getByRole('link', { name: /^Bold ?move$/ })
-    expect(link.textContent).toBe('Bold move')
+    expect(screen.getByRole('link', { name }).textContent).toBe(name)
   })
 })

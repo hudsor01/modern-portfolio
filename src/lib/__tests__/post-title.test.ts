@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { brandTitle, displayPostTitle, stripBrandSuffix } from '@/lib/brand'
 import {
   normalizeSeoTitle,
+  plainPostTitle,
   resolveSeoTitle,
   SEO_TITLE_MAX,
   type SeoTitle,
@@ -228,6 +229,47 @@ describe('resolveSeoTitle', () => {
     const r = resolveSeoTitle(null, `${MDF} | Richard Hudson`)
     expect(r.text).not.toContain('Richard Hudson')
     expect(resolveSeoTitle(null, 'x').text).toBe('x')
+  })
+
+  // WR-02 (phase 48 review): <title>, og:title and twitter:title are text.
+  it('drops emphasis markers and keeps literal ones', () => {
+    expect(resolveSeoTitle(null, '**Bold** move')).toEqual({ text: 'Bold move', branded: true })
+    expect(resolveSeoTitle('*Soft* sell', MDF)).toEqual({ text: 'Soft sell', branded: true })
+    expect(resolveSeoTitle(null, 'Use Stage__c').text).toBe('Use Stage__c')
+    expect(resolveSeoTitle(null, 'Why 2 * 3 * 4 matters').text).toBe('Why 2 * 3 * 4 matters')
+  })
+
+  it('is idempotent for marker-heavy titles', () => {
+    let state = 48
+    const rand = () => {
+      state = (state * 1664525 + 1013904223) >>> 0
+      return state / 2 ** 32
+    }
+    const parts = ['*', '_', '**', '__', ' ', 'Pipeline', 'a', 'b.', '-']
+    for (let i = 0; i < 3000; i++) {
+      let title = ''
+      const n = 1 + Math.floor(rand() * 12)
+      for (let k = 0; k < n; k++) title += parts[Math.floor(rand() * parts.length)]
+      const first = resolveSeoTitle(null, title)
+      expect(resolveSeoTitle(first.text, title)).toEqual(first)
+    }
+    // One strip pass leaves `_a b._`; the search title strips to a fixed point.
+    expect(resolveSeoTitle(null, '_a _b_._').text).toBe('a b.')
+  })
+})
+
+describe('plainPostTitle', () => {
+  it('is the visible title as text: brand suffix and emphasis markers dropped', () => {
+    expect(plainPostTitle('**Bold** move | Richard Hudson')).toBe('Bold move')
+    expect(plainPostTitle('A __bold__ *soft* move')).toBe('A bold soft move')
+  })
+
+  it.each([
+    'Mapping Stage__c to Forecast__c in Salesforce',
+    'snake_case_field cleanup',
+    'Why 2 * 3 * 4 matters',
+  ])('keeps %j verbatim', (title) => {
+    expect(plainPostTitle(title)).toBe(title)
   })
 })
 

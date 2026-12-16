@@ -10,7 +10,7 @@ import { SITE_ORIGIN } from '@/lib/absolute-url'
 import { CONTACT } from '@/lib/contact-info'
 import { getDisplayYearMonth } from '@/lib/data-formatters'
 import { safeFeaturedImageUrl } from '@/lib/featured-image-url'
-import { displayPostTitle } from '@/lib/brand'
+import { plainPostTitle } from '@/lib/post-title'
 import {
   PERSON_EMPLOYER,
   PERSON_ID,
@@ -99,13 +99,13 @@ interface BlogPostJsonLdProps {
 }
 
 export function BlogPostJsonLd({ post, nonce }: BlogPostJsonLdProps & { nonce?: string | null }) {
-  const title = displayPostTitle(post.title)
+  const title = plainPostTitle(post.title)
   const postSchema = {
     '@context': 'https://schema.org',
     '@type': 'BlogPosting',
     // Full article title on purpose: headline names the article in structured
     // data, it is not a search-result title, so the 60-char <title> budget does
-    // not apply. A stored brand suffix is still dropped (displayPostTitle).
+    // not apply. A stored brand suffix and emphasis markers are dropped (plainPostTitle).
     headline: title,
     description: post.excerpt || post.metaDescription,
     // safeFeaturedImageUrl re-validates at read time so a legacy or
@@ -238,7 +238,7 @@ export function BlogCategoryJsonLd({
       itemListElement: posts.map((post, index) => ({
         '@type': 'ListItem',
         position: index + 1,
-        name: displayPostTitle(post.title),
+        name: plainPostTitle(post.title),
         url: `${SITE_ORIGIN}/blog/${post.slug}`,
       })),
     },
