@@ -2842,7 +2842,7 @@ export const BIO_RESIDUALS: readonly (readonly [
   ],
   [
     'Anyone who has worn a uniform knows the value of a clear handoff, and I lean on that every week.',
-    true,
+    false,
     'fresh:F135',
     'borderline: D-01(b): it implies the author wore a uniform without saying so in the first person.',
   ],

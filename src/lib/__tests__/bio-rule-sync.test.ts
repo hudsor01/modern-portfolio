@@ -9,7 +9,7 @@ import { diskFs, memoryFs } from './_import-graph'
  * it is rebuilt. PINNED is the hash of the sources the published node was built
  * from.
  */
-const PINNED = '03fbb6285ae5d8506c774b002b96fea4e669a12a745823b25da3b18856902ab8'
+const PINNED = '081811627f166c7ad4258b050b7f453b893c75e26ed251e5d5b492b46aa50bfa'
 
 const resync = (actual: string) =>
   `The bio rule sources changed (${bioRuleFiles().join(', ')}). Rebuild the n8n node's bundle, ` +

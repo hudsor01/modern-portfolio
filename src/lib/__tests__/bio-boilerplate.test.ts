@@ -320,6 +320,172 @@ describe('isBioBoilerplate', () => {
         'For two years, I tracked HomeVestors lead cohorts by start month.',
       ],
     ],
+    // Round 2 (D-20): the author must be the subject or possessor.
+    [
+      'the Guard only with the author’s service',
+      [
+        'I was in the Guard for six years before I touched a CRM.',
+        'I spent six years in the Texas Army National Guard.',
+      ],
+      [
+        'One of my reps is in the Guard, so I plan territory coverage around his drill weekends.',
+        'I worked with a National Guard recruiter on lead routing.',
+        'I sold software to the National Guard for a year.',
+      ],
+    ],
+    [
+      'a move out of the Army only by the author',
+      [
+        'I came to RevOps straight from the Army.',
+        'I came up through the Army before landing in sales ops.',
+      ],
+      [
+        'My best SDR came from the Army, and she runs her call blocks like drills.',
+        'I interviewed a candidate who retired from the military last year.',
+      ],
+    ],
+    [
+      'Iraq only with the author’s service',
+      ['I was stationed in Iraq in 2009.', 'I spent my early twenties deployed in Iraq.'],
+      [
+        'I read a memoir by a soldier who served in Iraq, and it changed how I think about planning.',
+        'I spent the morning on calls with partners in Iraq.',
+      ],
+    ],
+    [
+      'a tenure at the employer tied to the author',
+      [
+        'Thryv employed me for eight years.',
+        'I put eight years into Thryv’s channel program.',
+        'I gave Thryv eight years of my career.',
+      ],
+      [
+        'My biggest client spent eight years with Thryv before switching to us.',
+        'For eight years, Thryv has published the same small-business survey, and I read it every spring.',
+        'I worked with HomeVestors franchise owners for two years on lead routing.',
+      ],
+    ],
+    [
+      'a résumé frame tied to the author',
+      [
+        'My former employer, Thryv, ran everything through Salesforce.',
+        'In my former role running sales ops at Thryv, quarter-end came every month.',
+      ],
+      [
+        'My former company used Thryv for scheduling, and the exports were a mess.',
+        'My client has been with HomeVestors since 2019 and still runs paper intake forms.',
+        'At HomeVestors, my first job each morning is clearing the lead aging report.',
+      ],
+    ],
+    [
+      'a present-perfect tenure only over career work',
+      [
+        "I've built revenue systems for more than ten years.",
+        'I have managed sales operations teams for nine years.',
+      ],
+      [
+        "I've used Salesforce for twelve years.",
+        "I've lived in Texas for twenty years.",
+        "I've led the sales kickoff party for six years.",
+        "I've run weekly pipeline reviews for three years.",
+      ],
+    ],
+    [
+      'a start year only for a career',
+      ["I've worked in sales ops since 2014."],
+      [
+        "I've been in Salesforce since 2014, so I know the old setup menus.",
+        "I've been at this desk since 2021, and the monitor still flickers.",
+      ],
+    ],
+    [
+      'a deployment, not a deployment checklist',
+      [
+        'My deployment changed how I plan.',
+        'I did two combat deployments before I ever saw a CRM.',
+      ],
+      [
+        'My deployment checklist has fourteen steps, and every one exists because something broke.',
+        'My deployment plan for the new territories went live on Monday.',
+        'Before my last deployment, I froze every field change for a week.',
+      ],
+    ],
+    [
+      'a year count with a career noun',
+      ['As a 12-year revenue operations pro, I plan backward.', "I'm a 15-year RevOps veteran."],
+      [
+        'Being a 10-year customer of HubSpot, I know where its reports break.',
+        'As a 15-year member of the club, I vote every year.',
+      ],
+    ],
+    [
+      'the first sentence only',
+      ['I served in the National Guard. Then I moved into RevOps.'],
+      [
+        'I worked on the forecast all week. Our reseller in Iraq doubled renewals.',
+        'I worked with a reseller in Iraq on renewals last quarter.',
+      ],
+    ],
+    [
+      'a first sentence with no case signal',
+      [
+        'I Have Over Ten Years In Revenue Operations.',
+        'i was a 25B in the guard.',
+        'I SERVED IN THE U.S. ARMY.',
+      ],
+      [
+        'I HAVE TWO YEARS OF CHURN DATA. MY DEPLOYMENT TO IRAQ COMES LATER.',
+        'I Track Cohorts At HomeVestors Every Monday.',
+      ],
+    ],
+    [
+      'a tenure verb only with a career object',
+      ['I spent a dozen years in sales operations.'],
+      [
+        'I have served on the board of a veterans charity for six years.',
+        'I spent ten years waiting for a CRM that did not need a consultant.',
+        "I've been married for fifteen years, and my spouse still won't use our shared calendar.",
+      ],
+    ],
+    [
+      'service forms the round-1 rule missed',
+      [
+        "Since leaving the Army in 2011, I've worked in sales operations.",
+        'I did six years in the Army before RevOps.',
+        "I'm ex-military, so I plan for failure.",
+        "I'm an Army vet turned RevOps consultant.",
+        'My army years taught me to plan for failure.',
+      ],
+      [
+        'Like an army of SDRs, I attack the backlog every Monday.',
+        'I did six months of data cleanup before RevOps.',
+      ],
+    ],
+    [
+      'tenure forms the round-1 rule missed',
+      [
+        'Nearly a dozen years in revenue operations have shown me the same mistake.',
+        'Twelve years ago I took my first job in sales operations.',
+        'Having worked in sales ops for ten years, I can spot a bad stage map.',
+        'Spending a decade in RevOps has made me patient.',
+      ],
+      [
+        'Twelve years ago I bought my first house.',
+        'Ten years in, the market still has no standard job description.',
+      ],
+    ],
+    [
+      'a fronted tenure, by the main clause subject',
+      [
+        'Eight years into sales operations, I finally trust the forecast.',
+        'After a decade of fixing CRMs, here is my short list.',
+      ],
+      [
+        'Over ten years in revenue operations, buyer committees have doubled in size.',
+        'Over ten years in SaaS, my clients have changed how they buy.',
+        'More than 10 years in revenue operations is now a common job requirement.',
+      ],
+    ],
   ])('separates %s', (_, bio, topical) => {
     for (const text of bio) expect(isBioBoilerplate(text), text).toBe(true)
     for (const text of topical) expect(isBioBoilerplate(text), text).toBe(false)

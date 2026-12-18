@@ -2,8 +2,8 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { experience } from '@/app/resume/data/constants'
 import { YEARS_EXPERIENCE } from '@/lib/stats'
+import { resumeSpan } from './_resume-periods'
 import { filesUnder, rel } from './source-scan'
 
 /**
@@ -116,35 +116,10 @@ function scannedFiles(): string[] {
 
 const read = (file: string) => readFileSync(join(process.cwd(), file), 'utf8')
 
-const MONTHS = [
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
-]
-
-/** Months from the first start to the last end of a company's résumé rows ("Month YYYY - Month YYYY"). */
+/** Months from the first start to the last end of a company's résumé rows. */
 function tenureMonths(company: string): number {
-  const month = (s: string) => {
-    const [name = '', year = ''] = s.trim().split(' ')
-    expect(MONTHS, `${company}: ${s}`).toContain(name)
-    return Number(year) * 12 + MONTHS.indexOf(name)
-  }
-  const spans = experience
-    .filter((row) => row.company === company)
-    .map((row) => row.period.split(' - ').map(month))
-  expect(spans.length, company).toBeGreaterThan(0)
-  return (
-    Math.max(...spans.map(([, end = 0]) => end)) - Math.min(...spans.map(([start = 0]) => start))
-  )
+  const [start, end] = resumeSpan(company)
+  return end - start
 }
 
 describe('years single source (HDR-05, D-16)', () => {
