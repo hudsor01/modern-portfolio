@@ -164,7 +164,13 @@ export function truncateAtBoundary(text: string, max: number): string {
   return withEllipsis(head)
 }
 
-function firstParagraph(content: string): string {
+/**
+ * The site's prose-block split (shared with the n8n Parse AI Response node,
+ * which bundles it): trimmed blocks in order, fenced code (toggled per block by
+ * an odd fence-line count), non-prose starts and horizontal rules skipped.
+ */
+export function proseParagraphs(content: string): string[] {
+  const blocks: string[] = []
   let inFence = false
   for (const block of content.split(/\n\s*\n/)) {
     const fenceCount = block.split('\n').filter((line) => FENCE_LINE.test(line)).length
@@ -174,16 +180,29 @@ function firstParagraph(content: string): string {
     }
     const trimmed = block.trim()
     if (trimmed === '' || NON_PROSE_START.test(trimmed) || HORIZONTAL_RULE.test(trimmed)) continue
-    const plain = stripMarkdownToPlain(trimmed)
-    // Posts that carry the bio excerpt usually open their body with the same
-    // bio paragraph, so it can never be the replacement.
-    // A paragraph of nothing but ellipses, punctuation or dashes has no text to show.
-    if (
-      plain.length >= MIN_PARAGRAPH_LENGTH &&
-      !isBioBoilerplate(plain) &&
-      LETTER_OR_NUMBER.test(plain)
-    )
-      return plain
+    blocks.push(trimmed)
+  }
+  return blocks
+}
+
+/**
+ * The paragraph floor on plain text (shared with the n8n Parse AI Response
+ * node, which bundles it): at least MIN_PARAGRAPH_LENGTH UTF-16 units, not the
+ * author bio (posts that carry the bio excerpt usually open their body with the
+ * same bio paragraph, so it can never be the replacement), and a letter or
+ * number (a paragraph of nothing but ellipses, punctuation or dashes has no
+ * text to show).
+ */
+export function isLeadParagraph(plain: string): boolean {
+  return (
+    plain.length >= MIN_PARAGRAPH_LENGTH && !isBioBoilerplate(plain) && LETTER_OR_NUMBER.test(plain)
+  )
+}
+
+function firstParagraph(content: string): string {
+  for (const block of proseParagraphs(content)) {
+    const plain = stripMarkdownToPlain(block)
+    if (isLeadParagraph(plain)) return plain
   }
   return ''
 }
