@@ -28,20 +28,23 @@ const capital = (word: string) =>
   `[${word.charAt(0).toUpperCase()}${word.charAt(0)}]${word.slice(1)}`
 const digitsOrWord = ([digits, word]: readonly [string, string]) => `(?:${digits}|${capital(word)})`
 
-// Leading non-letters and non-digits (quotes, dashes, leftover markers) and any
+// Leading non-letters and non-digits (quotes, dashes, leftover markers), any
 // entity left after the resolvers' single decode (`&amp;nbsp;` decodes to the
-// literal `&nbsp;`), dropped before the tests so they cannot hide an opener. A
-// leading digit is kept: "<n>+ years in revenue operations taught me …" is a
-// count the tenure forms read.
-const LEADING_MARKUP = /^(?:&(?:#\d+|#x[\da-f]+|[a-z]+);|[^\p{L}\p{N}])+/iu
+// literal `&nbsp;`) and any HTML tag left in the text (`<p>I spent …`), dropped
+// before the tests so they cannot hide an opener. A leading digit is kept:
+// "<n>+ years in revenue operations taught me …" is a count the tenure forms
+// read.
+const LEADING_MARKUP =
+  /^(?:&(?:#\d+|#x[\da-f]+|[a-z]+);|<\/?[a-z][a-z\d]{0,9}(?:\s[^<>]{0,200})?>|[^\p{L}\p{N}])+/iu
 
 // The forms are case-sensitive, so a first sentence with no case signal
 // (single-case "I HAVE OVER …", "i have over …", "i was a 25B in the guard",
 // or title case "I Have Over … Years In …") is re-cased before the tests:
 // lower case, a capital first letter, the pronoun I, and the names, units and
-// titles the forms key on. The pronoun and tokens with a digit ("25B", "10+")
-// carry no case signal.
-const CASELESS = /(?<![\p{L}\p{N}'’])(?:[Ii](?![\p{L}\p{N}])|\p{L}*\p{N}[\p{L}\p{N}]*)/gu
+// titles the forms key on. The pronoun (with its contractions: "I’ve", "I'm")
+// and tokens with a digit ("25B", "10+") carry no case signal.
+const CASELESS =
+  /(?<![\p{L}\p{N}'’])(?:[Ii](?:['’](?:m|ve|d|ll))?(?![\p{L}\p{N}])|\p{L}*\p{N}[\p{L}\p{N}]*)/gu
 const HAS_LOWER = /\p{Ll}/u
 const HAS_UPPER = /\p{Lu}/u
 const WORDS = /\p{L}{2,}/gu
@@ -106,14 +109,17 @@ const LONG_COUNT = `(?:(?:[5-9]|[1-9]\\d)(?:\\+|-plus)?|(?:${LONG_COUNT_WORDS})(
 // The long tenure unit ("a …", "two …", "my …", "the last …"), one constant
 // shared by every tenure pattern: years-single-source.test.ts allow-lists
 // exactly one occurrence of the word in this file.
-const LONG_UNIT = '(?:[Aa]|[Tt]wo|[Mm]y|[Tt]he\\s+(?:last|past))\\s+decades?'
-const YEARS = `(?:${COUNT}[\\s-]+years?|${LONG_UNIT}(?:-plus)?)\\b`
-const LONG_YEARS = `(?:${LONG_COUNT}[\\s-]+years|${LONG_UNIT}(?:-plus)?)\\b`
+const LONG_UNIT = '(?:[Aa]|[Tt]wo|[Mm]y|[Tt]he(?:\\s+(?:last|past))?)\\s+decades?'
+// "… and change", "… or so", "… and a half" after the count or the unit.
+const ROUGHLY = '(?:\\s+(?:and\\s+change|or\\s+so|and\\s+a\\s+half))?'
+const YEARS = `(?:${COUNT}[\\s-]+(?:years?|yrs?)|${LONG_UNIT}(?:-plus)?)${ROUGHLY}\\b`
+const LONG_YEARS = `(?:${LONG_COUNT}[\\s-]+(?:years|yrs)|${LONG_UNIT}(?:-plus)?)${ROUGHLY}\\b`
 const QUALIFIER =
-  '(?:(?:[Nn]early|[Aa]lmost|[Aa]bout|[Rr]oughly|[Aa]round|[Cc]lose\\s+to|[Mm]ore\\s+than|[Oo]ver|[Ww]ell\\s+over|[Jj]ust\\s+over|[Aa]t\\s+least|[Ss]ome)\\s+)?(?:[Tt]he\\s+(?:last|past|better\\s+part\\s+of|course\\s+of)\\s+)?'
+  '(?:(?:[Nn]early|[Aa]lmost|[Aa]bout|[Rr]oughly|[Aa]round|[Cc]lose\\s+to|[Mm]ore\\s+than|[Oo]ver|[Ww]ell\\s+over|[Jj]ust\\s+over|[Aa]t\\s+least|[Ss]ome)\\s+)?(?:(?:[Mm]ost|[Mm]uch|[Tt]he\\s+bulk)\\s+of\\s+)?(?:[Tt]he\\s+(?:last|past|better\\s+part\\s+of|course\\s+of)\\s+)?'
 
 // Workplaces and fields. The employer is a workplace, not a modifier or a
-// possessor ("at Thryv", not "Thryv’s biggest customer"). The Army includes
+// possessor ("at Thryv", not "Thryv’s biggest customer", "Thryv headquarters",
+// "HomeVestors events", "HomeVestors franchise owners"). The Army includes
 // its U.S. forms and is not an organisation named after it ("the Army Corps
 // of Engineers"); in the service forms (SERVICE_UNIT), lower-case "army"
 // counts too ("I joined the army", "my army years"), but not "an army of
@@ -121,7 +127,7 @@ const QUALIFIER =
 const FIELD =
   '(?:[Rr]evenue\\s+[Oo]p(?:eration)?s|[Rr]ev\\s?[Oo]ps|[Ss]ales\\s+[Oo]p(?:eration)?s|[Mm]arketing\\s+[Oo]p(?:eration)?s|[Bb]usiness\\s+[Ss]ystems|[Oo]perations|[Ss]ales|[Mm]arketing|[Aa]nalytics|[Cc]onsulting|[Ee]nablement|[Ss]oftware|[Tt]ech(?:nology)?|SaaS|B2B|IT|[Ii]ndustry|[Ff]ield|[Tt]renches|[Bb]usiness)'
 const EMPLOYER_NAME = '(?:Thryv|HomeVestors)'
-const EMPLOYER_PLACE = `${EMPLOYER_NAME}(?:\\s+of\\s+America)?\\b(?!['’])`
+const EMPLOYER_PLACE = `${EMPLOYER_NAME}(?:\\s+of\\s+America)?\\b(?!['’])(?!\\s+(?:headquarters|HQ|offices?|events?|conferences?|summits?|meetups?|booths?|customers?|clients?|users?|reps?|franchise(?:\\s+(?:owners?|locations?|offices?))?|franchisees?|partners?|accounts?|products?|platform|software|apps?|data|stores?|locations?|sites?|campus|buildings?)\\b)`
 // "with Thryv" as the author's employer, not "with HomeVestors franchise
 // owners": nothing but punctuation or a time or role word after it.
 const EMPLOYER_WITH = `with\\s+(?:the\\s+)?${EMPLOYER_PLACE}(?=\\s*(?:[,;:.!?—–)]|$)|\\s+(?:for|since|as|in|from|until|through|and|before|after|now|ever|full-time)\\b)`
@@ -131,14 +137,19 @@ const SERVICE_UNIT = `(?:${ARMY_ANY}(?:\\s+National\\s+Guard)?|National\\s+Guard
 const UNIT = `(?:${SERVICE_UNIT}|uniform)`
 // The unit as a place of service, not an organisation or a modifier: "the
 // National Guard Bureau", "a National Guard recruiter".
-const UNIT_NP = `(?:the\\s+${SERVICE_UNIT}|(?:the\\s+)?(?:Texas\\s+)?(?:Army\\s+)?National\\s+Guard)(?![\\p{L}'’])(?!\\s+(?!National\\s)\\p{Lu}\\p{Ll})(?!\\s+(?:recruit|bureau|contract|procure|vendor|budget|account|customer|client|market)\\p{Ll}*)`
+const UNIT_NP = `(?:the\\s+${SERVICE_UNIT}|(?:the\\s+)?(?:Texas\\s+)?(?:Army\\s+)?National\\s+Guard)(?![\\p{L}'’])(?!\\s+(?!National\\s)\\p{Lu}\\p{Ll})(?!\\s+(?:recruit|bureau|contract|procure|vendor|budget|account|customer|client|market|surplus|store|shop|museum|podcast|book|film|movie|show|website|ad|ads|advert|commercial|event|office|headquarter|HQ|building|base)\\p{Ll}*)`
 
+// A career role: "a RevOps veteran", "an analyst", "the sales ops lead", "a
+// soldier"; not "a HubSpot customer", "a youth league coach", "a homeowner".
+const ROLE_NOUN =
+  '(?:veteran|vet|pro|professional|practitioner|operator|leader|analyst|consultant|specialist|manager|director|administrator|admin|marketer|seller|engineer|architect|strategist)'
+const AS_ROLE = `\\s+as\\s+(?:an?|the)\\s+(?:[\\p{L}&/-]+\\s+){0,3}?(?:${ROLE_NOUN}|soldier|lead|head|rep|representative|associate|coordinator|supervisor|officer|contractor|employee|SDR|BDR|AE)s?\\b`
 // What follows the count when the years are a career (CAREER_TAIL): "of (…)
 // experience", "' experience", "of RevOps work/roles", "in revenue
-// operations", "at Thryv", "in the Army", "as a …". Where the years are
+// operations", "at Thryv", "in the Army", "as a <role>". Where the years are
 // already the author's (AUTHOR_TAIL), a tool ("in Salesforce") or any
 // capitalised workplace ("at Acme", not "at Thryv’s customer") also counts.
-const CAREER_TAIL = `(?:(?:['’]\\s+|\\s+of\\s+)(?:[\\p{L}&/-]+\\s+){0,6}?(?:experience|expertise|service|consulting)\\b|\\s+of\\s+(?:[\\p{L}&/-]+\\s+){0,2}?${FIELD}\\s+(?:work|roles?|jobs?)\\b|\\s+(?:in|inside|within|across)\\s+(?:(?:the|this|my)\\s+)?(?:[\\p{L}&/-]+\\s+){0,2}?(?:${FIELD}|${UNIT})\\b|\\s+(?:at|with|for|in)\\s+(?:the\\s+)?(?:${EMPLOYER_PLACE}|${UNIT}\\b)|\\s+as\\s+an?\\s)`
+const CAREER_TAIL = `(?:(?:['’]\\s+|\\s+of\\s+)(?:[\\p{L}&/-]+\\s+){0,6}?(?:experience|expertise|service|consulting)\\b|\\s+of\\s+(?:[\\p{L}&/-]+\\s+){0,2}?${FIELD}\\s+(?:work|roles?|jobs?)\\b|\\s+(?:in|inside|within|across)\\s+(?:(?:the|this|my)\\s+)?(?:[\\p{L}&/-]+\\s+){0,2}?(?:${FIELD}|${UNIT})\\b|\\s+(?:at|with|for|in)\\s+(?:the\\s+)?(?:${EMPLOYER_PLACE}|${UNIT}\\b)|${AS_ROLE})`
 const AUTHOR_TAIL = `(?:${CAREER_TAIL}|\\s+in\\s+(?:[\\p{L}&/-]+\\s+){0,2}?(?:Salesforce|CRM)\\b|\\s+(?:at|with|for)\\s+(?!${EMPLOYER_NAME}['’])\\p{Lu})`
 // "of RevOps", "of revenue ops under my belt": a field with nothing after it
 // but punctuation, the author or a verb ("<n> years of sales data" is data).
@@ -153,16 +164,15 @@ const CAREER_GERUND =
   '(?:building|running|leading|managing|fixing|cleaning\\s+up|doing|working(?:\\s+(?:in|on|with))?|selling|designing|rebuilding|owning|automating|administering|implementing|integrating|analy[sz]ing|optimi[sz]ing|untangling|repairing|maintaining|scaling|supporting)'
 const CAREER_GERUND_PHRASE = `(?:${CAREER_GERUND}\\s+(?:[\\p{L}&/'’-]+\\s+){0,3}?${WORK_SCOPE}\\b|doing\\s+(?:this|that|it)\\b)`
 // A verb whose object is career work: "worked in sales operations", "managed
-// Salesforce integration", "run RevOps teams", "been at HomeVestors". A board
-// seat, a fantasy league, a marriage, a user group or a desk is not.
+// Salesforce integration", "run RevOps teams", "been at HomeVestors", "earned
+// my living in revenue operations". A board seat, a fantasy league, a
+// marriage, a user group or a desk is not.
 const CAREER_VERB =
-  "(?:worked|served|spent|led|managed|built|run|ran|done|been|lived|sold|fixed|designed|owned|operated|administered|consulted)\\b(?:\\s+(?!(?:and|but|so|because|while|when)\\b)[\\p{L}&/'’-]+){0,5}?\\s+"
+  "(?:worked|served|spent|led|managed|built|run|ran|done|been|lived|sold|fixed|designed|owned|operated|administered|consulted|(?:earned|made)\\s+(?:a|my)\\s+living)\\b(?:\\s+(?!(?:and|but|so|because|while|when)\\b)[\\p{L}&/'’-]+){0,5}?\\s+"
 // The scope word ends its noun phrase (or heads a team, function or system):
 // "in sales operations for …", "Salesforce integration", not "the sales
 // kickoff party", "the IT budget", "the field hockey league".
-const ROLE_NOUN =
-  '(?:veteran|vet|pro|professional|practitioner|operator|leader|analyst|consultant|specialist|manager|director|administrator|admin|marketer|seller|engineer|architect|strategist)'
-const SCOPE_END = `\\b(?=\\s+(?:for|at|with|in|across|since|and|or|as|on|that|who|which|where|${ROLE_NOUN}s?|teams?|work|roles?|functions?|orgs?|organi[sz]ations?|departments?|integrations?|automation|programs?|leadership|operations|systems|ops|engineering|strategy|management|processes)\\b|\\s*(?:[,;:.!?—–…)]|$))`
+const SCOPE_END = `\\b(?=\\s+(?:for|at|with|in|across|since|and|or|as|on|that|who|which|where|longer|ever|now|full-time|professionally|${ROLE_NOUN}s?|teams?|work|roles?|functions?|orgs?|organi[sz]ations?|departments?|integrations?|automation|programs?|leadership|operations|systems|ops|engineering|strategy|management|processes)\\b|\\s*(?:[,;:.!?—–…)]|$))`
 const CORE_SCOPE = `(?:${FIELD}|${CAREER_OBJECT}|${UNIT})${SCOPE_END}`
 const CAREER_PREDICATE = `(?:${CAREER_VERB}${WORK_SCOPE}${SCOPE_END}|(?:worked|served|been)\\s+(?:(?:at|for)\\s+(?:the\\s+)?${EMPLOYER_PLACE}|${EMPLOYER_WITH}))`
 // A noun the author is "a <n>-year …" of: "a <n>-year RevOps veteran", not
@@ -209,33 +219,39 @@ const PUT_IN_YEARS = new RegExp(
 // the last <n> years fixing broken systems", "I have worked in RevOps for <n>
 // years", "When I was at Thryv, I managed Salesforce integration … for <n>
 // years", "I've been doing this for over …", "…, and I have run RevOps teams
-// for over …". The object is career work: "I spent <n> years waiting for a
+// for over …", "I have been in RevOps longer than … — over <n> years", "I've
+// watched revenue operations evolve from the inside for <n> years". The
+// object is career work: "I spent <n> years waiting for a
 // CRM", "I have served on the board of a veterans charity for <n> years",
 // "I've been married for …", "I've used Salesforce for …" are not.
 const CAREER_TENURE = new RegExp(
-  `(?:^(?:When\\s+I\\s+was\\s+(?:at|with)\\s+[^!?]{1,60}?,?\\s+)?|[,;]\\s+(?:and\\s+|but\\s+)?)I(?:['’]ve|\\s+have)?\\s+(?:also\\s+)?(?:spent\\s+${QUALIFIER}${YEARS}(?:${AUTHOR_TAIL}|\\s+${CAREER_GERUND_PHRASE})|(?:${CAREER_VERB}${CORE_SCOPE}|(?:worked|served|been)\\s+(?:(?:at|for)\\s+(?:the\\s+)?${EMPLOYER_PLACE}|${EMPLOYER_WITH}))[^,.!?;:]{0,40}?\\s+for\\s+${QUALIFIER}${YEARS}|${CAREER_PREDICATE}[^,.!?;:]{0,40}?\\s+for\\s+${QUALIFIER}${LONG_YEARS}|(?:been\\s+doing|done)\\s+(?:this|that|it)\\b[^,.!?;:]{0,20}?\\s+for\\s+${QUALIFIER}${LONG_YEARS})`,
+  `(?:^(?:When\\s+I\\s+was\\s+(?:at|with)\\s+[^!?]{1,60}?,?\\s+)?|[,;]\\s+(?:and\\s+|but\\s+)?)I(?:['’]ve|\\s+have)?\\s+(?:also\\s+)?(?:spent\\s+${QUALIFIER}${YEARS}(?:${AUTHOR_TAIL}|\\s+${CAREER_GERUND_PHRASE})|(?:${CAREER_VERB}${CORE_SCOPE}|(?:worked|served|been)\\s+(?:(?:at|for)\\s+(?:the\\s+)?${EMPLOYER_PLACE}|${EMPLOYER_WITH}))[^,.!?;:]{0,40}?\\s+for\\s+${QUALIFIER}${YEARS}|${CAREER_PREDICATE}[^,.!?;:]{0,40}?\\s+for\\s+${QUALIFIER}${LONG_YEARS}|(?:been\\s+doing|done)\\s+(?:this|that|it)\\b[^,.!?;:]{0,20}?\\s+for\\s+${QUALIFIER}${LONG_YEARS}|${CAREER_PREDICATE}[^.!?;:]{0,80}?\\s[—–]\\s+${QUALIFIER}${YEARS}\\s*(?:[.!?…]|$)|(?:watched|seen)\\s+(?:the\\s+)?(?:[\\p{L}&/-]+\\s+){0,2}?(?:${FIELD}|${CAREER_OBJECT})\\b[^,.!?;:]{0,30}?\\bfrom\\s+the\\s+inside\\b[^,.!?;:]{0,30}?\\s+for\\s+${QUALIFIER}${YEARS})`,
   'u'
 )
 // "I'm a <n>-year RevOps veteran" (a career-length count and a career noun),
-// "I'm a RevOps leader with <n> years in …".
+// "I'm a RevOps leader with <n> years in …", "I'm <n> years deep in revenue
+// operations", "I'm going into my <ordinal> year in …" (MY_YEARS).
 const SELF_YEARS = new RegExp(
-  `^I(?:['’]m|\\s+am)\\s+an?\\s+(?:${LONG_COUNT}[\\s-]+year\\s+(?:[\\p{L}&/-]+\\s+){0,2}?${CAREER_NOUN}|[^,.!?;:]{0,60}?\\bwith\\s+${QUALIFIER}${YEARS}${AUTHOR_TAIL})`,
+  `^I(?:['’]m|\\s+am)\\s+(?:an?\\s+(?:${LONG_COUNT}[\\s-]+year\\s+(?:[\\p{L}&/-]+\\s+){0,2}?${CAREER_NOUN}|[^,.!?;:]{0,60}?\\bwith\\s+${QUALIFIER}${YEARS}${AUTHOR_TAIL})|${QUALIFIER}${YEARS}\\s+(?:deep\\s+)?(?:in|into)\\s+(?:(?:my|the)\\s+)?(?:[\\p{L}&/-]+\\s+){0,2}?(?:${FIELD}|${CAREER_OBJECT}|career)\\b)`,
   'u'
 )
 // "As someone who has spent <n> years in RevOps, I …", "As a <n>-year
 // veteran, I …", "As the person who ran sales operations at Thryv for <n>
-// years, I …". "Being a <n>-year customer of HubSpot, I …" and "As someone who
-// has spent <n> years trying to …" are not a career.
+// years, I …", "As a revenue operations professional with <n> years of
+// experience, I …", "As someone with <n> years in RevOps, I …". "Being a
+// <n>-year customer of HubSpot, I …" and "As someone who has spent <n> years
+// trying to …" are not a career.
 const AS_SOMEONE = new RegExp(
-  `^(?:As|Being)\\s+(?:an?\\s+(?:[\\p{L}&/-]+\\s+){0,3}?${LONG_COUNT}[\\s-]+year\\s+(?:[\\p{L}&/-]+\\s+){0,2}?${CAREER_NOUN}|(?:someone|(?:the|a|an)\\s+(?:person|one|guy))\\s+who(?:['’]s|\\s+has)?\\s+(?:spent|worked|been|ran|run|led|managed|served)\\s+(?:[^,.!?]{0,60}?\\b${YEARS}(?:${CAREER_TAIL}|\\s+${CAREER_GERUND_PHRASE})|(?:[^,.!?]{0,40}?\\b)?(?:${FIELD}|${EMPLOYER_PLACE})[^,.!?]{0,40}?\\bfor\\s+${QUALIFIER}${YEARS}))[^,.!?]{0,80},\\s*${AUTHOR_I}`,
+  `^(?:As|Being)\\s+(?:(?:someone|(?:an?|the)\\s+[^,.!?]{1,60}?)\\s+with\\s+${QUALIFIER}${YEARS}(?:${CAREER_TAIL}|${OF_FIELD})|an?\\s+(?:[\\p{L}&/-]+\\s+){0,3}?${LONG_COUNT}[\\s-]+year\\s+(?:[\\p{L}&/-]+\\s+){0,2}?${CAREER_NOUN}|(?:someone|(?:the|a|an)\\s+(?:person|one|guy))\\s+who(?:['’]s|\\s+has)?\\s+(?:spent|worked|been|ran|run|led|managed|served)\\s+(?:[^,.!?]{0,60}?\\b${YEARS}(?:${CAREER_TAIL}|\\s+${CAREER_GERUND_PHRASE})|(?:[^,.!?]{0,40}?\\b)?(?:${FIELD}|${EMPLOYER_PLACE})[^,.!?]{0,40}?\\bfor\\s+${QUALIFIER}${YEARS}))[^,.!?]{0,80},\\s*${AUTHOR_I}`,
   'u'
 )
 // "<n> years in revenue operations taught me …", "<n> years at Thryv showed
 // me …", "<n> years of RevOps work has shown me …", "Spending … in revenue
 // ops has made me …", and with a career-length count an activity ("<n> years
-// of fixing CRMs taught me …"). "… shaped how I …" counts too.
+// of fixing CRMs taught me …"). "… shaped how I …", "… means I …" and "A
+// <n>-year run in revenue operations has taught me …" count too.
 const YEARS_TAUGHT_ME = new RegExp(
-  `^(?:(?:[Ss]pending|[Hh]aving\\s+spent|[Pp]utting\\s+in)\\s+)?${QUALIFIER}(?:${YEARS}(?:${AUTHOR_TAIL}|${OF_FIELD}|\\s+of\\s+(?:[\\p{L}&/-]+\\s+){0,6}?work\\b)|${LONG_YEARS}\\s+(?:of\\s+\\p{Ll}+ing\\b|${CAREER_GERUND_PHRASE}))[^.!?]{0,80}?\\b(?:taught|showed|shown|gave|given|convinced|left|shaped|made|proved|proven|reminded|turned)\\s+(?:me|how\\s+I)\\b`,
+  `^(?:(?:[Ss]pending|[Hh]aving\\s+spent|[Pp]utting\\s+in)\\s+)?(?:[Aa]n?\\s+)?${QUALIFIER}(?:${YEARS}(?:\\s+(?:run|stint|career|tenure))?(?:${AUTHOR_TAIL}|${OF_FIELD}|\\s+of\\s+(?:[\\p{L}&/-]+\\s+){0,6}?work\\b)|${LONG_YEARS}\\s+(?:of\\s+\\p{Ll}+ing\\b|${CAREER_GERUND_PHRASE}))[^.!?]{0,80}?\\b(?:(?:taught|showed|shown|gave|given|convinced|left|shaped|made|proved|proven|reminded|turned)\\s+(?:me|how\\s+I)|means\\s+(?:that\\s+)?I)\\b`,
   'u'
 )
 // A fronted tenure: "With/After/In/Over <n> years in RevOps(,) I …", "After
@@ -255,9 +271,10 @@ const HAVING_YEARS = new RegExp(
   'u'
 )
 // A bare tenure joined to the author: "<n> years in revenue operations and I
-// still …"; "<n> years in, the function still …" is not the author's.
+// still …", "<n> years of building revenue systems and I still …"; "<n> years
+// in, the function still …" is not the author's.
 const YEARS_AND_I = new RegExp(
-  `^${QUALIFIER}${YEARS}${CAREER_TAIL}\\s*,?\\s+and\\s+${MAIN_AUTHOR}`,
+  `^${QUALIFIER}${YEARS}(?:${CAREER_TAIL}|\\s+(?:of\\s+)?${CAREER_GERUND_PHRASE})\\s*,?\\s+and\\s+${MAIN_AUTHOR}`,
   'u'
 )
 // The persona's tenure in its field ("<n>+ years in revenue operations",
@@ -274,11 +291,11 @@ const PERSONA_FIELD_YEARS = new RegExp(
   `^(?:(?:[Ww]ith|[Aa]fter|[Oo]ver|[Aa]cross|[Ff]or|[Ff]ollowing|[Hh]aving\\s+spent)\\s+)?(?:(?:[Mm]ore\\s+than|[Oo]ver|[Ww]ell\\s+over)\\s+${digitsOrWord(PERSONA_TENURE)}|${digitsOrWord(PERSONA_TENURE)}(?:\\+|-plus))[\\s-]+years\\s+(?:in|of)\\s+${PERSONA_FIELD}\\b(?:\\s+(?:and|&)\\s+${FIELD})?(?:\\s*(?:[.!?…:;—–]|$)|[^,.!?]{0,80},\\s*(?:${MAIN_AUTHOR}|${MAIN_IMPERSONAL}))`,
   'u'
 )
-// The persona's Thryv tenure ("<n> years at Thryv") opening the sentence,
-// fronted or bare, whatever the main clause: no one else's years at Thryv are
-// written that way.
+// The persona's Thryv tenure ("<n> years at Thryv", "<n> years of sales
+// operations at Thryv") opening the sentence, fronted or bare, whatever the
+// main clause: no one else's years at Thryv are written that way.
 const PERSONA_THRYV_YEARS = new RegExp(
-  `^(?:(?:[Ww]ith|[Aa]fter|[Oo]ver|[Aa]cross|[Ff]or|[Ff]ollowing|[Hh]aving\\s+spent)\\s+)?${digitsOrWord(THRYV_TENURE)}[\\s-]+years\\s+(?:at|with)\\s+Thryv\\b`,
+  `^(?:(?:[Ww]ith|[Aa]fter|[Oo]ver|[Aa]cross|[Ff]or|[Ff]ollowing|[Hh]aving\\s+spent)\\s+)?${digitsOrWord(THRYV_TENURE)}[\\s-]+years\\s+(?:(?:of|in|running|doing|leading|managing)\\s+[^,.!?;:]{1,40}?\\s+)?(?:at|with)\\s+Thryv\\b`,
   'u'
 )
 // A career-length fronted tenure at any workplace, with the author's I after
@@ -294,29 +311,40 @@ const FRONTED_WORKPLACE = new RegExp(
 // Years the author owns: "My <n> years at Thryv taught me …", "In my <n> years
 // of consulting, …", "In my <n>-plus years running RevOps, …", "my <n>-year
 // career", "My <n>-year run at Thryv", "My career in revenue operations
-// spans <n>+ years", "My background: <n>+ years in …", and "my" with the long
-// unit ("My … in revenue operations has been …").
+// spans <n>+ years", "My background: <n>+ years in …", "My background is <n>
+// years of …", "my <ordinal> year in revenue operations" (fifth and up), and
+// "my" with the long unit ("My … in revenue operations has been …").
+const ORDINAL =
+  '(?:fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth|thirteenth|fourteenth|fifteenth|sixteenth|seventeenth|eighteenth|nineteenth|twentieth|(?:[5-9]|[1-9]\\d)(?:th|st|nd|rd))'
 const MY_YEARS = new RegExp(
-  `\\b[Mm]y\\s+(?:${QUALIFIER}(?:(?:first|last|past)\\s+)?${YEARS}(?:${AUTHOR_TAIL}|\\s+${CAREER_GERUND_PHRASE}|\\s+(?:taught|showed|gave|have|has)\\b|\\s*,)|${COUNT}-year\\s+(?:career|tenure|stint|run)\\b|(?:career|tenure)\\b[^,.!?;:]{0,80}?\\b${YEARS}|(?:background|experience|résumé|resume|story)\\s*[:—–]\\s*${QUALIFIER}${YEARS})|\\b(?=[Mm]y\\s)${LONG_UNIT}(?:-plus)?(?:${AUTHOR_TAIL}|\\s+${CAREER_GERUND_PHRASE}|\\s+(?:taught|showed|gave|has|have|was)\\b)`,
+  `\\b[Mm]y\\s+(?:${QUALIFIER}(?:(?:first|last|past)\\s+)?${YEARS}(?:${AUTHOR_TAIL}|\\s+${CAREER_GERUND_PHRASE}|\\s+(?:taught|showed|gave|have|has)\\b|\\s*,)|${COUNT}-year\\s+(?:career|tenure|stint|run)\\b|(?:career|tenure)\\b[^,.!?;:]{0,80}?\\b${YEARS}|(?:background|experience|résumé|resume|story)(?:\\s*[:—–]|\\s+(?:is|was|includes))\\s*${QUALIFIER}${YEARS}|${ORDINAL}\\s+year\\s+(?:in|at|with|as|of|doing|running|building|working(?:\\s+(?:in|at|for))?)\\s+(?:(?:the|an?)\\s+)?(?:[\\p{L}&/-]+\\s+){0,3}?(?:${FIELD}|${CAREER_OBJECT}|${EMPLOYER_PLACE}|${SERVICE_UNIT})\\b)|\\b(?=[Mm]y\\s)${LONG_UNIT}(?:-plus)?(?:${AUTHOR_TAIL}|\\s+${CAREER_GERUND_PHRASE}|\\s+(?:taught|showed|gave|has|have|was)\\b)`,
   'u'
 )
 // A field the author has done for years: "Revenue operations has been my job
 // for over <n> years", "Sales operations at Thryv was my job for <n> years",
 // "For <n>+ years, revenue operations and business systems have been my day
-// job".
+// job", "Revenue ops has paid my bills for <n>-plus years".
 const MY_WORK = '(?:has|have)\\s+been\\s+my|(?:was|is)\\s+my'
 const MY_JOB = new RegExp(
-  `\\b(?:${MY_WORK})\\s+(?:day\\s+)?(?:job|career|work|profession|trade)\\s+for\\s+${QUALIFIER}${YEARS}|^(?:[Ff]or|[Oo]ver)\\s+${QUALIFIER}${YEARS},[^.!?]{0,80}?\\b(?:${MY_WORK})\\s+(?:day\\s+)?(?:job|career|work|profession|trade)\\b`,
+  `\\b(?:${MY_WORK})\\s+(?:day\\s+)?(?:job|career|work|profession|trade)\\s+for\\s+${QUALIFIER}${YEARS}|^(?:${FIELD}|${CAREER_OBJECT})\\b[^,.!?;:]{0,30}?\\b(?:has|have)\\s+paid\\s+my\\s+bills\\s+for\\s+${QUALIFIER}${YEARS}|^(?:[Ff]or|[Oo]ver)\\s+${QUALIFIER}${YEARS},[^.!?]{0,80}?\\b(?:${MY_WORK})\\s+(?:day\\s+)?(?:job|career|work|profession|trade)\\b`,
   'u'
 )
+const CAREER_ENTRY = `(?:first\\s+)?(?:started(?:\\s+out)?\\s+(?:in|at)|began\\s+(?:in|at)|got\\s+into|moved\\s+into|broke\\s+into|entered)\\s+(?:the\\s+)?(?:[\\p{L}&/-]+\\s+){0,2}?(?:${FIELD}|${CAREER_OBJECT})${SCOPE_END}`
 // A career since a start year, up to 2029: "I've worked in RevOps since
 // <year>", "I've been at HomeVestors since July <year>", "I've been building
 // revenue systems (at SaaS companies) since <year>", "Since <year>, I've
-// worked in …". The place must be career work: "I've been in Salesforce since
-// …", "I've been at this desk since …", "I have used HubSpot since …" and
-// "I've tracked it since …" are not.
+// worked in …", "Since <year> I've made a living fixing revenue systems". The
+// place must be career work: "I've been in Salesforce since …", "I've been at
+// this desk since …", "I have used HubSpot since …", "I've tracked it since …"
+// and "I've been running pipelines through the same scoring model since …"
+// (SINCE_END) are not.
+// After the career object only a workplace, a span or the year: "building
+// revenue systems at SaaS companies since …", not a tool ("running pipelines
+// through the same scoring model", "building pipelines on top of the same
+// spreadsheet").
+const SINCE_END = '\\b(?=\\s+(?:at|for|in|across|since|and|or)\\b|\\s*(?:[,;:.!?—–…)]|$))'
 const START_YEAR = '(?:\\p{Lu}\\p{Ll}+\\s+)?(?:19\\d\\d|20[0-2]\\d)\\b'
-const SINCE_SCOPE = `(?:been\\s+(?:in|at|with)\\s+(?:the\\s+)?(?:${FIELD}|${CAREER_OBJECT}|${SERVICE_UNIT}|${EMPLOYER_PLACE})\\b|(?:been\\s+)?(?:work(?:ed|ing)\\s+(?:in|at|for|as)\\b|serv(?:ed|ing)\\s+(?:in|as)\\b|(?:built|building|run|running|led|leading|managed|managing|done|doing)\\s+(?:[\\p{L}&/-]+\\s+){0,2}?${CAREER_OBJECT}\\b))`
+const SINCE_SCOPE = `(?:been\\s+(?:in|at|with)\\s+(?:the\\s+)?(?:${FIELD}|${CAREER_OBJECT}|${SERVICE_UNIT}|${EMPLOYER_PLACE})\\b|(?:been\\s+)?(?:work(?:ed|ing)\\s+(?:in|at|for|as)\\b|serv(?:ed|ing)\\s+(?:in|as)\\b|(?:built|building|run|running|led|leading|managed|managing|done|doing)\\s+(?:[\\p{L}&/-]+\\s+){0,2}?${CAREER_OBJECT}${SINCE_END}|(?:made|earned)\\s+(?:a|my)\\s+living\\b))`
 const SINCE_CAREER = new RegExp(
   `^${PERFECT_I}\\s+${SINCE_SCOPE}[^,.!?;:]{0,60}?\\bsince\\s+${START_YEAR}|^Since\\s+${START_YEAR},?\\s+${PERFECT_I}\\s+${SINCE_SCOPE}`,
   'u'
@@ -327,10 +355,14 @@ const SINCE_CAREER = new RegExp(
 // <n> years I have worked in sales operations …", "Over the past <n>
 // years, I've built pipelines …", "For <n>+ years I've lived inside CRMs"
 // (a career-length count and career work; "For <n> years, I've watched buyers
-// …" stays), and "I've spent (most of) my career in …" (a whole career, no
-// count).
+// …" stays), "I've spent (most of) my career in …" and "Most of my career has
+// been spent inside …" (a whole career, no count), "I've had a <n>-year career
+// in …", "It's been <n> years since I started in sales operations", "It took
+// me <n> years in RevOps to …", "The <n> years I've spent in revenue
+// operations …", "In the … I've spent running revenue operations, …" and
+// "<n> years — that's how long I've been in revenue operations".
 const CAREER_CLAUSE = new RegExp(
-  `^${QUALIFIER}${YEARS}\\s+into\\s+(?:(?:my|this|the)\\s+)?(?:[\\p{L}&/-]+\\s+){0,3}?(?:career\\b|(?:${FIELD}|job)\\b[^.!?]{0,60}?(?:,\\s*|\\s)${MAIN_AUTHOR})|^${QUALIFIER}${LONG_YEARS}\\s+ago,?\\s+I\\s+(?:(?:started|began|got\\s+my\\s+start)\\s+(?:out\\s+)?(?:in|at|as|with)\\b|(?:took|landed|got)\\s+my\\s+first\\s+(?:job|role|position)\\b)|^(?:[Ff]or|[Oo]ver|[Aa]fter|[Ww]ith|[Aa]cross)\\s+${QUALIFIER}(?:(?:first|last|past)\\s+)?${LONG_YEARS}\\s*,?\\s*I(?:['’]ve|\\s+have)?\\s+${CAREER_PREDICATE}|^I(?:['’]ve|\\s+have)?\\s+(?:spent|built)\\s+(?:(?:most|much|all|the\\s+bulk)\\s+of\\s+)?my\\s+(?:entire\\s+|whole\\s+|early\\s+)?career\\b`,
+  `^${QUALIFIER}${YEARS}\\s+into\\s+(?:(?:my|this|the)\\s+)?(?:[\\p{L}&/-]+\\s+){0,3}?(?:career\\b|(?:${FIELD}|job)\\b[^.!?]{0,60}?(?:,\\s*|\\s)${MAIN_AUTHOR})|^${QUALIFIER}${LONG_YEARS}\\s+ago,?\\s+I\\s+(?:(?:started|began|got\\s+my\\s+start)\\s+(?:out\\s+)?(?:in|at|as|with)\\b|(?:took|landed|got)\\s+my\\s+first\\s+(?:job|role|position)\\b)|^(?:[Ff]or|[Oo]ver|[Aa]fter|[Ww]ith|[Aa]cross)\\s+${QUALIFIER}(?:(?:first|last|past)\\s+)?${LONG_YEARS}\\s*,?\\s*I(?:['’]ve|\\s+have)?\\s+${CAREER_PREDICATE}|^I(?:['’]ve|\\s+have)?\\s+(?:spent|built)\\s+(?:(?:most|much|all|the\\s+bulk)\\s+of\\s+)?my\\s+(?:entire\\s+|whole\\s+|early\\s+)?career\\b|^(?:[Mm]ost|[Mm]uch|[Aa]ll|[Tt]he\\s+bulk)\\s+of\\s+my\\s+(?:(?:entire|whole|working|professional)\\s+)?career\\s+(?:has\\s+been|was|went)\\s+(?:spent\\s+)?(?:in|inside|at|with|on|into|building|running|fixing|working|doing|cleaning)\\b|^I(?:['’]ve|['’]d|\\s+have|\\s+had)?\\s+(?:had|built|enjoyed)\\s+an?\\s+${QUALIFIER}${COUNT}[\\s-]+year\\s+(?:career|tenure)\\b|^It(?:['’]s|\\s+has)\\s+been\\s+${QUALIFIER}${YEARS}\\s+since\\s+I\\s+(?:first\\s+)?(?:started|began|got|took|joined|entered|moved|landed|broke)\\b[^,.!?;:]{0,40}?\\b(?:${FIELD}|${CAREER_OBJECT}|${EMPLOYER_PLACE}|${SERVICE_UNIT}|career|first\\s+job)\\b|^It\\s+took\\s+me\\s+${QUALIFIER}${YEARS}(?:${AUTHOR_TAIL}|\\s+(?:of\\s+)?${CAREER_GERUND_PHRASE})|^(?:(?:[Ii]n|[Oo]ver|[Dd]uring|[Aa]cross|[Ff]or|[Aa]fter)\\s+)?(?:${LONG_UNIT}|(?:[Tt]he|[Tt]hose|[Tt]hese|[Aa]ll\\s+(?:the|those))\\s+(?:(?:last|past)\\s+)?${COUNT}[\\s-]+years)\\s+(?:that\\s+)?I(?:['’]ve|\\s+have|['’]d|\\s+had)?\\s+(?:spent|worked|been|put\\s+in)(?:${CAREER_TAIL}|\\s+${CAREER_GERUND_PHRASE})|^${QUALIFIER}${YEARS}\\s*[—–:,]\\s*that['’]s\\s+how\\s+long\\s+I(?:['’]ve|\\s+have)\\s+(?:been|worked|spent)(?:${CAREER_TAIL}|\\s+${CAREER_GERUND_PHRASE})`,
   'u'
 )
 // A gerund phrase as the subject, the author as its object: "Leading sales
@@ -338,6 +370,13 @@ const CAREER_CLAUSE = new RegExp(
 // years …" names no career work.
 const GERUND_SUBJECT = new RegExp(
   `^(?:Leading|Running|Managing|Working|Doing|Building|Serving|Fixing)\\s+(?:[^,.!?;:]{0,40}?\\b)?(?:${FIELD}|${CAREER_OBJECT}|${EMPLOYER_NAME})\\b[^,.!?;:]{0,40}?\\bfor\\s+${QUALIFIER}${YEARS}[^.!?]{0,60}?${MAIN_AUTHOR}`,
+  'u'
+)
+// A career start the author dates: "I started in revenue operations in <year>
+// and …", "I got into sales in <year>", "Since I got into RevOps (in <year>),
+// I've …". "I got into Salesforce in <year>" names a tool, not a career.
+const CAREER_START = new RegExp(
+  `^(?:I\\s+${CAREER_ENTRY}[^,.!?;:]{0,20}?\\bin\\s+${START_YEAR}|Since\\s+I\\s+${CAREER_ENTRY}(?:\\s+in\\s+${START_YEAR})?\\s*,\\s*${AUTHOR_I})`,
   'u'
 )
 const CAREER_FORMS = [
@@ -358,6 +397,7 @@ const CAREER_FORMS = [
   SINCE_CAREER,
   CAREER_CLAUSE,
   GERUND_SUBJECT,
+  CAREER_START,
 ]
 
 // Someone else leads the sentence: a relative, a friend, a client, a rep, a
@@ -389,45 +429,68 @@ const PERSONA_UNIT =
 // retired from the Guard"), a fronted unit before the author (FRONTED_UNIT:
 // "After the Army, I …", "Since leaving the Army in <year>, I've …", "Having
 // served in the military, I …"), possession ("my Army years", "my army years",
-// "my years in the Guard", "my time in uniform") or a lesson ("the Army taught
-// me", "military service shaped how I …"). A description stays ("I like how
+// "my years in the Guard", "my time in uniform") or a lesson with the unit as
+// the subject of the sentence or a clause ("The Army taught me", "Military
+// service from <span> shaped how I …"; "A podcast about the Army taught me"
+// and "Selling into Iraq taught me" are not). A description stays ("I like how
 // planning works in the military", "I sell to customers in the military"),
 // and so do metaphors and sayings ("the Army method"). Iraq needs the
 // author's service too ("I served in Iraq", "I did a tour in Iraq", "my year
 // in Iraq", "Iraq taught me"): "I worked with a reseller in Iraq" and "I spent
 // last quarter onboarding a distributor in Iraq" stay. The persona's role,
 // MOS and the uniform the author wore count; an adjective ("my uniform naming
-// convention") is not the uniform.
+// convention"), the present tense ("I wear a uniform of sorts at work") and
+// someone else's uniform ("the uniform of a sales rep") are not the uniform.
 const MILITARY_SERVICE = new RegExp(
   [
     `\\b[Mm]y\\s+(?:${ARMY_ANY}|[Mm]ilitary|Guard|National\\s+Guard)\\s+(?:service|career|background|experience|training|days|years|time|unit|tour|deployment|record)\\b`,
     `\\b[Mm]y\\s+(?:years|time|days|service|tours?|stint|enlistment)\\s+(?:in|with)\\s+(?:the\\s+)?${UNIT}\\b`,
-    `\\b(?:[Mm]y|[Aa]s\\s+an?(?:\\s+former)?)\\s+(?:(?:years|time|days|work)\\s+(?:of|in)\\s+)?(?:[Mm]ilitary|${ARMY})\\s+IT\\b`,
+    `\\b(?:[Mm]y|(?:[Aa]s|I\\s+was|I['’]m|I\\s+am)\\s+an?(?:\\s+former)?)\\s+(?:(?:years|time|days|work)\\s+(?:of|in)\\s+)?(?:[Mm]ilitary|${ARMY})\\s+IT\\b(?!\\s+(?:contractors?|vendors?|buyers?|customers?|consultants?)\\b)`,
     `\\b(?:in|from|into|through|out\\s+of)\\s+(?:the\\s+)?(?:[Mm]ilitary|${ARMY})\\s+IT\\b(?!\\s+(?:buyers?|departments?|budgets?|teams?|contracts?|procurement|markets?|customers?|vendors?|spend|leaders?)\\b)`,
     `\\bI\\s+(?:did|ran)\\s+(?:[Mm]ilitary|${ARMY})\\s+IT\\b`,
     `\\b[Mm]y\\s+(?:path|road|route|journey|career)\\b[^.!?;:]{0,40}?\\b(?:ran|went|led|came)\\s+through\\s+${UNIT_NP}`,
-    `\\b(?:${ARMY_ANY}|[Mm]ilitary|Guard|Iraq)(?:\\s+(?:life|service|training|years|days|IT(?:\\s+work)?))?\\s+(?:taught|showed|gave|shaped|made|prepared|trained)\\s+(?:me|my|how\\s+I)\\b`,
+    `(?:^|[,;]\\s*(?:and\\s+|but\\s+)?)(?:(?:[Yy]ears|[Tt]ime|[Dd]ays)\\s+(?:of|in)\\s+)?(?:(?:[Tt]he|[Mm]y)\\s+)?(?:${ARMY_ANY}|[Mm]ilitary|Guard|National\\s+Guard|Iraq)(?:\\s+(?:life|service|training|years|days|IT(?:\\s+work)?))?(?:\\s+(?:from|between|in)\\s+[^,.!?;:]{1,30}?)?\\s+(?:taught|showed|gave|shaped|made|prepared|trained)\\s+(?:me|my|how\\s+I)\\b`,
     `\\b(?:I['’]m|I\\s+am|I\\s+was|[Aa]s)\\s+an?\\s+(?:(?:former|proud|retired|disabled)\\s+)?(?:combat|military|${ARMY}|war|Iraq(?:\\s+[Ww]ar)?)\\s+(?:veteran|vet)\\b`,
     `\\b(?:I['’]m|I\\s+am|I\\s+was|[Aa]s)\\s+an?\\s+(?:(?:former|proud|retired|disabled)\\s+)?(?:veteran|vet)(?=\\s*(?:[,;:.!?—–)]|$)|\\s+(?:and|who|myself|too|so|turned)\\b|\\s+of\\s+the\\s+(?:${ARMY}|National\\s+Guard|Guard|military|Iraq\\s+[Ww]ar)\\b)`,
     `\\b(?:I['’]m|I\\s+am|I\\s+was|[Aa]s\\s+an?)\\s+(?:an?\\s+)?(?:ex-|former\\s+)(?:military|${ARMY_ANY}|Guard(?:sman)?|soldier|service\\s?member)\\b`,
     `(?:${AUTHOR_I}(?:\\s+(?:was|got|had\\s+been|have\\s+been|also))?\\s+deployed|\\b[Mm]y\\s+(?:(?:first|second|last|only|combat|military|overseas|year-long)\\s+)?deployment)\\s+(?:to|in|into)\\s+(?:Iraq|Afghanistan|Kuwait|the\\s+Middle\\s+East|combat|a\\s+war\\s+zone)\\b`,
     '\\bdeployed\\s+with\\s+my\\s+unit\\b',
     `(?:\\b[Mm]y|${AUTHOR_I}\\s+(?:did|completed|served)\\s+(?:an?|one|${COUNT_WORDS}))\\s+(?:combat|military|wartime)\\s+deployments?\\b`,
-    `${AUTHOR_I}(?:\\s+(?:also|later|then|once|first))?\\s+(?:served|was\\s+stationed|spent|did)\\s+(?:(?:an?|one|${COUNT_WORDS}|several|many)\\s+(?:years?|months?|tours?|deployments?|stints?)\\s+)?(?:as\\s+an?\\s+[^,.!?;:]{1,30}?\\s+)?(?:in|to)\\s+Iraq\\b`,
+    // A stint in Iraq: "I served in Iraq", "I spent a year downrange in Iraq";
+    // a day, a week or a month is a trip ("I spent a month in Iraq setting up a
+    // distributor’s CRM").
+    `${AUTHOR_I}(?:\\s+(?:also|later|then|once|first))?\\s+(?:(?:served|was\\s+stationed|did)\\s+(?:(?:an?|one|${COUNT_WORDS}|several|many)\\s+(?:years?|months?|tours?|deployments?|stints?)\\s+)?|spent\\s+(?:(?:an?|one)\\s+(?:year|tour|deployment|stint)|(?:${COUNT_WORDS}|several|many)\\s+(?:years|months|tours|deployments|stints))\\s+)(?:(?:downrange|overseas|deployed)\\s+)?(?:as\\s+an?\\s+[^,.!?;:]{1,30}?\\s+)?(?:in|to)\\s+Iraq\\b`,
     '\\b[Mm]y\\s+(?:(?:first|second|last|only)\\s+)?(?:tours?|years?|months?|time|service|deployment|stint)\\s+in\\s+Iraq\\b',
-    '\\bIraq\\s+(?:was|is)\\s+where\\s+I\\s+(?:(?:first|really|finally)\\s+)?(?:served|deployed|learned|was\\s+stationed)\\b',
+    '\\bIraq\\s+(?:was|is)\\s+(?:where\\s+I\\s+(?:(?:first|really|finally)\\s+)?(?:served|deployed|learned|was\\s+stationed)\\b|my\\s+(?:(?:first|real|biggest|best|hardest|toughest)\\s+){0,2}(?:lesson|teacher|classroom|school|introduction|education|proving\\s+ground)\\b)',
     `${AUTHOR_I}\\s+(?:spent|was|were)\\s+(?:(?!who\\b)[\\p{L}'’-]+\\s+){0,4}?(?:deployed|stationed)\\s+(?:in|to)\\s+Iraq\\b`,
-    `^In\\s+Iraq,\\s+(?:${AUTHOR_I}|and\\s+later\\b)`,
+    `^In\\s+Iraq,?\\s+(?:${AUTHOR_I}|and\\s+later\\b)`,
+    // "Deploying to Iraq with the Guard is still the hardest project I’ve …"
+    '^(?:Deploying|Serving|Being\\s+deployed)\\s+(?:to|in)\\s+Iraq\\b',
+    // The author's military job or MOS: "My MOS was 25B", "Twenty-five Bravo
+    // was my job in the Guard", "Signal support in the National Guard was my
+    // first IT job".
+    '\\b[Mm]y\\s+MOS\\b|\\b(?:[Tt]wenty-five|[Tt]wo-five|25)\\s+Bravo\\b',
+    `\\b[Mm]y\\s+(?:(?:first|old|last|only|main)\\s+)?(?:[\\p{L}-]+\\s+)?(?:job|role|work|position)\\s+in\\s+${UNIT_NP}`,
+    `\\bin\\s+${UNIT_NP}\\s+(?:was|is)\\s+my\\s+(?:(?:first|old|last|only|main)\\s+)?(?:[\\p{L}-]+\\s+)?(?:job|role|career|work)\\b`,
+    // "I'm prior service", "As someone who wore the uniform, I …", "As someone
+    // who served in the Guard, I …", "Like a lot of veterans, I came to …",
+    // "Fellow veterans often ask me …" (the author is one of them).
+    `${AUTHOR_I}(?:\\s+(?:am|was))?\\s+(?:an?\\s+)?prior[-\\s]service\\b`,
+    `^(?:As|Being)\\s+(?:someone|(?:the|a|an)\\s+(?:person|one|guy))\\s+who(?:['’]s|\\s+has)?\\s+(?:wor[en]\\s+(?:the|a)\\s+uniform|served\\s+(?:in|with)\\s+(?:${UNIT_NP}|Iraq)|served\\s+(?:my|this|our)\\s+country|deployed\\s+(?:to|overseas)|enlisted)\\b[^,.!?]{0,60},\\s*${AUTHOR_I}`,
+    `^Like\\s+(?:a\\s+lot\\s+of|lots\\s+of|many|most|other|plenty\\s+of|so\\s+many)\\s+(?:(?:other|fellow|former)\\s+)?(?:veterans|vets|soldiers|service\\s?members|Guardsmen)\\b(?:\\s+(?!(?:I|who|that|we|you)\\b)[\\p{L}-]+){0,4},\\s*${AUTHOR_I}`,
+    '\\b[Ff]ellow\\s+(?:veterans|vets|soldiers|service\\s?members|Guardsmen)\\b',
     '(?:^|[,(—–:]\\s*)(?:IT|Information\\s+Technology)\\s+Specialist\\b',
     "\\b(?:[Aa]s|I\\s+was|I['’]m|I\\s+am|I\\s+served\\s+as)\\s+(?:an?\\s+)?(?:(?:former|retired)\\s+)?(?:Army\\s+)?(?:IT|Information\\s+Technology)\\s+[Ss]pecialist\\b",
     "\\b(?:[Aa]s|I\\s+was|I['’]m|I\\s+am)\\s+an?\\s+(?:former\\s+)?25B\\b",
     '\\(25B\\)',
-    `${AUTHOR_I}(?:\\s+(?:have|had|also|once|proudly|still|first))?\\s+(?:wore|wear|worn|traded|hung\\s+up|took\\s+off|put\\s+on)\\s+(?:the|a|my)\\s+(?:(?:Army|Guard|military)['’]s?\\s+)?uniform\\b`,
+    `${AUTHOR_I}(?:\\s+(?:have|had|also|once|proudly|still|first))?\\s+(?:wore|worn|traded|hung\\s+up|took\\s+off|put\\s+on)\\s+(?:the|a|my)\\s+(?:(?:Army|Guard|military)['’]s?\\s+)?uniform(?:\\s+of\\s+(?:the\\s+)?${SERVICE_UNIT})?\\b(?!\\s+of\\b)`,
     `${AUTHOR_I}\\s+(?:served|spent|did|put\\s+in)\\s+(?:[^,.!?;:]{0,20}?\\s+)?in\\s+uniform\\b`,
     '\\b(?:[Tt]raded|[Hh]ung\\s+up|[Ss]wapped)\\s+my\\s+(?:rifle|fatigues|combat\\s+boots|dog\\s+tags)\\b',
     '\\bserv(?:e|ed|ing)\\s+my\\s+country\\b',
-    `^(?:[Ff]rom\\s+)?${SERVICE_SPAN[0]}\\s*(?:-|–|—|to|through|until)\\s*${SERVICE_SPAN[1]}\\b`,
-    `^[Bb]etween\\s+${SERVICE_SPAN[0]}\\s+and\\s+${SERVICE_SPAN[1]}\\b`,
+    // The service span fronted, before the author or as a fragment: "From
+    // <span>, I kept networks running", "<span>: Texas Army National Guard";
+    // "From <span>, my favorite CRM vendor shipped …" is not the author's.
+    `^(?:(?:[Ff]rom\\s+)?${SERVICE_SPAN[0]}\\s*(?:-|–|—|to|through|until)\\s*${SERVICE_SPAN[1]}|[Bb]etween\\s+${SERVICE_SPAN[0]}\\s+and\\s+${SERVICE_SPAN[1]})\\b(?=,?\\s*${AUTHOR_I}|\\s*(?:[:—–(]|$))`,
     `\\bI\\s+(?:spent|served)\\s+(?:from\\s+)?${SERVICE_SPAN[0]}\\s*(?:-|–|—|to|through|until)\\s*${SERVICE_SPAN[1]}\\b`,
   ].join('|'),
   'u'
@@ -436,10 +499,18 @@ const MILITARY_SERVICE = new RegExp(
 // spent <n> years in the Texas Army National Guard", "I was in the military",
 // "I learned discipline in the Army", "I served two tours with the Guard", "I
 // joined the U.S. Army", "I enlisted in …", "I came up through the Army", "I
-// retired from the Guard", "I came to RevOps straight from the Army". "I
+// retired from the Guard", "I came to RevOps straight from the Army", "I swore
+// in at eighteen and spent <n> years in the Guard". The words between the verb
+// and the unit stay the author's: no relative clause or other person ("I worked
+// with a VP who served … in the Army", "I learned this trick from a sergeant in
+// the Guard"), no description ("I started reading about how planning works in
+// the military") and no visit ("I spent a week with the Guard learning …"). "I
 // interviewed a candidate who retired from the military" is the candidate's.
+const RANK =
+  '(?:sergeant|sarge|officer|recruiter|colonel|captain|commander|lieutenant|major|general|corporal|private|chaplain|instructor|veteran|vet|VP)'
+const OWN_GAP = `(?:(?!\\b(?:who|whose|whom|which|that|about|how|why|what|whether|afternoon|morning|evening|day|days|week|weeks|weekend|hour|hours)\\b|\\bfrom\\s+(?:an?|the|this|that|one|some|my|our)\\s+(?:[\\p{L}-]+\\s+)?(?:${PEOPLE}|${RANK})\\b)[^,.!?;:]){0,50}?`
 const AUTHOR_UNIT = new RegExp(
-  `${AUTHOR_I}(?:\\s+(?:have|had|also|first|then|later|once|proudly))?(?:\\s+(?:served|learned|trained|spent|worked|started|stationed|did)\\b[^,.!?;:]{0,50}?\\s+in|\\s+(?:served|trained|deployed|spent|did)\\b[^,.!?;:]{0,50}?\\s+with|\\s+(?:was|were|been)\\s+(?:in|with)|\\s+(?:joined|left|enlisted\\s+in|came\\s+up\\s+through|(?:came|got)\\s+out\\s+of|(?:separated|retired|transitioned|switched|moved(?:\\s+over)?)\\s+from|transitioned\\s+out\\s+of|came\\s+(?:to\\s+[^,.!?;:]{1,30}?\\s+)?(?:straight\\s+)?from))\\s+${UNIT_NP}`,
+  `${AUTHOR_I}(?:\\s+(?:have|had|also|first|then|later|once|proudly|already|previously|originally|briefly))?(?:\\s+(?:served|learned|trained|spent|worked|started|stationed|did|swore)\\b${OWN_GAP}\\s+in|\\s+(?:served|deployed|spent|did)\\b${OWN_GAP}\\s+with|\\s+(?:was|were|been)\\s+(?:in|with)|\\s+(?:joined|left|enlisted\\s+in|came\\s+up\\s+through|(?:came|got)\\s+out\\s+of|(?:separated|retired|transitioned|switched|moved(?:\\s+over)?)\\s+from|transitioned\\s+out\\s+of|came\\s+(?:to\\s+[^,.!?;:]{1,30}?\\s+)?(?:straight\\s+)?from))\\s+${UNIT_NP}`,
   'u'
 )
 // A fronted unit before the author: "After the Army, I …", "In the Guard I
@@ -452,27 +523,31 @@ const FRONTED_UNIT = new RegExp(
 )
 // A deployment in the military sense, the author's ("my deployment", "I
 // deployed overseas", "I did two deployments"; a combat or military one is in
-// MILITARY_SERVICE), and only as a deployment, not a modifier ("my deployment checklist", "my
-// deployment plan" are software), in a sentence with no system in it: "My
-// deployment to production failed …", "After my deployment, the validation
-// rule started blocking …", "Before my last deployment, I froze every field
-// change" are releases.
+// MILITARY_SERVICE; "When my unit deployed to Iraq, I …"), and only as a
+// deployment, not a modifier ("my deployment checklist", "my deployment plan"
+// are software), in a sentence with no system in it: "My deployment to
+// production failed …", "After my deployment, the validation rule started
+// blocking …", "Before my last deployment, I froze every field change", "My
+// deployment took four hours because the permission sets did not migrate",
+// "I did two deployments, and both broke lead assignment" are releases.
 const DEPLOYMENT = new RegExp(
-  `(?:\\b[Mm]y\\s+(?:(?:overseas|first|second|last|only|year-long)\\s+)?deployments?|${AUTHOR_I}\\s+(?:did|completed|served)\\s+(?:an?|one|${COUNT_WORDS})\\s+(?:overseas\\s+)?deployments?|${AUTHOR_I}\\s+(?:was\\s+|got\\s+)?deployed\\s+(?:overseas|abroad|twice|once))(?=\\s*(?:[,;:.!?—–…)]|$)|\\s+(?:to|in|into|overseas|abroad|with|taught|showed|gave|made|shaped|changed|was|lasted|ended|took|is|as|and|I|we|my)\\b)`,
+  `(?:\\b[Mm]y\\s+(?:(?:overseas|first|second|last|only|year-long)\\s+)?deployments?|\\b[Mm]y\\s+(?:unit|battalion|platoon|squad|brigade)\\s+(?:was\\s+|got\\s+)?(?:deployed|mobilized)|${AUTHOR_I}\\s+(?:did|completed|served)\\s+(?:an?|one|${COUNT_WORDS})\\s+(?:overseas\\s+)?deployments?|${AUTHOR_I}\\s+(?:was\\s+|got\\s+)?deployed\\s+(?:overseas|abroad|twice|once))(?=\\s*(?:[,;:.!?—–…)]|$)|\\s+(?:to|in|into|overseas|abroad|with|taught|showed|gave|made|shaped|changed|was|lasted|ended|took|is|as|and|I|we|my)\\b)`,
   'u'
 )
 const SYSTEM =
-  /\b(?:production|prod|sandbox(?:es)?|Flows?|CPQ|Salesforce|HubSpot|CRM|org|instances?|validation\s+rules?|releases?|code|dashboards?|models?|cadences?|routing|scoring|feature\s+flags?|apps?|integrations?|rollback|froze|freez(?:e|es|ing)|(?:field|schema|config(?:uration)?)\s+changes?)\b/u
-// A soldier who is the author: "as a soldier", "I was a soldier", "the lens of
-// a soldier", "I still think like a soldier", "Old soldiers like me", "Once a
+  /\b(?:production|prod|sandbox(?:es)?|[Ff]lows?|CPQ|Salesforce|HubSpot|CRM|org|instances?|validation\s+rules?|releases?|code|dashboards?|models?|cadences?|routing|scoring|feature\s+flags?|apps?|integrations?|rollback|froze|freez(?:e|es|ing)|(?:field|schema|config(?:uration)?)\s+changes?|approvals?|permission\s+sets?|profiles?|data\s+loader|metadata|migrat(?:e|ed|es|ing|ion|ions)|assignment(?:\s+rules?)?|workflows?|automations?|packages?|change\s?sets?|users?|tickets?|rollouts?|staging|go-live|went\s+live)\b/u
+// A soldier who is the author: "as a soldier", "I was a (signal) soldier",
+// "Being a Guard soldier for <n> years taught me …", "the lens of a
+// soldier", "I still think like a soldier", "Old soldiers like me", "Once a
 // soldier, …", a résumé list ("soldier, sales ops lead, analyst"), or a
 // soldier's lesson the author carried ("Soldiers learn early that …; I carried
 // that into RevOps"). Similes and idioms about others stay: "the way a
 // soldier treats a weapons check", "like a soldier coaches a squad", "Reps
-// soldier on", "as soldiers holding a line", "I'm no soldier".
+// soldier on", "as soldiers holding a line", "I'm no soldier", "a toy
+// soldier", "Being a good soldier, I filled out the form".
 const SOLDIER_SELF = new RegExp(
   [
-    "\\b(?:I\\s+was|I['’]m|I\\s+am|I(?:['’]ve|\\s+have)\\s+been|[Aa]s)\\s+an?\\s+(?:(?:former|young|proud|retired|trained)\\s+)?soldier\\b(?!\\s+(?:would|might|does|did|treats|runs|prepares)\\b)",
+    "\\b(?:I\\s+was|I['’]m|I\\s+am|I(?:['’]ve|\\s+have)\\s+been|[Aa]s|[Bb]eing)\\s+an?\\s+(?:(?!(?:toy|tin|good|loyal|better)\\b)[\\p{L}-]+\\s+){0,2}?soldier\\b(?!\\s+(?:would|might|does|did|treats|runs|prepares)\\b)",
     '\\blens\\s+of\\s+an?\\s+(?:former\\s+)?soldier\\b',
     `${AUTHOR_I}\\s+(?:still\\s+|always\\s+)?(?:think|thought)\\s+like\\s+an?\\s+soldier\\b`,
     '\\b[Ss]oldiers?\\s+like\\s+me\\b',
@@ -500,10 +575,12 @@ const MY_RECORD =
 // function at the employer, or a span at the employer is the résumé; the
 // persona's own titles need no employer named.
 const EMPLOYER = new RegExp(`\\b${EMPLOYER_NAME}\\b`, 'u')
+// "As a Thryv Account Manager once told me" quotes someone else.
+const QUOTED = `(?!\\s+(?:(?:once|always|often|recently|later|then|famously|still|first)\\s+)?(?:told|tells|said|says|put|puts|explained|explains|asked|asks|likes|liked|used\\s+to|wrote|writes|reminded|warned|joked|noted)\\b)`
 const PERSONA_TITLE =
   '(?:Franchise\\s+Operations\\s+Analyst|Revenue\\s+Operations\\s+Consultant|Channel\\s+Operations\\s+Lead|Sales\\s+Operations\\s+Analyst|Business\\s+Systems\\s+Specialist|Digital\\s+Marketing\\s+Associate)'
 const PERSONA_ROLE = new RegExp(
-  `\\b(?:[Aa]s|I['’]m|I\\s+am|I\\s+was|I(?:['’]ve|\\s+have)\\s+been|I['’]m\\s+(?:\\p{Lu}\\p{Ll}+\\s+)?\\p{Lu}\\p{Ll}+,|work(?:ed|ing|s)?\\s+as|serv(?:e|ed|es|ing)\\s+as|[Mm]y\\s+(?:current\\s+|present\\s+)?(?:role|job|title|position)(?:\\s+(?:at\\s+${EMPLOYER_PLACE}|these\\s+days|today|now|right\\s+now))?\\s+(?:as|is))\\s+(?:(?:now|currently|also)\\s+)?(?:(?:an?|the)\\s+)?(?:${EMPLOYER_NAME}(?:\\s+of\\s+America)?['’]s?\\s+)?${PERSONA_TITLE}\\b|^${PERSONA_TITLE}(?:\\s+at\\s+${EMPLOYER_PLACE})?\\s+(?:is|was|has\\s+been)\\s+my\\s+(?:title|role|job)\\b`,
+  `\\b(?:[Aa]s|I['’]m|I\\s+am|I\\s+was|I(?:['’]ve|\\s+have)\\s+been|I['’]m\\s+(?:\\p{Lu}\\p{Ll}+\\s+)?\\p{Lu}\\p{Ll}+,|work(?:ed|ing|s)?\\s+as|serv(?:e|ed|es|ing)\\s+as|[Mm]y\\s+(?:current\\s+|present\\s+)?(?:role|job|title|position)(?:\\s+(?:at\\s+${EMPLOYER_PLACE}|these\\s+days|today|now|right\\s+now))?\\s+(?:as|is))\\s+(?:(?:now|currently|also)\\s+)?(?:(?:an?|the)\\s+)?(?:${EMPLOYER_NAME}(?:\\s+of\\s+America)?['’]s?\\s+)?${PERSONA_TITLE}\\b${QUOTED}|^${PERSONA_TITLE}(?:\\s+at\\s+${EMPLOYER_PLACE})?\\s+(?:is|was|has\\s+been)\\s+my\\s+(?:title|role|job)\\b`,
   'u'
 )
 // A generic title says a role only when the author holds it: "As Head of
@@ -513,7 +590,7 @@ const PERSONA_ROLE = new RegExp(
 // Lead", "I treat each franchise as a Customer Success Manager would").
 const ROLE_LEAD = `(?:(?:^|[,;—–]\\s*|\\b(?:[Nn]ow|[Cc]urrently|[Tt]oday|[Aa]lso|[Tt]hen|[Ll]ater|${EMPLOYER_NAME}(?:\\s+of\\s+America)?)\\s+)[Aa]s|\\bI['’]m|\\bI\\s+am|\\bI\\s+was|\\bI(?:['’]ve|\\s+have)\\s+been|\\bwork(?:ed|ing|s)?\\s+as|\\bserv(?:e|ed|es|ing)\\s+as|\\b[Mm]y\\s+(?:role|job|title|position)\\s+(?:as|is))\\s+(?:(?:now|currently|also)\\s+)?(?:(?:an?|the)\\s+)?`
 const EMPLOYER_ROLE = new RegExp(
-  `${ROLE_LEAD}(?:(?:\\p{Lu}[\\p{L}-]*\\s+){0,4}?(?:Analyst|Consultant|Specialist|Manager|Director|Coordinator|Administrator|Lead|Associate|Engineer|Architect|Strategist|Representative|Supervisor|Officer)\\b|Head\\s+of\\s+\\p{Lu}[\\p{L}-]*)`,
+  `${ROLE_LEAD}(?:(?:\\p{Lu}[\\p{L}-]*\\s+){0,4}?(?:Analyst|Consultant|Specialist|Manager|Director|Coordinator|Administrator|Lead|Associate|Engineer|Architect|Strategist|Representative|Supervisor|Officer)\\b|Head\\s+of\\s+\\p{Lu}[\\p{L}-]*)${QUOTED}`,
   'u'
 )
 const PAST_ROLE = '(?:current|former|previous|prior|old|last|present|first)'
@@ -531,13 +608,29 @@ const RESUME_FRAME = new RegExp(
     `\\bI\\s+(?:currently\\s+|now\\s+|still\\s+)?work\\s+(?:at|for)\\s+${EMPLOYER_NAME}\\b`,
     `${AUTHOR_I}(?:\\s+(?:have|had|also|once|previously|still|currently|first))?\\s+(?:worked|served)\\s+(?:[\\p{L}-]+\\s+){0,3}?(?:at|for)\\s+${EMPLOYER_PLACE}`,
     `${AUTHOR_I}(?:\\s+(?:have|had))?\\s+(?:also\\s+)?been\\s+(?:at\\s+${EMPLOYER_PLACE}|${EMPLOYER_WITH})`,
-    `${AUTHOR_I}(?:\\s+(?:have|had))?\\s+spent\\s+(?:(?:(?:most|much|all|part)\\s+of\\s+)?my\\s+(?:[\\p{L}-]+\\s+){0,2}?(?:career|twenties|thirties|years)|time|(?:several|many)\\s+years)\\s+(?:at|with)\\s+${EMPLOYER_PLACE}(?!\\s+(?:headquarters|HQ|offices?|events?))`,
+    `${AUTHOR_I}(?:\\s+(?:have|had))?\\s+spent\\s+(?:(?:(?:most|much|all|part)\\s+of\\s+)?my\\s+(?:[\\p{L}-]+\\s+){0,2}?(?:career|twenties|thirties|years)|time|(?:several|many)\\s+years)\\s+(?:at|with)\\s+${EMPLOYER_PLACE}`,
     `(?<![Ww]hen\\s)${AUTHOR_I}\\s+(?:joined|left|started\\s+at|began\\s+at)\\s+${EMPLOYER_NAME}(?:\\s+of\\s+America)?\\s+in\\s+(?:\\p{Lu}\\p{Ll}+\\s+)?(?:19|20)\\d\\d\\b`,
     `${AUTHOR_I}\\s+(?:joined|left)\\s+${EMPLOYER_PLACE}[^,.!?;:]{0,30}?\\b(?:after|following)\\s+${QUALIFIER}${YEARS}`,
     `^${QUALIFIER}${YEARS}\\s+ago,?\\s+I\\s+(?:joined|left|started\\s+at|began\\s+at)\\s+${EMPLOYER_NAME}`,
     `\\b(?:[Bb]efore|[Aa]fter)\\s+(?:joining|leaving)\\s+${EMPLOYER_NAME}\\b`,
     `\\b${EMPLOYER_NAME}\\s+(?:was|has\\s+been|is)\\s+where\\s+I\\s+(?:work|worked|spent|started|began|built|made|grew)\\b`,
-    `\\b${EMPLOYER_NAME}\\s+(?:employed|hired|promoted|recruited)\\s+me\\b`,
+    `\\b${EMPLOYER_NAME}(?:\\s+of\\s+America)?\\s+(?:employed|employs|hired|promoted|recruited|pays|paid)\\s+me\\b`,
+    // "Today I work on franchise operations at HomeVestors", "I'm now on the
+    // franchise operations team at HomeVestors", "I was Thryv’s sales
+    // operations lead", "I moved from Thryv to HomeVestors" (Thryv is also a
+    // product: "I moved from Thryv to HubSpot" is a tool), "After Thryv, I joined
+    // HomeVestors …", "At Thryv, where I ran sales ops, …"
+    `\\b(?:[Nn]ow|[Cc]urrently|[Tt]oday|[Tt]hese\\s+days),?\\s+I\\s+work\\s+(?:(?:on|in)\\s+(?:the\\s+)?(?:[\\p{L}&/-]+\\s+){0,2}?${FIELD}\\s+(?:team\\s+)?)?(?:at|for)\\s+${EMPLOYER_PLACE}`,
+    `${AUTHOR_I}(?:\\s+(?:am|was|have\\s+been|had\\s+been))?\\s+(?:now\\s+|currently\\s+|still\\s+)?(?:on|part\\s+of)\\s+(?:the\\s+)?(?:[\\p{L}&/-]+\\s+){0,3}?(?:team|department|staff|function)\\s+(?:at|for|with)\\s+${EMPLOYER_PLACE}`,
+    `${AUTHOR_I}(?:\\s+(?:was|am|have\\s+been|had\\s+been))?\\s+${EMPLOYER_NAME}(?:\\s+of\\s+America)?['’]s?\\s+(?:[\\p{L}&/-]+\\s+){0,3}?(?:${ROLE_NOUN}|lead|head|rep|representative|coordinator|associate|supervisor)\\b`,
+    `${AUTHOR_I}(?:\\s+(?:have|had))?\\s+(?:moved|went|switched|jumped|came|transitioned)\\s+(?:over\\s+)?from\\s+${EMPLOYER_PLACE}\\s+to\\s+(?:${EMPLOYER_NAME}|an?\\s+(?:new\\s+)?(?:role|job|position|company|startup|team)\\b)`,
+    `^(?:[Aa]fter|[Bb]efore|[Ff]ollowing)\\s+${EMPLOYER_PLACE},?\\s+I\\s+(?:joined|moved\\s+to|went\\s+to|landed\\s+at|started\\s+at|signed\\s+on\\s+with)\\b`,
+    `\\b(?:[Aa]t|[Ff]or)\\s+${EMPLOYER_PLACE},?\\s+where\\s+I\\s+(?:ran|run|led|managed|headed|owned)\\s+(?:the\\s+)?(?:[\\p{L}&/-]+\\s+){0,2}?(?:operations|ops|RevOps|enablement|analytics|systems)\\b`,
+    // A résumé line: "My résumé reads Army, Thryv, HomeVestors", "Thryv,
+    // <year> to <year>: that's where I …", "Thryv, <n> years, sales
+    // operations: that's my background".
+    `\\b[Mm]y\\s+(?:résumé|resume|CV|work\\s+history)(?![\\p{L}\\p{N}])[^.!?;:]{0,40}?\\b${EMPLOYER_NAME}`,
+    `^${EMPLOYER_PLACE}\\s*[,:—–(]\\s*(?:(?:19|20)\\d\\d\\s*(?:-|–|—|to|through|until)\\s*(?:(?:19|20)\\d\\d|now|today|present)|${QUALIFIER}${YEARS})`,
     `\\bI\\s+(?:ran|run|led|managed|headed|owned)\\s+(?:the\\s+)?(?:[\\p{L}&/-]+\\s+){0,2}?(?:operations|ops|RevOps|enablement|analytics|systems)\\b(?:\\s+(?:team|function|org|department))?\\s+(?:at|for)\\s+${EMPLOYER_PLACE}`,
     `${AUTHOR_I}\\s+(?:was|worked|stayed|served)\\s+(?:at|with|for)\\s+${EMPLOYER_PLACE}\\s+(?:from|between|since)\\s+(?:19|20)\\d\\d\\b`,
     `${AUTHOR_I}\\s+(?:spent|worked|was|served)\\s+(?:from\\s+)?(?:19|20)\\d\\d\\s*(?:-|–|—|to|through|until)\\s*(?:(?:19|20)\\d\\d|now|today)\\s+(?:at|with|for)\\s+${EMPLOYER_PLACE}`,

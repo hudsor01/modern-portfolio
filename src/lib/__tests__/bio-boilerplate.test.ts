@@ -486,6 +486,177 @@ describe('isBioBoilerplate', () => {
         'More than 10 years in revenue operations is now a common job requirement.',
       ],
     ],
+    // Round 3 (Phase 49 D-20): the second adversarial probe set's classes.
+    [
+      'a leading HTML tag and title case with contractions',
+      [
+        '<p>I have 10+ yrs in revenue operations.</p>',
+        'I Started In Sales Operations In 2012 And Never Looked Back',
+      ],
+      [
+        '<p>Pipeline coverage fell this quarter.</p>',
+        'How To Build A Pipeline Review That Reps Actually Attend',
+      ],
+    ],
+    [
+      'a dated career start, by the field',
+      [
+        'I began in sales operations in 2012 and never left.',
+        'Since I broke into revenue operations, I’ve seen every kind of CRM.',
+      ],
+      [
+        'Since I got into Salesforce in 2015, I’ve rebuilt every report.',
+        'I started using HubSpot in 2014 and never looked back.',
+      ],
+    ],
+    [
+      'a career claimed in a clause, by the field',
+      [
+        'It’s been over a decade since I took my first job in revenue operations.',
+        'It took me a decade in sales ops to stop trusting averages.',
+        'The twelve years I spent in sales operations were mostly about definitions.',
+        'Twelve years: that’s how long I’ve worked in revenue operations.',
+        'Most of my working career was spent in sales operations.',
+        'Twelve years of fixing CRMs and I still check the source.',
+        'A twelve-year stint in sales operations taught me to love definitions.',
+        'Twelve years in revenue operations means I’ve seen it all.',
+      ],
+      [
+        'It’s been ten years since I bought my first house.',
+        'It took me a decade to like coffee.',
+        'The ten years I spent coaching soccer taught me patience.',
+        'I spent the decade raising kids before I went back to work.',
+      ],
+    ],
+    [
+      'years as a role, not as a customer or a hobby',
+      [
+        'In my ten years as a sales operations analyst, I rebuilt four forecasts.',
+        'As a sales ops leader with 12 years of experience, I read every forecast.',
+        'As someone with a decade in revenue operations, I distrust averages.',
+      ],
+      [
+        'In my ten years as a Salesforce user, the reports got better.',
+        'My ten years as a soccer parent taught me patience.',
+        'As a HubSpot customer with ten years of data, I trust its reports.',
+      ],
+    ],
+    [
+      'the ordinal year, the years deep and a living from the field',
+      [
+        'This is my twelfth year in revenue operations.',
+        'I’m twelve years into revenue operations.',
+        'I’ve made a living in sales operations for 12 years.',
+        'Sales operations has paid my bills for twelve years.',
+      ],
+      [
+        'This is my twelfth year hosting the neighborhood cookout.',
+        'My wife has paid the bills for ten years.',
+        'Since 2014 I’ve made a habit of reading every release note.',
+        'I’ve been building pipelines on top of the same spreadsheet since 2017.',
+      ],
+    ],
+    [
+      'service with only the author between the verb and the unit',
+      [
+        'I’d previously served in the Army.',
+        'I swore in at eighteen and served in the Guard after that.',
+        'I was in the Army for six years.',
+      ],
+      [
+        'I worked with a sergeant who served in the Army for years.',
+        'I learned from a recruiter in the Guard that leads go cold fast.',
+        'I spent two days with the Army reviewing their procurement process.',
+        'I trained with the Guard’s recruiting team on lead scoring.',
+        'I was in the Army museum last weekend.',
+      ],
+    ],
+    [
+      'military jobs, the MOS and the veterans the author is one of',
+      [
+        'My MOS was 25B.',
+        'My job in the Army was keeping radios up.',
+        'Like many veterans, I found my way into operations.',
+        'As someone who served in the Army, I plan for failure.',
+        'I was a Guard soldier for six years.',
+        'I was a military IT guy before RevOps.',
+      ],
+      [
+        'Like a lot of veterans I’ve hired, my reps love checklists.',
+        'Fellow travelers often ask me about my itinerary.',
+        'I was a toy soldier in the school play.',
+        'Being a good soldier, I filled out the form.',
+      ],
+    ],
+    [
+      'a lesson with the unit as the subject',
+      ['Years in the Army taught me to plan.', 'The Army taught me to rehearse.'],
+      [
+        'A book about the military taught me about logistics.',
+        'Selling into the Army taught me patience.',
+      ],
+    ],
+    [
+      'Iraq as a stint, not a trip or a market',
+      [
+        'I spent a year overseas in Iraq.',
+        'In Iraq I ran the network for my battalion.',
+        'Iraq was my classroom for network failure.',
+      ],
+      ['I spent a week in Iraq visiting a reseller.', 'Iraq was my biggest market last year.'],
+    ],
+    [
+      'the uniform the author wore, not a metaphor',
+      ['I wore the uniform of the Texas Army National Guard.'],
+      [
+        'I wear the uniform of a busy parent most days.',
+        'I wore a uniform of sorts at my first job.',
+      ],
+    ],
+    [
+      'a unit deploying, not a release',
+      ['When my battalion deployed, I kept the radios up.'],
+      [
+        'My deployment broke the lead assignment rules.',
+        'My first deployment failed because the profile permissions were wrong.',
+        'My last deployment lasted all night because the users could not log in.',
+      ],
+    ],
+    [
+      'the service span only before the author',
+      ['From 2005 to 2011, I kept networks running.'],
+      [
+        'From 2005 to 2011, our vendor shipped nothing.',
+        'Between 2005 and 2011, the CRM market consolidated.',
+      ],
+    ],
+    [
+      'the employer as a workplace, not a modifier',
+      ['I worked at HomeVestors for two years.'],
+      [
+        'I worked at HomeVestors headquarters for a day.',
+        'I was at a HomeVestors event where nobody agreed on a lead.',
+        'I worked at Thryv’s booth at a conference.',
+      ],
+    ],
+    [
+      'résumé lines and moves between employers',
+      [
+        'These days I work at HomeVestors.',
+        'I’m part of the analytics team at HomeVestors.',
+        'I was HomeVestors’ first franchise operations analyst.',
+        'I went from Thryv to HomeVestors.',
+        'Following Thryv, I landed at HomeVestors.',
+        'HomeVestors pays me to read franchise data.',
+        'My resume reads Army, Thryv, HomeVestors.',
+        'Thryv, 2016 to 2024: that’s where I learned the job.',
+      ],
+      [
+        'I moved from Thryv to HubSpot for my CRM.',
+        'I’m part of a user group at HomeVestors.',
+        'As the Thryv sales director said, nobody reads the welcome email.',
+      ],
+    ],
   ])('separates %s', (_, bio, topical) => {
     for (const text of bio) expect(isBioBoilerplate(text), text).toBe(true)
     for (const text of topical) expect(isBioBoilerplate(text), text).toBe(false)
