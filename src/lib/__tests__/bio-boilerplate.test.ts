@@ -113,6 +113,218 @@ describe('isBioBoilerplate', () => {
     expect(isBioBoilerplate('> I worked with our IT specialist on the migration.')).toBe(false)
   })
 
+  // Phase 49 (D-01, D-02, D-15): the author's own tenure, service and résumé are
+  // bio; other people's, metaphors, software deployments, market statements and
+  // an employer that only anchors an anecdote are not. Each pair is one class.
+  it.each([
+    [
+      'the production openers',
+      [
+        'I have over 10+ years in revenue operations and business systems.',
+        'I look at data through the lens of a soldier who learned that chaos is the default state of operations.',
+        'Over eight years at Thryv, and now as a Franchise Operations Analyst at HomeVestors of America, I have seen too many deals stall.',
+      ],
+      ['When I was at Thryv, we rebuilt the lead routing rules in a week.'],
+    ],
+    [
+      'a digit-led count',
+      ['10+ years in revenue operations taught me to distrust averages.'],
+      [
+        '10 years of CRM data is a liability if nobody cleans it.',
+        '2024 was the year our pipeline doubled.',
+      ],
+    ],
+    [
+      'single-case text',
+      [
+        'I HAVE OVER 10+ YEARS IN REVENUE OPERATIONS.',
+        'i have over 10+ years in revenue operations.',
+      ],
+      ['I HAVE TWO YEARS OF CHURN DATA FOR EVERY COHORT.'],
+    ],
+    [
+      'the persona tenure literal',
+      [
+        '10+ years in revenue operations and business systems. That is how long it took me to stop trusting averages.',
+        'My background: 10+ years in revenue operations and business systems.',
+      ],
+      ['Ten years in revenue operations will teach you one thing.'],
+    ],
+    [
+      'a fronted tenure, by its main clause',
+      [
+        'After 10+ years in revenue operations, one thing is clear: averages hide churn.',
+        'Across a decade of revenue operations roles, one pattern repeats: the CRM rots first.',
+        'Over the course of ten years in revenue operations, I learned that averages lie.',
+      ],
+      [
+        'After five years in SaaS, a company’s CRM is usually full of dead fields.',
+        'Over the last five years in B2B SaaS, buying committees have grown from five people to eleven.',
+        'After five years with the same CRM, I finally rebuilt it from scratch.',
+      ],
+    ],
+    [
+      'other tenure phrasings',
+      [
+        "I have over ten years' experience in revenue operations.",
+        'I’ve spent most of my career in revenue operations.',
+        'My decade in revenue operations taught me to distrust averages.',
+        'Revenue operations has been my job for over ten years.',
+        'Ten years of fixing CRMs taught me one rule: delete before you add.',
+        'I’ve got over a decade of RevOps behind me.',
+        'I came up through sales operations, and I have run RevOps teams for over a decade.',
+      ],
+      [
+        'I have two years of churn data for every cohort.',
+        'Two years of testing taught me to trust behavior-based steps.',
+        'For two years, I’ve worked with one client on a single problem: forecast accuracy.',
+      ],
+    ],
+    [
+      'a career since a start year',
+      [
+        'I’ve worked in RevOps since 2020.',
+        'I have been building revenue systems at SaaS companies since 2012.',
+      ],
+      [
+        'I have used HubSpot since 2015.',
+        'I’ve tracked it since 2018, and the pattern never changes.',
+      ],
+    ],
+    [
+      'U.S. Army forms',
+      [
+        'I served in the U.S. Army before I ever opened a CRM.',
+        'I served in the United States Army before I moved into revenue operations.',
+      ],
+      ['The U.S. Army publishes its logistics doctrine, and RevOps teams can borrow from it.'],
+    ],
+    [
+      'the Army or the military, by a service verb',
+      [
+        'I served in the military for six years before I moved into revenue operations.',
+        'I learned discipline in the military, and it shows in how I run pipeline reviews.',
+        'After the Army, I spent a stint in sales operations.',
+      ],
+      [
+        "I like how planning works in the military: commander's intent first, details second.",
+        'I borrowed the after-action review used in the Army for every lost deal.',
+        'I sell to customers in the military, so my forecast follows the federal fiscal year.',
+      ],
+    ],
+    [
+      'military service as a lesson',
+      [
+        'Six years of military service shaped how I build revenue systems.',
+        'Military life taught me that the plan is never the problem; the handoff is.',
+      ],
+      ['Military service is common among the SDRs I hire.'],
+    ],
+    [
+      'Iraq, by a service frame',
+      ['I spent a year in Iraq as an IT specialist.', 'Iraq taught me that plans break.'],
+      ['My biggest client expanded into Iraq last year.'],
+    ],
+    [
+      'a deployment, unless it is a release',
+      [
+        'My deployment taught me to plan for failure.',
+        'During my deployment, I learned that plans break on first contact.',
+      ],
+      [
+        'My deployment to production failed twice before I added a rollback step.',
+        'After my deployment, the validation rule started blocking every rep.',
+        'I deployed overseas instances of the CPQ for the EMEA team.',
+      ],
+    ],
+    [
+      'the uniform worn, not the adjective',
+      [
+        'My time in uniform taught me to plan backward from the objective.',
+        'I traded my rifle for a Salesforce login in 2011.',
+      ],
+      [
+        'My uniform naming convention for custom fields saves hours every quarter.',
+        'My uniform rule: every stage needs an exit criterion.',
+      ],
+    ],
+    [
+      'a soldier who is the author, not a simile',
+      [
+        'Old soldiers like me never stop running checklists.',
+        'I still think like a soldier when I look at a pipeline.',
+      ],
+      [
+        'I treat pipeline reviews the way a soldier treats a weapons check: daily, with no exceptions.',
+        'Reps soldier on through quarter-end because the forecast demands it.',
+        "I'm no soldier, but I know a bad plan when I see one.",
+      ],
+    ],
+    [
+      'service in a relative’s sentence',
+      ['My wife likes to say my years in the Army made me allergic to vague plans.'],
+      [
+        'My father served in the Army, and I learned discipline from him.',
+        'My brother served in Iraq, and I think about him every Memorial Day.',
+      ],
+    ],
+    [
+      'the service span and organisations named after a unit',
+      [
+        'From 2005 to 2011, I kept networks running.',
+        'I served my country before I served quota-carrying reps.',
+      ],
+      [
+        'I compared cohorts from 2005 to 2011 to see how the recession changed churn.',
+        'I worked with the National Guard Bureau as a customer when I sold software.',
+      ],
+    ],
+    [
+      'the persona role forms',
+      [
+        'Now, as the Franchise Operations Analyst at HomeVestors, I look at lead aging first.',
+        'Since July 2026, I have been a Franchise Operations Analyst at HomeVestors of America.',
+        'My title at HomeVestors is Franchise Operations Analyst, which means I live in the lead reports.',
+      ],
+      ['As a Sales Operations Analyst, you own the forecast.'],
+    ],
+    [
+      'a role held at the employer, not a CRM object',
+      [
+        'As Head of Revenue Operations at Thryv, I owned the forecast.',
+        'I was a Sales Operations Supervisor at Thryv for most of that stretch.',
+      ],
+      [
+        'At HomeVestors, I log each seller as a Lead and convert qualified ones to an Opportunity.',
+        'At HomeVestors, I treat each franchise as a Customer Success Manager would treat an account.',
+      ],
+    ],
+    [
+      'a span at the employer, not an anecdote’s dates',
+      ['I ran revenue operations at Thryv from 2016 until late 2024.'],
+      [
+        'At HomeVestors, I compared 2023 to 2024 lead cohorts and found the same decay curve.',
+        'When I was at Thryv, we rebuilt the lead routing rules between 2021 and 2022.',
+      ],
+    ],
+    [
+      'time spent at the employer',
+      [
+        'I spent my early career at Thryv.',
+        'At Thryv, where I spent eight years, routing was the first thing to break.',
+      ],
+      [
+        'I spent a week at HomeVestors headquarters mapping the lead flow.',
+        'I spent two years at Thryv’s biggest customer.',
+        'I worked with a Thryv rep for eight years.',
+        'For two years, I tracked HomeVestors lead cohorts by start month.',
+      ],
+    ],
+  ])('separates %s', (_, bio, topical) => {
+    for (const text of bio) expect(isBioBoilerplate(text), text).toBe(true)
+    for (const text of topical) expect(isBioBoilerplate(text), text).toBe(false)
+  })
+
   it('does not flag a late mention', () => {
     const text = `Pipeline reviews fail when ${'x'.repeat(200)} Texas Army National Guard`
     expect(isBioBoilerplate(text)).toBe(false)
