@@ -14,6 +14,7 @@ import {
   stripMarkdownToPlain,
   truncateAtBoundary,
 } from '../blog-excerpt'
+import { ENTITY_MARKUP_VARIANTS } from './_bio-corpus'
 
 const F1_EXCERPT =
   'I spent six years in the Texas Army National Guard as an Information Technology Specialist, including a deployment to Iraq. I learned quickly that when equipment fails in the field, you don’t ignore it. You fix it, or you replace it. You do not leave it to rust.'
@@ -644,18 +645,8 @@ describe('markdown stripping keeps literal underscores, asterisks and code', () 
 })
 
 describe('isUsableSeoText agrees with the resolvers', () => {
-  const OPENER = 'served in the National Guard for six years before moving into RevOps.'
   it.each([
-    `&#73; ${OPENER}`,
-    `&#x49; ${OPENER}`,
-    `**&#73; ${OPENER}**`,
-    `&nbsp;I ${OPENER}`,
-    `&amp;#73; ${OPENER}`,
-    `&amp;nbsp;I ${OPENER}`,
-    `I ${OPENER}`,
-    `[I ${OPENER}](https://x.test)`,
-    `![x](https://x.test/a.png) I ${OPENER}`,
-    `\`&#73;\` ${OPENER}`,
+    ...ENTITY_MARKUP_VARIANTS.map(([text]) => text).filter((text) => text.trim() !== ''),
     F1_META,
     'Forecasts miss because stages are fiction.',
     '—'.repeat(200),
