@@ -47,11 +47,10 @@ describe('isBioBoilerplate', () => {
     }
   })
 
-  it('does not flag first-person text without a tenure, or a tenure after the first sentence', () => {
+  it('does not flag first-person text without a tenure', () => {
     for (const text of [
       'When I look at a pipeline, I don’t just see opportunities. I see noise.',
       'I see too many sales organizations treat "closed-lost" deals as final.',
-      'Forecasts slip every quarter. I’ve spent eight years fixing them.',
       'Most companies accept a 90 to 120 day ramp for new SDRs. I think that is a mistake.',
       'Teams that ran the same cadence for two years saw replies fall.',
       'I spent two weeks rebuilding the stage map.',
@@ -59,6 +58,16 @@ describe('isBioBoilerplate', () => {
     ]) {
       expect(isBioBoilerplate(text)).toBe(false)
     }
+  })
+
+  // D-21: every sentence that starts in the 400-character head is judged. The
+  // second sentence claims the author's tenure in career work (forecasts), so
+  // the paragraph is bio (it was pinned topical while only the first sentence
+  // counted).
+  it('flags a tenure in a later sentence of the head (D-21)', () => {
+    expect(
+      isBioBoilerplate('Forecasts slip every quarter. I’ve spent eight years fixing them.')
+    ).toBe(true)
   })
 
   it('does not flag a tenure whose subject is not the author opening the sentence', () => {
@@ -426,17 +435,17 @@ describe('isBioBoilerplate', () => {
         'I worked with a reseller in Iraq on renewals last quarter.',
       ],
     ],
+    // D-21: the second sentence of the single-case pair claims the author's
+    // deployment to Iraq, so it is bio now that every sentence is read.
     [
-      'a first sentence with no case signal',
+      'a sentence with no case signal',
       [
         'I Have Over Ten Years In Revenue Operations.',
         'i was a 25B in the guard.',
         'I SERVED IN THE U.S. ARMY.',
-      ],
-      [
         'I HAVE TWO YEARS OF CHURN DATA. MY DEPLOYMENT TO IRAQ COMES LATER.',
-        'I Track Cohorts At HomeVestors Every Monday.',
       ],
+      ['I HAVE TWO YEARS OF CHURN DATA.', 'I Track Cohorts At HomeVestors Every Monday.'],
     ],
     [
       'a tenure verb only with a career object',
@@ -657,9 +666,152 @@ describe('isBioBoilerplate', () => {
         'As the Thryv sales director said, nobody reads the welcome email.',
       ],
     ],
+    // Round 4 (D-21 and the PR #309 review): one case per fixed class.
+    [
+      'a bio sentence after a short or topical first sentence (D-21)',
+      [
+        'Morning, all. I spent nine years running sales operations before this blog existed.',
+        'Renewals are a habit. My years in the National Guard made checklists second nature.',
+        'One caveat first. In my former role at Thryv, I owned the territory file.',
+      ],
+      [
+        'Morning, all. My team spent nine weeks running the new routing model.',
+        'Renewals are a habit. The National Guard publishes its readiness checklists online.',
+        'One caveat first. At Thryv, we owned the territory file as a team.',
+      ],
+    ],
+    [
+      'an IT Specialist title the author holds or the persona line, not a colleague’s',
+      [
+        'My old title was Information Technology Specialist, and it still shapes my runbooks.',
+        'Five years as an IT Specialist in the Army made me a log reader.',
+        'Information Technology Specialist (25B), Texas Army National Guard. I list it first on every bio I write.',
+      ],
+      [
+        'I paired with the new hire (IT Specialist) on the connected-app review.',
+        'I hired a contractor as an IT Specialist for the migration.',
+        'Information Technology Specialist (25B), Texas Army National Guard.',
+      ],
+    ],
+    [
+      'the author’s unit and deployments, not unit tests or a site visit',
+      [
+        'My squad in the Guard ran radio checks every morning, and I still run pipeline checks the same way.',
+        'I was mobilized with the National Guard and spent a year keeping laptops alive.',
+        'I got deployed twice, and both tours taught me to plan for failure.',
+      ],
+      [
+        'The release deployed with my unit tests disabled, so I rolled it back.',
+        'My unit economics improved once I cut the onboarding call.',
+        'I got deployed twice to a franchise office to watch reps log calls.',
+      ],
+    ],
+    [
+      'MOS as the author’s military job, not months of supply',
+      [
+        'My MOS in the Army was signal support, and it taught me to label every cable.',
+        'I chose my MOS because the Army’s IT track sounded useful.',
+      ],
+      [
+        'My MOS tracker shows five months of supply in the slow markets.',
+        'My MOS spreadsheet and my lead report disagree again.',
+      ],
+    ],
+    [
+      'a tenure tail that ends its noun phrase',
+      [
+        'I spent eleven years in sales operations at two software companies.',
+        'I have six years of consulting experience behind me.',
+        'Twelve years in the Army shaped how I plan.',
+      ],
+      [
+        'I spent eleven years in the sales bowling league.',
+        'I have six years of consulting invoices in one folder.',
+        'I spent ten years in the operations parking garage, or so it felt.',
+      ],
+    ],
+    [
+      '"now, currently, today as a" only with a role',
+      [
+        'Now, as a senior analyst at HomeVestors, I review every franchise funnel.',
+        'Today as the operations lead for HomeVestors, I own lead routing.',
+      ],
+      [
+        'Now as a courtesy, I send the Thryv export to finance first.',
+        'Today as a precaution, I froze the HomeVestors routing rules.',
+      ],
+    ],
+    [
+      'a list marker before the opener',
+      [
+        '3) I served in the Guard, so this step is about backups.',
+        'b. I have eleven years in revenue operations, and this is the order I use.',
+        '#7: My deployment to Iraq taught me this one.',
+      ],
+      [
+        '3) Check every open deal for an owner.',
+        'b. Spend ten minutes on the stage map.',
+        '10 years of CRM data is a liability without an owner.',
+      ],
+    ],
+    [
+      'a pronoun tenure for the career work the previous sentence opens with',
+      [
+        'Comp plans are hard. I have nine years in them.',
+        'Dashboards drift. I’ve spent seven years rebuilding them.',
+      ],
+      [
+        'Gardening is hard. I have nine years in it.',
+        'The old car broke again. I’ve spent seven years fixing it.',
+      ],
+    ],
   ])('separates %s', (_, bio, topical) => {
     for (const text of bio) expect(isBioBoilerplate(text), text).toBe(true)
     for (const text of topical) expect(isBioBoilerplate(text), text).toBe(false)
+  })
+
+  // WR-09: the rule's gaps are bounded, not linear, so a long run of one token
+  // between two of them costs (run length) x (bound) steps. The head is cut at
+  // 400 characters and its whitespace runs are collapsed first, which keeps
+  // every adversarial head within a small factor of a plain prose head. The
+  // round-3 rule took ~2,000x a plain head on a 5,000-space run; a form that
+  // backtracks over the head would show the same. Minimum of several runs:
+  // noise only adds time.
+  it('keeps adversarial heads within a small factor of a plain head', () => {
+    const plain =
+      'Pipeline coverage is a ratio, not a promise. Most teams read it once a quarter and then forget it. The better habit is weekly: compare coverage to win rate by segment, flag the gaps, and ask each owner what changed. Over time the pattern is obvious, and the forecast call gets shorter. That is the whole trick, and it costs one report and twenty minutes a week.'
+    const fill = (unit: string) => unit.repeat(Math.ceil(400 / unit.length)).slice(0, 400)
+    const adversarial = [
+      `I served${' '.repeat(5000)}x`,
+      `I spent${'\t \n'.repeat(2000)}ten years`,
+      `Since 2016,${' '.repeat(3000)}`,
+      fill('I spent '),
+      fill('my '),
+      fill(', I '),
+      fill('I’ve '),
+      fill('My ten years '),
+      fill('Hi. '),
+      fill('I served. '),
+      fill('1. '),
+      fill('a. '),
+      fill('I. '),
+      fill('“I '),
+      'a'.repeat(100_000),
+    ]
+    const cost = (text: string) => {
+      let best = Number.POSITIVE_INFINITY
+      for (let run = 0; run < 7; run++) {
+        const start = performance.now()
+        for (let i = 0; i < 40; i++) isBioBoilerplate(text)
+        best = Math.min(best, performance.now() - start)
+      }
+      return best
+    }
+    cost(plain)
+    const base = Math.max(cost(plain), 0.05)
+    for (const text of adversarial) {
+      expect(cost(text) / base, text.slice(0, 40)).toBeLessThan(60)
+    }
   })
 
   it('does not flag a late mention', () => {

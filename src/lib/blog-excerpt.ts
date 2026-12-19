@@ -170,7 +170,15 @@ export function truncateAtBoundary(text: string, max: number): string {
  * an odd fence-line count), non-prose starts and horizontal rules skipped.
  */
 export function proseParagraphs(content: string): string[] {
-  const blocks: string[] = []
+  return [...proseBlocks(content)]
+}
+
+/**
+ * `proseParagraphs`, lazily: each block is fence-scanned, trimmed and tested
+ * only when the caller asks for the next one, so `firstParagraph` stops at the
+ * first lead instead of walking the whole body.
+ */
+function* proseBlocks(content: string): Generator<string> {
   let inFence = false
   for (const block of content.split(/\n\s*\n/)) {
     const fenceCount = block.split('\n').filter((line) => FENCE_LINE.test(line)).length
@@ -180,9 +188,8 @@ export function proseParagraphs(content: string): string[] {
     }
     const trimmed = block.trim()
     if (trimmed === '' || NON_PROSE_START.test(trimmed) || HORIZONTAL_RULE.test(trimmed)) continue
-    blocks.push(trimmed)
+    yield trimmed
   }
-  return blocks
 }
 
 /**
@@ -200,7 +207,7 @@ export function isLeadParagraph(plain: string): boolean {
 }
 
 function firstParagraph(content: string): string {
-  for (const block of proseParagraphs(content)) {
+  for (const block of proseBlocks(content)) {
     const plain = stripMarkdownToPlain(block)
     if (isLeadParagraph(plain)) return plain
   }
@@ -333,11 +340,14 @@ function isOverLong(raw: string | null | undefined): boolean {
  * Taxonomy (tag/category) meta as stored: returned as sent unless longer than
  * `META_MAX`, then trimmed on a sentence, else a word, boundary with one `…`
  * (`null` when it has no text). Taxonomy has no excerpt/body to fall back to.
+ * No bio test: a tag or category description is the admin's own text, never
+ * the post-body bio paragraph the excerpt resolvers skip, and a false
+ * positive here would store NULL with nothing to derive from (PR #309 WR-08).
+ * Only the tags and categories POST routes call it.
  */
 export function fitMetaDescription(raw: string | null | undefined): string | null | undefined {
   if (typeof raw !== 'string' || !isOverLong(raw)) return raw
-  const plain = stripMarkdownToPlain(raw)
-  return (isBioBoilerplate(plain) ? '' : truncateAtBoundary(plain, META_MAX)) || null
+  return truncateAtBoundary(stripMarkdownToPlain(raw), META_MAX) || null
 }
 
 /**

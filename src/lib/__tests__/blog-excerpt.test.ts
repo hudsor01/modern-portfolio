@@ -17,6 +17,7 @@ import {
   proseParagraphs,
   resolvePostLede,
   seoTextNeedsDerivation,
+  truncateAtBoundary,
   STORED_TEXT_LIMITS,
   stripMarkdownToPlain,
 } from '../blog-excerpt'
@@ -425,6 +426,23 @@ describe('fitMetaDescription keeps a topical first-person meta', () => {
     expect(typeof out).toBe('string')
     expect((out as string).length).toBeLessThanOrEqual(160)
     expect(out).toMatch(/^Most teams I work with/)
+  })
+
+  // PR #309 WR-08: a tag or category description is the admin's own text, not
+  // the post-body bio paragraph, and taxonomy has no body to derive from, so
+  // the bio test would only turn a false positive into a stored NULL. The meta
+  // is trimmed whatever the bio rule says about it.
+  it('trims an over-long taxonomy meta without the bio test', () => {
+    for (const meta of [
+      `Today as a rule, I start every Thryv and HomeVestors migration review here: ${'owner fields, stage history, then routing. '.repeat(4)}`,
+      `I served in the Army for six years, and this tag collects the posts on runbooks. ${'Checklists, change logs and audits. '.repeat(4)}`,
+    ]) {
+      expect(meta.length).toBeGreaterThan(160)
+      const out = fitMetaDescription(meta)
+      expect(typeof out).toBe('string')
+      expect((out as string).length).toBeLessThanOrEqual(160)
+      expect(out).toBe(truncateAtBoundary(meta, 160))
+    }
   })
 })
 
