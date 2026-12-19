@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page } from '@playwright/test'
+import { isBioBoilerplate } from '../../src/lib/bio-boilerplate'
 
 /**
  * The post cards on a blog listing, as their title links: since Phase 47 each
@@ -48,4 +49,23 @@ export async function firstPostHref(
   const href = (await postCards(page).first().getAttribute('href')) ?? ''
   expect(href).toMatch(/^\/blog\/[^/]+$/)
   return href
+}
+
+/**
+ * The card texts of the production author-bio openers: the crm and cohort
+ * stored metas and the multi-threading meta. A literal oracle next to the
+ * rule-based one, so a rule change cannot silently let them back in.
+ */
+export const BIO_CARD_LITERALS =
+  /Texas Army National Guard|I have over 10\+ years|lens of a soldier|Over eight years at Thryv/
+
+/**
+ * The excerpts of the cards that open with the author bio, judged by the same
+ * rule the site applies (`isBioBoilerplate`; card text is already plain). An
+ * empty excerpt is skipped: `isBioBoilerplate('')` is true by design, but a
+ * card with no excerpt is a post with no derivable lead, not a bio opener.
+ */
+export async function bioCardExcerpts(cardRoots: Locator): Promise<string[]> {
+  const texts = await cardRoots.locator('[data-slot="card-description"]').allTextContents()
+  return texts.map((text) => text.trim()).filter((text) => text !== '' && isBioBoilerplate(text))
 }
