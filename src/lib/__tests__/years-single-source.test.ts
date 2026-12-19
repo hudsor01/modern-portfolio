@@ -42,7 +42,7 @@ const ALLOWLIST = [
     file: 'src/lib/bio-boilerplate.ts',
     phrase: 'decades',
     reason:
-      'TENURE regex in the career-summary detector (matches an author opener stating "a decade" / "two decades"); detection code, not a claim',
+      'LONG_UNIT in the bio rule ("a/two/my/the last decade(s)"), shared by every tenure form; detection code, not a claim',
   },
   {
     file: 'src/lib/resume-print-text.ts',
