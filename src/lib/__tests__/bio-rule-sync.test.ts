@@ -5,9 +5,10 @@ import { diskFs, memoryFs } from './_import-graph'
 
 /**
  * Phase 49 D-07(3): the n8n Parse AI Response node runs a bun-built bundle of
- * these files, so a change here leaves the published node on the old rule until
- * it is rebuilt. PINNED is the hash of the sources the published node was built
- * from.
+ * these files, so a change here leaves the node on the old rule until it is
+ * rebuilt. PINNED is the hash of the sources of the node bundle built for
+ * publish (the Phase 49 harness); it says nothing about which bundle the live
+ * node runs until that publish is recorded.
  */
 const PINNED = '0e2d582b5e6c5a987875c051f79814a825f83fd0e6f418e7517fe41c58792f09'
 
@@ -18,7 +19,7 @@ const resync = (actual: string) =>
   'to the published one, update PINNED only.'
 
 describe('n8n bio rule tripwire', () => {
-  it('the bio rule sources are the ones the published node embeds', () => {
+  it('the bio rule sources match the bundle the harness built for publish', () => {
     const actual = bioRuleSourcesHash()
     expect(actual, resync(actual)).toBe(PINNED)
   })
