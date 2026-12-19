@@ -1,6 +1,7 @@
 /**
  * Phase 49 D-04 acceptance corpus for the author-bio rule. Labels follow the
- * Author-only standard (D-15): an entry is bio when its text asserts the author's
+ * Author-only standard (D-15), read over every sentence that starts in the
+ * 400-character head (D-21): an entry is bio when any of them asserts the author's
  * own career tenure, military service or background, or an employer/role resume
  * frame (D-01), and topical when the employer anchors an anecdote, a military or
  * tenure idiom is a metaphor, or the years belong to someone else (D-02). The
@@ -3638,6 +3639,1258 @@ export const BIO_CORPUS: readonly (readonly [text: string, bio: boolean, source:
   ['I worked at Thryv’s booth at a trade show once, handing out pens.', false, 'review-r2:287'],
   ['I’m a big fan of how Thryv structures its onboarding calls.', false, 'review-r2:288'],
   [
+    "Hi, I'm Richard. I spent six years in the Texas Army National Guard as an IT Specialist.",
+    true,
+    'review-pr309:1',
+  ],
+  [
+    'Quick note. I spent six years in the Texas Army National Guard as an Information Technology Specialist, including a deployment to Iraq.',
+    true,
+    'review-pr309:2',
+  ],
+  [
+    'Pipeline coverage is a ratio. I spent six years in the Texas Army National Guard.',
+    true,
+    'review-pr309:3',
+  ],
+  [
+    'Welcome back. I have over 10+ years in revenue operations and business systems.',
+    true,
+    'review-pr309:4',
+  ],
+  ['2005-2011: Texas Army National Guard, IT Specialist.', false, 'review-pr309:5'],
+  ['2005 to 2011 (Texas Army National Guard).', false, 'review-pr309:6'],
+  ['From 2005 to 2011: Texas Army National Guard.', false, 'review-pr309:7'],
+  [
+    'Information Technology Specialist, Texas Army National Guard, 2005 to 2011.',
+    false,
+    'review-pr309:8',
+  ],
+  ['2005-2011: Texas Army National Guard, and I kept radios up.', true, 'review-pr309:9'],
+  ['2005 to 2011 (Texas Army National Guard) taught me patience.', true, 'review-pr309:10'],
+  ['IT Specialist in the Guard, then sales ops …: that is my path.', true, 'review-pr309:11'],
+  [
+    'Information Technology Specialist, Texas Army National Guard: that was me.',
+    true,
+    'review-pr309:12',
+  ],
+  ['I met with Dana (IT Specialist) to scope the Salesforce migration.', false, 'review-pr309:13'],
+  [
+    'I asked our help desk lead, IT Specialist Maria Gomez, to audit the integration.',
+    false,
+    'review-pr309:14',
+  ],
+  [
+    'I watched a release that deployed with my unit tests skipped, and it broke routing.',
+    false,
+    'review-pr309:15',
+  ],
+  ['The flow deployed with my unit tests turned off.', false, 'review-pr309:16'],
+  ['I got deployed once to a customer site for a week.', false, 'review-pr309:17'],
+  [
+    'My MOS dashboard tracks months of supply for every HomeVestors market, and I check it daily.',
+    false,
+    'review-pr309:18',
+  ],
+  ['My MOS was 25B, …', true, 'review-pr309:19'],
+  ['I have worked in the field hockey league for ten years.', false, 'review-pr309:20'],
+  ['I spent ten years in the field hockey league.', false, 'review-pr309:21'],
+  ['I spent ten years in the sales kickoff party committee.', false, 'review-pr309:22'],
+  ['I spent ten years in the IT budget process.', false, 'review-pr309:23'],
+  ['I have two years of customer service data.', false, 'review-pr309:24'],
+  ['I spent two years of consulting fees on a CPQ rollout.', false, 'review-pr309:25'],
+  ['I have two years of customer service tickets in this export.', false, 'review-pr309:26'],
+  [
+    'At HomeVestors I tell franchisees that now as a market cools, pricing lags.',
+    false,
+    'review-pr309:27',
+  ],
+  ['Today as a rule, I check the Thryv export before the forecast call.', false, 'review-pr309:28'],
+  [
+    'Today as a rule, I start every Thryv and HomeVestors migration review here: …',
+    false,
+    'review-pr309:29',
+  ],
+  [
+    'I met with Dana (IT Specialist) and the sales ops team every Monday …',
+    false,
+    'review-pr309:30',
+  ],
+  ['1. I spent six years in the Army.', true, 'review-pr309:31'],
+  ['2) I have over 10+ years in revenue operations.', true, 'review-pr309:32'],
+  [
+    'xxx Every quarter I walk the revenue team through … owner fields and my deployment checklist for the forecast call …',
+    false,
+    'review-pr309:33',
+  ],
+  [
+    "Hey everyone. I've spent more than ten years in revenue operations, and the same forecasting mistake shows up every year.",
+    true,
+    'review-r4:1',
+  ],
+  [
+    'Short version: averages lie. After a decade in sales operations, I stopped trusting any blended win rate.',
+    true,
+    'review-r4:2',
+  ],
+  [
+    'Pipeline reviews are theater. I ran sales operations at Thryv for eight years, and most of those meetings changed nothing.',
+    true,
+    'review-r4:3',
+  ],
+  [
+    'Welcome to the first post of the quarter. Before revenue operations, I was an IT Specialist in the Texas Army National Guard.',
+    true,
+    'review-r4:4',
+  ],
+  [
+    'Lead routing breaks quietly. I learned that during my deployment to Iraq, where a dropped message meant a missed convoy.',
+    true,
+    'review-r4:5',
+  ],
+  [
+    "Thanks for reading. These days I'm a Franchise Operations Analyst at HomeVestors of America, so this post leans on franchise data.",
+    true,
+    'review-r4:6',
+  ],
+  [
+    'Churn hides in cohorts. My eight years at Thryv taught me to cut every retention chart by start month.',
+    true,
+    'review-r4:7',
+  ],
+  [
+    "Let's talk about territory design. I served in the National Guard from 2005 to 2011, and planning drills shaped how I map accounts.",
+    true,
+    'review-r4:8',
+  ],
+  [
+    "Good morning. I've worked in revenue operations and business systems for over ten years.",
+    true,
+    'review-r4:9',
+  ],
+  [
+    'Forecasts drift. Data drifts faster. I spent eight years running sales ops at Thryv watching both happen.',
+    true,
+    'review-r4:10',
+  ],
+  [
+    'One question keeps coming up. Before I joined HomeVestors, I spent most of my career at Thryv building sales systems.',
+    true,
+    'review-r4:11',
+  ],
+  [
+    "Quick context first. My MOS in the Guard was 25B, which is the Army's IT Specialist job.",
+    true,
+    'review-r4:12',
+  ],
+  [
+    'This one is personal. I wore the uniform for six years before I ever opened a CRM.',
+    true,
+    'review-r4:13',
+  ],
+  [
+    "Spreadsheets are not a system. Over ten years in RevOps, I've rebuilt the same broken commission sheet at four companies.",
+    true,
+    'review-r4:14',
+  ],
+  [
+    "Here's a confession. I came to revenue operations straight from the Army, where an IT Specialist fixes things at 3 a.m. without a ticket.",
+    true,
+    'review-r4:15',
+  ],
+  [
+    "Dashboards don't drive behavior. Habits do. I picked that up as a soldier, and I've carried it into every RevOps role since.",
+    true,
+    'review-r4:16',
+  ],
+  [
+    'Nobody reads the QBR deck. In my current role at HomeVestors, I replaced ours with a one-page franchise scorecard.',
+    true,
+    'review-r4:17',
+  ],
+  [
+    'Hello again. Ten-plus years in revenue operations have taught me that clean data is a habit, not a project.',
+    true,
+    'review-r4:18',
+  ],
+  [
+    'Win rates are seasonal. From 2016 to 2024 I ran sales operations at Thryv, and every December looked the same.',
+    true,
+    'review-r4:19',
+  ],
+  [
+    "Attribution is a negotiation. I've been a Franchise Operations Analyst at HomeVestors long enough to see every side of it.",
+    true,
+    'review-r4:20',
+  ],
+  [
+    'Let me start with a number: 42 percent. That was the stale-lead rate I found in my first month as a Franchise Operations Analyst.',
+    true,
+    'review-r4:21',
+  ],
+  [
+    'Change management is the hard part. I served as an IT Specialist in the Texas Army National Guard, and every network migration taught me that.',
+    true,
+    'review-r4:22',
+  ],
+  [
+    'Cohorts beat averages. Having worked in sales operations for eight years, I now refuse to report a blended churn number.',
+    true,
+    'review-r4:23',
+  ],
+  [
+    "It starts with the CRM. I've spent the better part of a decade fixing broken revenue systems, and the CRM is always first.",
+    true,
+    'review-r4:24',
+  ],
+  [
+    'Welcome. I served in Iraq with the Guard, then spent eight years at Thryv, and now I write about revenue operations.',
+    true,
+    'review-r4:25',
+  ],
+  [
+    "Quotas are a guess. My background is eleven years of sales and revenue operations work, and most quotas I've seen were set backward.",
+    true,
+    'review-r4:26',
+  ],
+  [
+    "Good question from a reader. I joined HomeVestors in 2024 after eight years at Thryv, so I've seen both ends of lead routing.",
+    true,
+    'review-r4:27',
+  ],
+  [
+    'Stop. Before you buy another tool, read this. I spent over ten years in business systems, and tools were rarely the fix.',
+    true,
+    'review-r4:28',
+  ],
+  [
+    'Hi all. My years in the National Guard as a 25B taught me to document every change.',
+    true,
+    'review-r4:29',
+  ],
+  [
+    "The handoff is where deals die. I was Thryv's sales operations lead for years, and I watched it happen weekly.",
+    true,
+    'review-r4:30',
+  ],
+  [
+    'Forecast accuracy is a trailing metric. Today I work as a Franchise Operations Analyst at HomeVestors of America, where leading indicators matter more.',
+    true,
+    'review-r4:31',
+  ],
+  [
+    'Short post today. I enlisted in the Texas Army National Guard in 2005, and the habits stuck.',
+    true,
+    'review-r4:32',
+  ],
+  [
+    'Pipeline coverage is a ratio. My father served in the Army for twenty years, and he would have called our forecast a guess.',
+    false,
+    'review-r4:33',
+  ],
+  [
+    'Hi everyone. One of my reps spent six years in the National Guard, and she runs the cleanest pipeline on the team.',
+    false,
+    'review-r4:34',
+  ],
+  [
+    'Quick note. At Thryv, I once watched a territory carve-out undo a whole quarter of pipeline.',
+    false,
+    'review-r4:35',
+  ],
+  [
+    'Data lies. Our CRM deployment last spring went live with half the picklists missing.',
+    false,
+    'review-r4:36',
+  ],
+  [
+    'Welcome back. Buyers have spent the last ten years adding people to every committee.',
+    false,
+    'review-r4:37',
+  ],
+  [
+    'Forecasts drift. We borrowed a drill from the military playbook: write the plan, rehearse it, then run it.',
+    false,
+    'review-r4:38',
+  ],
+  [
+    "Here's the problem. Over the last ten years in B2B SaaS, sales cycles have stretched by a third.",
+    false,
+    'review-r4:39',
+  ],
+  [
+    'Cohorts matter. At HomeVestors, I compare franchise cohorts by the month they opened.',
+    false,
+    'review-r4:40',
+  ],
+  [
+    'Thanks for reading. A colleague of mine deployed to Iraq twice before she ever touched Salesforce.',
+    false,
+    'review-r4:41',
+  ],
+  [
+    "Let's be honest. Most teams have ten years of CRM data and no idea which fields still matter.",
+    false,
+    'review-r4:42',
+  ],
+  [
+    'Short post. The new routing flow deployed to production on Tuesday, and I watched lead assignment for an hour.',
+    false,
+    'review-r4:43',
+  ],
+  [
+    'Attribution is messy. In my work with HomeVestors franchisees, I track first touch and last touch side by side.',
+    false,
+    'review-r4:44',
+  ],
+  [
+    'This is a quick one. Our VP of sales served in the Guard, and he still runs pipeline reviews like a mission brief.',
+    false,
+    'review-r4:45',
+  ],
+  [
+    'Hello. Ten years ago, nobody in revenue operations talked about product usage data.',
+    false,
+    'review-r4:46',
+  ],
+  [
+    'Churn is a lagging signal. As a result, I pull usage data weekly before anyone asks for it.',
+    false,
+    'review-r4:47',
+  ],
+  [
+    "Numbers first. Thryv's customers renewed at a higher rate when onboarding finished in two weeks.",
+    false,
+    'review-r4:48',
+  ],
+  [
+    "Good morning. The phrase 'boots on the ground' gets thrown around a lot in sales leadership, and it usually means nobody has a plan.",
+    false,
+    'review-r4:49',
+  ],
+  [
+    'Win rates mislead. I worked with a Thryv rep for three years who never once logged a loss reason.',
+    false,
+    'review-r4:50',
+  ],
+  [
+    'Territory plans are guesses. A candidate I interviewed last month retired from the military after twenty years and wanted to learn RevOps.',
+    false,
+    'review-r4:51',
+  ],
+  [
+    'Read this before Q4. Most RevOps leaders I know have spent a decade fighting the same handoff problem.',
+    false,
+    'review-r4:52',
+  ],
+  [
+    "Pipeline hygiene is boring. That's the point. I spent last week cleaning up eight years of duplicate accounts.",
+    false,
+    'review-r4:53',
+  ],
+  [
+    'Short version: automate the boring part. I deployed the new assignment rules to the full sandbox twice before they stuck.',
+    false,
+    'review-r4:54',
+  ],
+  [
+    'One metric matters more than the rest. HomeVestors franchise owners track it on a whiteboard in the office.',
+    false,
+    'review-r4:55',
+  ],
+  [
+    'Hi. Veterans make great SDRs, and the hiring data on our team backs that up.',
+    false,
+    'review-r4:56',
+  ],
+  [
+    'Everyone wants a dashboard. Few want to own one. My brother, a former soldier, says the same about maintenance schedules.',
+    false,
+    'review-r4:57',
+  ],
+  [
+    "Let's talk about sprints. Our RevOps team runs two-week sprints, and every go-live lands on a Wednesday.",
+    false,
+    'review-r4:58',
+  ],
+  [
+    'Forecasts are opinions. The market has cooled for two years now, and pipeline coverage has to rise to match.',
+    false,
+    'review-r4:59',
+  ],
+  [
+    'Welcome. Military logisticians plan backward from the delivery date, and renewal teams should too.',
+    false,
+    'review-r4:60',
+  ],
+  [
+    "Clean data first. The vendor's implementation team deployed overseas for the rollout, and nobody on our side owned the field map.",
+    false,
+    'review-r4:61',
+  ],
+  [
+    "Lead scoring fails slowly. When I joined HomeVestors, the scoring model hadn't been touched since launch.",
+    false,
+    'review-r4:62',
+  ],
+  [
+    "Here's a short story. My first manager served two tours in Iraq and taught our whole team how to run a debrief.",
+    false,
+    'review-r4:63',
+  ],
+  [
+    "Hi everyone. Today, as a team, we're retiring the old lead status picklist.",
+    false,
+    'review-r4:64',
+  ],
+  [
+    'Short one today. My MOS dashboard flagged three markets above six months of supply this week.',
+    false,
+    'review-r4:65',
+  ],
+  [
+    "Welcome back. I got deployed once to a franchisee's office to rebuild their call tracking, and it was worth the trip.",
+    false,
+    'review-r4:66',
+  ],
+  [
+    "Forecasts need owners. Today as a favor to the sales team, I rebuilt the commit report in Thryv's export format.",
+    false,
+    'review-r4:67',
+  ],
+  [
+    'Good morning. I spent four years in the field marketing budget fight, and nobody won.',
+    false,
+    'review-r4:68',
+  ],
+  [
+    "Here's a story. I asked our IT Specialist, the one who runs the help desk, to reset the integration user.",
+    false,
+    'review-r4:69',
+  ],
+  [
+    'Churn is noisy. My unit tests for the renewal flow caught a null close date last night.',
+    false,
+    'review-r4:70',
+  ],
+  [
+    'One more thing. Now as a quarter winds down, I freeze every field change in the HomeVestors org.',
+    false,
+    'review-r4:71',
+  ],
+  [
+    "Thanks for reading. I have ten years of HubSpot exports, and I still can't find the original lead source.",
+    false,
+    'review-r4:72',
+  ],
+  [
+    "Hi. Currently as a pilot, I'm scoring HomeVestors web leads twice and comparing the results.",
+    false,
+    'review-r4:73',
+  ],
+  [
+    "Stop guessing. Ten years of revenue operations data won't help if the stages changed twice.",
+    false,
+    'review-r4:74',
+  ],
+  [
+    'A quick list. 1. Pull the Thryv export. 2. Check every owner. 3. Then score.',
+    false,
+    'review-r4:75',
+  ],
+  [
+    'Three lessons from this year. 1. Eight years at Thryv taught me that a quota is a promise, not a forecast.',
+    true,
+    'review-r4:76',
+  ],
+  [
+    'A short list. (1) I served in the Texas Army National Guard, so I plan for failure first.',
+    true,
+    'review-r4:77',
+  ],
+  [
+    'Hi, quick one. I came up through the Guard as a 25B, and that is why I log every change.',
+    true,
+    'review-r4:78',
+  ],
+  [
+    'Forecasts are promises. Before HomeVestors, I spent eight years at Thryv, where the forecast call was a weekly ritual.',
+    true,
+    'review-r4:79',
+  ],
+  [
+    'I was an IT Specialist in the Texas Army National Guard before I ever touched a CRM, and that job taught me to log every change.',
+    true,
+    'review-r4:80',
+  ],
+  [
+    'As an Information Technology Specialist (25B), I learned that undocumented systems fail at the worst possible time.',
+    true,
+    'review-r4:81',
+  ],
+  [
+    'My first title was IT Specialist, Texas Army National Guard, and every title since has been about keeping systems honest.',
+    true,
+    'review-r4:82',
+  ],
+  [
+    'I served as an IT Specialist from 2005 to 2011, and the troubleshooting habits carried straight into sales operations.',
+    true,
+    'review-r4:83',
+  ],
+  [
+    "Before Thryv, I was an Army IT Specialist; that's where I learned to read logs before blaming users.",
+    true,
+    'review-r4:84',
+  ],
+  [
+    'Six years as an IT Specialist in the Guard gave me a bias for runbooks over heroics.',
+    true,
+    'review-r4:85',
+  ],
+  [
+    'Long before revenue operations, I worked as an IT Specialist in the National Guard, including a year in Iraq.',
+    true,
+    'review-r4:86',
+  ],
+  [
+    "I'm a former IT Specialist, and I still treat every Salesforce org like a network I have to keep up.",
+    true,
+    'review-r4:87',
+  ],
+  [
+    'Sales ops, then business systems, then franchise operations: my path started as an IT Specialist in the Army.',
+    true,
+    'review-r4:88',
+  ],
+  [
+    "Here's what my time as a Guard IT Specialist taught me about lead routing: redundancy beats cleverness.",
+    true,
+    'review-r4:89',
+  ],
+  [
+    '(IT Specialist, Texas Army National Guard, 2005 to 2011.) I keep that line on my résumé because it explains how I debug pipelines.',
+    true,
+    'review-r4:90',
+  ],
+  [
+    'My résumé starts with IT Specialist (25B) and ends with Franchise Operations Analyst, and the throughline is clean data.',
+    true,
+    'review-r4:91',
+  ],
+  [
+    'I paired with our IT specialist, the one who owns SSO, to untangle the Salesforce login loop.',
+    false,
+    'review-r4:92',
+  ],
+  [
+    'I sent the field map to three people (an IT Specialist, a sales ops manager and a finance partner) before the migration.',
+    false,
+    'review-r4:93',
+  ],
+  [
+    'Our new hire, an IT Specialist from a hospital system, asked me why we keep two lead objects.',
+    false,
+    'review-r4:94',
+  ],
+  [
+    'I asked the vendor for an IT Specialist on the call, and they sent a sales engineer instead.',
+    false,
+    'review-r4:95',
+  ],
+  [
+    'I rely on our IT Specialist, a former network engineer, to approve every connected app.',
+    false,
+    'review-r4:96',
+  ],
+  [
+    'IT Specialists, sales ops managers and finance partners all read the same dashboard, so I keep the labels plain.',
+    false,
+    'review-r4:97',
+  ],
+  [
+    'When I interviewed candidates for the role (IT Specialist, part-time), I asked each one to explain a failed integration.',
+    false,
+    'review-r4:98',
+  ],
+  [
+    'I told the IT Specialist on the franchise team, who handles device rollouts, that the CRM app needed a forced update.',
+    false,
+    'review-r4:99',
+  ],
+  [
+    'Every franchise office has an IT specialist on call, and I route integration tickets to them first.',
+    false,
+    'review-r4:100',
+  ],
+  [
+    'I reviewed the access list with two IT Specialists, the security lead and our Salesforce admin.',
+    false,
+    'review-r4:101',
+  ],
+  [
+    "The job post said 'IT Specialist, CRM support,' and I rewrote it because nobody understood what the role owned.",
+    false,
+    'review-r4:102',
+  ],
+  [
+    'I learned more from our help desk IT Specialist than from any certification course I took.',
+    false,
+    'review-r4:103',
+  ],
+  [
+    'My unit deployed to Iraq in 2009, and I spent that year keeping radios and laptops talking to each other.',
+    true,
+    'review-r4:104',
+  ],
+  [
+    'I deployed with my unit to Iraq as an IT Specialist, and that year taught me to plan for failure.',
+    true,
+    'review-r4:105',
+  ],
+  [
+    'During my deployment with the Guard, I kept a notebook of every outage, and that habit became my change log in RevOps.',
+    true,
+    'review-r4:106',
+  ],
+  [
+    'My unit in the Guard ran on checklists, and I built my first pipeline review the same way.',
+    true,
+    'review-r4:107',
+  ],
+  [
+    'I did one deployment overseas with the Texas Army National Guard, and it changed how I think about handoffs.',
+    true,
+    'review-r4:108',
+  ],
+  [
+    'When my battalion mobilized in 2009, I was the IT Specialist who kept the network up.',
+    true,
+    'review-r4:109',
+  ],
+  [
+    'Coming home from my deployment, I took the first job I could find in sales operations.',
+    true,
+    'review-r4:110',
+  ],
+  [
+    "I came back from my deployment to Iraq with one lesson: if a process isn't written down, it doesn't exist.",
+    true,
+    'review-r4:111',
+  ],
+  [
+    'The Guard unit I served with had one rule for radios, and I still use it for every CRM release: check it twice, ship it once.',
+    true,
+    'review-r4:112',
+  ],
+  [
+    'Between deployments, I taught soldiers in my unit how to reimage laptops, which is still most of what RevOps feels like.',
+    true,
+    'review-r4:113',
+  ],
+  [
+    'I was deployed overseas for a year with the Guard, and I learned to run systems with no help desk.',
+    true,
+    'review-r4:114',
+  ],
+  [
+    'After my unit came home from Iraq, I traded IT work in the Guard for sales operations.',
+    true,
+    'review-r4:115',
+  ],
+  [
+    'My unit tests caught a broken validation rule before it reached production this week.',
+    false,
+    'review-r4:116',
+  ],
+  [
+    'I wrote unit tests for every Apex trigger in the org, and the deployment still failed on a profile.',
+    false,
+    'review-r4:117',
+  ],
+  [
+    'Unit testing in Salesforce feels like paperwork until a deploy blocks at 74 percent coverage.',
+    false,
+    'review-r4:118',
+  ],
+  [
+    'I got deployed to a franchise office for two days to watch how their team actually logs calls.',
+    false,
+    'review-r4:119',
+  ],
+  [
+    'Our implementation partner deployed a consultant to our site for the go-live, and I shadowed her the whole week.',
+    false,
+    'review-r4:120',
+  ],
+  [
+    'The go-live slipped twice, and I spent the extra sprint cleaning up duplicate accounts.',
+    false,
+    'review-r4:121',
+  ],
+  [
+    'My test suite runs every night against the full sandbox, and it caught three broken flows last month.',
+    false,
+    'review-r4:122',
+  ],
+  [
+    'I was sent on-site to a customer for the rollout, and the first thing I saw was a shared login.',
+    false,
+    'review-r4:123',
+  ],
+  [
+    'Every sprint, I reserve one day for unit tests and one for documentation, and the team hates both.',
+    false,
+    'review-r4:124',
+  ],
+  [
+    'My business unit owns the franchise scorecard, so I get the angry emails when it breaks.',
+    false,
+    'review-r4:125',
+  ],
+  [
+    'I deployed twice last quarter to fix the same lead assignment rule, which tells you how good my first attempt was.',
+    false,
+    'review-r4:126',
+  ],
+  [
+    'My first deployment as a Salesforce admin took down lead routing for a morning.',
+    false,
+    'review-r4:127',
+  ],
+  [
+    "I got deployed once to a client's office to untangle their quoting process, and I still use the notes.",
+    false,
+    'review-r4:128',
+  ],
+  [
+    'Each unit of the territory model maps to one rep, and I review the units every quarter.',
+    false,
+    'review-r4:129',
+  ],
+  [
+    'My MOS was 25B, and fixing radios in the Guard turned out to be good training for fixing Salesforce.',
+    true,
+    'review-r4:130',
+  ],
+  [
+    'In the Guard my MOS was IT Specialist, so I learned networks long before I learned pipelines.',
+    true,
+    'review-r4:131',
+  ],
+  [
+    'I held MOS 25B in the Texas Army National Guard, and the job was mostly troubleshooting under pressure.',
+    true,
+    'review-r4:132',
+  ],
+  [
+    'My military MOS was 25B, Information Technology Specialist, from 2005 to 2011.',
+    true,
+    'review-r4:133',
+  ],
+  [
+    'Twenty-five Bravo was my MOS, and every RevOps habit I have started there.',
+    true,
+    'review-r4:134',
+  ],
+  [
+    "I trained for my MOS at eighteen, and the Army's IT course is still the best systems class I ever took.",
+    true,
+    'review-r4:135',
+  ],
+  [
+    'When people ask what my MOS was, I tell them 25B and then explain why that matters for CRM work.',
+    true,
+    'review-r4:136',
+  ],
+  ['My MOS in the Army was 25B, and I deployed with it to Iraq.', true, 'review-r4:137'],
+  [
+    'As a 25B in the National Guard, I learned that every system has a single point of failure.',
+    true,
+    'review-r4:138',
+  ],
+  [
+    'I picked 25B as my MOS because I liked computers, and that choice led straight to revenue operations.',
+    true,
+    'review-r4:139',
+  ],
+  [
+    'My MOS report shows four months of supply in most franchise markets, and I check it before every pricing call.',
+    false,
+    'review-r4:140',
+  ],
+  [
+    'MOS, or months of supply, is the first number I pull for a HomeVestors market review.',
+    false,
+    'review-r4:141',
+  ],
+  [
+    'I track MOS by zip code, because a city-wide months-of-supply figure hides the slow neighborhoods.',
+    false,
+    'review-r4:142',
+  ],
+  [
+    'My MOS chart jumped to six months this spring, and I had to explain it to three franchise owners.',
+    false,
+    'review-r4:143',
+  ],
+  [
+    'When MOS climbs above five, I tell franchisees to expect longer holds and fewer offers.',
+    false,
+    'review-r4:144',
+  ],
+  [
+    'My MQL to SQL rate is the number I care about most, and my MOS dashboard is a close second.',
+    false,
+    'review-r4:145',
+  ],
+  [
+    'I built a MOS tracker for each franchise territory, using listings and closed sales from the last twelve months.',
+    false,
+    'review-r4:146',
+  ],
+  [
+    'My SLA for inbound leads is five minutes, and my MOS view tells me which markets can wait.',
+    false,
+    'review-r4:147',
+  ],
+  ['The ASP, the ACV and the MOS all live on one tab in my weekly report.', false, 'review-r4:148'],
+  [
+    'My OKRs this quarter include cutting MOS drift between the franchise report and the listing feed.',
+    false,
+    'review-r4:149',
+  ],
+  [
+    'I spent eight years in sales operations at Thryv, and the forecast call never got easier.',
+    true,
+    'review-r4:150',
+  ],
+  [
+    "I've had over ten years of revenue operations experience, and I still learn something from every audit.",
+    true,
+    'review-r4:151',
+  ],
+  ['I put in six years with the Guard before moving into sales ops.', true, 'review-r4:152'],
+  [
+    "I have more than ten years in business systems, and most of that time went into cleaning up other people's automation.",
+    true,
+    'review-r4:153',
+  ],
+  ['I spent a decade in RevOps before I learned to say no to a new field.', true, 'review-r4:154'],
+  [
+    'Eleven years in revenue operations have convinced me that most attribution debates are about credit, not truth.',
+    true,
+    'review-r4:155',
+  ],
+  [
+    "I've spent twelve years in sales and marketing operations, mostly fixing handoffs nobody owned.",
+    true,
+    'review-r4:156',
+  ],
+  [
+    "With ten-plus years in the revenue operations field, I've stopped expecting tools to fix process.",
+    true,
+    'review-r4:157',
+  ],
+  [
+    "I've got eight years of sales operations work at Thryv behind me, and the lessons still apply.",
+    true,
+    'review-r4:158',
+  ],
+  [
+    'Ten years of revenue operations consulting taught me that every org thinks its CRM is unique.',
+    true,
+    'review-r4:159',
+  ],
+  [
+    'I spent seven years in the operations team at Thryv, so I know how a sales floor reacts to a new quota.',
+    true,
+    'review-r4:160',
+  ],
+  [
+    "Over ten years of RevOps work, I've seen every version of the lead status picklist.",
+    true,
+    'review-r4:161',
+  ],
+  [
+    'I spent the last eleven years in the business systems trenches, and I have opinions about picklists.',
+    true,
+    'review-r4:162',
+  ],
+  [
+    'My twelve years in the sales operations world started with a spreadsheet and a stubborn manager.',
+    true,
+    'review-r4:163',
+  ],
+  [
+    'I spent two years on the sales kickoff planning committee, and the agenda never fit in a day.',
+    false,
+    'review-r4:164',
+  ],
+  [
+    "I spent five years in the field hockey parents' league before I learned to delegate the snack schedule.",
+    false,
+    'review-r4:165',
+  ],
+  [
+    'I have six years of marketing operations exports in a shared drive that nobody has opened since 2021.',
+    false,
+    'review-r4:166',
+  ],
+  [
+    'I spent three years of the analytics budget on a tool that nobody logged into.',
+    false,
+    'review-r4:167',
+  ],
+  [
+    'I have eight years of sales data in the warehouse, and the first four are unusable.',
+    false,
+    'review-r4:168',
+  ],
+  [
+    "I've had five years of customer success tickets tagged by hand, so the tags mean nothing.",
+    false,
+    'review-r4:169',
+  ],
+  [
+    "I spent ten years in the IT procurement queue, or at least that's how the CPQ purchase felt.",
+    false,
+    'review-r4:170',
+  ],
+  [
+    'We have twelve years of revenue operations fees from three consultancies, and none of them documented the org.',
+    false,
+    'review-r4:171',
+  ],
+  [
+    'I pulled seven years of business systems change logs to find out who created the duplicate field.',
+    false,
+    'review-r4:172',
+  ],
+  [
+    "I've kept ten years of sales enablement decks, mostly to remind myself what didn't work.",
+    false,
+    'review-r4:173',
+  ],
+  [
+    'I spent eight years in the fantasy football league with the same sales team, and it told me more about them than any survey.',
+    false,
+    'review-r4:174',
+  ],
+  [
+    'I have five years of RevOps tickets in Jira, and the top theme is still lead assignment.',
+    false,
+    'review-r4:175',
+  ],
+  [
+    'I have ten years of marketing analytics data in this export, so I sampled it first.',
+    false,
+    'review-r4:176',
+  ],
+  [
+    'I burned four years of enablement budget on certifications nobody finished.',
+    false,
+    'review-r4:177',
+  ],
+  [
+    'I have twelve years of sales operations reports archived, and the definitions changed four times.',
+    false,
+    'review-r4:178',
+  ],
+  [
+    "I spent nine years in the B2B newsletter's comment section arguing about attribution, which is not a career.",
+    false,
+    'review-r4:179',
+  ],
+  [
+    'Now, as a Franchise Operations Analyst at HomeVestors, I spend most mornings in franchise lead reports.',
+    true,
+    'review-r4:180',
+  ],
+  [
+    'Today I work as a Franchise Operations Analyst, and the job is mostly asking why a number moved.',
+    true,
+    'review-r4:181',
+  ],
+  [
+    'Currently, as an analyst at HomeVestors of America, I own the weekly franchise scorecard.',
+    true,
+    'review-r4:182',
+  ],
+  [
+    "These days I'm a Franchise Operations Analyst at HomeVestors, after eight years at Thryv.",
+    true,
+    'review-r4:183',
+  ],
+  [
+    "Now I'm on the franchise operations team at HomeVestors, and the data problems are new to me.",
+    true,
+    'review-r4:184',
+  ],
+  [
+    "Today, as HomeVestors' Franchise Operations Analyst, I see the same routing gaps I fixed at Thryv.",
+    true,
+    'review-r4:185',
+  ],
+  [
+    'Right now my role at HomeVestors is Franchise Operations Analyst, which means I live in cohort charts.',
+    true,
+    'review-r4:186',
+  ],
+  [
+    'I currently work at HomeVestors, and before that I ran sales operations at Thryv for eight years.',
+    true,
+    'review-r4:187',
+  ],
+  [
+    "Now, as a former Thryv sales operations lead, I look at franchise funnels with a seller's eye.",
+    true,
+    'review-r4:188',
+  ],
+  [
+    'Today my job is franchise operations analysis at HomeVestors of America, and the first lesson was humility.',
+    true,
+    'review-r4:189',
+  ],
+  [
+    "At the moment I'm a Franchise Operations Analyst, so most of my week goes into franchise performance reviews.",
+    true,
+    'review-r4:190',
+  ],
+  [
+    'Nowadays I work for HomeVestors as a Franchise Operations Analyst, which is a long way from Army IT.',
+    true,
+    'review-r4:191',
+  ],
+  [
+    'These days, as a rule of thumb, I distrust any Thryv report that lacks a date filter.',
+    false,
+    'review-r4:192',
+  ],
+  [
+    'Now as a quarter closes, I reconcile the Thryv billing export against the CRM before anyone asks.',
+    false,
+    'review-r4:193',
+  ],
+  [
+    'As a result, I rebuilt the HomeVestors franchise scorecard around response time.',
+    false,
+    'review-r4:194',
+  ],
+  [
+    'Today, as a team, we moved every Thryv integration to one service account.',
+    false,
+    'review-r4:195',
+  ],
+  [
+    "Currently as a test, I'm routing half of HomeVestors' web leads through the new scoring model.",
+    false,
+    'review-r4:196',
+  ],
+  [
+    'Now, as a general practice, I archive any Thryv field with no data in two years.',
+    false,
+    'review-r4:197',
+  ],
+  [
+    'Today as a favor to finance, I rebuilt the HomeVestors revenue bridge in a single sheet.',
+    false,
+    'review-r4:198',
+  ],
+  [
+    "At HomeVestors I now use a market's months of supply as a filter before I compare franchise close rates.",
+    false,
+    'review-r4:199',
+  ],
+  [
+    'Currently, as a stopgap, I export Thryv call logs by hand every Friday.',
+    false,
+    'review-r4:200',
+  ],
+  [
+    'Today, as a quick sanity check, I compared HomeVestors lead counts across three reports.',
+    false,
+    'review-r4:201',
+  ],
+  [
+    'Now as a habit, I note the Thryv invoice date next to every churned account.',
+    false,
+    'review-r4:202',
+  ],
+  [
+    'These days, as a franchise grows, I expect its lead volume at HomeVestors to lag its marketing spend by a quarter.',
+    false,
+    'review-r4:203',
+  ],
+  [
+    '1. I spent eight years at Thryv running sales operations, so start with the territory file.',
+    true,
+    'review-r4:204',
+  ],
+  [
+    '2) I served in the Texas Army National Guard as an IT Specialist from 2005 to 2011.',
+    true,
+    'review-r4:205',
+  ],
+  ['(3) My deployment to Iraq taught me to keep a backup for every backup.', true, 'review-r4:206'],
+  [
+    "a. I'm a Franchise Operations Analyst at HomeVestors of America, and this checklist is the one I use.",
+    true,
+    'review-r4:207',
+  ],
+  [
+    '10+ years in revenue operations have shown me that every forecast needs an owner.',
+    true,
+    'review-r4:208',
+  ],
+  [
+    '1) I have over ten years in revenue operations and business systems, and this is my short list.',
+    true,
+    'review-r4:209',
+  ],
+  [
+    '4. After ten years in RevOps, I keep one rule: never trust a blended rate.',
+    true,
+    'review-r4:210',
+  ],
+  [
+    'i. I was an IT Specialist in the Guard before I ever opened Salesforce.',
+    true,
+    'review-r4:211',
+  ],
+  [
+    '5) Eight years at Thryv taught me that pipeline reviews are about the questions, not the numbers.',
+    true,
+    'review-r4:212',
+  ],
+  ['B. My time in the National Guard taught me to write things down.', true, 'review-r4:213'],
+  [
+    "12. I've worked in sales operations for over a decade, and this is still the step teams skip.",
+    true,
+    'review-r4:214',
+  ],
+  [
+    '2. Before HomeVestors, I spent eight years at Thryv building sales systems.',
+    true,
+    'review-r4:215',
+  ],
+  [
+    '1. Welcome. I served in the Army National Guard, and this list borrows from that.',
+    true,
+    'review-r4:216',
+  ],
+  ['10 years in revenue operations taught me to check the timestamp first.', true, 'review-r4:217'],
+  [
+    '#1: I have more than ten years in RevOps, and I still get this one wrong.',
+    true,
+    'review-r4:218',
+  ],
+  ['1. Pull the Thryv billing export before the forecast call.', false, 'review-r4:219'],
+  ['2) Check that every lead has an owner before you score it.', false, 'review-r4:220'],
+  [
+    '(3) Reps who served in the military often take to checklists faster than anyone else.',
+    false,
+    'review-r4:221',
+  ],
+  [
+    'a. My deployment checklist for Salesforce releases has nine steps, and step one is a backup.',
+    false,
+    'review-r4:222',
+  ],
+  [
+    "15 years of closed-won data won't save a forecast built on stale stages.",
+    false,
+    'review-r4:223',
+  ],
+  [
+    '1) I spent last week mapping HomeVestors lead sources to one picklist.',
+    false,
+    'review-r4:224',
+  ],
+  [
+    '4. After ten years of growth, most SaaS CRMs carry hundreds of fields nobody reads.',
+    false,
+    'review-r4:225',
+  ],
+  ['i. Identify the fields nobody has touched in a year.', false, 'review-r4:226'],
+  [
+    '5) Eight years of churn data showed one clear pattern: onboarding length predicts renewal.',
+    false,
+    'review-r4:227',
+  ],
+  [
+    "B. The National Guard's recruiting team uses a funnel that looks a lot like ours.",
+    false,
+    'review-r4:228',
+  ],
+  [
+    '12. Most RevOps teams have worked in the same CRM for over a decade without an audit.',
+    false,
+    'review-r4:229',
+  ],
+  ['2. At HomeVestors, I group franchise leads by the week they arrived.', false, 'review-r4:230'],
+  ['3) 2011 was the year our team first used a CRM, and it showed.', false, 'review-r4:231'],
+  [
+    '20+ years of buyer surveys say the same thing: people buy from whoever answers first.',
+    false,
+    'review-r4:232',
+  ],
+  [
+    "1. Ask your IT Specialist to confirm the integration user's permissions.",
+    false,
+    'review-r4:233',
+  ],
+  [
+    "Hi! I'm a combat veteran, and I write about revenue operations because both reward boring discipline.",
+    true,
+    'review-r4:234',
+  ],
+  [
+    'Pipeline math, part two. As someone who wore the uniform for six years, I care about after-action reviews more than dashboards.',
+    true,
+    'review-r4:235',
+  ],
+  [
+    'A reader asked how I got here. My path ran through the Army, then eight years at Thryv, then HomeVestors.',
+    true,
+    'review-r4:236',
+  ],
+  [
+    "Spoiler: it's the handoff. Having spent ten years in revenue operations, I can usually find it in an hour.",
+    true,
+    'review-r4:237',
+  ],
+  [
+    'Hi! Combat veterans in our SDR program book more meetings in their first ninety days than any other cohort.',
+    false,
+    'review-r4:238',
+  ],
+  [
+    'Pipeline math, part two. Our CRM rollout went out in three waves, and the second wave broke the reports.',
+    false,
+    'review-r4:239',
+  ],
+  [
+    "Lessons from the field. Field reps hate CRM fields, which is a joke I've told at every kickoff.",
+    false,
+    'review-r4:240',
+  ],
+  [
+    'Quick one. The Army Corps of Engineers publishes project post-mortems, and they read like great RevOps retros.',
+    false,
+    'review-r4:241',
+  ],
+  [
+    'Start here. Thryv headquarters hosted a RevOps meetup last month, and the main topic was quoting.',
+    false,
+    'review-r4:242',
+  ],
+  [
+    "It's quarter-end. Like a soldier on a long march, the forecast keeps moving whether you're ready or not.",
+    false,
+    'review-r4:243',
+  ],
+  [
     'Today I work at HomeVestors of America as a Franchise Operations Analyst.',
     true,
     'verifier-bio',
@@ -4391,7 +5644,7 @@ export const BIO_CORPUS: readonly (readonly [text: string, bio: boolean, source:
     false,
     'claims:market',
   ],
-  ['Revenue operations is a discipline. I have over 10+ years in it.', false, 'claims:R14'],
+  ['Revenue operations is a discipline. I have over 10+ years in it.', true, 'claims:R14'],
   ['I HAVE OVER 10+ YEARS IN REVENUE OPERATIONS.', true, 'claims:R14'],
   ['i have over 10+ years in revenue operations.', true, 'claims:R14'],
   ['Ten years in revenue operations will teach you one thing.', false, 'claims:R14+contested'],
