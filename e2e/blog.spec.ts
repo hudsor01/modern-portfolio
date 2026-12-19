@@ -610,7 +610,13 @@ test.describe('Blog list cards (UI-07)', () => {
       'I look at data through the lens of a soldier who learned that chaos is the default state of operations.',
       'Over eight years at Thryv, and now as a Franchise Operations Analyst at HomeVestors of America, I have seen too many deals stall because a salesperson focused…',
     ]
+    // A bio sentence before a cut: the complete sentence is judged.
+    const BIO_BEFORE_CUT =
+      'I served in the Army for six years. Since then I have rebuilt pipelines for teams that…'
     const TOPICAL_CONTROLS = [
+      // A cut can turn a topical card bio ("my deployment checklist" cut to "my
+      // deployment…"), so only complete sentences are judged (PR #309 IN-04).
+      'Every quarter I walk the revenue team through stage history, owner fields and my deployment…',
       'At HomeVestors, I analyze franchise performance by looking at cohorts by start month.',
       'When I was at Thryv, we rebuilt the lead routing rules in a week.',
       'My team calls this the Army method: plan, rehearse, execute.',
@@ -619,10 +625,16 @@ test.describe('Blog list cards (UI-07)', () => {
     const cardHtml = (text: string, n: number) =>
       `<div data-slot="card"><h2><a data-card-link href="/blog/t-${n}">Title ${n}</a></h2><p data-slot="card-description">${text}</p></div>`
     // The empty description is a post with no derivable lead: not a bio card.
-    const texts = [...PRODUCTION_CARD_TEXTS, ...TOPICAL_CONTROLS, '']
+    const texts = [...PRODUCTION_CARD_TEXTS, BIO_BEFORE_CUT, ...TOPICAL_CONTROLS, '']
     await page.setContent(`<main>${texts.map(cardHtml).join('')}</main>`)
 
-    expect(await bioCardExcerpts(postCardRoot(postCards(page)))).toEqual(PRODUCTION_CARD_TEXTS)
+    // The third production text is one cut sentence: the rule check leaves it to
+    // the literal oracle below.
+    expect(await bioCardExcerpts(postCardRoot(postCards(page)))).toEqual([
+      PRODUCTION_CARD_TEXTS[0],
+      PRODUCTION_CARD_TEXTS[1],
+      BIO_BEFORE_CUT,
+    ])
     await expect(postCardRoot(postCards(page)).filter({ hasText: BIO_CARD_LITERALS })).toHaveCount(3)
   })
 
