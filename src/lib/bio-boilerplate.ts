@@ -267,8 +267,10 @@ const AS_SOMEONE = new RegExp(
 // "<n> years in revenue operations taught me …", "<n> years at Thryv showed
 // me …", "<n> years of RevOps work has shown me …", "Spending … in revenue
 // ops has made me …", and with a career-length count an activity ("<n> years
-// of fixing CRMs taught me …"). "… shaped how I …", "… means I …" and "A
-// <n>-year run in revenue operations has taught me …" count too.
+// of fixing CRMs taught me …"; any "of <word>ing", so "<n> years of billing
+// records taught me …" counts too, a known gap). "… shaped how I …",
+// "… means I …" and "A <n>-year run in revenue operations has taught me …"
+// count too.
 const YEARS_TAUGHT_ME = new RegExp(
   `^(?:(?:[Ss]pending|[Hh]aving\\s+spent|[Pp]utting\\s+in)\\s+)?(?:[Aa]n?\\s+)?${QUALIFIER}(?:${YEARS}(?:\\s+(?:run|stint|career|tenure))?(?:${AUTHOR_TAIL}|${OF_FIELD}|\\s+of\\s+(?:[\\p{L}&/-]+\\s+){0,6}?work\\b)|${LONG_YEARS}\\s+(?:of\\s+\\p{Ll}+ing\\b|${CAREER_GERUND_PHRASE}))[^.!?]{0,80}?\\b(?:(?:taught|showed|shown|gave|given|convinced|left|shaped|made|proved|proven|reminded|turned)\\s+(?:me|how\\s+I)|means\\s+(?:that\\s+)?I)\\b`,
   'u'
@@ -312,7 +314,8 @@ const PERSONA_FIELD_YEARS = new RegExp(
 )
 // The persona's Thryv tenure ("<n> years at Thryv", "<n> years of sales
 // operations at Thryv") opening the sentence, fronted or bare, whatever the
-// main clause: no one else's years at Thryv are written that way.
+// main clause. The words before "at Thryv" are not checked, so "<n> years of
+// data at Thryv" reads as the tenure too (a known gap).
 const PERSONA_THRYV_YEARS = new RegExp(
   `^(?:(?:[Ww]ith|[Aa]fter|[Oo]ver|[Aa]cross|[Ff]or|[Ff]ollowing|[Hh]aving\\s+spent)\\s+)?${digitsOrWord(THRYV_TENURE)}[\\s-]+years\\s+(?:(?:of|in|running|doing|leading|managing)\\s+[^,.!?;:]{1,40}?\\s+)?(?:at|with)\\s+Thryv\\b`,
   'u'
@@ -562,9 +565,10 @@ const PERSONA_LINE = new RegExp(
 // retired from the Guard", "I came to RevOps straight from the Army", "I swore
 // in at eighteen and spent <n> years in the Guard", "I was deployed overseas
 // for a year with the Guard". The words between the verb
-// and the unit stay the author's: no relative clause or other person ("I worked
-// with a VP who served … in the Army", "I learned this trick from a sergeant in
-// the Guard"), no description ("I started reading about how planning works in
+// and the unit hold no relative clause, no "from <person>" ("I worked with a
+// VP who served … in the Army", "I learned this trick from a sergeant in the
+// Guard"; "with a recruiter in the Guard" is not refused, a known gap),
+// no "that" (so "I learned that in the Guard" is missed), no description ("I started reading about how planning works in
 // the military") and no visit ("I spent a week with the Guard learning …"). "I
 // interviewed a candidate who retired from the military" is the candidate's.
 const RANK =
@@ -606,8 +610,10 @@ const MY_UNIT =
 const SERVICE_CONTEXT =
   /\b(?:Army|Guard|[Mm]ilitary|Iraq|Afghanistan|Kuwait|[Ss]oldiers?|[Tt]roops|[Dd]eploy(?:ed|ing|ments?)|[Mm]obilized|tours?|convoys?|[Ss]ergeant|25B|Bravo|downrange|overseas|[Ee]nlisted|[Vv]eterans?)\b/u
 // "My MOS was 25B", "In the Guard my MOS was IT Specialist", "I trained for my
-// MOS at eighteen, and the Army's IT course …": MOS in its military reading;
-// "my MOS dashboard/report/chart" (months of supply) is a market metric.
+// MOS at eighteen, and the Army's IT course …": "my MOS" counts only when a
+// military word (MOS_CONTEXT) is anywhere in the sentence, so "my MOS
+// dashboard" (months of supply) stays topical unless the sentence also says
+// IT, Army or Guard (a known gap).
 const MY_MOS = /\b[Mm]y\s+(?:(?:old|first|military|Army|Guard)\s+)?MOS\b/u
 const MOS_CONTEXT =
   /\b(?:25B|Bravo|Army|Guard|[Mm]ilitary|[Ss]ignal|IT|Information\s+Technology|[Ss]oldiers?|[Ee]nlist(?:ed|ing)?|[Dd]eploy(?:ed|ment))\b/u

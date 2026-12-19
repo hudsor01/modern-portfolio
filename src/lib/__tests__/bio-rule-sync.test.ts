@@ -10,7 +10,7 @@ import { diskFs, memoryFs } from './_import-graph'
  * publish (the Phase 49 harness); it says nothing about which bundle the live
  * node runs until that publish is recorded.
  */
-const PINNED = '0e2d582b5e6c5a987875c051f79814a825f83fd0e6f418e7517fe41c58792f09'
+const PINNED = '8578383f34862a32d9c2236cfa5471f07778affed242908ad5fba5237d68d9cf'
 
 const resync = (actual: string) =>
   `The bio rule sources changed (${bioRuleFiles().join(', ')}). Rebuild the n8n node's bundle, ` +
