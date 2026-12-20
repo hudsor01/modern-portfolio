@@ -60,7 +60,7 @@ Sourced from [`package.json`](package.json):
 | `bun run typecheck`                 | `tsc --noEmit`                                    |
 | `bun run typecheck:e2e`             | `tsc --noEmit -p e2e` (the Playwright specs)      |
 | `bun run ci:quick`                  | `lint` + `typecheck` + `typecheck:e2e` (the gate CI runs) |
-| `bun test` / `test:watch`           | Vitest (unit/integration, jsdom)                  |
+| `bun run test` / `test:watch`       | Vitest (unit/integration, jsdom)                  |
 | `bun run test:coverage`             | Vitest + v8 coverage                              |
 | `bun run e2e` / `e2e:ui` / `e2e:headed` / `e2e:chromium` / `e2e:report` | Playwright |
 | `bun run db:generate`               | `drizzle-kit generate` — emit SQL migration into `drizzle/migrations/` |
@@ -219,10 +219,10 @@ vulnerabilities. Summary:
 
 ## Testing
 
-- **Unit / integration** — Vitest (`bun test`), jsdom, suite runs in
+- **Unit / integration** — Vitest (`bun run test`), jsdom, suite runs in
   ~500 ms (Lefthook gates pre-push on it)
 - **E2E** — Playwright with Chromium by default; axe-core accessibility
-  checks. 36 specs in [`e2e/`](e2e/)
+  checks. 57 specs in [`e2e/`](e2e/)
 - **Pre-push hook** ([`lefthook.yml`](lefthook.yml)) runs
   `bunx vitest run --passWithNoTests`. Bypass with `git push --no-verify`
   when intentional and verifiable.
