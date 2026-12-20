@@ -7,14 +7,17 @@ import {
   fitMetaDescription,
   fitStoredText,
   isBioBoilerplate,
+  isLeadParagraph,
   isUsableSeoText,
   LEDE_MAX,
   MIN_SEO_TEXT_LENGTH,
   resolveMetaDescription,
   resolveExcerpt,
   normalizeStoredSeoText,
+  proseParagraphs,
   resolvePostLede,
   seoTextNeedsDerivation,
+  truncateAtBoundary,
   STORED_TEXT_LIMITS,
   stripMarkdownToPlain,
 } from '../blog-excerpt'
@@ -49,6 +52,66 @@ describe('isBioBoilerplate', () => {
 
   it('does not flag normal excerpts', () => {
     expect(isBioBoilerplate('Forecasts miss because stages are fiction.')).toBe(false)
+  })
+})
+
+describe('isLeadParagraph', () => {
+  it('applies the 40-character floor', () => {
+    expect(isLeadParagraph('a'.repeat(39))).toBe(false)
+    expect(isLeadParagraph('a'.repeat(40))).toBe(true)
+    expect(isLeadParagraph('a'.repeat(41))).toBe(true)
+  })
+
+  it('rejects a bio opener', () => {
+    expect(isLeadParagraph(BIO.slice(0, 60))).toBe(false)
+    expect(isLeadParagraph(BIO)).toBe(false)
+  })
+
+  it('rejects text with no letter or number', () => {
+    expect(isLeadParagraph('…'.repeat(50))).toBe(false)
+  })
+
+  it('accepts a sentence of words and digits', () => {
+    expect(isLeadParagraph('Pipeline coverage fell 12 points in Q3 alone.')).toBe(true)
+  })
+})
+
+describe('proseParagraphs', () => {
+  it('returns trimmed prose blocks in order', () => {
+    expect(proseParagraphs('  First paragraph.  \n\nSecond paragraph.\n')).toEqual([
+      'First paragraph.',
+      'Second paragraph.',
+    ])
+  })
+
+  it('skips a block that holds a whole fence', () => {
+    expect(proseParagraphs('Before.\n\n```\ncode\n```\n\nAfter.')).toEqual(['Before.', 'After.'])
+  })
+
+  it('skips every block between a fence opened and closed in different blocks', () => {
+    const body = 'Before.\n\n```sql\nselect 1\n\nselect 2\n```\n\nAfter.'
+    expect(proseParagraphs(body)).toEqual(['Before.', 'After.'])
+  })
+
+  it('toggles the fence state once for a block with three fence lines', () => {
+    const body = 'A.\n\n```\none\n```\n```\n\ninside the fence\n\n```\n\nOutside.'
+    expect(proseParagraphs(body)).toEqual(['A.', 'Outside.'])
+  })
+
+  it('skips headings, quotes, lists, tables, images, HTML and rules', () => {
+    const body = [
+      '# Heading',
+      '> quote',
+      '- item',
+      '1. item',
+      '| a | b |\n| - | - |',
+      '![alt](https://x.test/a.png)',
+      '<div>html</div>',
+      '---',
+      '   ',
+      'Kept.',
+    ].join('\n\n')
+    expect(proseParagraphs(body)).toEqual(['Kept.'])
   })
 })
 
@@ -363,6 +426,23 @@ describe('fitMetaDescription keeps a topical first-person meta', () => {
     expect(typeof out).toBe('string')
     expect((out as string).length).toBeLessThanOrEqual(160)
     expect(out).toMatch(/^Most teams I work with/)
+  })
+
+  // PR #309 WR-08: a tag or category description is the admin's own text, not
+  // the post-body bio paragraph, and taxonomy has no body to derive from, so
+  // the bio test would only turn a false positive into a stored NULL. The meta
+  // is trimmed whatever the bio rule says about it.
+  it('trims an over-long taxonomy meta without the bio test', () => {
+    for (const meta of [
+      `Today as a rule, I start every Thryv and HomeVestors migration review here: ${'owner fields, stage history, then routing. '.repeat(4)}`,
+      `I served in the Army for six years, and this tag collects the posts on runbooks. ${'Checklists, change logs and audits. '.repeat(4)}`,
+    ]) {
+      expect(meta.length).toBeGreaterThan(160)
+      const out = fitMetaDescription(meta)
+      expect(typeof out).toBe('string')
+      expect((out as string).length).toBeLessThanOrEqual(160)
+      expect(out).toBe(truncateAtBoundary(meta, 160))
+    }
   })
 })
 

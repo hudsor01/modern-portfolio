@@ -1,7 +1,8 @@
 import { test, expect, type Locator, type Page } from '@playwright/test'
 import { expectNoAxeViolations } from './_helpers/axe'
-import { postCardRoot, postCards } from './_helpers/blog'
+import { BIO_CARD_LITERALS, bioCardExcerpts, postCardRoot, postCards } from './_helpers/blog'
 import { databaseAvailable, NEEDS_DATABASE } from './_helpers/database'
+import { sitemapPaths } from './_helpers/sitemap'
 
 const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
@@ -526,6 +527,12 @@ test.describe('Blog SEO and Meta', () => {
   })
 })
 
+/** No card excerpt may open with the author bio: by the site's rule and by the production literals. */
+async function expectNoBioCards(cardRoots: Locator): Promise<void> {
+  expect(await bioCardExcerpts(cardRoots)).toEqual([])
+  await expect(cardRoots.filter({ hasText: BIO_CARD_LITERALS })).toHaveCount(0)
+}
+
 test.describe('Blog list cards (UI-07)', () => {
   /**
    * Image identity for a rendered cover: unwrap /_next/image?url=…, then use
@@ -563,7 +570,7 @@ test.describe('Blog list cards (UI-07)', () => {
       }
       expectDistinctCovers(await page.locator('main [data-slot="card"]:has(a[data-card-link]) img').evaluateAll(coverKeys))
       // No card excerpt may open with the author-bio boilerplate.
-      await expect(cardRoots.filter({ hasText: /Texas Army National Guard/ })).toHaveCount(0)
+      await expectNoBioCards(cardRoots)
     }
 
     await checkPage('/blog')
@@ -573,20 +580,62 @@ test.describe('Blog list cards (UI-07)', () => {
 
   test('category page cards have a chip and unique covers', async ({ page }) => {
     test.skip(!(await databaseAvailable(page.request)), NEEDS_DATABASE)
-    await page.goto('/blog')
-    // /blog has no category links inside <main>; the footer's RevOps link is the stable entry.
-    const link = page.locator('a[href^="/blog/category/"]').first()
-    await expect(link).toBeAttached()
-    const href = (await link.getAttribute('href')) ?? ''
-    await page.goto(href)
-    const cards = page.locator('main [data-slot="card"]:has(a[data-card-link][href^="/blog/"])')
-    await expect(cards.first()).toBeVisible()
-    const count = await cards.count()
-    for (let i = 0; i < count; i++) {
-      await expect(cards.nth(i).locator('span.uppercase.text-primary')).toHaveCount(1)
+    // Category pages are in the sitemap only with at least one live post.
+    const categoryPaths = (await sitemapPaths(page.request)).filter((p) =>
+      p.startsWith('/blog/category/')
+    )
+    expect(categoryPaths.length).toBeGreaterThan(0)
+
+    const checkCategoryPage = async (path: string) => {
+      await page.goto(path)
+      const cards = page.locator('main [data-slot="card"]:has(a[data-card-link][href^="/blog/"])')
+      await expect(cards.first()).toBeVisible()
+      const count = await cards.count()
+      for (let i = 0; i < count; i++) {
+        await expect(cards.nth(i).locator('span.uppercase.text-primary')).toHaveCount(1)
+      }
+      expectDistinctCovers(await cards.locator('img').evaluateAll(coverKeys))
+      await expectNoBioCards(cards)
     }
-    expectDistinctCovers(await cards.locator('img').evaluateAll(coverKeys))
-    await expect(cards.filter({ hasText: /Texas Army National Guard/ })).toHaveCount(0)
+
+    for (const path of categoryPaths) await checkCategoryPage(path)
+  })
+
+  test('bio card helper flags the production card texts and passes topical controls', async ({
+    page,
+  }) => {
+    // No server and no database: the cards are set into a blank page.
+    const PRODUCTION_CARD_TEXTS = [
+      'I have over 10+ years in revenue operations and business systems. I have seen too many organizations treat their CRM like a digital junk drawer.',
+      'I look at data through the lens of a soldier who learned that chaos is the default state of operations.',
+      'Over eight years at Thryv, and now as a Franchise Operations Analyst at HomeVestors of America, I have seen too many deals stall because a salesperson focused…',
+    ]
+    // A bio sentence before a cut: the complete sentence is judged.
+    const BIO_BEFORE_CUT =
+      'I served in the Army for six years. Since then I have rebuilt pipelines for teams that…'
+    const TOPICAL_CONTROLS = [
+      // A cut can turn a topical card bio ("my deployment checklist" cut to "my
+      // deployment…"), so only complete sentences are judged (PR #309 IN-04).
+      'Every quarter I walk the revenue team through stage history, owner fields and my deployment…',
+      'At HomeVestors, I analyze franchise performance by looking at cohorts by start month.',
+      'When I was at Thryv, we rebuilt the lead routing rules in a week.',
+      'My team calls this the Army method: plan, rehearse, execute.',
+      'Pipeline reviews fail when they read the CRM back to the team.',
+    ]
+    const cardHtml = (text: string, n: number) =>
+      `<div data-slot="card"><h2><a data-card-link href="/blog/t-${n}">Title ${n}</a></h2><p data-slot="card-description">${text}</p></div>`
+    // The empty description is a post with no derivable lead: not a bio card.
+    const texts = [...PRODUCTION_CARD_TEXTS, BIO_BEFORE_CUT, ...TOPICAL_CONTROLS, '']
+    await page.setContent(`<main>${texts.map(cardHtml).join('')}</main>`)
+
+    // The third production text is one cut sentence: the rule check leaves it to
+    // the literal oracle below.
+    expect(await bioCardExcerpts(postCardRoot(postCards(page)))).toEqual([
+      PRODUCTION_CARD_TEXTS[0],
+      PRODUCTION_CARD_TEXTS[1],
+      BIO_BEFORE_CUT,
+    ])
+    await expect(postCardRoot(postCards(page)).filter({ hasText: BIO_CARD_LITERALS })).toHaveCount(3)
   })
 
   test('/api/og card is served directly as an image', async ({ request }) => {
