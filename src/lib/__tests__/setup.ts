@@ -1,4 +1,16 @@
-import { afterEach, vi } from 'vitest'
+import { afterAll, afterEach, vi } from 'vitest'
+import { installRendererWarningRecorder, takeRendererWarnings } from './_shared/renderer-warning'
+
+// Record React's multiple-renderers warning (always forwarding to the real console.error) and
+// fail the run on the first one: see _shared/renderer-warning.ts.
+installRendererWarningRecorder()
+
+function failOnRendererWarning() {
+  const found = takeRendererWarnings()
+  if (found.length > 0) {
+    throw new Error(`React multiple-renderers warning: ${found[0]} (${found.length} recorded)`)
+  }
+}
 
 afterEach(async () => {
   vi.clearAllMocks()
@@ -11,4 +23,11 @@ afterEach(async () => {
     const { cleanup } = await import('@testing-library/react')
     cleanup()
   }
+  failOnRendererWarning()
+})
+
+// Setup-file hooks register before the test file's, and after-hooks run in reverse, so this
+// runs after the file's own afterAll: it catches a warning raised there or after the last afterEach.
+afterAll(() => {
+  failOnRendererWarning()
 })
