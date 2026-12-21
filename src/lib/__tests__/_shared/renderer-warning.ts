@@ -4,14 +4,16 @@
  * recorder before any setup file or test module loads and fails the test, and at the end the file, that
  * recorded a match. The recorder always forwards to whatever console.error currently is.
  *
- * Why a runtime guarantee and not a source scan: a test can silence console.error in more ways than any
- * scan of its source can list (spies with any implementation, plain assignment, defineProperty, Reflect,
- * Object.assign, a replaced global console, a helper module). So every one of them lands below the recorder:
+ * What it protects against: ordinary test code hiding the warning through `console` (spies in any layout,
+ * assignment, defineProperty, Reflect, Object.assign, aliases, helper modules, replacing the global console
+ * with any value, vi.stubGlobal, mock APIs, it.fails, skipped files, hooks in the test file), in node and
+ * jsdom. Why a runtime guarantee and not a source scan: a test can silence console.error in more ways than
+ * any scan of its source can list. So every one of them lands below the recorder:
  * - `globalThis.console` is a non-configurable accessor whose getter returns a recording Proxy over the real
  *   console. `vi.stubGlobal('console', …)`, `Object.defineProperty(globalThis, 'console', …)` and a spy on the
  *   accessor throw (Cannot redefine property) instead of replacing it; `globalThis.console = x` runs the
- *   setter, which wraps x (an object or a function, whatever its `error` property looks like) in the same
- *   kind of Proxy.
+ *   setter, which wraps x (an object, a function or a primitive, whatever its `error` property or
+ *   prototype looks like) in the same kind of Proxy.
  * - Each console Proxy has a fresh, empty target and forwards every trap to the object it stands for, so no
  *   Proxy invariant can be tripped by a hostile object (a non-configurable, non-writable `error`, a frozen
  *   object, a throwing getter). Its `get` returns, for `error`, a Proxy over whatever `error` currently is, with
@@ -29,7 +31,7 @@
  *   messages are defined with null-prototype descriptors) and null-prototype handlers and descriptors (a
  *   property added to Object.prototype is never read).
  * - The only export that does anything is `installRendererWarningRecorder`, callable once per realm; it
- *   returns a handle the runner keeps in its own closure, so no test can drain or reset what was recorded
+ *   returns a handle the runner keeps in its own closure, so ordinary test code cannot drain or reset what was recorded
  *   (a second evaluation of this module, e.g. after vi.resetModules, throws on install).
  * - The report does not depend on hooks a test can reach. The runner (outside the suite's hook arrays and
  *   outside every test's context) checks the recorder after each test (onAfterRunTask), and at the end of the
@@ -46,10 +48,11 @@
  * disableLogs/reenableLogs while it renders a component to describe a stack frame, takes the wrapper (a read
  * through the Proxy) and writes it back.
  *
- * Accepted limits: a test that tampers with Vitest's own runner or the worker process (replacing the runner's
- * hooks, killing the process) is outside what a test-level guard can promise; a different realm (a `vm`
- * context, jsdom's inner window via `window.eval`) has its own console that is not recorded; a warning raised
- * after the runner has finished the file (a timer that outlives it) is not reported.
+ * Limits (code that attacks the guard or the runner instead of using `console`; not defended, and anyone able
+ * to write it can equally delete the guard): mutating Vitest task, result or file objects or runner
+ * internals; tampering with built-in prototypes or the worker process; a second copy of React evaluated with its own console binding;
+ * another realm (a `vm` context, jsdom's inner window) with its own console; exhausting the stack around
+ * the call; a warning raised after the runner has finished the file.
  */
 const WARNING_TEXT = 'Detected multiple renderers concurrently rendering the same context provider'
 
@@ -83,6 +86,7 @@ const objectAssign = Object.assign
 const objectGetDescriptor = Object.getOwnPropertyDescriptor
 const objectDefine = Object.defineProperty
 const ProxyCtor = Proxy
+const box = Object
 const ErrorCtor = Error
 const TypeErrorCtor = TypeError
 const toText = String
@@ -203,15 +207,22 @@ function consoleHandler(assigned: object): ProxyHandler<object> {
   })
 }
 
-function recordingConsole<T>(value: T): T {
-  if (
-    (typeof value !== 'object' && typeof value !== 'function') ||
-    value === null ||
-    weakSetHas(recordingConsoles, value)
-  ) {
-    return value
+/**
+ * What a Proxy forwards to for an assigned value: the object or function itself; a primitive boxed, so
+ * `console.error` resolves on its prototype exactly as it would unwrapped (a method put on Number.prototype
+ * still runs, after the recorder); null and undefined stand for an object with no properties, so a call is
+ * recorded and then fails with the TypeError it would have thrown.
+ */
+function standIn(value: unknown): object {
+  if ((typeof value === 'object' && value !== null) || typeof value === 'function') {
+    return value as object
   }
-  const wrapped = new ProxyCtor(objectCreate(null), consoleHandler(value as object))
+  return value === null || value === undefined ? objectCreate(null) : box(value)
+}
+
+function recordingConsole<T>(value: T): T {
+  if (weakSetHas(recordingConsoles, value as object)) return value
+  const wrapped = new ProxyCtor(objectCreate(null), consoleHandler(standIn(value)))
   weakSetAdd(recordingConsoles, wrapped)
   return wrapped as unknown as T
 }

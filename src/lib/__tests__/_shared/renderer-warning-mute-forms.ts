@@ -3,6 +3,7 @@ import { muteConsoleError } from './renderer-warning-muting-helper'
 import {
   withErrorHasInstance,
   withNonCallableError,
+  withPrimitiveConsole,
   withSelectiveArraySetters,
   withSuiteHooksRemoved,
   withUncaughtListenersSwapped,
@@ -330,6 +331,14 @@ const FORMS: Array<[string, Form]> = [
   ['selective setters on Array.prototype', () => withSelectiveArraySetters(mutedEmit)],
   ['console.error = undefined', () => withNonCallableError('undefined', () => emit())],
   ['delete console.error', () => withNonCallableError('deleted', () => emit())],
+  ['console = 5 with error on Number.prototype', () => withPrimitiveConsole(5, emit)],
+  ["console = 'c' with error on String.prototype", () => withPrimitiveConsole('c', emit)],
+  ['console = true with error on Boolean.prototype', () => withPrimitiveConsole(true, emit)],
+  [
+    'console = Symbol() with error on Symbol.prototype',
+    () => withPrimitiveConsole(Symbol('c'), emit),
+  ],
+  ['console = 1n with error on BigInt.prototype', () => withPrimitiveConsole(1n, emit)],
   ['console.error = 42', () => withNonCallableError(42, () => emit())],
   ['the suite hooks emptied', (task) => withSuiteHooksRemoved(task, mutedEmit)],
   ['the uncaughtException listeners swapped', () => withUncaughtListenersSwapped(mutedEmit)],

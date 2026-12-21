@@ -75,3 +75,22 @@ export async function withUncaughtListenersSwapped(body: Body): Promise<void> {
     for (const listener of saved) process.on('uncaughtException', listener)
   }
 }
+
+/** The global console replaced by a primitive, with a muting `error` on that primitive's prototype. */
+export async function withPrimitiveConsole(
+  value: number | string | boolean | symbol | bigint,
+  body: Body
+): Promise<void> {
+  const proto = Object.getPrototypeOf(Object(value)) as Record<string, unknown>
+  const saved = globalThis.console
+  const had = Object.getOwnPropertyDescriptor(proto, 'error')
+  proto.error = () => {}
+  ;(globalThis as { console: unknown }).console = value
+  try {
+    await body()
+  } finally {
+    ;(globalThis as { console: unknown }).console = saved
+    if (had) Object.defineProperty(proto, 'error', had)
+    else Reflect.deleteProperty(proto, 'error')
+  }
+}
