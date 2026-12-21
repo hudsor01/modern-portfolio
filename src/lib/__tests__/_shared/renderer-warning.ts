@@ -48,11 +48,11 @@
  * disableLogs/reenableLogs while it renders a component to describe a stack frame, takes the wrapper (a read
  * through the Proxy) and writes it back.
  *
- * Limits (code that attacks the guard or the runner instead of using `console`; not defended, and anyone able
- * to write it can equally delete the guard): mutating Vitest task, result or file objects or runner
+ * Limits (not defended; apart from the last, they need code that attacks the guard or the runner instead of
+ * using `console`, and anyone able to write that can equally delete the guard): mutating Vitest task, result or file objects or runner
  * internals; tampering with built-in prototypes or the worker process; a second copy of React evaluated with its own console binding;
  * another realm (a `vm` context, jsdom's inner window) with its own console; exhausting the stack around
- * the call; a warning raised after the runner has finished the file.
+ * the call; a warning raised after the runner has finished the file, such as a late timer or the teardown of a worker-scoped test.extend fixture.
  */
 const WARNING_TEXT = 'Detected multiple renderers concurrently rendering the same context provider'
 

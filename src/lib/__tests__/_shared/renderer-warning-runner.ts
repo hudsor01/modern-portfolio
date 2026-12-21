@@ -5,9 +5,7 @@ import { installRendererWarningRecorder, type RendererWarningGuard } from './ren
 // before any setup file or test module is loaded and reports what it recorded from the runner's own hooks,
 // which sit outside the suite's hook arrays and every test's context, so hooks, it.fails, skipped files and
 // process listeners in a test file cannot hide a warning. The guard holds against ordinary test code; its
-// limits (mutating Vitest task/result/file objects or runner internals, a second React copy with its own
-// console binding, stack exhaustion, another realm, a warning after the file finished) are listed in
-// renderer-warning.ts.
+// limits are listed in renderer-warning.ts.
 
 function error(message: string) {
   return { name: 'Error', message, stack: `Error: ${message}` }
