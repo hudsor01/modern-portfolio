@@ -172,21 +172,37 @@ These are publicly documented so reporters don't waste cycles on them:
   ignore `'unsafe-inline'`, which would block Next's framework-generated inline
   hydration scripts (`self.__next_f.push`) and break hydration on the
   prerendered pages. `experimental.sri` (hash-based) does not cover those
-  dynamically-generated inline scripts either. Measured on the deployed
-  Next.js 16.4.6 build (2026-11-26): each prerendered page carries 3 inline
-  scripts — Turbopack's chunk bootstrap, the `__next_f` init and the RSC flight
-  payload — and the first and last differ per page and per deployment, so
-  hashes would need a per-route manifest built after every deploy and served by
-  the proxy. Revisit if Next.js emits CSP hashes for its inline scripts or the
-  site moves to dynamic rendering. The residual XSS surface is low:
-  no user-generated HTML is rendered, and inline JSON-LD is escaped via
-  `safeJsonLdStringify`. The rest of the policy (`object-src`, `base-uri`,
-  `form-action`, `frame-ancestors 'none'`, `upgrade-insecure-requests`) covers
-  clickjacking and injection-redirect vectors. CSP violation **reporting is
-  intentionally not configured** — a report sink with no triage workflow adds
-  an unauthenticated POST surface for no operational benefit on a static site.
-  Scanners that flag `'unsafe-inline'` as an ineffective CSP are reporting this
-  documented tradeoff, not a missing header (the header is present and enforced).
+  dynamically-generated inline scripts either. Measured on the Next.js 16.5.3
+  production build (2026-12-21; `next build`, served locally): a prerendered
+  page carries four kinds of inline `<script>` — one Turbopack chunk bootstrap,
+  one `__next_f` init, a run of `self.__next_f.push` RSC flight chunks, and the
+  page's JSON-LD blocks — and a page with a streamed Suspense boundary
+  (`/projects/revenue-kpi`) adds React's two reveal scripts. Inline `<script>`
+  elements per page: `/` 19, `/about` 28, `/resume` 20, `/projects` 23,
+  `/tools` 25, of which 3, 5, 4, 5 and 4 are JSON-LD and 14, 21, 14, 16 and 19
+  are flight chunks. JSON-LD is `application/ld+json` data, which browsers
+  never execute and `script-src` does not govern. The init is one constant
+  string and the bootstrap is identical on every prerendered page of a build
+  (it lists the shared chunk files, so it changes when they do): two hashes
+  would cover both. The flight chunks are what a hash allow-list cannot cover:
+  they are each page's own content, they change with any content edit and
+  whenever a build renames a chunk file, their number is not fixed (the same
+  `/projects` content was split into 17 chunks by the Next.js 16.4.6 build and
+  16 by a 16.5.3 build), and ISR and dynamic routes (`/projects/revenue-kpi`,
+  `/blog`) produce them when a request renders the page, which no build-time
+  list can know. Covering them would take a per-route hash manifest rebuilt
+  after every deploy and regeneration and served by the proxy, which sets the
+  header before the page body exists. Revisit if Next.js emits CSP hashes for
+  its inline scripts or the site moves to dynamic rendering. The residual XSS
+  surface is low: no user-generated HTML is rendered, and inline JSON-LD is
+  escaped via `safeJsonLdStringify`. The rest of the policy (`object-src`,
+  `base-uri`, `form-action`, `frame-ancestors 'none'`,
+  `upgrade-insecure-requests`) covers clickjacking and injection-redirect
+  vectors. CSP violation **reporting is intentionally not configured** — a
+  report sink with no triage workflow adds an unauthenticated POST surface for
+  no operational benefit on a static site. Scanners that flag `'unsafe-inline'`
+  as an ineffective CSP are reporting this documented tradeoff, not a missing
+  header (the header is present and enforced).
 
 ---
 

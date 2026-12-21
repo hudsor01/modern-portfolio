@@ -22,11 +22,21 @@ describe('SEC-01: CSP unsafe-inline decision is recorded and matches the live po
     expect(section).toContain('accepted')
   })
 
-  it('records the measured inline-script count and the three script kinds', () => {
-    expect(section).toContain('3 inline scripts')
+  it('records the measured inline-script kinds and per-page counts', () => {
+    expect(section).toMatch(
+      /Measured on the Next\.js 16\.5\.3 production build \(\d{4}-\d{2}-\d{2};/
+    )
+    expect(section).toContain(
+      'per page: `/` 19, `/about` 28, `/resume` 20, `/projects` 23, `/tools` 25, of which 3, 5, 4, 5 and 4 are JSON-LD and 14, 21, 14, 16 and 19 are flight chunks'
+    )
     expect(section).toContain('chunk bootstrap')
-    expect(section).toContain('`__next_f`')
-    expect(section).toContain('RSC flight payload')
+    expect(section).toContain('`__next_f` init')
+    expect(section).toContain('RSC flight chunks')
+    expect(section).toContain('`application/ld+json`')
+    expect(section).toContain('hash allow-list cannot cover')
+    expect(section).not.toContain('3 inline scripts')
+    expect(section).not.toMatch(/carries \d+ inline scripts/)
+    expect(section).not.toContain('Next.js 16.4.6 build (')
   })
 
   it('records the re-evaluation trigger', () => {
