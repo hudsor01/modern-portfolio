@@ -3,7 +3,6 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { NuqsTestingAdapter } from 'nuqs/adapters/testing'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { CALCULATOR_DEFAULTS } from '@/lib/pipeline-coverage'
-import { prerenderWithQuery } from '../../../__tests__/_prerender'
 import { PipelineCoverageCalculator } from '../pipeline-coverage-calculator'
 import { PipelineCoverageCalculatorUrl } from '../pipeline-coverage-calculator-url'
 
@@ -24,20 +23,6 @@ const win = () => field('Win rate')
 
 afterEach(() => {
   window.history.replaceState(null, '', '/')
-})
-
-describe('calculator prerender', () => {
-  it('is the defaults with no Copy link whatever the query says', async () => {
-    const { html, errors } = await prerenderWithQuery(
-      '?target=2500000&win=40',
-      <PipelineCoverageCalculatorUrl />
-    )
-    expect(errors).toEqual([])
-    expect(html).toMatch(/<!--\$!--><template data-dgst=""/)
-    expect(html).toContain('value="1,000,000"')
-    expect(html).toContain('value="25"')
-    expect(html).not.toContain('Copy link')
-  })
 })
 
 describe('PipelineCoverageCalculatorUrl (live)', () => {

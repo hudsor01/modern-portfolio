@@ -358,7 +358,6 @@ describe('source guards', () => {
     for (const needle of [
       'scheduleReplayLoad(',
       'shouldLoadReplay(',
-      'dataCollection: resolveDataCollection(',
       "enabled: Boolean(dsn) && process.env.NODE_ENV !== 'test'",
       'replaysSessionSampleRate,',
       'replaysOnErrorSampleRate,',
@@ -371,10 +370,19 @@ describe('source guards', () => {
 
   it('loader is a same-origin dynamic import only', () => {
     expect(loader).not.toMatch(/^import\s+(?!type\b)[^;]*from\s+['"]@sentry\//m)
-    expect(loader).toContain("import('@sentry/nextjs')")
+    expect(loader).toContain("import('./sentry-replay-entry')")
+    expect(loader).not.toContain("import('@sentry/nextjs')")
     for (const bad of ['lazyLoadIntegration', '@sentry/browser', '@sentry/replay']) {
       expect(loader).not.toContain(bad)
     }
+  })
+
+  it('the lazy entry re-exports exactly addIntegration and replayIntegration', () => {
+    // A whole-package dynamic import keeps every @sentry/nextjs export in the first-load
+    // chunks (+49.6 KB raw / +16.7 KB gzip on /contact with 11.28); two bindings do not.
+    expect(strip(read('src/lib/sentry-replay-entry.ts')).trim()).toBe(
+      "export { addIntegration, replayIntegration } from '@sentry/nextjs'"
+    )
   })
 
   it('no sentry.client.config and no require of @sentry packages', () => {

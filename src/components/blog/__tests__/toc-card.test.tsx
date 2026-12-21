@@ -42,11 +42,35 @@ function addHeadings(tops: number[]) {
   }
 }
 
+// jsdom 31.1 added a real window.matchMedia (1024x768), where `(min-width: 64rem)` matches only
+// because the default width equals the breakpoint. Every case states its own answer instead.
+function stubMatchMedia(initial: boolean) {
+  const listeners = new Set<() => void>()
+  const mq = {
+    matches: initial,
+    addEventListener: (_: string, fn: () => void) => listeners.add(fn),
+    removeEventListener: (_: string, fn: () => void) => listeners.delete(fn),
+  }
+  const query = vi.fn(() => mq)
+  vi.stubGlobal('matchMedia', query)
+  return {
+    query,
+    listeners,
+    set(next: boolean) {
+      mq.matches = next
+      act(() => {
+        for (const fn of listeners) fn()
+      })
+    },
+  }
+}
+
 describe('TocCard', () => {
   beforeEach(() => {
     callback = undefined
     observe.mockClear()
     disconnect.mockClear()
+    stubMatchMedia(true)
   })
   afterEach(() => {
     cleanup()
@@ -127,27 +151,6 @@ describe('TocCard desktop gating', () => {
     vi.unstubAllGlobals()
   })
 
-  function stubMatchMedia(initial: boolean) {
-    const listeners = new Set<() => void>()
-    const mq = {
-      matches: initial,
-      addEventListener: (_: string, fn: () => void) => listeners.add(fn),
-      removeEventListener: (_: string, fn: () => void) => listeners.delete(fn),
-    }
-    const query = vi.fn(() => mq)
-    vi.stubGlobal('matchMedia', query)
-    return {
-      query,
-      listeners,
-      set(next: boolean) {
-        mq.matches = next
-        act(() => {
-          for (const fn of listeners) fn()
-        })
-      },
-    }
-  }
-
   it('does not observe while below lg, observes after the query matches, and cleans up', () => {
     vi.stubGlobal('IntersectionObserver', FakeObserver)
     const headings = addHeadings([-300, -40, 400, 900])
@@ -179,9 +182,21 @@ describe('TocCard desktop gating', () => {
       disconnect = disconnect
     }
     vi.stubGlobal('IntersectionObserver', Spy)
+    stubMatchMedia(true)
     const headings = addHeadings([-300, -40, 400, 900])
     render(<TocCard entries={entries} />)
     expect(FakeSpy).toHaveBeenCalledWith('-70px 0px -65% 0px')
+    headings.remove()
+  })
+
+  it('counts as displayed and observes when matchMedia is missing', () => {
+    vi.stubGlobal('IntersectionObserver', FakeObserver)
+    vi.stubGlobal('matchMedia', undefined)
+    expect(typeof window.matchMedia).toBe('undefined')
+    const headings = addHeadings([-300, -40, 400, 900])
+    const { container } = render(<TocCard entries={entries} />)
+    expect(observe).toHaveBeenCalledTimes(4)
+    expect(container.querySelector('[aria-current="location"]')?.textContent).toBe('Heading b')
     headings.remove()
   })
 })

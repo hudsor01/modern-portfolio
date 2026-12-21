@@ -1,5 +1,7 @@
 import { afterEach, vi } from 'vitest'
 
+// The React multiple-renderers guard is not here: renderer-warning-runner.ts (`test.runner`) installs the
+// console recorder and reports from the runner's hooks, which a test cannot reach. See _shared/renderer-warning.ts.
 afterEach(async () => {
   vi.clearAllMocks()
   // Testing Library only auto-registers cleanup when Vitest globals are on (they are

@@ -176,3 +176,16 @@ describe('legitimate content', () => {
     expect(full('\n  <p>x</p>')).toBe('\n  <p>x</p>')
   })
 })
+
+describe('nesting deeper than sanitize-html 2.19 parses (MAX_PARSER_DEPTH 1000)', () => {
+  const DEPTH = 1500
+  const deep = `${'<div>'.repeat(DEPTH)}<img src=x onerror=alert(1)>${'</div>'.repeat(DEPTH)}`
+  it('does not throw, keeps no more than the cap and no active content', () => {
+    const out = full(deep)
+    const divs = out.split('<div').length - 1
+    expect(divs).toBeGreaterThan(0)
+    expect(divs).toBeLessThanOrEqual(1000)
+    expect(out).not.toContain('onerror')
+    expect(out).not.toContain('<img')
+  })
+})

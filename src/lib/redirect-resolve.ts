@@ -28,8 +28,7 @@ import { lowercasePathRedirect } from './path-case'
  * the same URL.
  */
 type RedirectHop =
-  | { kind: 'internal'; pathname: string; search: string }
-  | { kind: 'external'; href: string }
+  { kind: 'internal'; pathname: string; search: string } | { kind: 'external'; href: string }
 
 /** `search` is '' or starts with '?', as on `URL.search`. */
 export function resolveSingleHop(

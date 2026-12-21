@@ -41,7 +41,8 @@ const nextConfig = {
   poweredByHeader: false,
   // Next 16.4+ `next dev` manages its agent-rules block only in AGENTS.md (which
   // .gitignore's `*.md` hides) and no longer reads the copy in CLAUDE.md. Off so
-  // CLAUDE.md stays the single, hand-maintained source.
+  // CLAUDE.md stays the single, hand-maintained source. `experimental.agentUpgrade: false`
+  // below is the second knob: `agentRules: false` does not stop the upgrade block.
   agentRules: false,
   compress: true,
   basePath: '',
@@ -70,7 +71,23 @@ const nextConfig = {
       process.env.NODE_ENV === 'production' ? { exclude: ['error', 'warn'] } : false,
   },
 
+  // Browser builds only: `@sentry/core/server` resolves to a one-function stand-in.
+  // The browser entry of @sentry/nextjs keeps its server wrappers in the client graph;
+  // they import `vercelWaitUntil` from that entry, which since @sentry/core 11.28.0 is
+  // one 134 KB module, so every route shipped Next's Buffer polyfill (22.5 KB) and
+  // tunnel-forwarding code nothing in a browser can call (/contact first load
+  // about -8.6 KB gzip). Node and edge builds resolve the real module.
+  // Guard: src/lib/__tests__/sentry-core-server-alias.test.ts. Remove once
+  // @sentry/nextjs stops importing the server entry from its browser graph.
+  turbopack: {
+    resolveAlias: {
+      '@sentry/core/server': { browser: './src/lib/sentry-core-server-browser.ts' },
+    },
+  },
+
   experimental: {
+    // Next 16.5 `next dev` otherwise writes an upgrade block into AGENTS.md.
+    agentUpgrade: false,
     // Tree-shake large icon/chart libraries on first import. Each named import
     // becomes its own subpath so the bundle only pulls in what we use, not the
     // whole index. Big first-load TBT win for blog and project pages.

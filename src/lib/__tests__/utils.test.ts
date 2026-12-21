@@ -36,6 +36,25 @@ describe('cn with the control scale keys', () => {
   })
 })
 
+describe('cn with the certification title classes (tailwind-merge 3.7.2+)', () => {
+  const base = 'leading-none font-semibold'
+
+  it.each([
+    [
+      'keeps a leading-none the consumer writes after text-lg',
+      'font-display text-lg leading-none font-semibold text-foreground mb-2',
+      'font-display text-lg leading-none font-semibold text-foreground mb-2',
+    ],
+    [
+      'drops the base leading-none when the consumer only sets text-lg',
+      'font-display text-lg font-semibold text-foreground mb-2',
+      'font-display text-lg font-semibold text-foreground mb-2',
+    ],
+  ])('%s', (_name, consumer, expected) => {
+    expect(cn(base, consumer)).toBe(expected)
+  })
+})
+
 describe('escapeRegExp', () => {
   it('escapes regex metacharacters', () => {
     expect(escapeRegExp('a.b*c')).toBe('a\\.b\\*c')

@@ -5,9 +5,11 @@
 // part of the eager Sentry.init integrations. The code comes from a same-origin
 // dynamic import chunk: the CSP `script-src` blocks Sentry's CDN loader, so the
 // CDN-based lazy loading is not an option here. addIntegration after init reads
-// the replay sample rates from the client options. Errors raised in the first
-// idle window are reported without a replay (accepted trade-off, owner
-// 2026-11-24).
+// the replay sample rates from the client options. The import targets the
+// two-export module sentry-replay-entry.ts, never `@sentry/nextjs` itself: a
+// whole-package dynamic import keeps every Sentry export in the first-load chunks.
+// Errors raised in the first idle window are reported without a replay (accepted
+// trade-off, owner 2026-11-24).
 
 // Defaults, set explicitly: this is a public site but forms carry names/emails,
 // and a replay must never become a PII leak.
@@ -52,7 +54,7 @@ export function whenIdle(callback: () => void, win: IdleWindow = window): void {
 }
 
 export function loadReplay(): Promise<void> {
-  return import('@sentry/nextjs')
+  return import('./sentry-replay-entry')
     .then(({ addIntegration, replayIntegration }) => {
       addIntegration(replayIntegration(REPLAY_PRIVACY_OPTIONS))
     })

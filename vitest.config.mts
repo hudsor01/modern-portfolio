@@ -42,5 +42,8 @@ export default defineConfig({
       reportsDirectory: './coverage',
     },
     setupFiles: ['./src/lib/__tests__/setup.ts'],
+    // Installs the console recorder for React's multiple-renderers warning and reports it from hooks a test
+    // cannot reach (see src/lib/__tests__/_shared/renderer-warning.ts).
+    runner: r('./src/lib/__tests__/_shared/renderer-warning-runner.ts'),
   },
 })

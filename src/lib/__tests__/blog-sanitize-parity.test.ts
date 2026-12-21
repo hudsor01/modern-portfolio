@@ -169,3 +169,22 @@ describe('seeded fuzz: every difference is equal or safer', () => {
     }, 60_000)
   }
 })
+
+describe('nesting deeper than sanitize-html 2.19 parses (MAX_PARSER_DEPTH 1000)', () => {
+  const DEPTH = 1500
+  const deep = `${'<div>'.repeat(DEPTH)}<img src=x onerror=alert(1)>${'</div>'.repeat(DEPTH)}`
+  const divCount = (html: string) => html.split('<div').length - 1
+  it('the server keeps less than the client and never more', () => {
+    const fromClient = client(deep, 'full')
+    const fromServer = server(deep, 'full')
+    expect(divCount(fromClient)).toBe(DEPTH)
+    expect(fromClient).toContain('<img src="x">')
+    expect(fromClient).not.toContain('onerror')
+    expect(divCount(fromServer)).toBeLessThan(divCount(fromClient))
+    expect(fromServer).not.toContain('onerror')
+    expect(fromServer).not.toContain('<img')
+    const tags = (html: string) => new Set(asInserted(html).match(/<[a-z][a-z0-9]*/g) ?? [])
+    const clientTags = tags(fromClient)
+    for (const tag of tags(fromServer)) expect(clientTags.has(tag), tag).toBe(true)
+  })
+})

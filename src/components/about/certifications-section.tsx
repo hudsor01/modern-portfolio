@@ -51,7 +51,7 @@ function CertificationCard({ certification }: CertificationCardProps) {
         <div className="flex items-start gap-4">
           <CertificationBadge badge={certification.badge} name={certification.name} />
           <div className="flex-1">
-            <CardTitle className="font-display text-lg font-semibold text-foreground mb-2">
+            <CardTitle className="font-display text-lg leading-none font-semibold text-foreground mb-2">
               {certification.name}
             </CardTitle>
             <div className="flex items-center gap-2 text-sm text-muted-foreground">

@@ -3,7 +3,10 @@
   "entry": [
     "scripts/derive-partner-metrics.ts",
     "scripts/clean-truncated-slugs.ts",
-    "e2e/_helpers/blog-sanitize-browser.ts"
+    "e2e/_helpers/blog-sanitize-browser.ts",
+    "src/lib/__tests__/_shared/renderer-warning-*fixture.{ts,tsx}",
+    "src/lib/__tests__/_shared/renderer-warning-fixture.vitest.config.mts",
+    "src/lib/__tests__/_shared/renderer-warning-runner.ts"
   ],
   "duplicates": {
     "ignoreDefaults": false,
