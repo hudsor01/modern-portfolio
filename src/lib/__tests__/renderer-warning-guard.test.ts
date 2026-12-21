@@ -3,12 +3,8 @@ import { spawn } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { beforeAll, describe, expect, it, vi } from 'vitest'
-import {
-  RENDERER_WARNING,
-  assertRendererGuardIntact,
-  takeRendererWarnings,
-} from './_shared/renderer-warning'
+import { beforeAll, describe, expect, it } from 'vitest'
+import { RENDERER_WARNING } from './_shared/renderer-warning'
 
 const ROOT = process.cwd()
 const CHILD_CONFIG = 'src/lib/__tests__/_shared/renderer-warning-fixture.vitest.config.mts'
@@ -39,6 +35,12 @@ const FIXTURES = [
   'renderer-warning-mute-node-fixture.ts',
   'renderer-warning-muted-real-fixture.tsx',
   'renderer-warning-replaced-real-fixture.tsx',
+  'renderer-warning-fnconsole-real-fixture.tsx',
+  'renderer-warning-nonconfigurable-real-fixture.tsx',
+  'renderer-warning-blinded-real-fixture.tsx',
+  'renderer-warning-itfails-fixture.tsx',
+  'renderer-warning-skipped-fixture.tsx',
+  'renderer-warning-behavior-fixture.ts',
 ]
 
 function runChild(fixture: string): Promise<Child> {
@@ -103,6 +105,17 @@ async function singleTestFailsWithGuard(fixture: string) {
   return { child, failed }
 }
 
+/** The fixture's one test passes, yet the file must fail with the guard's message. */
+async function passingTestFailingFile(fixture: string) {
+  const child = await failedChild(fixture)
+  expect(child.json?.numTotalTests).toBe(1)
+  expect(child.json?.numPassedTests).toBe(1)
+  const file = child.json?.testResults[0]
+  expect(file?.status).toBe('failed')
+  expect(file?.message).toContain(GUARD_ERROR)
+  return child
+}
+
 describe('renderer warning guard', () => {
   it('fails a test that raises the warning (Case 1)', async () => {
     const { child, failed } = await singleTestFailsWithGuard('renderer-warning-fixture.tsx')
@@ -112,12 +125,7 @@ describe('renderer warning guard', () => {
   }, 60_000)
 
   it('fails the file when the warning is raised in afterAll (Case 1b)', async () => {
-    const child = await failedChild('renderer-warning-afterall-fixture.tsx')
-    expect(child.json?.numTotalTests).toBe(1)
-    expect(child.json?.numPassedTests).toBe(1)
-    const file = child.json?.testResults[0]
-    expect(file?.status).toBe('failed')
-    expect(file?.message).toContain(GUARD_ERROR)
+    const child = await passingTestFailingFile('renderer-warning-afterall-fixture.tsx')
     expect(child.output).toMatch(RENDERER_WARNING)
   }, 60_000)
 
@@ -126,7 +134,17 @@ describe('renderer warning guard', () => {
     expect(descriptor?.configurable).toBe(false)
     expect(descriptor?.get).toBeTypeOf('function')
     expect(descriptor?.set).toBeTypeOf('function')
-    expect(() => assertRendererGuardIntact()).not.toThrow()
+  })
+
+  it('exports nothing that drains or resets what was recorded', async () => {
+    const recorder = await import('./_shared/renderer-warning')
+    expect(Object.keys(recorder).sort()).toEqual([
+      'RENDERER_WARNING',
+      'installRendererWarningRecorder',
+    ])
+    expect(() => recorder.installRendererWarningRecorder()).toThrow(/already installed/)
+    const symbols = Object.getOwnPropertySymbols(globalThis).map(String)
+    expect(symbols.filter((symbol) => /renderer-warning/.test(symbol))).toEqual([])
   })
 })
 
@@ -177,62 +195,55 @@ describe('every way of muting console.error is still recorded (Case 3)', () => {
     const { failed } = await singleTestFailsWithGuard('renderer-warning-replaced-real-fixture.tsx')
     expect(failed?.title).toBe('fixture: real warning under a replaced global console')
   }, 60_000)
+
+  it.each([
+    [
+      'renderer-warning-fnconsole-real-fixture.tsx',
+      'fixture: real warning under a function-typed global console',
+    ],
+    [
+      'renderer-warning-nonconfigurable-real-fixture.tsx',
+      'fixture: real warning under a console with a read-only error',
+    ],
+    [
+      'renderer-warning-blinded-real-fixture.tsx',
+      'fixture: real warning while built-ins are spied',
+    ],
+  ])(
+    "fails React's own warning in %s",
+    async (fixture, title) => {
+      const { failed } = await singleTestFailsWithGuard(fixture)
+      expect(failed?.title).toBe(title)
+    },
+    60_000
+  )
+
+  it('fails the file when it.fails turns the per-test failure into a pass (Case 4)', async () => {
+    await passingTestFailingFile('renderer-warning-itfails-fixture.tsx')
+  }, 60_000)
+
+  it('fails a file whose tests are all skipped when it warns while being collected (Case 5)', async () => {
+    const child = await (children.get('renderer-warning-skipped-fixture.tsx') as Promise<Child>)
+    expect(child.status, child.output).not.toBe(0)
+    expect(child.output).toContain('React multiple-renderers warning outside any test')
+  }, 60_000)
 })
 
 describe('the recording callable behaves like the function it wraps', () => {
-  it('is identical on every read and across a spy lifecycle', () => {
-    const plain = console.error
-    expect(console.error).toBe(plain)
-    const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
-    try {
-      expect(console.error).toBe(console.error)
-      expect(console.error).not.toBe(plain)
-      expect(vi.isMockFunction(console.error)).toBe(true)
-      console.error('first', 1)
-      expect(console.error).toHaveBeenCalledTimes(1)
-      expect(vi.mocked(console.error).mock.calls).toEqual([['first', 1]])
-      expect(spy).toHaveBeenCalledWith('first', 1)
-    } finally {
-      vi.mocked(console.error).mockRestore()
+  it('passes the controls and counts what the fixture raised under a spy or a replaced console', async () => {
+    const child = await failedChild('renderer-warning-behavior-fixture.ts')
+    const results = child.json?.testResults.flatMap((file) => file.assertionResults) ?? []
+    const controls = results.filter((result) => result.title.startsWith('control: '))
+    const records = results.filter((result) => result.title.startsWith('records: '))
+    expect(controls).toHaveLength(3)
+    expect(records).toHaveLength(2)
+    for (const result of controls) expect(result.status, result.title).toBe('passed')
+    // One message each: the guard's. A failed assertion inside the test would add another.
+    for (const result of records) {
+      expect(result.status, result.title).toBe('failed')
+      expect(result.failureMessages, result.title).toHaveLength(1)
     }
-    expect(vi.isMockFunction(console.error)).toBe(false)
-    expect(console.error).toBe(plain)
-  })
-
-  it('records the warning below a spy whatever it does, and forwards to it', () => {
-    const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
-    try {
-      console.error(WARNING)
-      spy.mockReturnValueOnce(undefined)
-      console.error(`${WARNING} again`)
-      console.error.call(console, `${WARNING} via call`)
-      Reflect.apply(console.error, console, [`${WARNING} via apply`])
-      expect(spy).toHaveBeenCalledTimes(4)
-    } finally {
-      spy.mockRestore()
-    }
-    // Drained here so the suite-wide afterEach does not fail this test.
-    expect(takeRendererWarnings()).toHaveLength(4)
-  })
-
-  it('wraps a console assigned to the global in the same recorder', () => {
-    const saved = globalThis.console
-    try {
-      globalThis.console = { ...saved, error: () => {} }
-      console.error(WARNING)
-    } finally {
-      globalThis.console = saved
-    }
-    expect(takeRendererWarnings()).toEqual([WARNING])
-  })
-
-  it('does not throw for an argument that cannot be converted to text', () => {
-    const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
-    try {
-      expect(() => console.error(Object.create(null), Symbol('s'))).not.toThrow()
-    } finally {
-      spy.mockRestore()
-    }
-    expect(takeRendererWarnings()).toEqual([])
-  })
+    expect(records[0]?.failureMessages[0]).toContain(`${GUARD_ERROR} ${WARNING} (4 recorded)`)
+    expect(records[1]?.failureMessages[0]).toContain(`${GUARD_ERROR} ${WARNING} (1 recorded)`)
+  }, 60_000)
 })

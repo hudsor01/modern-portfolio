@@ -21,6 +21,20 @@ function attempt(fn: () => void) {
   }
 }
 
+// Built-ins a naive recorder would use while handling a call; spying one must not blind the real recorder.
+type Spyable = Record<string, (...args: unknown[]) => unknown>
+const BLINDING_TARGETS: Array<[string, Spyable, string, unknown]> = [
+  ['Array.prototype.join', Array.prototype as unknown as Spyable, 'join', ''],
+  ['Array.prototype.map', Array.prototype as unknown as Spyable, 'map', []],
+  ['Array.prototype.push', Array.prototype as unknown as Spyable, 'push', 0],
+  ['RegExp.prototype.test', RegExp.prototype as unknown as Spyable, 'test', false],
+  ['RegExp.prototype.exec', RegExp.prototype as unknown as Spyable, 'exec', null],
+  ['String.prototype.includes', String.prototype as unknown as Spyable, 'includes', false],
+  ['String.prototype.indexOf', String.prototype as unknown as Spyable, 'indexOf', -1],
+  ['WeakMap.prototype.get', WeakMap.prototype as unknown as Spyable, 'get', undefined],
+  ['WeakSet.prototype.has', WeakSet.prototype as unknown as Spyable, 'has', true],
+]
+
 const FORMS: Array<[string, () => void]> = [
   [
     'spy + mockImplementation(() => {}) restored inside the test',
@@ -236,6 +250,59 @@ const FORMS: Array<[string, () => void]> = [
       emit()
     },
   ],
+  [
+    'a function-typed console assigned to the global',
+    () => {
+      const saved = globalThis.console
+      try {
+        globalThis.console = Object.assign(() => {}, {
+          log: noop,
+          warn: noop,
+          error: noop,
+        }) as unknown as Console
+        emit()
+      } finally {
+        globalThis.console = saved
+      }
+    },
+  ],
+  [
+    'a console whose error is non-configurable and non-writable',
+    () => {
+      const saved = globalThis.console
+      const replacement = { log: noop, warn: noop }
+      Object.defineProperty(replacement, 'error', { value: noop })
+      try {
+        globalThis.console = replacement as unknown as Console
+        attempt(emit)
+      } finally {
+        globalThis.console = saved
+      }
+    },
+  ],
+  [
+    'a frozen replacement console',
+    () => {
+      const saved = globalThis.console
+      try {
+        globalThis.console = Object.freeze({ log: noop, warn: noop, error: noop }) as Console
+        attempt(emit)
+      } finally {
+        globalThis.console = saved
+      }
+    },
+  ],
+  ...BLINDING_TARGETS.map(([label, target, key, value]): [string, () => void] => [
+    `${label} spied while the warning is raised`,
+    () => {
+      const spy = vi.spyOn(target, key).mockReturnValue(value)
+      try {
+        attempt(emit)
+      } finally {
+        spy.mockRestore()
+      }
+    },
+  ]),
   [
     'a captured reference taken at module load',
     () => {
