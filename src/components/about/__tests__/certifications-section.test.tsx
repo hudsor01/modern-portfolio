@@ -53,6 +53,15 @@ describe('CertificationsSection', () => {
     expect(container.textContent).toContain('🏆')
   })
 
+  it('keeps every certification title at leading-none after text-lg (tailwind-merge 3.7.2+ drops the CardTitle base one)', () => {
+    const { container } = render(<CertificationsSection certifications={fixture} />)
+    const titles = container.querySelectorAll('[data-slot="card-title"]')
+    expect(titles.length).toBe(fixture.length)
+    for (const title of titles) {
+      expect(title.className).toMatch(/\btext-lg\b.*\bleading-none\b/)
+    }
+  })
+
   it('forwards a custom className to the section root', () => {
     const { container } = render(
       <CertificationsSection certifications={fixture} className="my-certs" />

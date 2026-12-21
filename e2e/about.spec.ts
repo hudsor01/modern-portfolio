@@ -62,6 +62,21 @@ test.describe('/about page', () => {
     expect(await tagline.evaluate((el) => getComputedStyle(el).marginBottom)).toBe('21px')
   })
 
+  test('every certification title keeps line-height 1 (tailwind-merge 3.7.3, D-17)', async ({
+    page,
+  }) => {
+    const titles = page.locator('section [data-slot="card-title"].font-display')
+    const count = await titles.count()
+    expect(count).toBeGreaterThan(0)
+    for (let i = 0; i < count; i++) {
+      const style = await titles.nth(i).evaluate((el) => {
+        const s = getComputedStyle(el)
+        return { lineHeight: s.lineHeight, fontSize: s.fontSize }
+      })
+      expect(style.lineHeight).toBe(style.fontSize)
+    }
+  })
+
   test('years copy reads 10+ years from stats.ts (HDR-05)', async ({ page }) => {
     const main = page.locator('main')
     await expect(main).toContainText(`${YEARS_EXPERIENCE} years working the messy middle`)
