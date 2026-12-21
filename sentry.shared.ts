@@ -15,7 +15,7 @@
 // safely; it only supplies pure helpers and a plain options object. The one
 // `import type` below is erased at compile time and pulls in no SDK.
 
-import type { EdgeOptions, NodeOptions } from '@sentry/nextjs'
+import type { EdgeOptions, ExhaustiveDataCollection, NodeOptions } from '@sentry/nextjs'
 
 /**
  * Parse a 0–1 sample-rate env var: clamp to [0,1], fall back when unset/NaN.
@@ -87,11 +87,19 @@ const IDENTIFYING_KEYS = ['forwarded', '-ip', 'remote-', 'via', '-user']
  * documented v10-equivalent baseline. `'true'` returns `undefined`, i.e. the v11
  * default, which Sentry documents as matching v10 `sendDefaultPii: true`.
  * Ref: https://github.com/getsentry/sentry-javascript/blob/develop/MIGRATION.md
+ *
+ * The literal ends in `satisfies ExhaustiveDataCollection`, which requires every
+ * option the SDK knows. An SDK minor that adds a collecting option therefore fails
+ * `bun run typecheck` / `next build` until it is set here, instead of silently
+ * widening what leaves the site. `stackFrameVariables` is off because local
+ * variable values can carry request or form data; `frameContextLines` keeps
+ * Sentry's default of 5 (source lines around a frame, no personal data).
+ * Ref: https://docs.sentry.io/platforms/javascript/guides/nextjs/configuration/options/#dataCollection
  */
 export const resolveDataCollection = (sendDefaultPii: string | undefined) =>
   sendDefaultPii === 'true'
     ? undefined
-    : {
+    : ({
         userInfo: false,
         cookies: false,
         httpHeaders: {
@@ -105,7 +113,9 @@ export const resolveDataCollection = (sendDefaultPii: string | undefined) =>
         databaseQueryData: false,
         queues: false,
         graphQL: { document: false, variables: false },
-      }
+        stackFrameVariables: false,
+        frameContextLines: 5,
+      } satisfies ExhaustiveDataCollection)
 
 // Next.js throws sentinels for redirect()/notFound()/HTTP-error control flow.
 // These are not bugs and would otherwise drown real errors. Server + edge share

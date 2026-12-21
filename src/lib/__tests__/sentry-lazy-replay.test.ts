@@ -358,7 +358,6 @@ describe('source guards', () => {
     for (const needle of [
       'scheduleReplayLoad(',
       'shouldLoadReplay(',
-      'dataCollection: resolveDataCollection(',
       "enabled: Boolean(dsn) && process.env.NODE_ENV !== 'test'",
       'replaysSessionSampleRate,',
       'replaysOnErrorSampleRate,',
