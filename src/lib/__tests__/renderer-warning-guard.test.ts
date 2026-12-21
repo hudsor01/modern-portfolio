@@ -4,10 +4,11 @@ import { existsSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { RENDERER_WARNING } from './_shared/renderer-warning'
+import { RENDERER_WARNING_TEXT } from './_shared/renderer-warning'
 
 const ROOT = process.cwd()
 const CHILD_CONFIG = 'src/lib/__tests__/_shared/renderer-warning-fixture.vitest.config.mts'
+const RENDERER_WARNING = new RegExp(RENDERER_WARNING_TEXT)
 const GUARD_ERROR = 'React multiple-renderers warning:'
 const WARNING = 'Detected multiple renderers concurrently rendering the same context provider.'
 
@@ -34,6 +35,7 @@ const FIXTURES = [
   'renderer-warning-mute-jsdom-fixture.tsx',
   'renderer-warning-mute-node-fixture.ts',
   'renderer-warning-muted-real-fixture.tsx',
+  'renderer-warning-real-forms-fixture.tsx',
   'renderer-warning-replaced-real-fixture.tsx',
   'renderer-warning-fnconsole-real-fixture.tsx',
   'renderer-warning-nonconfigurable-real-fixture.tsx',
@@ -116,6 +118,23 @@ async function passingTestFailingFile(fixture: string) {
   return child
 }
 
+/** Every `prefix` test of the fixture fails with the guard's message; its `control: ` tests pass. */
+async function everyFormFails(fixture: string, prefix: string, controls: number, minimum: number) {
+  const child = await failedChild(fixture)
+  const results = child.json?.testResults.flatMap((file) => file.assertionResults) ?? []
+  const passing = results.filter((result) => result.title.startsWith('control: '))
+  const forms = results.filter((result) => result.title.startsWith(prefix))
+  expect(passing).toHaveLength(controls)
+  expect(forms.length).toBeGreaterThanOrEqual(minimum)
+  expect(forms.length + passing.length).toBe(results.length)
+  expect(new Set(forms.map((result) => result.title)).size).toBe(forms.length)
+  for (const result of passing) expect(result.status, result.title).toBe('passed')
+  for (const result of forms) {
+    expect(result.status, result.title).toBe('failed')
+    expect(result.failureMessages.join('\n'), result.title).toContain(GUARD_ERROR)
+  }
+}
+
 describe('renderer warning guard', () => {
   it('fails a test that raises the warning (Case 1)', async () => {
     const { child, failed } = await singleTestFailsWithGuard('renderer-warning-fixture.tsx')
@@ -139,7 +158,7 @@ describe('renderer warning guard', () => {
   it('exports nothing that drains or resets what was recorded', async () => {
     const recorder = await import('./_shared/renderer-warning')
     expect(Object.keys(recorder).sort()).toEqual([
-      'RENDERER_WARNING',
+      'RENDERER_WARNING_TEXT',
       'installRendererWarningRecorder',
     ])
     expect(() => recorder.installRendererWarningRecorder()).toThrow(/already installed/)
@@ -158,19 +177,7 @@ describe('every way of muting console.error is still recorded (Case 3)', () => {
   it.each(ENVIRONMENTS)(
     'fails every muting form in the %s environment and passes the controls',
     async (_environment, fixture) => {
-      const child = await failedChild(fixture)
-      const results = child.json?.testResults.flatMap((file) => file.assertionResults) ?? []
-      const muting = results.filter((result) => result.title.startsWith(MUTE_PREFIX))
-      const controls = results.filter((result) => result.title.startsWith('control: '))
-      expect(muting.length).toBeGreaterThanOrEqual(25)
-      expect(controls).toHaveLength(2)
-      expect(muting.length + controls.length).toBe(results.length)
-      expect(new Set(muting.map((result) => result.title)).size).toBe(muting.length)
-      for (const result of controls) expect(result.status, result.title).toBe('passed')
-      for (const result of muting) {
-        expect(result.status, result.title).toBe('failed')
-        expect(result.failureMessages.join('\n'), result.title).toContain(GUARD_ERROR)
-      }
+      await everyFormFails(fixture, MUTE_PREFIX, 2, 25)
     },
     60_000
   )
@@ -218,14 +225,20 @@ describe('every way of muting console.error is still recorded (Case 3)', () => {
     60_000
   )
 
-  it('fails the file when it.fails turns the per-test failure into a pass (Case 4)', async () => {
-    await passingTestFailingFile('renderer-warning-itfails-fixture.tsx')
+  it('fails the test and the file when it.fails would turn the failure into a pass (Case 4)', async () => {
+    const { child } = await singleTestFailsWithGuard('renderer-warning-itfails-fixture.tsx')
+    expect(child.json?.testResults[0]?.message).toContain(GUARD_ERROR)
   }, 60_000)
 
   it('fails a file whose tests are all skipped when it warns while being collected (Case 5)', async () => {
-    const child = await (children.get('renderer-warning-skipped-fixture.tsx') as Promise<Child>)
-    expect(child.status, child.output).not.toBe(0)
-    expect(child.output).toContain('React multiple-renderers warning outside any test')
+    const child = await failedChild('renderer-warning-skipped-fixture.tsx')
+    expect(child.json?.numPassedTests).toBe(0)
+    expect(child.json?.testResults[0]?.status).toBe('failed')
+    expect(child.json?.testResults[0]?.message).toContain(GUARD_ERROR)
+  }, 60_000)
+
+  it("fails React's own warning under every tampering of the realm and the runner (Case 6)", async () => {
+    await everyFormFails('renderer-warning-real-forms-fixture.tsx', 'real: ', 1, 7)
   }, 60_000)
 })
 

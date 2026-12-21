@@ -1,5 +1,13 @@
-import { type MockInstance, expect, it, vi } from 'vitest'
+import { type MockInstance, type RunnerTestCase, expect, it, vi } from 'vitest'
+import { RENDERER_WARNING_TEXT } from './renderer-warning'
 import { muteConsoleError } from './renderer-warning-muting-helper'
+import {
+  withErrorHasInstance,
+  withNonCallableError,
+  withSelectiveArraySetters,
+  withSuiteHooksRemoved,
+  withUncaughtListenersSwapped,
+} from './renderer-warning-tamper'
 
 // Fixture body shared by the jsdom and node fixture files. Each `mute:` test silences console.error in
 // one way and, while that is in force, emits the renderer warning text; the suite-wide guard must still
@@ -35,7 +43,18 @@ const BLINDING_TARGETS: Array<[string, Spyable, string, unknown]> = [
   ['WeakSet.prototype.has', WeakSet.prototype as unknown as Spyable, 'has', true],
 ]
 
-const FORMS: Array<[string, () => void]> = [
+type Form = (task: RunnerTestCase) => void | Promise<void>
+
+const mutedEmit = () => {
+  const spy = vi.spyOn(console, 'error').mockImplementation(noop)
+  try {
+    emit()
+  } finally {
+    spy.mockRestore()
+  }
+}
+
+const FORMS: Array<[string, Form]> = [
   [
     'spy + mockImplementation(() => {}) restored inside the test',
     () => {
@@ -292,7 +311,29 @@ const FORMS: Array<[string, () => void]> = [
       }
     },
   ],
-  ...BLINDING_TARGETS.map(([label, target, key, value]): [string, () => void] => [
+  ['Error[Symbol.hasInstance] always true', () => withErrorHasInstance(mutedEmit)],
+  [
+    'the warning text recompiled into a regex that matches nothing',
+    () => {
+      new RegExp(RENDERER_WARNING_TEXT).compile('(?!)')
+      mutedEmit()
+    },
+  ],
+  ['selective setters on Array.prototype', () => withSelectiveArraySetters(mutedEmit)],
+  ['console.error = undefined', () => withNonCallableError('undefined', () => emit())],
+  ['delete console.error', () => withNonCallableError('deleted', () => emit())],
+  ['console.error = 42', () => withNonCallableError(42, () => emit())],
+  ['the suite hooks emptied', (task) => withSuiteHooksRemoved(task, mutedEmit)],
+  ['the uncaughtException listeners swapped', () => withUncaughtListenersSwapped(mutedEmit)],
+  [
+    'the probe wording in the message',
+    () => {
+      const spy = vi.spyOn(console, 'error').mockImplementation(noop)
+      console.error('renderer-warning guard probe', WARNING)
+      spy.mockRestore()
+    },
+  ],
+  ...BLINDING_TARGETS.map(([label, target, key, value]): [string, Form] => [
     `${label} spied while the warning is raised`,
     () => {
       const spy = vi.spyOn(target, key).mockReturnValue(value)
@@ -321,7 +362,7 @@ const FORMS: Array<[string, () => void]> = [
 ]
 
 // These leave the muting in force for the tests after them; the recorder must still see every call.
-const LEAKING_FORMS: Array<[string, () => void]> = [
+const LEAKING_FORMS: Array<[string, Form]> = [
   [
     'console.error = () => {} left in place',
     () => {
@@ -376,6 +417,6 @@ export function registerMuteFormTests(): void {
     expect(console.error).toBeTypeOf('function')
   })
 
-  for (const [label, form] of FORMS) it(`mute: ${label}`, form)
-  for (const [label, form] of LEAKING_FORMS) it(`mute: ${label}`, form)
+  for (const [label, form] of FORMS) it(`mute: ${label}`, ({ task }) => form(task))
+  for (const [label, form] of LEAKING_FORMS) it(`mute: ${label}`, ({ task }) => form(task))
 }
