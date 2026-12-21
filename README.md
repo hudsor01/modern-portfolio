@@ -124,7 +124,7 @@ at runtime, and CI's `build` job in [`.github/workflows/ci.yml`](.github/workflo
 ├── drizzle/
 │   ├── migrations/          # drizzle-kit output (SQL)
 │   └── seed.ts              # Idempotent seed
-├── e2e/                     # 57 Playwright specs
+├── e2e/                     # 58 Playwright specs
 ├── public/
 ├── instrumentation-client.ts# Sentry client bootstrap
 ├── sentry.{server,edge}.config.ts, sentry.shared.ts
@@ -222,7 +222,7 @@ vulnerabilities. Summary:
 - **Unit / integration** — Vitest (`bun run test`), jsdom, suite runs in
   ~500 ms (Lefthook gates pre-push on it)
 - **E2E** — Playwright with Chromium by default; axe-core accessibility
-  checks. 57 specs in [`e2e/`](e2e/)
+  checks. 58 specs in [`e2e/`](e2e/)
 - **Pre-push hook** ([`lefthook.yml`](lefthook.yml)) runs
   `bunx vitest run --passWithNoTests`. Bypass with `git push --no-verify`
   when intentional and verifiable.
