@@ -124,7 +124,7 @@ at runtime, and CI's `build` job in [`.github/workflows/ci.yml`](.github/workflo
 ├── drizzle/
 │   ├── migrations/          # drizzle-kit output (SQL)
 │   └── seed.ts              # Idempotent seed
-├── e2e/                     # 36 Playwright specs
+├── e2e/                     # 57 Playwright specs
 ├── public/
 ├── instrumentation-client.ts# Sentry client bootstrap
 ├── sentry.{server,edge}.config.ts, sentry.shared.ts

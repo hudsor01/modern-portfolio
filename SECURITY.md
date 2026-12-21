@@ -99,8 +99,10 @@ Defensive controls currently in place:
   the same string for every fixture and ~99% of fuzz inputs, and otherwise the
   server keeps the same or less (misnested `<p>` split differently, an unknown
   URL scheme dropped); checked by a unit parity test and a
-  Chromium/Firefox/WebKit spec (`e2e/blog-sanitize-parity.spec.ts`). A body too
-  deep to sanitize is served empty and reported, never raw. Beyond the tag/attribute allow-lists:
+  Chromium/Firefox/WebKit spec (`e2e/blog-sanitize-parity.spec.ts`). A body nested
+  deeper than 1,000 elements is cut at that depth on the server and the rest
+  discarded (sanitize-html 2.19), and one too deep to parse at all (about 4,562
+  levels on Node) is served empty and reported, never raw. Beyond the tag/attribute allow-lists:
   `data:` URLs in `href`/`src` are dropped; `style` is not allowed; class
   tokens are limited to the site's own `table-scroll` (div) and `language-*`
   (code/pre); ids must be slug-shaped and are kept prefixed as
