@@ -17,8 +17,7 @@ import { REDIRECT_MAP, REDIRECTS } from '@/lib/redirects'
 
 type Model = 'vercel' | 'local'
 type Target =
-  | { kind: 'internal'; pathname: string; search: string }
-  | { kind: 'external'; href: string }
+  { kind: 'internal'; pathname: string; search: string } | { kind: 'external'; href: string }
 
 const MAX_STEPS = 3
 
