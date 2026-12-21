@@ -1,5 +1,4 @@
 import { type MockInstance, type RunnerTestCase, expect, it, vi } from 'vitest'
-import { RENDERER_WARNING_TEXT } from './renderer-warning'
 import { muteConsoleError } from './renderer-warning-muting-helper'
 import {
   withErrorHasInstance,
@@ -313,10 +312,19 @@ const FORMS: Array<[string, Form]> = [
   ],
   ['Error[Symbol.hasInstance] always true', () => withErrorHasInstance(mutedEmit)],
   [
-    'the warning text recompiled into a regex that matches nothing',
-    () => {
-      new RegExp(RENDERER_WARNING_TEXT).compile('(?!)')
-      mutedEmit()
+    'every RegExp the recorder module exports recompiled to match nothing',
+    async () => {
+      const exported = Object.values(await import('./renderer-warning'))
+      const saved: Array<[RegExp, string]> = []
+      for (const value of exported) {
+        if (value instanceof RegExp) saved.push([value, value.source])
+      }
+      for (const [regExp] of saved) regExp.compile('(?!)')
+      try {
+        mutedEmit()
+      } finally {
+        for (const [regExp, source] of saved) regExp.compile(source)
+      }
     },
   ],
   ['selective setters on Array.prototype', () => withSelectiveArraySetters(mutedEmit)],
