@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { renderToString } from 'react-dom/server'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { RESUME_PDF_DOWNLOAD_NAME, RESUME_PDF_PATH } from '@/lib/resume-pdf'
 import { PdfViewer } from '../pdf-viewer'
 
+/** `matches`: the viewport is below md or the pointer is coarse (the phone panel's condition). */
 function stubMatchMedia(matches: boolean) {
   vi.stubGlobal('matchMedia', (query: string) => ({
     matches: query === '(min-width: 48rem)' ? !matches : matches,
@@ -17,6 +18,12 @@ function stubMatchMedia(matches: boolean) {
 function getObject(container: HTMLElement) {
   return container.querySelector('object[type="application/pdf"]') as HTMLObjectElement
 }
+
+// jsdom 31.1 added a real window.matchMedia (1024x768, fine pointer). Every case states its own
+// answer: desktop here, the phone panel and a missing matchMedia in their own cases.
+beforeEach(() => {
+  stubMatchMedia(false)
+})
 
 afterEach(() => {
   vi.useRealTimers()
@@ -139,6 +146,14 @@ describe('PdfViewer', () => {
     stubMatchMedia(false)
     const { container } = render(<PdfViewer location="resume-view" />)
     expect(getObject(container)).not.toBeNull()
+  })
+
+  it('keeps the object when matchMedia is missing', () => {
+    vi.stubGlobal('matchMedia', undefined)
+    expect(typeof window.matchMedia).toBe('undefined')
+    const { container } = render(<PdfViewer location="resume-view" />)
+    expect(getObject(container)).not.toBeNull()
+    expect(screen.queryByText('View the résumé PDF')).toBeNull()
   })
 
   it('sizes the object per location', () => {
