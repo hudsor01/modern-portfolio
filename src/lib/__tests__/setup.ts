@@ -1,5 +1,9 @@
 import { afterAll, afterEach, vi } from 'vitest'
-import { installRendererWarningRecorder, takeRendererWarnings } from './_shared/renderer-warning'
+import {
+  assertRendererGuardIntact,
+  installRendererWarningRecorder,
+  takeRendererWarnings,
+} from './_shared/renderer-warning'
 
 // Record React's multiple-renderers warning (always forwarding to the real console.error) and
 // fail the run on the first one: see _shared/renderer-warning.ts.
@@ -13,6 +17,8 @@ function failOnRendererWarning() {
 }
 
 afterEach(async () => {
+  // Before clearing mocks: a spy that survived the test must not be able to swallow the probe's call record.
+  assertRendererGuardIntact()
   vi.clearAllMocks()
   // Testing Library only auto-registers cleanup when Vitest globals are on (they are
   // not here), so unmount every rendered tree after each jsdom test. Without this, a
@@ -29,5 +35,6 @@ afterEach(async () => {
 // Setup-file hooks register before the test file's, and after-hooks run in reverse, so this
 // runs after the file's own afterAll: it catches a warning raised there or after the last afterEach.
 afterAll(() => {
+  assertRendererGuardIntact()
   failOnRendererWarning()
 })

@@ -3,8 +3,13 @@ import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { describe, expect, it } from 'vitest'
-import { RENDERER_WARNING, isRendererWarningRecorder } from './_shared/renderer-warning'
+import { describe, expect, it, vi } from 'vitest'
+import {
+  RENDERER_WARNING,
+  assertRendererGuardIntact,
+  isRendererWarningRecorder,
+  recordRendererWarning,
+} from './_shared/renderer-warning'
 import { stripComments } from './source-scan'
 
 const ROOT = process.cwd()
@@ -83,6 +88,62 @@ describe('renderer warning guard', () => {
   })
 })
 
+describe('runtime probe (Case 4): any muted or replaced console.error fails, whatever the spelling', () => {
+  const MUTES: Array<[string, (spy: ReturnType<typeof vi.spyOn>) => void]> = [
+    ['mockImplementation(() => {})', (spy) => void spy.mockImplementation(() => {})],
+    ['mockReturnValue(undefined)', (spy) => void spy.mockReturnValue(undefined)],
+    ['mockImplementationOnce(() => {})', (spy) => void spy.mockImplementationOnce(() => {})],
+    [
+      'mockReset().mockImplementation(() => {})',
+      (spy) => void spy.mockReset().mockImplementation(() => {}),
+    ],
+    [
+      'mockImplementation(recordRendererWarning).mockReturnValue(undefined)',
+      (spy) => void spy.mockImplementation(recordRendererWarning).mockReturnValue(undefined),
+    ],
+  ]
+  it.each(MUTES)('fails while a spy has %s', (_label, mute) => {
+    const spy = vi.spyOn(console, 'error')
+    try {
+      mute(spy)
+      expect(() => assertRendererGuardIntact()).toThrow(/muted or replaced/)
+    } finally {
+      spy.mockRestore()
+    }
+  })
+
+  it('fails while console.error is replaced outright', () => {
+    const original = console.error
+    try {
+      console.error = () => {}
+      expect(() => assertRendererGuardIntact()).toThrow(/muted or replaced/)
+    } finally {
+      console.error = original
+    }
+  })
+
+  it('fails while the global console is replaced', () => {
+    vi.stubGlobal('console', { ...console })
+    try {
+      expect(() => assertRendererGuardIntact()).toThrow(/console was replaced/)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('passes with a bare spy and with the recorder as implementation', () => {
+    const spy = vi.spyOn(console, 'error')
+    try {
+      expect(() => assertRendererGuardIntact()).not.toThrow()
+      spy.mockImplementation(recordRendererWarning)
+      expect(() => assertRendererGuardIntact()).not.toThrow()
+    } finally {
+      spy.mockRestore()
+    }
+    expect(() => assertRendererGuardIntact()).not.toThrow()
+  })
+})
+
 /** The one module allowed to assign console.error: the recorder wrapper, which always forwards. */
 const ASSIGNMENT_EXEMPT: Record<string, string> = {
   'src/lib/__tests__/_shared/renderer-warning.ts':
@@ -94,126 +155,235 @@ const IMPORT_SPECIFIER =
   /(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+|\bvi\.(?:mock|doMock)\s*\(\s*)(['"])([^'"\n]+)\1/g
 
 /**
- * What counts as muting console.error, decided from Vitest's mock API (vi.spyOn returns a MockInstance):
- * - replacing the implementation: mockImplementation, mockImplementationOnce, withImplementation (temporary);
- * - replacing the result: mockReturnValue(Once), mockReturnThis, mockResolvedValue(Once), mockRejectedValue(Once).
- * mockClear, mockReset, mockRestore, mockName and the mock.* inspectors never mute (in Vitest 5 mockReset
- * on a spy restores the original implementation), and a bare vi.spyOn(console, 'error') calls through.
- * The only allowed muting call is `.mockImplementation(recordRendererWarning)`, which records and forwards nothing
- * else but keeps the guard alive. Writers that replace console or console.error wholesale (assignment, compound
- * assignment, defineProperty/defineProperties, Object.assign, Reflect.set/defineProperty, vi.stubGlobal('console'),
- * globalThis.console = ...) are offences everywhere except the one exempt recorder module.
- * Static limits: a spy handed through a function return or an object the scan cannot name is not followed
- * (the runtime guard in setup.ts still records every renderer warning that reaches console.error).
+ * The static no-mute scan is deny-by-default inside a Fizz-reaching closure (comments stripped):
+ * - `console` may be used only as `console.<member>`; `console.error` only as a call, as the argument of
+ *   `expect(...)`/`.toBe(...)`/`.toEqual(...)`, in a comparison or as `.mock` inspection. Any other use of the
+ *   console object or of console.error as a value (alias, destructure, `console[k]`, `globalThis.console`,
+ *   `vi.mocked(console)`, `as Mock`, Object.assign/defineProperty/Reflect.set, vi.stubGlobal('console')) is an offence,
+ *   and so is an assignment to console.error or to a global console (the one exempt module aside).
+ * - every `spyOn(console, <not a literal other than 'error'>)` must be a statement or a plain `name = ...` binding
+ *   (declared, typed, assigned or a member such as this.spy); a spy inside any other expression (call argument,
+ *   array, object, return, parentheses) is an offence because it cannot be followed.
+ * - the chain after the spy, and every later use of its name (`name.`, `name?.`, `name!.`), may use only no-op
+ *   links (mockName, mockClear, mockReset: mockReset restores the original in Vitest 5), inspection (`mock`,
+ *   `mockRestore`, getMockName, getMockImplementation) and the one allowed muting call
+ *   `.mockImplementation(recordRendererWarning)`. Every other member is an offence, which covers the whole
+ *   muting set of the Vitest mock API (mockImplementation(Once), withImplementation, mockReturnValue(Once),
+ *   mockReturnThis, mockResolvedValue(Once), mockRejectedValue(Once)) and anything added later. A name used
+ *   other than as `expect(name)` or `name.member` (passed on, stored) is an offence.
+ * Static limits: a spy name shared with an unrelated variable of the same name is followed too (a harmless false
+ * positive); a mute that is undone before the test ends is seen only by this scan, while one that survives the
+ * test is also caught at runtime by assertRendererGuardIntact (setup.ts: a probe through console.error must reach
+ * the recorder), whatever its spelling.
  */
-const MUTING_METHOD =
-  '(?:mockImplementationOnce|mockImplementation|withImplementation|mockReturnValueOnce|mockReturnValue|mockReturnThis|mockResolvedValueOnce|mockResolvedValue|mockRejectedValueOnce|mockRejectedValue)'
 const GLOBAL_ROOT = '(?:globalThis|window|global|self)'
 const ERROR_MEMBER = `(?:\\.error\\b|\\[\\s*['"\`]error['"\`]\\s*\\])`
-const NEUTRAL_LINKS = '(?:\\s*\\.\\s*mock(?:Name|Clear)\\s*\\([^)]*\\))*'
+const CONSOLE_KEY = `['"\`]console['"\`]`
+const SAFE_LINKS = new Set(['mockName', 'mockClear', 'mockReset'])
+const INSPECT_MEMBERS = new Set(['mock', 'mockRestore', 'getMockName', 'getMockImplementation'])
 const escapeRe = (name: string) => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
-/** Names that stand for the console object in `src`: console, globalThis.console, window.console, … and aliases. */
-function consoleRef(code: string): string {
-  const aliases = [
-    ...code.matchAll(
-      new RegExp(
-        `(?:const|let|var)\\s+([A-Za-z_$][\\w$]*)\\s*(?::[^=\\n]+)?=\\s*(?:${GLOBAL_ROOT}\\s*\\.\\s*)?console\\s*(?:;|\\n|$)`,
-        'g'
-      )
-    ),
-  ].map((m) => escapeRe(m[1] as string))
-  return `(?<![\\w$.])(?:(?:${GLOBAL_ROOT}\\s*\\.\\s*)?console${aliases.map((a) => `|${a}`).join('')})`
+/** Index after the string literal that opens at `i`. */
+function skipString(code: string, i: number): number {
+  const quote = code[i]
+  let j = i + 1
+  while (j < code.length) {
+    if (code[j] === '\\') j += 2
+    else if (code[j] === quote) return j
+    else j++
+  }
+  return code.length - 1
+}
+
+/** Top-level arguments of the balanced `( … )` that opens at `open`, and the index after its `)`. */
+function readCall(code: string, open: number): { args: string[]; end: number } | null {
+  const args: string[] = []
+  let depth = 0
+  let argStart = open + 1
+  for (let i = open; i < code.length; i++) {
+    const ch = code[i] as string
+    if (ch === '"' || ch === "'" || ch === '`') {
+      i = skipString(code, i)
+    } else if (ch === '(' || ch === '[' || ch === '{') {
+      depth++
+    } else if (ch === ')' || ch === ']' || ch === '}') {
+      depth--
+      if (depth === 0) {
+        args.push(code.slice(argStart, i))
+        return { args: args.filter((arg, k) => k === 0 || arg.trim() !== ''), end: i + 1 }
+      }
+    } else if (ch === ',' && depth === 1) {
+      args.push(code.slice(argStart, i))
+      argStart = i + 1
+    }
+  }
+  return null
+}
+
+/** Index of the first member of the chain at `from` that may mute the spy, or null. */
+function chainOffence(code: string, from: number): number | null {
+  const link = /\s*!?\s*(?:\?\.|\.)\s*([A-Za-z_$][\w$]*)/y
+  const generics = /\s*(?:<[^()]*>)?\s*\(/y
+  let i = from
+  for (;;) {
+    link.lastIndex = i
+    const m = link.exec(code)
+    if (!m) return null
+    const name = m[1] as string
+    const at = i + m[0].length - name.length
+    let next = i + m[0].length
+    let args: string[] = []
+    generics.lastIndex = next
+    const open = generics.exec(code)
+    if (open) {
+      const call = readCall(code, next + open[0].length - 1)
+      if (!call) return at
+      args = call.args
+      next = call.end
+    }
+    if (INSPECT_MEMBERS.has(name)) return null
+    const recorder =
+      name === 'mockImplementation' &&
+      args.length === 1 &&
+      (args[0] ?? '').trim() === 'recordRendererWarning'
+    if (!SAFE_LINKS.has(name) && !recorder) return at
+    i = next
+  }
 }
 
 interface MuteForm {
   label: string
-  /** writers are allowed in the one exempt recorder module; every other form never is */
-  writer: boolean
-  pattern: (c: string) => RegExp
-  /** true when the match is the single allowed muting call */
-  allowed?: (match: RegExpMatchArray) => boolean
+  pattern: RegExp
 }
 
-const isRecorderCall = (m: RegExpMatchArray) =>
-  /mockImplementation\s*\(\s*recordRendererWarning\s*,?\s*\)/.test(m[0])
-
+/** Assignments and definitions of console / console.error; allowed only in the one exempt recorder module. */
 const WRITE_FORMS: MuteForm[] = [
   {
     label: 'assigns console.error',
-    writer: true,
-    pattern: (c) => new RegExp(`${c}\\s*${ERROR_MEMBER}\\s*(?:\\?\\?|\\|\\||&&)?=(?![=>])`, 'g'),
+    pattern: new RegExp(
+      `(?<![\\w$.])(?:${GLOBAL_ROOT}\\s*\\.\\s*|${GLOBAL_ROOT}\\s*\\[\\s*${CONSOLE_KEY}\\s*\\]\\s*\\.?\\s*)?(?:console\\s*)?${ERROR_MEMBER}\\s*(?:\\?\\?|\\|\\||&&)?=(?![=>])`,
+      'g'
+    ),
   },
   {
     label: 'reassigns console',
-    writer: true,
-    pattern: () =>
-      new RegExp(
-        `(?<![\\w$.])${GLOBAL_ROOT}\\s*\\.\\s*console\\s*(?:\\?\\?|\\|\\||&&)?=(?![=>])`,
-        'g'
-      ),
-  },
-  {
-    label: 'defines console.error',
-    writer: true,
-    pattern: (c) =>
-      new RegExp(
-        `(?:Object|Reflect)\\s*\\.\\s*(?:defineProperty|defineProperties|set|assign|setPrototypeOf)\\s*\\(\\s*${c}\\s*[,)]`,
-        'g'
-      ),
-  },
-  {
-    label: 'defines the global console',
-    writer: true,
-    pattern: () =>
-      new RegExp(
-        `(?:Object|Reflect)\\s*\\.\\s*(?:defineProperty|set)\\s*\\(\\s*${GLOBAL_ROOT}\\s*,\\s*['"\`]console['"\`]`,
-        'g'
-      ),
+    pattern: new RegExp(
+      `(?<![\\w$.])${GLOBAL_ROOT}\\s*(?:\\.\\s*console|\\[\\s*${CONSOLE_KEY}\\s*\\])\\s*(?:\\?\\?|\\|\\||&&)?=(?![=>])`,
+      'g'
+    ),
   },
   {
     label: 'stubs the global console',
-    writer: true,
-    pattern: () => /\bvi\s*\.\s*stubGlobal\s*\(\s*['"`]console['"`]/g,
+    pattern: /\bvi\s*\.\s*stubGlobal\s*\(\s*['"`]console['"`]/g,
+  },
+  {
+    label: 'defines the global console',
+    pattern: new RegExp(
+      `(?:Object|Reflect)\\s*\\.\\s*(?:defineProperty|set|assign)\\s*\\(\\s*${GLOBAL_ROOT}\\s*,\\s*(?:${CONSOLE_KEY}|\\{)`,
+      'g'
+    ),
   },
 ]
 
-/** Offences of the no-mute rules in `code`, as [label, index]. `binding` spies are followed by name. */
+/** `console`, `globalThis.console`, `window.console`, … and `globalThis['console']`. */
+const CONSOLE_TOKEN = new RegExp(
+  `(?<![\\w$.'"\`])(?:${GLOBAL_ROOT}\\s*(?:\\?\\.|\\.)\\s*)?console\\b|(?<![\\w$.])${GLOBAL_ROOT}\\s*\\[\\s*${CONSOLE_KEY}\\s*\\]`,
+  'g'
+)
+const CONSOLE_TARGET = new RegExp(
+  `^(?:console|${GLOBAL_ROOT}\\s*\\.\\s*console|${GLOBAL_ROOT}\\s*\\[\\s*${CONSOLE_KEY}\\s*\\])$`
+)
+const SPY_CALL = /(?<![\w$.])(?:(?:vi|vitest)\s*\.\s*)?spyOn\s*(?:<[^()]*>)?\s*\(/g
+const SPY_BINDING =
+  /^\s*(?:(?:const|let|var)\s+)?([A-Za-z_$][\w$]*(?:\s*\.\s*[A-Za-z_$][\w$]*)*)\s*(?::.*?)?=\s*(?:await\s+)?$/
+
+/** Offences of the no-mute rules in `code`, as [label, index]. */
 function muteHits(code: string, exempt: boolean): Array<[string, number]> {
-  const c = consoleRef(code)
   const hits: Array<[string, number]> = []
-  for (const form of WRITE_FORMS) {
-    if (form.writer && exempt) continue
-    for (const m of code.matchAll(form.pattern(c))) hits.push([form.label, m.index ?? 0])
+  if (!exempt) {
+    for (const form of WRITE_FORMS) {
+      for (const m of code.matchAll(form.pattern)) hits.push([form.label, m.index ?? 0])
+    }
+    for (const m of code.matchAll(CONSOLE_TOKEN)) {
+      const index = m.index ?? 0
+      const tail = code.slice(index + m[0].length)
+      const before = code.slice(0, index)
+      // the spy rules below decide on spyOn(console, …)
+      if (/\bspyOn\s*(?:<[^()]*>)?\s*\(\s*$/.test(before)) continue
+      const member = /^\s*(?:\?\.|\.)\s*([A-Za-z_$][\w$]*)/.exec(tail)
+      if (member) {
+        if (member[1] !== 'error') continue
+        const after = tail.slice(member[0].length)
+        const readOnly =
+          /^\s*\(/.test(after) ||
+          /^\s*(?:===?|!==?)/.test(after) ||
+          /^\s*\??\.\s*mock\b/.test(after) ||
+          /expect\(\s*$/.test(before) ||
+          /\.(?:toBe|toEqual|toStrictEqual)\(\s*$/.test(before)
+        const assignment = /^\s*(?:\?\?|\|\||&&)?=(?![=>])/.test(after) // WRITE_FORMS reports it
+        if (!readOnly && !assignment) hits.push(['uses console.error as a value', index])
+        continue
+      }
+      if (/^\s*\[\s*(['"`])(?!error\1)[\w$]+\1\s*\]/.test(tail)) continue
+      hits.push(['uses console as a value', index])
+    }
   }
-  const spy = `\\bvi\\s*\\.\\s*spyOn\\s*\\(\\s*${c}\\s*,\\s*['"\`]error['"\`]\\s*(?:as\\s+[\\w$.]+\\s*)?\\)`
-  const muteCall = (target: string) =>
-    new RegExp(`${target}${NEUTRAL_LINKS}\\s*\\.\\s*${MUTING_METHOD}\\s*\\(\\s*([^)]*)\\)`, 'g')
-  const chains: Array<[string, RegExp]> = [
-    ['mutes console.error', muteCall(spy)],
-    [
-      'mutes console.error',
-      muteCall(
-        `(?:\\bvi\\s*\\.\\s*mocked\\s*\\(\\s*|\\(\\s*)${c}\\s*${ERROR_MEMBER}(?:\\s+as\\s+[^)\\n]+?)?\\s*\\)`
-      ),
-    ],
-  ]
-  // spies bound to a name: declaration (const/let/var, typed or not), bare or member assignment (spy = ..., this.spy = ...)
-  const bound = new RegExp(
-    `((?<![\\w$.])[A-Za-z_$][\\w$]*(?:\\s*\\.\\s*[A-Za-z_$][\\w$]*)*)\\s*(?::[^=\\n]+)?=(?![=>])\\s*(?:await\\s+)?${spy}`,
-    'g'
-  )
-  const names = new Set([...code.matchAll(bound)].map((m) => (m[1] as string).replace(/\s+/g, '')))
+  const names = new Set<string>()
+  for (const m of code.matchAll(SPY_CALL)) {
+    const start = m.index ?? 0
+    const call = readCall(code, start + m[0].length - 1)
+    if (!call) continue
+    const [target = '', method = ''] = call.args.map((arg) => arg.trim())
+    const bare = target.replace(/\s+as\s+[\s\S]*$/, '').replace(/^[(\s]+|[)\s!]+$/g, '')
+    if (new RegExp(`^${GLOBAL_ROOT}$`).test(bare) && /^['"`]console['"`]$/.test(method)) {
+      hits.push(['spies the global console', start])
+      continue
+    }
+    if (!CONSOLE_TARGET.test(bare)) continue
+    const literal = /^(['"`])([A-Za-z_$][\w$]*)\1$/.exec(method)
+    if (!literal) {
+      hits.push(['spies console with a method the scan cannot read', start])
+      continue
+    }
+    if (literal[2] !== 'error') continue
+    const segStart = Math.max(
+      code.lastIndexOf('\n', start - 1),
+      code.lastIndexOf(';', start - 1),
+      code.lastIndexOf('{', start - 1),
+      code.lastIndexOf('}', start - 1)
+    )
+    const segment = code.slice(segStart + 1, start)
+    if (segment.trim() !== '') {
+      const bound = SPY_BINDING.exec(segment)
+      if (!bound) {
+        hits.push(['spies console.error inside an expression the scan cannot follow', start])
+        continue
+      }
+      names.add((bound[1] as string).replace(/\s+/g, ''))
+    }
+    const bad = chainOffence(code, call.end)
+    if (bad !== null) hits.push(['mutes console.error', bad])
+  }
   for (const name of names) {
-    chains.push([
-      'mutes console.error',
-      muteCall(`(?<![\\w$.])${name.split('.').map(escapeRe).join('\\s*\\.\\s*')}`),
-    ])
-  }
-  for (const [label, re] of chains) {
-    for (const m of code.matchAll(re)) {
-      if (isRecorderCall(m)) continue
-      hits.push([label, m.index ?? 0])
+    const use = new RegExp(
+      `(?<![\\w$.])${name.split('.').map(escapeRe).join('\\s*\\.\\s*')}(?![\\w$])`,
+      'g'
+    )
+    for (const m of code.matchAll(use)) {
+      const index = m.index ?? 0
+      const end = index + m[0].length
+      const before = code.slice(0, index)
+      const after = code.slice(end)
+      if (/\b(?:let|var|const)\s+$/.test(before)) continue
+      if (/^\s*(?::.*?)?=(?![=>])\s*(?:await\s+)?(?:(?:vi|vitest)\s*\.\s*)?spyOn\b/.test(after))
+        continue
+      if (/expect\(\s*$/.test(before)) continue
+      if (!/^\s*!?\s*(?:\?\.|\.)/.test(after)) {
+        hits.push(['passes a console.error spy on where the scan cannot follow it', index])
+        continue
+      }
+      const bad = chainOffence(code, end)
+      if (bad !== null) hits.push(['mutes console.error', bad])
     }
   }
   return hits
@@ -385,6 +555,87 @@ describe('no test that reaches Fizz can mute the guard', () => {
         'Object.defineProperty on globalThis console',
         "Object.defineProperty(globalThis, 'console', { value: {} })",
       ],
+      // forms found by review: non-literal keys, typed arrow annotations, optional chaining, reset chains, casts
+      [
+        'loop over console methods',
+        "for (const m of ['warn', 'error'] as const) vi.spyOn(console, m).mockImplementation(() => {})",
+      ],
+      [
+        'method name held in a variable',
+        "const method = 'error'\nvi.spyOn(console, method).mockImplementation(() => {})",
+      ],
+      ['computed console key assignment', 'console[k] = vi.fn()'],
+      [
+        'typed spy whose annotation holds an arrow',
+        "const spy: MockInstance<(...a: unknown[]) => void> = vi.spyOn(console, 'error')\nspy.mockImplementation(() => {})",
+      ],
+      [
+        'optional chaining on the spy',
+        "const spy = vi.spyOn(console, 'error')\nspy?.mockImplementation(() => {})",
+      ],
+      [
+        'non-null assertion on the spy',
+        "const spy = vi.spyOn(console, 'error')\nspy!.mockImplementation(() => {})",
+      ],
+      [
+        'mock reset then mute',
+        "const spy = vi.spyOn(console, 'error')\nspy.mockReset().mockImplementation(() => {})",
+      ],
+      [
+        'inline reset then mute',
+        "vi.spyOn(console, 'error').mockReset().mockReturnValue(undefined)",
+      ],
+      [
+        'a mute chained after the allowed recorder call',
+        "vi.spyOn(console, 'error').mockImplementation(recordRendererWarning).mockReturnValue(undefined)",
+      ],
+      [
+        'console cast before spying',
+        "vi.spyOn(console as any, 'error').mockImplementation(() => {})",
+      ],
+      [
+        'spyOn with type arguments',
+        "vi.spyOn<Console, 'error'>(console, 'error').mockImplementation(() => {})",
+      ],
+      [
+        'spy stored in an object',
+        "const mocks = { error: vi.spyOn(console, 'error') }\nmocks.error.mockImplementation(() => {})",
+      ],
+      [
+        'parenthesised spy',
+        "const spy = (vi.spyOn(console, 'error'))\nspy.mockImplementation(() => {})",
+      ],
+      [
+        'spy returned from a helper',
+        "const make = () => vi.spyOn(console, 'error')\nmake().mockImplementation(() => {})",
+      ],
+      [
+        'spy kept in an array',
+        "const [spy] = [vi.spyOn(console, 'error')]\nspy.mockImplementation(() => {})",
+      ],
+      ['spy handed to another function', "const spy = vi.spyOn(console, 'error')\nsilence(spy)"],
+      [
+        'neutral link with a nested call',
+        "vi.spyOn(console, 'error').mockName(String(1)).mockImplementation(() => {})",
+      ],
+      ['vi.mocked(console)', 'vi.mocked(console).error.mockImplementation(() => {})'],
+      [
+        'cast with generics',
+        '(console.error as Mock<(...a: unknown[]) => void>).mockImplementation(() => {})',
+      ],
+      ['Object.assign onto globalThis', 'Object.assign(globalThis, { console: makeConsole() })'],
+      ["globalThis['console'] member assignment", "globalThis['console'].error = noop"],
+      ['destructured console', 'const { console: c } = globalThis\nc.error = noop'],
+      [
+        'spyOn taken out of vi',
+        "const { spyOn } = vi\nspyOn(console, 'error').mockImplementation(() => {})",
+      ],
+      [
+        'spy on the global console property',
+        "vi.spyOn(globalThis, 'console', 'get').mockReturnValue(fake)",
+      ],
+      ['console.error handed on as a value', 'silence(console.error)'],
+      ['console as an argument', 'patch(console)'],
     ]
     it.each(MUTING_FORMS)('flags %s', (_label, body) => {
       const offences = flaggedIn(body)
@@ -414,6 +665,19 @@ describe('no test that reaches Fizz can mute the guard', () => {
         'reading console.error',
         'expect(console.error).toBe(console.error)\nconst e = console.error === noop',
       ],
+      [
+        'typed bound recorder spy inspected through expect and mock',
+        "const spy: MockInstance<(...a: unknown[]) => void> = vi.spyOn(console, 'error')\nspy?.mockImplementation(recordRendererWarning)\nexpect(spy).toHaveBeenCalled()\nexpect(spy.mock.calls).toHaveLength(1)\nspy!.mockClear().mockName('q')",
+      ],
+      [
+        'recorder call with a trailing comma and a spy on a member',
+        "this.spy = vi.spyOn(console, 'error').mockName('e')\nthis.spy.mockImplementation(recordRendererWarning,)\nthis.spy.mockRestore()",
+      ],
+      [
+        'console.log and console.warn used freely',
+        "console.log = noop\nconsole.warn('x')\nconst w = console.warn",
+      ],
+      ['calling console.error', "console.error('boom')"],
       ['unrelated assignment', 'const logger = { error: noop }\nlogger.error = noop'],
     ]
     it.each(CALL_THROUGH_FORMS)('passes %s', (_label, body) => {
