@@ -41,7 +41,8 @@ const nextConfig = {
   poweredByHeader: false,
   // Next 16.4+ `next dev` manages its agent-rules block only in AGENTS.md (which
   // .gitignore's `*.md` hides) and no longer reads the copy in CLAUDE.md. Off so
-  // CLAUDE.md stays the single, hand-maintained source.
+  // CLAUDE.md stays the single, hand-maintained source. `experimental.agentUpgrade: false`
+  // below is the second knob: `agentRules: false` does not stop the upgrade block.
   agentRules: false,
   compress: true,
   basePath: '',
@@ -71,6 +72,8 @@ const nextConfig = {
   },
 
   experimental: {
+    // Next 16.5 `next dev` otherwise writes an upgrade block into AGENTS.md.
+    agentUpgrade: false,
     // Tree-shake large icon/chart libraries on first import. Each named import
     // becomes its own subpath so the bundle only pulls in what we use, not the
     // whole index. Big first-load TBT win for blog and project pages.
