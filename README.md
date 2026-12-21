@@ -130,7 +130,7 @@ at runtime, and CI's `build` job in [`.github/workflows/ci.yml`](.github/workflo
 ├── sentry.{server,edge}.config.ts, sentry.shared.ts
 ├── next.config.js
 ├── drizzle.config.ts
-└── vercel.json              # framework, buildCommand, regions, crons
+└── vercel.json              # framework, installCommand, buildCommand, regions, crons
 ```
 
 Path aliases (`tsconfig.json`): `@/*` → `src/*`, plus shortcuts for
