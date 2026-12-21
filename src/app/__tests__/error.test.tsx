@@ -9,7 +9,6 @@ vi.mock(
   async () => (await import('@/lib/__tests__/_shared/chunk-recovery-mocks')).chunkRecoveryMocks
 )
 
-import { recordRendererWarning } from '@/lib/__tests__/_shared/renderer-warning'
 import {
   chunkError,
   chunkRecoveryMocks,
@@ -19,7 +18,7 @@ import {
 const { reportChunkFailure, resolveChunkRecovery, reloadPage } = chunkRecoveryMocks
 
 function renderGlobal(error: Error, reset = vi.fn()) {
-  const spy = vi.spyOn(console, 'error').mockImplementation(recordRendererWarning)
+  const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
   try {
     render(<GlobalError error={error} reset={reset} />)
   } finally {

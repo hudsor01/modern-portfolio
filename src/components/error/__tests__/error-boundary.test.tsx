@@ -2,15 +2,13 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, cleanup } from '@testing-library/react'
 import { useState } from 'react'
-import { recordRendererWarning } from '@/lib/__tests__/_shared/renderer-warning'
 import { ErrorBoundary, withErrorBoundary } from '../error-boundary'
 
 // Silence the React noisy "uncaught error" output that the test triggers
-// intentionally — keeps test output readable. The recorder keeps the renderer-warning guard able
-// to see console.error while the output stays quiet.
+// intentionally — keeps test output readable.
 beforeEach(() => {
   cleanup()
-  vi.spyOn(console, 'error').mockImplementation(recordRendererWarning)
+  vi.spyOn(console, 'error').mockImplementation(() => {})
 })
 
 function Boom({ msg = 'kaboom' }: { msg?: string }): React.ReactElement {
