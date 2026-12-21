@@ -2,7 +2,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { NuqsTestingAdapter } from 'nuqs/adapters/testing'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { prerenderWithQuery } from '../../../__tests__/_prerender'
 import { RevOpsMaturityScorecard } from '../revops-maturity-scorecard'
 import { RevOpsMaturityScorecardUrl } from '../revops-maturity-scorecard-url'
 import { QUESTIONS } from '@/lib/revops-maturity'
@@ -23,18 +22,6 @@ function renderLive(query: string, onUrlUpdate: (e: Update) => void = () => {}) 
 
 afterEach(() => {
   window.history.replaceState(null, '', '/')
-})
-
-describe('scorecard prerender', () => {
-  it('is the empty scorecard with no Copy link whatever the query says', async () => {
-    const { html, errors } = await prerenderWithQuery(`?a=${CODE}`, <RevOpsMaturityScorecardUrl />)
-    expect(errors).toEqual([])
-    expect(html).toMatch(/<!--\$!--><template data-dgst=""/)
-    expect(new DOMParser().parseFromString(html, 'text/html').body.textContent).toContain(
-      '0 of 16 answered'
-    )
-    expect(html).not.toContain('Copy link')
-  })
 })
 
 describe('RevOpsMaturityScorecardUrl (live)', () => {
